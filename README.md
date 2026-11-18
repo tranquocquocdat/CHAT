@@ -203,7 +203,7 @@ Source Java nằm dưới `chat-service/src/main/java/vn/sacompay/chat`. `ChatAp
 | `api` | REST controller và ánh xạ lỗi HTTP |
 | `application` | `ChatService` điều phối một lượt chat |
 | `transfer` | Xử lý phiếu, kiểm action/dữ liệu, policy, lựa chọn và nội dung phiếu |
-| `persistence` | `ChatRepository`: phiên, lượt, lịch sử, replay và transaction |
+| `persistence` | JPA entity/repository cho phiên, lượt, tin và phiên bản phiếu; `ChatRepository` điều phối lưu trữ/replay |
 | `coordination` | Lease theo phiên bằng local lock hoặc Redis |
 | `ai` | HTTP AI adapter và Spring AI model |
 | `config` | Bean cấu hình AI và locale |
@@ -215,7 +215,20 @@ Source Java nằm dưới `chat-service/src/main/java/vn/sacompay/chat`. `ChatAp
 
 Test được chuyển sang các package tương ứng; test luồng tích hợp nằm trong `transfer`. `ApiErrors`, `ChatLocaleConfiguration` và `DraftActions` có file riêng. Hai hàm kiểm action được chuyển nguyên nội dung từ repository sang `DraftActions`, để phần xử lý phiếu không phụ thuộc persistence.
 
-Đợt refactor này giữ nguyên logic nghiệp vụ, API/AI JSON, SQL, transaction, resource, fixture và cấu hình runtime. Chi tiết đối chiếu và kết quả kiểm tra nằm trong [biên bản kiểm chứng](docs/verification.md#java-package-refactor--2026-11-17).
+Đợt chia package ngày 17/11 giữ nguyên logic nghiệp vụ và contract; xem [biên bản kiểm chứng](docs/verification.md#java-package-refactor--2026-11-17). Ngày 18/11, persistence được chuyển sang Spring Data JPA theo chuẩn dự án:
+
+| Entity | Bảng Flyway hiện có |
+| --- | --- |
+| `ChatSessionEntity` | `chat_session` |
+| `ChatMessageEntity` | `chat_message` |
+| `ChatTurnEntity` | `chat_turn` |
+| `DraftVersionEntity` | `transfer_draft_version`, khóa ghép `(draft_id, version)` |
+
+Mỗi entity có `JpaRepository` riêng. `ChatRepository` giữ API nội bộ hiện tại và hai transaction ngắn bằng `TransactionTemplate`/`JpaTransactionManager`; HTTP AI nằm giữa hai transaction. Khóa phiên dùng `PESSIMISTIC_WRITE`; JPQL update có điều kiện giữ việc kiểm attempt token, deadline và phiên bản phiếu. Lịch sử dùng keyset theo sequence và `PageRequest(limit + 1)`, không dùng offset cho các trang cũ.
+
+ID vẫn do ứng dụng sinh. `AssignedIdEntity` dùng `Persistable` để entity mới được INSERT, tránh `save` hiểu ID có sẵn là dữ liệu cần merge và ghi đè lịch sử. JSON lịch sử/replay/phiếu ánh xạ `@Lob`; entity không được trả trực tiếp ra REST. DTO/record AI giữ nguyên vai trò trao đổi dữ liệu.
+
+Flyway tiếp tục quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. Không cần migration mới cho lần đổi JDBC sang JPA này. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
 
 ## Kiểm tra
 

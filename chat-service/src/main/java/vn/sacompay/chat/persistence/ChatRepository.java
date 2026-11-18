@@ -7,7 +7,7 @@ import vn.sacompay.chat.transfer.DraftActions;
 import vn.sacompay.chat.transfer.TransferProcessor;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -36,7 +36,10 @@ public class ChatRepository {
             Map<String, Object> draft,
             Map<String, Object> replay) {}
 
-    final JdbcTemplate jdbc;
+    final ChatSessionJpaRepository sessions;
+    final ChatMessageJpaRepository messages;
+    final ChatTurnJpaRepository turns;
+    final DraftVersionJpaRepository versions;
     final Json json;
     final TransactionTemplate tx;
     final long timeout;
@@ -54,35 +57,36 @@ public class ChatRepository {
     int maxImageFailures = 3;
 
     ChatRepository(
-            JdbcTemplate jdbc,
+            ChatSessionJpaRepository sessions,
+            ChatMessageJpaRepository messages,
+            ChatTurnJpaRepository turns,
+            DraftVersionJpaRepository versions,
             Json json,
             PlatformTransactionManager manager,
             @Value("${chat.turn-timeout-ms}") long timeout) {
-        this.jdbc = jdbc;
+        this.sessions = sessions;
+        this.messages = messages;
+        this.turns = turns;
+        this.versions = versions;
         this.json = json;
         this.tx = new TransactionTemplate(manager);
         this.timeout = timeout;
     }
 
     private Chat owned(String id, String owner, boolean lock) {
-        List<Chat> rows =
-                jdbc.query(
-                        "SELECT chat_id,owner_id,state,next_seq,draft_version,draft_json,image_failures FROM chat_session WHERE chat_id=?"
-                                + (lock ? " FOR UPDATE" : ""),
-                        (r, n) ->
-                                new Chat(
-                                        r.getString(1),
-                                        r.getString(2),
-                                        r.getString(3),
-                                        r.getLong(4),
-                                        r.getInt(5),
-                                        r.getString(6),
-                                        r.getInt(7)),
-                        id);
-        if (rows.isEmpty()
-                || !rows.getFirst().owner.equals(owner)
-                || !rows.getFirst().state.equals("ACTIVE")) throw ApiException.missing();
-        return rows.getFirst();
+        ChatSessionEntity row =
+                (lock ? sessions.findByIdForUpdate(id) : sessions.findById(id))
+                        .orElseThrow(ApiException::missing);
+        if (!Objects.equals(row.getOwnerId(), owner) || !"ACTIVE".equals(row.getState()))
+            throw ApiException.missing();
+        return new Chat(
+                row.getChatId(),
+                row.getOwnerId(),
+                row.getState(),
+                row.getNextSeq(),
+                row.getDraftVersion(),
+                row.getDraftJson(),
+                row.getImageFailures());
     }
 
     public Map<String, Object> open(String owner) {
@@ -97,10 +101,7 @@ public class ChatRepository {
                                         "Sami is temporarily unavailable."),
                                 true);
                     String chat = Json.id();
-                    jdbc.update(
-                            "INSERT INTO chat_session(chat_id,owner_id,state,next_seq,draft_version) VALUES(?,?,'ACTIVE',2,0)",
-                            chat,
-                            owner);
+                    sessions.saveAndFlush(new ChatSessionEntity(chat, owner));
                     Map<String, Object> greeting =
                             message(
                                     chat,
@@ -139,29 +140,21 @@ public class ChatRepository {
         tx.executeWithoutResult(
                 status -> {
                     owned(chat, owner, true);
-                    jdbc.update("UPDATE chat_session SET state='CLOSED' WHERE chat_id=?", chat);
+                    sessions.closeSession(chat);
                 });
     }
 
     public Map<String, Object> replay(String chat, String owner, String client, String hash) {
         owned(chat, owner, false);
-        List<Map<String, Object>> rows =
-                jdbc.query(
-                        "SELECT payload_hash,state,replay_json FROM chat_turn WHERE chat_id=? AND client_message_id=?",
-                        (r, n) -> {
-                            if (!hash.equals(r.getString(1)))
-                                throw new ApiException(
-                                        409,
-                                        "IDEMPOTENCY_CONFLICT",
-                                        "Mã tin nhắn đã được dùng với nội dung khác.",
-                                        false);
-                            return r.getString(2).equals("COMPLETE")
-                                    ? json.read(r.getString(3))
-                                    : new LinkedHashMap<String, Object>();
-                        },
-                        chat,
-                        client);
-        return rows.isEmpty() || rows.getFirst().isEmpty() ? null : rows.getFirst();
+        var old = turns.findByChatIdAndClientMessageId(chat, client).orElse(null);
+        if (old == null) return null;
+        if (!hash.equals(old.getPayloadHash()))
+            throw new ApiException(
+                    409,
+                    "IDEMPOTENCY_CONFLICT",
+                    "Mã tin nhắn đã được dùng với nội dung khác.",
+                    false);
+        return "COMPLETE".equals(old.getState()) ? json.read(old.getReplayJson()) : null;
     }
 
     public Started start(String chat, String owner, Map<String, Object> payload, String hash) {
@@ -170,69 +163,44 @@ public class ChatRepository {
                     Chat row = owned(chat, owner, true);
                     String client = Json.str(payload.get("client_msg_id"));
                     long now = System.currentTimeMillis();
-                    List<Map<String, Object>> existing =
-                            jdbc.query(
-                                    "SELECT turn_id,payload_hash,state,deadline,user_message_id,replay_json,base_version FROM chat_turn WHERE chat_id=? AND client_message_id=?",
-                                    (r, n) -> {
-                                        Map<String, Object> m = new HashMap<>();
-                                        m.put("turn", r.getString(1));
-                                        m.put("hash", r.getString(2));
-                                        m.put("state", r.getString(3));
-                                        m.put("deadline", r.getLong(4));
-                                        m.put("user", r.getString(5));
-                                        m.put("replay", r.getString(6));
-                                        m.put("base", r.getInt(7));
-                                        return m;
-                                    },
-                                    chat,
-                                    client);
+                    var existing = turns.findByChatIdAndClientMessageId(chat, client);
                     Map<String, Object> draft = row.draft == null ? null : json.read(row.draft);
                     String attempt = Json.id();
-                    if (!existing.isEmpty()) {
-                        Map<String, Object> old = existing.getFirst();
-                        if (!hash.equals(old.get("hash")))
+                    if (existing.isPresent()) {
+                        var old = existing.get();
+                        if (!hash.equals(old.getPayloadHash()))
                             throw new ApiException(
                                     409,
                                     "IDEMPOTENCY_CONFLICT",
                                     "Mã tin nhắn đã được dùng với nội dung khác.",
                                     false);
-                        if (old.get("state").equals("COMPLETE"))
+                        if (old.getState().equals("COMPLETE"))
                             return new Started(
                                     null,
                                     null,
                                     row.version,
                                     null,
                                     draft,
-                                    json.read((String) old.get("replay")));
-                        if (((Number) old.get("deadline")).longValue() >= now)
-                            throw ApiException.pending();
-                        if (((Number) old.get("base")).intValue() != row.version)
+                                    json.read(old.getReplayJson()));
+                        if (old.getDeadline() >= now) throw ApiException.pending();
+                        if (old.getBaseVersion() != row.version)
                             throw new ApiException(
                                     409,
                                     "TURN_OBSOLETE",
                                     "Phiếu đã thay đổi; không thể nhận lại lượt cũ.",
                                     false);
-                        int count =
-                                jdbc.update(
-                                        "UPDATE chat_turn SET attempt_token=?,deadline=? WHERE turn_id=? AND state='PROCESSING' AND deadline<?",
-                                        attempt,
-                                        now + timeout,
-                                        old.get("turn"),
-                                        now);
+                        int count = turns.takeOver(old.getTurnId(), attempt, now + timeout, now);
                         if (count != 1) throw ApiException.pending();
                         Map<String, Object> user =
-                                jdbc.queryForObject(
-                                        "SELECT body_json FROM chat_message WHERE message_id=?",
-                                        (r, n) -> json.read(r.getString(1)),
-                                        old.get("user"));
+                                json.read(
+                                        messages.findById(old.getUserMessageId())
+                                                .orElseThrow()
+                                                .getBodyJson());
                         return new Started(
-                                (String) old.get("turn"), attempt, row.version, user, draft, null);
+                                old.getTurnId(), attempt, row.version, user, draft, null);
                     }
-                    if (jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM chat_turn WHERE chat_id=? AND state='PROCESSING'",
-                                    Integer.class,
-                                    chat)
-                            > 0) throw ApiException.pending();
+                    if (turns.existsByChatIdAndState(chat, "PROCESSING"))
+                        throw ApiException.pending();
                     if (payload.get("image") != null
                             && (!imageEnabled || row.imageFailures >= maxImageFailures))
                         throw new ApiException(
@@ -259,21 +227,18 @@ public class ChatRepository {
                                     Json.str(payload.get("text")),
                                     attachment,
                                     null);
-                    jdbc.update(
-                            "UPDATE chat_session SET next_seq=? WHERE chat_id=?",
-                            row.next + 1,
-                            chat);
+                    sessions.updateNextSequence(chat, row.next + 1);
                     String turn = Json.id();
-                    jdbc.update(
-                            "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES(?,?,?,?,'PROCESSING',?,?,?,?)",
-                            turn,
-                            chat,
-                            client,
-                            hash,
-                            attempt,
-                            now + timeout,
-                            row.version,
-                            user.get("message_id"));
+                    turns.saveAndFlush(
+                            new ChatTurnEntity(
+                                    turn,
+                                    chat,
+                                    client,
+                                    hash,
+                                    attempt,
+                                    now + timeout,
+                                    row.version,
+                                    (String) user.get("message_id")));
                     return new Started(turn, attempt, row.version, user, draft, null);
                 });
     }
@@ -283,25 +248,20 @@ public class ChatRepository {
         return tx.execute(
                 status -> {
                     Chat row = owned(chat, owner, true);
-                    Integer match =
-                            jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM chat_turn WHERE turn_id=? AND attempt_token=? AND state='PROCESSING' AND deadline>=? AND base_version=?",
-                                    Integer.class,
+                    long match =
+                            turns.countValidCompletion(
                                     start.turn,
                                     start.attempt,
                                     System.currentTimeMillis(),
                                     row.version);
-                    if (match == null || match != 1 || row.version != start.baseVersion)
+                    if (match != 1 || row.version != start.baseVersion)
                         throw ApiException.pending();
                     Map<String, Object> draft = processed.draft();
                     int imageFailures =
                             start.user.get("attachment") != null
                                     ? (processed.imageFailure() ? row.imageFailures + 1 : 0)
                                     : row.imageFailures;
-                    jdbc.update(
-                            "UPDATE chat_session SET image_failures=? WHERE chat_id=?",
-                            imageFailures,
-                            chat);
+                    sessions.updateImageFailures(chat, imageFailures);
                     List<Map<String, Object>> blocks = new ArrayList<>(processed.blocks());
                     if (imageFailures >= maxImageFailures && row.imageFailures < maxImageFailures)
                         blocks.add(ChatCopy.notice("DEMO-IMAGE-DISABLED", "warning"));
@@ -310,35 +270,29 @@ public class ChatRepository {
                         int version = row.version + 1;
                         closed.put("version", version);
                         closed.put("status", "CANCELLED");
-                        jdbc.update(
-                                "INSERT INTO transfer_draft_version(draft_id,version,chat_id,body_json) VALUES(?,?,?,?)",
-                                closed.get("draft_id"),
-                                version,
-                                chat,
-                                json.write(closed));
-                        jdbc.update(
-                                "UPDATE chat_session SET draft_version=?,draft_json=NULL WHERE chat_id=? AND draft_version=?",
-                                version,
-                                chat,
-                                row.version);
+                        versions.saveAndFlush(
+                                new DraftVersionEntity(
+                                        (String) closed.get("draft_id"),
+                                        version,
+                                        chat,
+                                        json.write(closed)));
+                        if (sessions.updateDraft(chat, version, null, row.version) != 1)
+                            throw ApiException.pending();
                     }
                     if (draft != null
                             && !Objects.equals(
                                     row.draft == null ? null : json.read(row.draft), draft)) {
                         int version = start.baseVersion + 1;
                         draft.put("version", version);
-                        jdbc.update(
-                                "INSERT INTO transfer_draft_version(draft_id,version,chat_id,body_json) VALUES(?,?,?,?)",
-                                draft.get("draft_id"),
-                                version,
-                                chat,
-                                json.write(draft));
-                        jdbc.update(
-                                "UPDATE chat_session SET draft_version=?,draft_json=? WHERE chat_id=? AND draft_version=?",
-                                version,
-                                json.write(draft),
-                                chat,
-                                start.baseVersion);
+                        versions.saveAndFlush(
+                                new DraftVersionEntity(
+                                        (String) draft.get("draft_id"),
+                                        version,
+                                        chat,
+                                        json.write(draft)));
+                        if (sessions.updateDraft(
+                                        chat, version, json.write(draft), start.baseVersion)
+                                != 1) throw ApiException.pending();
                     }
                     if (draft != null) {
                         for (Map<String, Object> block : processed.blocks()) {
@@ -361,14 +315,9 @@ public class ChatRepository {
                                             "version",
                                             draft.get("version"));
                     assistant.put("active_draft", active);
-                    jdbc.update(
-                            "UPDATE chat_message SET body_json=? WHERE message_id=?",
-                            json.write(assistant),
-                            assistant.get("message_id"));
-                    jdbc.update(
-                            "UPDATE chat_session SET next_seq=? WHERE chat_id=?",
-                            row.next + 1,
-                            chat);
+                    messages.updateBody(
+                            (String) assistant.get("message_id"), json.write(assistant));
+                    sessions.updateNextSequence(chat, row.next + 1);
                     Map<String, Object> result = new LinkedHashMap<>();
                     result.put("chat_id", chat);
                     result.put("turn_id", start.turn);
@@ -379,12 +328,7 @@ public class ChatRepository {
                     result.put("assistant_message", assistant);
                     result.put("active_draft", active);
                     result.put("image_enabled", imageEnabled && imageFailures < maxImageFailures);
-                    int count =
-                            jdbc.update(
-                                    "UPDATE chat_turn SET state='COMPLETE',replay_json=? WHERE turn_id=? AND attempt_token=? AND state='PROCESSING'",
-                                    json.write(result),
-                                    start.turn,
-                                    start.attempt);
+                    int count = turns.complete(start.turn, start.attempt, json.write(result));
                     if (count != 1) throw ApiException.pending();
                     return result;
                 });
@@ -407,13 +351,13 @@ public class ChatRepository {
         if (text != null) m.put("text", text);
         if (attachment != null) m.put("attachment", attachment);
         if (blocks != null) m.put("blocks", blocks);
-        jdbc.update(
-                "INSERT INTO chat_message(message_id,chat_id,seq,created_at,body_json) VALUES(?,?,?,?,?)",
-                m.get("message_id"),
-                chat,
-                seq,
-                System.currentTimeMillis(),
-                json.write(m));
+        messages.saveAndFlush(
+                new ChatMessageEntity(
+                        (String) m.get("message_id"),
+                        chat,
+                        seq,
+                        System.currentTimeMillis(),
+                        json.write(m)));
         return m;
     }
 
@@ -430,12 +374,8 @@ public class ChatRepository {
                     throw new IllegalArgumentException();
                 before = Long.parseLong(parts[1]);
                 if (before < 1) throw new IllegalArgumentException();
-                if (jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM chat_message WHERE chat_id=? AND seq=?",
-                                Integer.class,
-                                chat,
-                                before)
-                        != 1) throw new IllegalArgumentException();
+                if (!messages.existsByChatIdAndSeq(chat, before))
+                    throw new IllegalArgumentException();
             } catch (IllegalArgumentException e) {
                 throw new ApiException(
                         400,
@@ -445,13 +385,13 @@ public class ChatRepository {
             }
         }
         List<Map<String, Object>> items =
-                jdbc.query(
-                        "SELECT body_json FROM chat_message WHERE chat_id=? AND seq<? ORDER BY seq DESC FETCH FIRST "
-                                + (limit + 1)
-                                + " ROWS ONLY",
-                        (r, n) -> json.read(r.getString(1)),
-                        chat,
-                        before);
+                new ArrayList<>(
+                        messages
+                                .findByChatIdAndSeqLessThanOrderBySeqDesc(
+                                        chat, before, PageRequest.of(0, limit + 1))
+                                .stream()
+                                .map(m -> json.read(m.getBodyJson()))
+                                .toList());
         boolean more = items.size() > limit;
         if (more) items.removeLast();
         Collections.reverse(items);

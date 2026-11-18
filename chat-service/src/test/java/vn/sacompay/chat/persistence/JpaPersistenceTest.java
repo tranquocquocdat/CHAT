@@ -1,0 +1,142 @@
+package vn.sacompay.chat.persistence;
+
+import static org.assertj.core.api.Assertions.*;
+
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.sacompay.chat.support.Json;
+
+@SpringBootTest(
+        properties =
+                "spring.datasource.url=jdbc:h2:mem:jpa-persistence;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+@ActiveProfiles("local")
+class JpaPersistenceTest {
+    @Autowired ChatSessionJpaRepository sessions;
+    @Autowired ChatMessageJpaRepository messages;
+    @Autowired ChatTurnJpaRepository turns;
+    @Autowired PlatformTransactionManager manager;
+    @Autowired DraftVersionJpaRepository versions;
+
+    @Test
+    void aNewEntityWithAnExistingIdCannotOverwriteMessageOrDraftHistory() {
+        String chat = Json.id(), message = Json.id(), draft = Json.id();
+        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        messages.saveAndFlush(new ChatMessageEntity(message, chat, 1, 123, "original"));
+        versions.saveAndFlush(new DraftVersionEntity(draft, 1, chat, "original"));
+        assertThatThrownBy(
+                        () ->
+                                messages.saveAndFlush(
+                                        new ChatMessageEntity(message, chat, 1, 124, "overwrite")))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(
+                        () ->
+                                versions.saveAndFlush(
+                                        new DraftVersionEntity(draft, 1, chat, "overwrite")))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo("original");
+        assertThat(
+                        versions.findById(new DraftVersionEntity.Key(draft, 1))
+                                .orElseThrow()
+                                .getBodyJson())
+                .isEqualTo("original");
+    }
+
+    @Test
+    void largeUnicodeClobRoundTripsAndConstraintFailureRollsBackTheWholeTransaction() {
+        String chat = Json.id(), body = "Tiếng Việt: chuyển mẹ 500k 🏦".repeat(3000);
+        var tx = new TransactionTemplate(manager);
+        tx.executeWithoutResult(
+                status -> {
+                    sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+                    messages.saveAndFlush(new ChatMessageEntity("m-" + chat, chat, 1, 123, body));
+                });
+        assertThat(messages.findById("m-" + chat).orElseThrow().getBodyJson()).isEqualTo(body);
+        assertThatThrownBy(
+                        () ->
+                                tx.executeWithoutResult(
+                                        status -> {
+                                            sessions.updateNextSequence(chat, 999);
+                                            messages.saveAndFlush(
+                                                    new ChatMessageEntity(
+                                                            "dup-" + chat,
+                                                            chat,
+                                                            1,
+                                                            124,
+                                                            "duplicate"));
+                                        }))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(sessions.findById(chat).orElseThrow().getNextSeq()).isEqualTo(2);
+        assertThat(messages.findById("dup-" + chat)).isEmpty();
+    }
+
+    @Test
+    void databaseSessionLockSerializesSeparateTransactions() throws Exception {
+        String chat = Json.id();
+        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var waiting = new CountDownLatch(1);
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?> first =
+                    workers.submit(
+                            () ->
+                                    new TransactionTemplate(manager)
+                                            .executeWithoutResult(
+                                                    status -> {
+                                                        sessions.findByIdForUpdate(chat)
+                                                                .orElseThrow();
+                                                        locked.countDown();
+                                                        try {
+                                                            if (!release.await(5, TimeUnit.SECONDS))
+                                                                throw new IllegalStateException(
+                                                                        "test lock expired");
+                                                        } catch (InterruptedException e) {
+                                                            Thread.currentThread().interrupt();
+                                                            throw new IllegalStateException(e);
+                                                        }
+                                                    }));
+            try {
+                assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+                Future<?> second =
+                        workers.submit(
+                                () ->
+                                        new TransactionTemplate(manager)
+                                                .executeWithoutResult(
+                                                        status -> {
+                                                            waiting.countDown();
+                                                            sessions.findByIdForUpdate(chat)
+                                                                    .orElseThrow();
+                                                            sessions.updateNextSequence(chat, 3);
+                                                        }));
+                assertThat(waiting.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> second.get(200, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                release.countDown();
+                first.get(5, TimeUnit.SECONDS);
+                second.get(5, TimeUnit.SECONDS);
+                assertThat(sessions.findById(chat).orElseThrow().getNextSeq()).isEqualTo(3);
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test
+    void takeoverAndCompletionAreFencedByAttemptOwnership() {
+        String chat = Json.id(), turn = Json.id(), user = Json.id();
+        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        messages.saveAndFlush(new ChatMessageEntity(user, chat, 1, 123, "{}"));
+        turns.saveAndFlush(new ChatTurnEntity(turn, chat, "client", "hash", "old", 0, 0, user));
+        assertThat(turns.takeOver(turn, "new", 1000, 1)).isEqualTo(1);
+        assertThat(turns.takeOver(turn, "other", 1000, 1)).isZero();
+        assertThat(turns.complete(turn, "old", "{}")).isZero();
+        assertThat(turns.complete(turn, "new", "{\"done\":true}")).isEqualTo(1);
+        assertThat(turns.complete(turn, "new", "{}")).isZero();
+        assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo("{\"done\":true}");
+    }
+}

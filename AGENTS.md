@@ -16,6 +16,8 @@ Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển
 
 ## 2. Ai giữ trạng thái và ai làm gì
 
+**Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. Flyway quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB.
+
 | Thành phần | Trách nhiệm |
 |---|---|
 | React demo | Mở/đóng popup, sinh ID tin do client, gửi text hoặc ảnh, render phản hồi theo `blocks[]`, retry và cuộn lên tải lịch sử. |

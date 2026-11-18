@@ -3,6 +3,10 @@ server:
 spring:
   application:
     name: sami-chat-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
   servlet:
     multipart:
       enabled: false

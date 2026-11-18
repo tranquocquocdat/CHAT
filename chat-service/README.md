@@ -11,7 +11,7 @@ mvn '-Dmaven.repo.local=E:/IT-project/sami/.cache/m2' verify
 java -jar target/chat-service-0.1.0.jar --spring.profiles.active=local --debug=false
 ```
 
-Start the independent HTTP AI mock on port 8091 first. `local` uses a persistent H2 database in `./data` and process-local expiring leases. `demo` uses Oracle JDBC + Flyway Oracle migrations and Redis SET NX PX leases with owner-checked Lua release. The application requires one of these explicit profiles and has no production authentication adapter.
+Start the independent HTTP AI mock on port 8091 first. `local` uses a persistent H2 database in `./data` and process-local expiring leases. `demo` uses Spring Data JPA/Hibernate over the Oracle driver, Flyway Oracle migrations and Redis SET NX PX leases with owner-checked Lua release. The application requires one of these explicit profiles and has no production authentication adapter. Flyway owns DDL; Hibernate validates the existing schema with Open EntityManager in View disabled.
 
 Configuration: `ORACLE_URL`, `ORACLE_USER`, `ORACLE_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `AI_BASE_URL`, `AI_INTERNAL_KEY`, `AI_TIMEOUT_MS` (17000), `TURN_TIMEOUT_MS` (25000), `IMAGE_LIMIT_BYTES` (2097152), `IMAGE_TEMP_DIR`, `IMAGE_ENCRYPTION_KEY` (base64 AES key), `CHAT_PORT` (8080). Default credentials and encryption key are demo fixtures. PNG/JPEG dimensions are capped at 4096 per side and 16 million pixels; decoded byte size is checked before a turn is stored.
 
@@ -37,4 +37,4 @@ Only AES-GCM ciphertext reaches temporary image files. The decoder uses memory s
 
 ## Verification
 
-`mvn verify` exercises JDBC/H2 and a real in-process HTTP AI server, not Oracle or Redis. Tests cover multi-turn same-draft filling, evidence validation, idempotency and immutable payload conflict, stable cursor pagination, ownership, beneficiary ambiguity, stale actions, concurrent/closed-session fencing, expired-attempt takeover, real QR fixtures/fallback/conflict, and encrypted-image cleanup. Oracle and Redis integration must be exercised with the root Compose stack when Docker is available. No Oracle/Redis runtime verification is claimed by the local tests.
+`mvn verify` exercises JPA/Hibernate/H2 and a real in-process HTTP AI server, not Oracle or Redis. Tests cover multi-turn same-draft filling, evidence validation, idempotency and immutable payload conflict, stable cursor pagination, ownership, beneficiary ambiguity, stale actions, concurrent/closed-session fencing, expired-attempt takeover, real QR fixtures/fallback/conflict, and encrypted-image cleanup. Persistence integration tests cover large Unicode CLOBs, whole-transaction rollback, database row-lock serialization, attempt fencing and duplicate-ID history protection. Oracle and Redis integration must be exercised with the root Compose stack when Docker is available. No Oracle/Redis runtime verification is claimed by the local tests.
