@@ -8,7 +8,8 @@ import vn.sacompay.chat.support.AccountIdentifier;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import vn.sacompay.chat.ai.UnderstandModel;
+import vn.sacompay.chat.ai.UnderstandModel.Candidate;
 import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -156,14 +157,13 @@ public class TransferProcessor {
             notices.add(warning);
             if (qr == null) return render(draft, notices);
         }
-        JsonNode output = answer == null || answer.failed() ? null : answer.body();
+        UnderstandModel.Understanding output =
+                answer == null || answer.failed() ? null : answer.body();
         boolean imageAttack =
                 output != null
-                        && output.path("safety").path("prompt_attack").asBoolean(false)
-                        && output.path("safety").path("location").asText().equals("image");
-        if (output != null
-                && output.path("safety").path("prompt_attack").asBoolean(false)
-                && !imageAttack) {
+                        && output.promptAttack()
+                        && (output.safety() != null && "image".equals(output.safety().location()));
+        if (output != null && output.promptAttack() && !imageAttack) {
             notices.add(
                     notice(
                             "UNSAFE_INPUT",
@@ -173,8 +173,7 @@ public class TransferProcessor {
         if (output != null
                 && input.get("image") != null
                 && qr == null
-                && Set.of("TIMEOUT", "ERROR")
-                        .contains(output.path("image").path("status").asText())) {
+                && Set.of("TIMEOUT", "ERROR").contains(output.imageStatus())) {
             notices.add(ChatCopy.notice("TB-12", "warning"));
             return render(draft, notices);
         }
@@ -183,7 +182,7 @@ public class TransferProcessor {
                         ? Objections.detect(text, output)
                         : Set.of();
         if (!rejected.isEmpty()) {
-            output = output.deepCopy();
+            var updatedFields = new LinkedHashMap<>(output.fields());
             for (String field : rejected) {
                 String key =
                         switch (field) {
@@ -197,30 +196,31 @@ public class TransferProcessor {
                         field.equals("bank")
                                 ? Objects.toString(Json.map(old).get("code"), "")
                                 : Objects.toString(old, "");
-                JsonNode candidates = output.path("fields").path(field);
-                if (candidates.isArray()) {
-                    var kept = json.mapper.createArrayNode();
-                    for (JsonNode c : candidates) {
+                List<Candidate> candidates = output.candidates(field);
+                if (!candidates.isEmpty()) {
+                    List<Candidate> kept = new ArrayList<>();
+                    for (Candidate c : candidates) {
                         String value =
                                 field.equals("bank")
-                                        ? Objects.toString(
-                                                fixtures.bankCode(c.path("value").asText()), "")
-                                        : c.path("value").asText();
+                                        ? Objects.toString(fixtures.bankCode(c.textValue()), "")
+                                        : c.textValue();
                         if (!oldValue.equals(value)
                                 && !Objections.rejectedMention(
-                                        text, field, c.path("evidence").asText())) kept.add(c);
+                                        text, field, Objects.toString(c.evidence(), "")))
+                            kept.add(c);
                     }
-                    ((com.fasterxml.jackson.databind.node.ObjectNode) output.path("fields"))
-                            .set(field, kept);
+                    updatedFields.put(field, List.copyOf(kept));
                 }
             }
+            output = output.withFields(updatedFields);
             Objections.clear(draft, rejected);
         }
         boolean transfer =
                 !rejected.isEmpty()
                         || qr != null
                         || (output != null
-                                && output.path("intent").asText().equals("transfer.domestic"));
+                                && Objects.toString(output.intent(), "")
+                                        .equals("transfer.domestic"));
         if (!transfer) {
             if (notices.isEmpty())
                 notices.add(ChatCopy.text(input.get("image") != null ? "TB-10" : "TB-91"));
@@ -230,10 +230,10 @@ public class TransferProcessor {
         if (rejected.isEmpty()
                 && qr == null
                 && output != null
-                && (output.path("relation").asText().equals("other")
-                        || output.path("change_type").asText().equals("none")))
+                && (Objects.toString(output.relation(), "").equals("other")
+                        || Objects.toString(output.change_type(), "").equals("none")))
             return render(draft, notices);
-        if (output != null && output.path("change_type").asText().equals("cancel")) {
+        if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
             if (CancellationIntent.matches(text))
                 return new Result(
                         null, "CHAT", new ArrayList<>(List.of(ChatCopy.text("TB-34"))), true);
@@ -242,8 +242,9 @@ public class TransferProcessor {
         if (draft == null
                 || rejected.isEmpty()
                         && output != null
-                        && (output.path("relation").asText().equals("new")
-                                || output.path("change_type").asText().equals("new_recipient"))
+                        && (Objects.toString(output.relation(), "").equals("new")
+                                || Objects.toString(output.change_type(), "")
+                                        .equals("new_recipient"))
                 || qr != null && "PENDING_CONFIRM".equals(draft.get("status"))) draft = newDraft();
         if (qr != null) {
             draft.put("target_bank", bank(qr.bank()));
@@ -265,34 +266,46 @@ public class TransferProcessor {
             }
         }
         if (output != null) {
-            JsonNode fields = output.path("fields");
-            JsonNode evidenceOutput = output.deepCopy();
+            var fields = output.fields();
+            var evidenceOutput = output;
             if (input.get("image") == null || imageAttack)
-                ((com.fasterxml.jackson.databind.node.ObjectNode) evidenceOutput).remove("image");
-            Verified bankField = one(fields.path("bank"), text, evidenceOutput, "bank", notices),
+                evidenceOutput = evidenceOutput.withoutImage();
+            Verified
+                    bankField =
+                            one(
+                                    fields.getOrDefault("bank", List.of()),
+                                    text,
+                                    evidenceOutput,
+                                    "bank",
+                                    notices),
                     accountField =
                             one(
-                                    fields.path("account_no"),
+                                    fields.getOrDefault("account_no", List.of()),
                                     text,
                                     evidenceOutput,
                                     "account_no",
                                     notices),
                     referenceField =
                             one(
-                                    fields.path("reference"),
+                                    fields.getOrDefault("reference", List.of()),
                                     text,
                                     evidenceOutput,
                                     "reference",
                                     notices),
                     amountField =
-                            one(fields.path("amount"), text, evidenceOutput, "amount", notices);
+                            one(
+                                    fields.getOrDefault("amount", List.of()),
+                                    text,
+                                    evidenceOutput,
+                                    "amount",
+                                    notices);
             String bank = bankField.value(),
                     account = accountField.value(),
                     reference = referenceField.value(),
                     amount = amountField.value();
             if (bank != null || account != null || reference != null || amount != null) {
                 draft.remove("_clarify_correction");
-                if (output.path("change_type").asText().equals("correction"))
+                if (Objects.toString(output.change_type(), "").equals("correction"))
                     draft.put("_was_corrected", true);
             }
             for (var entry :
@@ -328,19 +341,22 @@ public class TransferProcessor {
                     draft.put("target_bank", bank(bank));
                     draft.put("beneficiary_name", null);
                     draft.put("_origin", "text");
-                    source(draft, "bank", origin(fields.path("bank")));
+                    source(draft, "bank", origin(fields.getOrDefault("bank", List.of())));
                 }
                 if (account != null) {
                     draft.put("target_account", account);
                     draft.put("beneficiary_name", null);
                     draft.put("_origin", "text");
-                    source(draft, "account_no", origin(fields.path("account_no")));
+                    source(
+                            draft,
+                            "account_no",
+                            origin(fields.getOrDefault("account_no", List.of())));
                 }
             }
             if (reference != null) {
                 draft.put("transfer_content", reference);
                 draft.remove("_ask_reference");
-                source(draft, "reference", origin(fields.path("reference")));
+                source(draft, "reference", origin(fields.getOrDefault("reference", List.of())));
             }
             if (amount != null) {
                 long value = Long.parseLong(amount);
@@ -354,13 +370,13 @@ public class TransferProcessor {
                 } else {
                     draft.put("amount", value);
                     draft.remove("_amount_conflict");
-                    source(draft, "amount", origin(fields.path("amount")));
+                    source(draft, "amount", origin(fields.getOrDefault("amount", List.of())));
                 }
             }
             if (rejected.isEmpty()
                     && qr == null
-                    && fields.path("bank").size() == 0
-                    && fields.path("account_no").size() == 0
+                    && fields.getOrDefault("bank", List.of()).size() == 0
+                    && fields.getOrDefault("account_no", List.of()).size() == 0
                     && fixtures.mentionsSavedAlias(text)) {
                 List<Fixtures.Recipient> choices = fixtures.matchingRecipients(owner, text);
                 if (choices.size() == 1) {
@@ -390,7 +406,7 @@ public class TransferProcessor {
                 }
             }
             if (input.get("image") != null && qr == null) {
-                String status = output.path("image").path("status").asText("ERROR");
+                String status = output.imageStatus();
                 if (!status.equals("OK"))
                     notices.add(
                             notice(
@@ -445,59 +461,53 @@ public class TransferProcessor {
         draft.put("sources", sources);
     }
 
-    static String origin(JsonNode candidates) {
-        return candidates.isArray() && !candidates.isEmpty()
-                ? candidates.get(0).path("from").asText("text")
-                : "text";
+    static String origin(List<Candidate> candidates) {
+        return !candidates.isEmpty() ? Objects.toString(candidates.get(0).from(), "text") : "text";
     }
 
     /**
      * Only verified distinct values count. Differing verified candidates never silently select one.
      */
     Verified one(
-            JsonNode candidates,
+            List<Candidate> candidates,
             String text,
-            JsonNode output,
+            UnderstandModel.Understanding output,
             String field,
             List<Map<String, Object>> notices) {
-        if (!candidates.isArray()) return new Verified(null, false, List.of());
+        if (candidates == null) return new Verified(null, false, List.of());
         Set<String> values = new LinkedHashSet<>();
-        for (JsonNode c : candidates) {
-            if (!c.has("value") || !c.path("evidence").isTextual() || !c.path("from").isTextual())
+        for (Candidate c : candidates) {
+            if (c == null || c.value() == null || c.evidence() == null || c.from() == null)
                 continue;
-            String evidence = c.path("evidence").asText();
-            String origin = c.path("from").asText();
+            String evidence = Objects.toString(c.evidence(), "");
+            String origin = c.from();
             String source;
             if (origin.equals("text")) source = text;
-            else if (origin.equals("image")
-                    && output.path("image").path("status").asText().equals("OK"))
+            else if (origin.equals("image") && output.imageStatus().equals("OK"))
                 source =
-                        output.path("image")
-                                .path("description")
-                                .asText("")
+                        output.imageDescription()
                                 .replaceAll("(?m)^\\s*\\[QR[^\\r\\n]*", "")
                                 .replaceAll("(?m)^.*\\[không đọc rõ\\].*$", "");
             else continue;
             if (evidence.isBlank() || !source.contains(evidence)) continue;
-            JsonNode value = c.get("value");
+            Object value = c.value();
             if (field.equals("amount")) {
                 var amount = AmountParser.evidenceAmount(evidence);
-                if (value.isIntegralNumber()
-                        && value.canConvertToLong()
+                if (c.amountValue() != null
                         && amount.isPresent()
-                        && amount.getAsLong() == value.asLong())
-                    values.add(Long.toString(value.asLong()));
-            } else if (!value.isTextual()) continue;
+                        && amount.getAsLong() == c.amountValue())
+                    values.add(Long.toString(c.amountValue()));
+            } else if (!(value instanceof String)) continue;
             else if (field.equals("bank")) {
-                String a = fixtures.bankCode(value.asText()), b = fixtures.bankCode(evidence);
+                String a = fixtures.bankCode(c.textValue()), b = fixtures.bankCode(evidence);
                 if (a != null && a.equals(b)) values.add(a);
-                else if (fixtures.verifiedUnsupportedBank(value.asText(), evidence))
+                else if (fixtures.verifiedUnsupportedBank(c.textValue(), evidence))
                     notices.add(ChatCopy.notice("DEMO-UNSUPPORTED-BANK", "warning"));
             } else if (field.equals("account_no")) {
                 String account = evidence.replaceAll("[\\s-]", "");
-                if (AccountIdentifier.valid(account) && account.equals(value.asText()))
+                if (AccountIdentifier.valid(account) && account.equals(c.textValue()))
                     values.add(account);
-            } else if (value.asText().equals(evidence) && evidence.length() <= 190)
+            } else if (c.textValue().equals(evidence) && evidence.length() <= 190)
                 values.add(evidence);
         }
         if (values.size() > 1) {

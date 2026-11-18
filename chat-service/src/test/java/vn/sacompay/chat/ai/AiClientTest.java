@@ -72,9 +72,8 @@ class AiClientTest {
             assertThat(
                             client.understand("t", Map.of("text", "sai tiền"), null, null)
                                     .body()
-                                    .path("objection")
-                                    .path("field")
-                                    .asText())
+                                    .objection()
+                                    .field())
                     .isEqualTo("amount");
             mode.set("http");
             assertThat(client.understand("t", Map.of("text", "500k"), null, null).error())

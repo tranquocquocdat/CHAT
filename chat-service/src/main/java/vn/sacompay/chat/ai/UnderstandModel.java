@@ -38,7 +38,20 @@ public final class UnderstandModel
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Candidate(JsonNode value, String evidence, String from) {}
+    public record Candidate(Object value, String evidence, String from) {
+        public String textValue() {
+            return Objects.toString(value, "");
+        }
+
+        public Long amountValue() {
+            if (!(value instanceof Number)) return null;
+            try {
+                return new java.math.BigDecimal(value.toString()).longValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                return null;
+            }
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Safety(boolean prompt_attack, String location) {}
@@ -64,7 +77,57 @@ public final class UnderstandModel
             Safety safety,
             Image image,
             Meta meta,
-            Objection objection) {}
+            Objection objection) {
+        public Understanding {
+            fields = fields == null ? Map.of() : Map.copyOf(fields);
+        }
+
+        public List<Candidate> candidates(String field) {
+            return fields.getOrDefault(field, List.of());
+        }
+
+        public boolean promptAttack() {
+            return safety != null && safety.prompt_attack();
+        }
+
+        public String imageStatus() {
+            return image == null ? "" : Objects.toString(image.status(), "");
+        }
+
+        public String imageDescription() {
+            return image == null ? "" : Objects.toString(image.description(), "");
+        }
+
+        public Understanding withFields(Map<String, List<Candidate>> values) {
+            return new Understanding(
+                    schema_version,
+                    request_id,
+                    intent,
+                    relation,
+                    change_type,
+                    language,
+                    values,
+                    safety,
+                    image,
+                    meta,
+                    objection);
+        }
+
+        public Understanding withoutImage() {
+            return new Understanding(
+                    schema_version,
+                    request_id,
+                    intent,
+                    relation,
+                    change_type,
+                    language,
+                    fields,
+                    safety,
+                    null,
+                    meta,
+                    objection);
+        }
+    }
 
     public record Result(Understanding output) implements ModelResult<Understanding> {
         public Understanding getOutput() {

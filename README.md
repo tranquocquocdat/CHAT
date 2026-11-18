@@ -180,6 +180,10 @@ Form gửi `{client_msg_id,type:"ACTION",action:{type:"EDIT_DRAFT",draft_id,vers
 
 Spring AI dùng `Model<UnderstandModel.Request,UnderstandModel.Response>` có bean cấu hình, DTO và kiểm kiểu response, gọi đúng `/internal/ai/v1/understand` với X-Internal-Key/X-Request-Id. Không cần API key của nhà cung cấp model; chưa có ChatClient, RAG hoặc AI chat memory. Đổi AI_BASE_URL vẫn cần kiểm thử contract vì đây là API nghiệp vụ riêng. Không tự retry HTTP bên trong lượt; giữ deadline và replay bên Chat. Response cho phép extension, request strict theo OpenAPI. JWT, owner, danh bạ và STK nguồn không gửi sang AI.
 
+Response AI đi trực tiếp bằng record `UnderstandModel.Understanding` qua `AiClient.Answer` đến `TransferProcessor`; ứng viên là `Candidate`, dữ liệu phản đối là `Objection`. Không chuyển response trở lại JSON tree để chạy nghiệp vụ. Các record dùng kiểu Java thông thường; `Candidate.value` là `Object` vì contract cho phép chuỗi hoặc số, được kiểm kiểu ở HTTP boundary và kiểm chứng bằng evidence trước khi điền. Số tiền được chuyển sang long chính xác, không làm tròn phần lẻ hoặc giá trị tràn. Bộ lọc phản đối tạo record mới, giữ response gốc.
+
+Hiện HTTP codec và kiểm schema vẫn dùng Jackson. Gson từ2.10 hỗ trợ Java record; nếu tích hợp codec Gson cho API AI, có thể deserialize cùng các record này, đặt `setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)` cho giá trị số dưới kiểu Object và giữ bước kiểm contract trước khi xử lý. Đây là khả năng tích hợp, chưa phải cấu hình Gson đã bật trong dự án.
+
 ## Retry, đồng thời và tính nhất quán
 
 Unique `(chat_id, client_msg_id)` và hash payload bảo vệ chống trùng. Lượt hoàn tất replay response đã commit với nguyên ID server; cùng ID khác payload trả 409 `IDEMPOTENCY_CONFLICT`. Lượt đang xử lý trả 409 `TURN_IN_PROGRESS` (`retryable=true`); UI giữ payload và cho retry. Đổi ID khi retry sẽ tạo lượt mới.

@@ -3,7 +3,7 @@ package vn.sacompay.chat.transfer;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import vn.sacompay.chat.ai.UnderstandModel;
 import java.util.*;
 
 /** Deterministic invalidation of rejected fields, never an instruction to transfer. */
@@ -38,7 +38,7 @@ final class Objections {
         return false;
     }
 
-    static Set<String> detect(String text, JsonNode output) {
+    static Set<String> detect(String text, UnderstandModel.Understanding output) {
         String folded = Fixtures.normalize(text);
         Set<String> fields = new LinkedHashSet<>();
         Set<String> denied = new HashSet<>();
@@ -76,14 +76,17 @@ final class Objections {
                             "(?s).*\\b(?:sai (?:nguoi nhan|nguoi thu huong)|(?:nguoi nhan|nguoi thu huong) (?:bi )?sai)\\b.*"))
                 fields.addAll(List.of("bank", "account_no"));
         }
-        JsonNode objection = output.path("objection");
-        String evidence = objection.path("evidence").asText("");
+        var objection = output.objection();
+        String evidence = objection == null ? "" : Objects.toString(objection.evidence(), "");
         if (!whollyNegated
-                && !denied.contains(objection.path("field").asText())
+                && !denied.contains(
+                        (objection == null ? "" : Objects.toString(objection.field(), "")))
                 && Set.of("amount", "bank", "account_no", "reference")
-                        .contains(objection.path("field").asText())
+                        .contains(
+                                (objection == null ? "" : Objects.toString(objection.field(), "")))
                 && !evidence.isBlank()
-                && text.contains(evidence)) fields.add(objection.path("field").asText());
+                && text.contains(evidence))
+            fields.add((objection == null ? "" : Objects.toString(objection.field(), "")));
         if (fields.isEmpty() && folded.matches("(?:sai roi|sai|khong dung)(?:[.!?\\s]*)"))
             fields.add("unknown");
         return fields;

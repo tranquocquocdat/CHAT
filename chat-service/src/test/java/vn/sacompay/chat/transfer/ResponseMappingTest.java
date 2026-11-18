@@ -107,17 +107,21 @@ class ResponseMappingTest {
                             Map<String, Object> previous,
                             VietQrDecoder.Decoded qr) {
                         return new Answer(
-                                json.node(
-                                        json.write(
-                                                Map.of(
-                                                        "intent",
-                                                        "transfer.domestic",
-                                                        "relation",
-                                                        previous == null ? "new" : "continue",
-                                                        "change_type",
-                                                        "fill",
-                                                        "fields",
-                                                        fields))),
+                                json.mapper.convertValue(
+                                        json.node(
+                                                json.write(
+                                                        Map.of(
+                                                                "intent",
+                                                                "transfer.domestic",
+                                                                "relation",
+                                                                previous == null
+                                                                        ? "new"
+                                                                        : "continue",
+                                                                "change_type",
+                                                                "fill",
+                                                                "fields",
+                                                                fields))),
+                                        vn.sacompay.chat.ai.UnderstandModel.Understanding.class),
                                 null);
                     }
                 };

@@ -40,7 +40,11 @@ class SrsFlowTest {
                                                 "fields",
                                                 fields));
                         out.putAll(extra);
-                        return new Answer(json.node(json.write(out)), null);
+                        return new Answer(
+                                json.mapper.convertValue(
+                                        json.node(json.write(out)),
+                                        vn.sacompay.chat.ai.UnderstandModel.Understanding.class),
+                                null);
                     }
                 };
         return new TransferProcessor(fixtures, ai, json);

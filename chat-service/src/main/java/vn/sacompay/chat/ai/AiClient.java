@@ -4,7 +4,6 @@ import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.net.URI;
@@ -14,7 +13,7 @@ import java.util.*;
 
 @Component
 public class AiClient {
-    public record Answer(JsonNode body, String error) {
+    public record Answer(UnderstandModel.Understanding body, String error) {
         public boolean failed() {
             return error != null;
         }
@@ -128,11 +127,7 @@ public class AiClient {
         try {
             var payload = json.mapper.convertValue(body, UnderstandModel.Payload.class);
             return new Answer(
-                    json.mapper.valueToTree(
-                            model.call(new UnderstandModel.Request(payload))
-                                    .getResult()
-                                    .getOutput()),
-                    null);
+                    model.call(new UnderstandModel.Request(payload)).getResult().getOutput(), null);
         } catch (UnderstandModel.Failure e) {
             return new Answer(null, e.code);
         } catch (Exception e) {
