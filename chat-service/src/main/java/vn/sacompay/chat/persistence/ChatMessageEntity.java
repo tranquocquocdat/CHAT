@@ -1,7 +1,13 @@
 package vn.sacompay.chat.persistence;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(
         name = "chat_message",
@@ -33,8 +39,7 @@ public class ChatMessageEntity extends AssignedIdEntity<String> {
     @Column(name = "body_json", nullable = false)
     private String bodyJson;
 
-    protected ChatMessageEntity() {}
-
+    @Builder
     public ChatMessageEntity(
             String messageId, String chatId, long seq, long createdAt, String bodyJson) {
         this.messageId = messageId;
@@ -42,25 +47,5 @@ public class ChatMessageEntity extends AssignedIdEntity<String> {
         this.seq = seq;
         this.createdAt = createdAt;
         this.bodyJson = bodyJson;
-    }
-
-    public String getMessageId() {
-        return messageId;
-    }
-
-    public String getChatId() {
-        return chatId;
-    }
-
-    public long getSeq() {
-        return seq;
-    }
-
-    public long getCreatedAt() {
-        return createdAt;
-    }
-
-    public String getBodyJson() {
-        return bodyJson;
     }
 }

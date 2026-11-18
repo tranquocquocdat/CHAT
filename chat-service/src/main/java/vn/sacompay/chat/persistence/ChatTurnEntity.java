@@ -1,7 +1,13 @@
 package vn.sacompay.chat.persistence;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(
         name = "chat_turn",
@@ -48,8 +54,7 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Column(name = "replay_json")
     private String replayJson;
 
-    protected ChatTurnEntity() {}
-
+    @Builder
     public ChatTurnEntity(
             String turnId,
             String chatId,
@@ -68,45 +73,5 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
         this.deadline = deadline;
         this.baseVersion = baseVersion;
         this.userMessageId = userMessageId;
-    }
-
-    public String getTurnId() {
-        return turnId;
-    }
-
-    public String getChatId() {
-        return chatId;
-    }
-
-    public String getClientMessageId() {
-        return clientMessageId;
-    }
-
-    public String getPayloadHash() {
-        return payloadHash;
-    }
-
-    public String getState() {
-        return state;
-    }
-
-    public String getAttemptToken() {
-        return attemptToken;
-    }
-
-    public long getDeadline() {
-        return deadline;
-    }
-
-    public int getBaseVersion() {
-        return baseVersion;
-    }
-
-    public String getUserMessageId() {
-        return userMessageId;
-    }
-
-    public String getReplayJson() {
-        return replayJson;
     }
 }

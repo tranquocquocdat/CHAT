@@ -228,6 +228,8 @@ Mỗi entity có `JpaRepository` riêng. `ChatRepository` giữ API nội bộ h
 
 ID vẫn do ứng dụng sinh. `AssignedIdEntity` dùng `Persistable` để entity mới được INSERT, tránh `save` hiểu ID có sẵn là dữ liệu cần merge và ghi đè lịch sử. JSON lịch sử/replay/phiếu ánh xạ `@Lob`; entity không được trả trực tiếp ra REST. DTO/record AI giữ nguyên vai trò trao đổi dữ liệu.
 
+Entity dùng Lombok `@Getter`, `@NoArgsConstructor(access = PROTECTED)` và `@Builder` trên constructor khởi tạo. Builder vẫn đi qua constructor để giữ các mặc định `ACTIVE`/`PROCESSING`, `nextSeq = 2` và lifecycle ID. Ví dụ: `ChatSessionEntity.builder().chatId(chat).ownerId(owner).build()`. Khóa ghép giữ `equals/hashCode` rõ ràng; record AI giữ nguyên. Lombok được Spring Boot BOM quản lý, Maven cấu hình annotation processor và loại thư viện này khỏi JAR runtime.
+
 Flyway tiếp tục quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. Không cần migration mới cho lần đổi JDBC sang JPA này. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
 
 ## Kiểm tra

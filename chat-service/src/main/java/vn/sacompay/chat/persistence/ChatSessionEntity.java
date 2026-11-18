@@ -1,7 +1,13 @@
 package vn.sacompay.chat.persistence;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "chat_session")
 public class ChatSessionEntity extends AssignedIdEntity<String> {
@@ -33,40 +39,11 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     @Column(name = "image_failures", nullable = false)
     private int imageFailures;
 
-    protected ChatSessionEntity() {}
-
+    @Builder
     public ChatSessionEntity(String chatId, String ownerId) {
         this.chatId = chatId;
         this.ownerId = ownerId;
         this.state = "ACTIVE";
         this.nextSeq = 2;
-    }
-
-    public String getChatId() {
-        return chatId;
-    }
-
-    public String getOwnerId() {
-        return ownerId;
-    }
-
-    public String getState() {
-        return state;
-    }
-
-    public long getNextSeq() {
-        return nextSeq;
-    }
-
-    public int getDraftVersion() {
-        return draftVersion;
-    }
-
-    public String getDraftJson() {
-        return draftJson;
-    }
-
-    public int getImageFailures() {
-        return imageFailures;
     }
 }

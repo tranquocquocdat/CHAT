@@ -1,7 +1,13 @@
 package vn.sacompay.chat.persistence;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "transfer_draft_version")
 @IdClass(DraftVersionEntity.Key.class)
@@ -26,8 +32,7 @@ public class DraftVersionEntity extends AssignedIdEntity<DraftVersionEntity.Key>
     @Column(name = "body_json", nullable = false)
     private String bodyJson;
 
-    protected DraftVersionEntity() {}
-
+    @Builder
     public DraftVersionEntity(String draftId, int version, String chatId, String bodyJson) {
         this.draftId = draftId;
         this.version = version;
@@ -35,41 +40,13 @@ public class DraftVersionEntity extends AssignedIdEntity<DraftVersionEntity.Key>
         this.bodyJson = bodyJson;
     }
 
-    public String getDraftId() {
-        return draftId;
-    }
-
-    public int getVersion() {
-        return version;
-    }
-
-    public String getChatId() {
-        return chatId;
-    }
-
-    public String getBodyJson() {
-        return bodyJson;
-    }
-
+    @Getter
+    @NoArgsConstructor
+    @lombok.AllArgsConstructor
     public static class Key implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         private String draftId;
         private int version;
-
-        public Key() {}
-
-        public Key(String draftId, int version) {
-            this.draftId = draftId;
-            this.version = version;
-        }
-
-        public String getDraftId() {
-            return draftId;
-        }
-
-        public int getVersion() {
-            return version;
-        }
 
         @Override
         public boolean equals(Object other) {

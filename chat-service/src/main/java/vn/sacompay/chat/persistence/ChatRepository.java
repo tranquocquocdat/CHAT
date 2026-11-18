@@ -101,7 +101,8 @@ public class ChatRepository {
                                         "Sami is temporarily unavailable."),
                                 true);
                     String chat = Json.id();
-                    sessions.saveAndFlush(new ChatSessionEntity(chat, owner));
+                    sessions.saveAndFlush(
+                            ChatSessionEntity.builder().chatId(chat).ownerId(owner).build());
                     Map<String, Object> greeting =
                             message(
                                     chat,
@@ -230,15 +231,16 @@ public class ChatRepository {
                     sessions.updateNextSequence(chat, row.next + 1);
                     String turn = Json.id();
                     turns.saveAndFlush(
-                            new ChatTurnEntity(
-                                    turn,
-                                    chat,
-                                    client,
-                                    hash,
-                                    attempt,
-                                    now + timeout,
-                                    row.version,
-                                    (String) user.get("message_id")));
+                            ChatTurnEntity.builder()
+                                    .turnId(turn)
+                                    .chatId(chat)
+                                    .clientMessageId(client)
+                                    .payloadHash(hash)
+                                    .attemptToken(attempt)
+                                    .deadline(now + timeout)
+                                    .baseVersion(row.version)
+                                    .userMessageId((String) user.get("message_id"))
+                                    .build());
                     return new Started(turn, attempt, row.version, user, draft, null);
                 });
     }
@@ -271,11 +273,12 @@ public class ChatRepository {
                         closed.put("version", version);
                         closed.put("status", "CANCELLED");
                         versions.saveAndFlush(
-                                new DraftVersionEntity(
-                                        (String) closed.get("draft_id"),
-                                        version,
-                                        chat,
-                                        json.write(closed)));
+                                DraftVersionEntity.builder()
+                                        .draftId((String) closed.get("draft_id"))
+                                        .version(version)
+                                        .chatId(chat)
+                                        .bodyJson(json.write(closed))
+                                        .build());
                         if (sessions.updateDraft(chat, version, null, row.version) != 1)
                             throw ApiException.pending();
                     }
@@ -285,11 +288,12 @@ public class ChatRepository {
                         int version = start.baseVersion + 1;
                         draft.put("version", version);
                         versions.saveAndFlush(
-                                new DraftVersionEntity(
-                                        (String) draft.get("draft_id"),
-                                        version,
-                                        chat,
-                                        json.write(draft)));
+                                DraftVersionEntity.builder()
+                                        .draftId((String) draft.get("draft_id"))
+                                        .version(version)
+                                        .chatId(chat)
+                                        .bodyJson(json.write(draft))
+                                        .build());
                         if (sessions.updateDraft(
                                         chat, version, json.write(draft), start.baseVersion)
                                 != 1) throw ApiException.pending();
@@ -352,12 +356,13 @@ public class ChatRepository {
         if (attachment != null) m.put("attachment", attachment);
         if (blocks != null) m.put("blocks", blocks);
         messages.saveAndFlush(
-                new ChatMessageEntity(
-                        (String) m.get("message_id"),
-                        chat,
-                        seq,
-                        System.currentTimeMillis(),
-                        json.write(m)));
+                ChatMessageEntity.builder()
+                        .messageId((String) m.get("message_id"))
+                        .chatId(chat)
+                        .seq(seq)
+                        .createdAt(System.currentTimeMillis())
+                        .bodyJson(json.write(m))
+                        .build());
         return m;
     }
 
