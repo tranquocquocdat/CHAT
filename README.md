@@ -182,6 +182,8 @@ Spring AI dùng `Model<UnderstandModel.Request,UnderstandModel.Response>` có be
 
 Response AI đi trực tiếp bằng record `UnderstandModel.Understanding` qua `AiClient.Answer` đến `TransferProcessor`; ứng viên là `Candidate`, dữ liệu phản đối là `Objection`. Không chuyển response trở lại JSON tree để chạy nghiệp vụ. Các record dùng kiểu Java thông thường; `Candidate.value` là `Object` vì contract cho phép chuỗi hoặc số, được kiểm kiểu ở HTTP boundary và kiểm chứng bằng evidence trước khi điền. Số tiền được chuyển sang long chính xác, không làm tròn phần lẻ hoặc giá trị tràn. Bộ lọc phản đối tạo record mới, giữ response gốc.
 
+Xem [danh mục toàn bộ API và model AI](docs/ai-api-models.md): understand đang chạy; answer/summarize đã có record request/response theo tài liệu để chuẩn bị tích hợp, chưa thêm lời gọi HTTP hoặc bật luồng FAQ/handoff.
+
 Hiện HTTP codec và kiểm schema vẫn dùng Jackson. Gson từ2.10 hỗ trợ Java record; nếu tích hợp codec Gson cho API AI, có thể deserialize cùng các record này, đặt `setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL)` cho giá trị số dưới kiểu Object và giữ bước kiểm contract trước khi xử lý. Đây là khả năng tích hợp, chưa phải cấu hình Gson đã bật trong dự án.
 
 ## Retry, đồng thời và tính nhất quán
