@@ -1,0 +1,59 @@
+server:
+  port: ${CHAT_PORT:8080}
+spring:
+  application:
+    name: sami-chat-service
+  servlet:
+    multipart:
+      enabled: false
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+chat:
+  fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
+  enabled: ${SAMI_ENABLED:true}
+  image-enabled: ${IMAGE_ENABLED:true}
+  max-image-failures: ${MAX_IMAGE_FAILURES:3}
+  ai-url: ${AI_BASE_URL:http://localhost:8091}
+  ai-key: ${AI_INTERNAL_KEY:demo-internal-key}
+  ai-timeout-ms: ${AI_TIMEOUT_MS:17000}
+  turn-timeout-ms: ${TURN_TIMEOUT_MS:25000}
+  image-limit: ${IMAGE_LIMIT_BYTES:2097152}
+  policy:
+    minimum-amount: ${DEMO_MINIMUM_AMOUNT:2000}
+    per-transfer-limit: ${DEMO_PER_TRANSFER_LIMIT:50000000}
+    daily-limit: ${DEMO_DAILY_LIMIT:100000000}
+  image-dir: ${IMAGE_TEMP_DIR:./tmp-images}
+  image-key: ${IMAGE_ENCRYPTION_KEY:ZGVtby1rZXktMzItYnl0ZXMtb25seS1mb3ItdGVzdHM=}
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: ${LOCAL_DB_URL:jdbc:h2:file:./data/chat;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE}
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  flyway:
+    locations: classpath:db/migration/h2
+chat:
+  lease: local
+---
+spring:
+  config:
+    activate:
+      on-profile: demo
+  datasource:
+    url: ${ORACLE_URL:jdbc:oracle:thin:@localhost:1521/FREEPDB1}
+    username: ${ORACLE_USER:sami}
+    password: ${ORACLE_PASSWORD:demo-sami-only}
+    driver-class-name: oracle.jdbc.OracleDriver
+  flyway:
+    locations: classpath:db/migration/oracle
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+chat:
+  lease: redis

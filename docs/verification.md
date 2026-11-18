@@ -1,0 +1,179 @@
+# Verification record — 2026-11-15
+
+## Update — 2026-11-16: native remote quick replies
+
+The user supplied quick_reply qr:transfer_text request. Exact request returned200 with stable user/assistant IDs, a guide asking bank/account/amount and drafts=[]. React now normalizes greeting quick_replies into buttons and sends the verified lowercase envelope, preserving client ID/label across retry. Only transfer_text and transfer_image are enabled; handoff remains outside scope. Local API rejects the remote-only type before HTTP.
+
+Fail-first tests reproduced dropped quick_reply_id/type and missing buttons. Final frontend suite **38/38 passes**, production build passes. Actual `REMOTE_CHAT_SMOKE_IMAGE=1 node scripts/remote-chat-smoke.mjs` passes quick_reply+retry, text6000, edit7000, history and multipart VietQR ENOUGH_INFO/amount500000. An independent read-only scoped review found no important quick-reply regression. Browser interaction was not directly tested; wire behavior is verified over real HTTP and rendering/retry in automated tests.
+
+## Update — 2026-11-16: remote Chat API adapter
+
+User supplied a deployed Chat endpoint and explicitly requested adding and testing it. Exact supplied POST returned HTTP200: `6000d` -> amount6000, pending bank/account. Published OpenAPI1.0.0 is saved as contracts/remote-chat-service.openapi.json. Credentials were not placed in source/contracts/tests/build assets.
+
+New React remote adapter and Vite server-side auth proxy retain the local profile. Actual adapter/proxy smoke (`node scripts/remote-chat-smoke.mjs`) passed twice: open200, text6000, replay same server message/version, save7000/version increment, history mapping. Lowercase wire/actions and multipart shape were verified from the deployed service/client. Remote has no published DELETE; popup close does not invent one. History paging is local over the server list, not remote Oracle keyset.
+
+Final `npm.cmd test` in frontend: **34 pass**, including3 server-side demo auth tests. `npm.cmd run build`: pass. Independent review found two concrete issues (equal-timestamp server order; unordered drafts metadata), both reproduced RED and fixed. Additional tests cover a null user-message action echo and terminal fallback. No Java/AI-mock implementation was changed in this update; their preceding verification remains historical evidence.
+
+An initial optional image smoke received HTTP401 `Signature has expired`. The user then supplied /demo/v1/access, verified204/no JWT. The deployed public SDK identified the actual identity login API; a call with fake customer_id demo-001 returned200/access_token/expires_in3600, without sending passcode/old token to identity. A server-only auth provider now checks access, obtains/caches JWTs and renews before expiry. Tests cover destination-specific credentials, single-flight, expiry, denied access and static-token failure. Final `REMOTE_CHAT_SMOKE_IMAGE=1 node scripts/remote-chat-smoke.mjs` passed: text6000, save7000, stable replay, history, multipart VietQR ENOUGH_INFO/amount500000. Development remote mode remains enabled; production build remains local. See docs/remote-chat-integration.md for capabilities and AI endpoint information still needed.
+
+## Update — 2026-11-16: SRS draft flow, mock and Spring AI
+
+User selected SRS alignment through the reviewable draft, AI mock fixes and Spring AI. Source versions checked again: Mapping v16, one-turn v6, AI v6, SRS v4, SRS FE v3; no newly published version detected. This implementation does not execute transfers or MFA.
+
+| Command actually executed | Result |
+| --- | --- |
+| `powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 verify -q` | exit 0; **56 Java tests**, 0 failures/errors; executable JAR |
+| `npm.cmd test` in ai-mock | **14 pass**, actual ephemeral HTTP server, 12 published JSON fixture responses checked |
+| `npm.cmd test` in frontend | **20 pass**, including typed edits, null active marker/history, image capability and late-response tests |
+| `npm.cmd run build` in frontend | TypeScript + Vite production build pass |
+| `node scripts/generate-contracts.mjs` | regenerated both OpenAPI contracts and 12 understand fixtures |
+| `java scripts/GenerateOcrFixture.java contracts/fixtures/images frontend/public/fixtures` | generated deterministic synthetic OCR PNG |
+| `scripts/mvn.ps1 dependency:resolve -U -q` outside sandbox | Spring AI 1.1.5 BOM/model + dependencies resolved from Maven Central; initial sandbox network attempt was denied |
+| `scripts/start-local.ps1 -SkipBuild -AiTimeoutMs 500` | separate mock + packaged Java + Vite started; 500ms deadline used only for fast timeout smoke |
+| `CHAT_BASE_URL=http://127.0.0.1:5173 node scripts/smoke.mjs` | **13 groups pass** through Vite → Chat → configured Spring AI Model adapter → separate HTTP mock |
+| recursive `.local/images` scan after smoke | zero `.aes` artifacts |
+| CUA surface inventory and opening in-app browser | no browsers/apps connected; `Browser is not available: iab`; no live browser QA claimed |
+
+After smoke, the owned processes were restarted with default `AI_TIMEOUT_MS=17000`. A fresh Vite-proxied `Chuyển mẹ tiền chợ` -> `1tr2` probe returned ENOUGH_INFO, 1,200,000 VND and the same draft ID. Runtime open capabilities returned text_limit=500/image_limit_bytes=2097152/image_enabled=true. Local Flyway reports schema version 2. Demo is left running at http://127.0.0.1:5173.
+
+Baseline before changes: mock8/frontend12 passed; Java42 had four existing i18n failures. These now pass through locale-aware copy/header/body handling; replay still returns original stored text.
+
+Fail-first evidence: whole shorthand amounts and first-turn 500k; mock none/cancel/history wire; numeric schema_version coercion; processor other/none/cancel/new_recipient/current-image/error/safety; typed edit policy; frontend typed form/marker/config; persisted failed-image cap. The independent final review found three P2 bugs (negated cancellation/person Huy, stale beneficiary options after partial recipient entry, invalid bank evidence clearing a verified bank). All three reproduced RED and passed after fixes. A named unsupported recipient now starts a fresh incomplete draft rather than inheriting the previous recipient.
+
+Functional coverage includes 500k/1tr2/12tr5/2 củ, local actions without AI, K1–K5 fake balance/limit/risk, source change, closed draft persistence and historical markers, image failure cap/replay/text fallback, QR fallback/conflict, synthetic OCR by hash, privacy headers/payload and technical AI errors.
+
+Limits: H2 + process-local lease was used. V2 image-counter migration ran under H2; Oracle V2 and Redis across multiple instances were not run. The browser was unavailable. General-purpose OCR and real AI integration require later contract/infrastructure verification. Minimum 2,000 VND and 2 MiB image limit are explicit configurable demo choices resolving conflicting sources, not bank policy claims.
+
+## Update — 2026-11-16: documented response mapping
+
+Live-read Mapping v16, one-turn v6, SRS FE v3 and SRS v4; decisions and scope gaps are in [chat-response-matrix.md](chat-response-matrix.md). The AI client/mock integration was deliberately left unchanged as requested.
+
+- `powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 verify -q`: exit 0; **37 Java tests** (prior 28 + 9 response-mapping tests), executable JAR produced.
+- `npm.cmd test` in frontend: **12 tests pass**, including 6 state/retry tests and 6 SSR/response-input tests.
+- `npm.cmd run build` in frontend: TypeScript and Vite production build pass.
+- `npm.cmd test` in ai-mock: **8 tests pass**; no mock behavior edits in this update.
+- `node scripts/generate-contracts.mjs`: Chat schema adds TB metadata, severity, field/source state, bank options, review gate and amount suggestions. AI schema unchanged.
+- `CHAT_BASE_URL=http://127.0.0.1:5173 node scripts/smoke.mjs`: all 10 groups pass through Vite → Java → separate mock. New assertions verify question TB codes, new-recipient warning, QR source, failed inquiry field errors, amount suggestion version and verified amount selection ACTION.
+- Local demo restarted with new packaged backend. A 500ms AI deadline was used for fast timeout smoke; normal local runtime uses the default 17s deadline afterward.
+
+Response tests cover all 7 incomplete bank/account/amount combinations, missing source, default content, contact-not-found guidance, ready gating/safety/new-recipient copy, QR/contact message selection, generic amount choices, beneficiary choice interrupting/resuming amount choice, and explicit recipient corrections changing the origin message.
+
+Fail-first review regressions: stale amount option type on beneficiary selection and stale contact origin after explicit correction. Both fixed and covered in the final suite. Oracle/Redis multi-instance and actual browser interaction/layout remain unverified; SSR tests are not browser QA. Deferred AI validation/evidence/state-transition findings remain documented and unresolved, not hidden by the presentation update.
+
+## Original run
+
+Environment: Windows 11 PowerShell, Microsoft OpenJDK **21.0.11**, Maven **3.9.9**, Node **22.14.0**, npm **10.9.2**. Maven's initial `JAVA_HOME` pointed to Java 17; `scripts/mvn.ps1` selects the Java executable from PATH and places downloaded dependencies in `.cache/m2`.
+
+## Executed checks
+
+| Actual command | Result |
+| --- | --- |
+| `powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 verify -q` | Passed; 28 Java tests, no failures/errors, executable JAR produced |
+| `npm.cmd test` in `ai-mock/` | Passed; 8 tests against an actual ephemeral HTTP server |
+| `npm.cmd test` in `frontend/` | Passed; 6 controller behavior tests |
+| `npm.cmd run build` in `frontend/` | Passed; TypeScript and Vite 6.4.6 production build |
+| `java -cp .cache/m2/com/google/zxing/core/3.5.3/core-3.5.3.jar scripts/GenerateVietQr.java contracts/fixtures/vietqr frontend/public/fixtures` | Produced actual QR PNGs and matching TLV payloads |
+| `node scripts/generate-contracts.mjs` | Generated both demo OpenAPI files and 5 understand fixtures |
+| `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -SkipBuild -AiTimeoutMs 500` | Started separate Node mock, packaged Java Chat and Vite on loopback |
+| `node scripts/smoke.mjs`, with `CHAT_BASE_URL=http://127.0.0.1:5173` | Passed all 10 groups through Vite proxy → Java → separate HTTP mock |
+| HTTP GET `http://127.0.0.1:5173/` and `/fixtures/vietqr-amount.png` | Both 200 |
+| Recursive inspection of `.local/images` after smoke | No `.aes` temporary image files left |
+| `powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1` outside sandbox | Verified process identities and stopped the three owned demo processes; rerun startup script to use the demo |
+| `docker compose config --quiet` outside sandbox | Passed; validates Compose syntax/configuration only |
+| `docker version` outside sandbox | Docker client available, daemon pipe `dockerDesktopLinuxEngine` absent; no Oracle/Redis runtime available |
+| Browser runtime selection plus documented troubleshooting discovery | No connected browser available (`[]`); visual/DOM interaction QA unavailable |
+
+Java suite: API 12, HTTP AI client 2, amount parser 1, VietQR 6, encrypted image store 7. Expected JDK/Mockito ByteBuddy dynamic-agent and CDS warnings do not indicate test failures. The final API regression also verifies that `last_question.asked_fields` names only the field currently being requested, while `missing` retains all missing fields.
+
+## Exercised behavior
+
+- Two-turn `Chuyển mẹ tiền chợ` → `500k` updates the same draft ID, increments the version, preserves the official destination name and renders a complete reviewable draft.
+- Lost-response retry returns the committed response, including the same server IDs/version; changed payload under the same client ID conflicts.
+- Concurrent retry receives `409 TURN_IN_PROGRESS`, keeps its immutable payload and replays the completed technical-error result afterward.
+- Expired attempt takeover reuses the original user message, fences late completion and permits only one final result; close fences a slow in-flight worker.
+- All Chat endpoints isolate fake owners. Invalid auth, malformed and foreign cursors are rejected. History `limit=2` remains chronological and duplicate-free across a concurrent insert.
+- Empty contacts support separate bank → account → amount turns and direct bank/account/amount entry. Unknown lookup pairs stay incomplete. Duplicate alias selection is scoped to chat/draft/version.
+- Explicit destination entry resolves old alias choices. Explicit MB recipient correction takes precedence over a saved alias. Differing verified amounts invalidate a previously complete draft.
+- Actual VietQR PNGs cover amount, no amount, no amount plus caption, follow-up amount, conflicting amount, HTTP error and timeout fallback, bad CRC and unrelated image rejection.
+- AES-GCM ciphertext only, nonce uniqueness, tamper detection, error/success cleanup and lock-protected stale cleanup are covered by helper tests. Image validation/decoding uses memory-only ImageIO streams.
+- Frontend tests cover immutable retries, pending 409, POST/history merge, late responses, session changes and ACTION presentation-label separation.
+
+## Limits and deliberate defaults
+
+**Oracle migration execution, Redis leases across multiple instances and browser layout/scroll behavior were not verified.** H2 in Oracle compatibility mode and a process-local lease are explicitly selected only by `local`. `demo` selects real Oracle/Redis and cannot silently fall back to H2. Compose is provided for the required infrastructure verification.
+
+No upstream source/contracts or Git repository existed initially. OpenAPI is a locally authored demo subset derived from readable Confluence, not a copy of the absent generated upstream AI contract. OCR extraction for non-QR images, transfer execution, MFA, reopening closed chats and image recovery from history remain outside scope.
+
+Recovery requires retry with the original `client_msg_id` and payload after the turn deadline; new IDs cannot skip a crashed PROCESSING turn. Draft versions increase monotonically within a chat, including new draft IDs. Orphan encrypted images from process death are eligible for lock-protected cleanup after 24 hours.
+
+During development, failure-first regressions exposed and fixed amount ambiguity, account numbers misread as amounts, stale beneficiary options, explicit recipient corrections overwritten by aliases, and ACTION UI labels leaking into wire payloads. Windows startup argument grouping was also corrected. Startup copies the JAR to `.local` so subsequent packaging does not collide with Windows file locks. Shutdown refuses to discard its process record when process identity cannot be verified.
+
+## Remote AI verification — 2026-11-17
+
+- User supplied AI origin and internal key; stored only in ignored `.local/ai-remote.env` (excluded from Docker context too).
+- Direct `POST /internal/ai/v1/understand` with `X-Internal-Key` returned 200, schema_version 1, prompt_version `understand.v3`. Public `/openapi.json` returned 404; a published remote schema remains unavailable.
+- `scripts/start-local.ps1 -SkipBuild -RemoteAi` launched only Java and Vite, without AI mock. Vite serves local Chat mode despite the separate remote-Chat frontend env configuration.
+- `node scripts/remote-ai-smoke.mjs` PASS: proxy -> Java Spring AI -> remote AI, two-turn same-draft completion to 500000 VND, exact replay, history limit=2 and real QR PNG. The first invocation raced Java startup and got a proxy connection-refused response; rerun after the startup log reported ready passed.
+- PowerShell parser and Node syntax checks passed for the changed startup/smoke scripts. Java adapter code and its DTOs did not require changes; no new full unit-suite run for this configuration-only integration.
+- Live Oracle/Redis, browser visual QA, full remote field/intent/image/error coverage and production deployment remain unverified. VietQR success alone does not prove remote OCR coverage.
+
+## SacomPay mock catalog integration — 2026-11-17
+
+- `node scripts/refresh-demo-fixtures.mjs` obtained a fresh demo token in memory, then captured all23 banks,8 saved beneficiaries and63 inquiry accounts as UTF-8 classpath resources. Pagination totals match captured lists; no bearer is persisted. Bank aliases/provider codes map to Napas BINs;22 banks are transferable, EWDEMO is unsupported.
+- New default dataset `sacompay`: Mẹ is VietinBank/107870001234/NGUYEN THI MAI; VCB0123456789 is NGUYEN VAN CUONG. Anh Nam yields two choices (MBB/BIDV). `legacy` remains an explicit dataset for the original regressions. Source accounts, balances and daily limits remain artificial fixtures.
+- Failure-first catalog tests caught old mother/name data, missing aliases/banks and rejected virtual accounts. QR, frontend and AI mock regressions were also observed red before implementation. Text/edit validation now preserves6–34 alphanumeric characters with at least one digit; QR structural validation preserves1–34. Genuine CAKE QR is covered by the decoder regression.
+- Actual remote AI returned500000 with full-sentence evidence “Chuyển Anh Nam500k”; Chat previously rejected it as a non-token. Added independent sentence-evidence parsing and a pipeline regression. Review caught mixed-unit/bare alternatives; observed the new rejection test fail, then masked verified monetary tokens, excluded labelled account IDs and rejected unexplained residual digits. Numeric bank codes without sufficient context conservatively require clarification.
+- Final `scripts/mvn.ps1 verify`:64 Java tests, zero failures/errors, packaged JAR. `npm test` in frontend:39 passing; production build passed. `npm test` in ai-mock:15 passing. PowerShell/Node syntax checks passed. UTF-8 nickname check and scan for JWTs/key-variable exposure in fixtures/build passed.
+- Expanded `node scripts/remote-ai-smoke.mjs` passed through Vite -> Java/Spring AI with both AI mock and remote AI: same-draft mother completion500000, replay, history limit2, genuine VCB QR with updated official name,22 bank options, duplicate Anh Nam selection, TCB name lookup, CAKE virtual account, unknown pair stays incomplete and risk account closes draft. Final restart leaves only Java/Vite running with sacompay data and remote AI at http://127.0.0.1:5173.
+- One early remote smoke returned CHAT before diagnostic output was added; later reproductions identified the sentence-evidence issue and final full runs passed. This is functional verification, not a remote availability or latency guarantee. Oracle/Redis and browser rendering/scroll QA remain unverified. BLOCKED/RISK_WARNING both close unsafe drafts; SLOW_INQUIRY remains static, TRANSFER_FAILED is outside the draft-stage scope.
+- Read-only review's important findings (default smoke mismatch and mixed numeric evidence) were fixed; follow-up review found no further important issue. No commit/merge was possible because this workspace has no Git repository.
+
+## Chat questions visible in the viewport — 2026-11-17
+
+- Re-read SRS2122383948 v4, SRS FE2480898317 v3§3.2 and Mapping2500788329 v16 C06 through the Confluence connector. These require missing-information responses/supplementation; SRS distinguishes amount-only chat input from multi-field forms.
+- Chrome is installed locally; optional playwright-core was installed only under ignored `.cache/browser-check`, without changing product dependencies. Headless Chrome used a temporary profile and the local demo, never a personal browser session.
+- Reproduced the reported issue: the actual question “Quý khách muốn chuyển bao nhiêu?” existed in DOM but was at y=-575..-552 while the chat viewport was210..705. Auto-scroll to the bottom of a tall draft and always-open form hid the reply. The prior API/SSR checks did not catch viewport visibility; this was a real UI defect.
+- RED observed for the new amount-only form test and browser viewport assertion. Fixed `ChatPanel`: align the start of a new Sami reply if scrolling to the end would clip it; preserve the history-prepend anchor priority and send/action follow behavior. Hide the full form only for pending amount-only drafts with no error/warning; error recovery and complete-draft edits retain the form.
+- GREEN: all40 frontend tests and production build passed. `node scripts/browser-chat-smoke.mjs` passed8 live browser cases (1440×900 and390×844; missing amount, ready, missing bank, missing account), using the running Java/Spring AI/remote AI flow. No page errors were observed; test sessions were closed. Screenshots under `.local/chat-*.png` were visually inspected before/after for the amount question.
+- Read-only review found no important regression. Browser history-prepend behavior was not re-exercised by this new script; its anchor branch is unchanged and existing frontend state/history tests pass. Changes are running in the local Vite demo; Azure web deployment was not modified.
+
+## Banks and saved beneficiaries on the UI — 2026-11-17
+
+- Added `GET /sami/v1/demo/catalog` through a typed local/demo-only controller. Existing demo authentication protects it; responses use `Cache-Control: no-store`. Projection uses the selected fixture/owner, returns only display bank/beneficiary fields, and does not open a chat, mutate DB state or call AI. OpenAPI generation includes the endpoint/schema.
+- Added the responsive “Người thụ hưởng & ngân hàng” directory on the local dashboard with a navigation link, accent-insensitive search, name/STK/provider/BIN filtering, exact copy actions, duplicate-name labels and unsupported-bank status. Default data is 8 saved beneficiaries and 23 banks (22 transferable). Empty and duplicate profiles show 0 and 9 saved entries respectively. Profile-keyed remounts and abort signals prevent late old-profile responses from replacing current data. Remote Azure Chat mode does not display this local directory.
+- RED observed: authenticated endpoint returned 404 before implementation; browser regression timed out because the directory did not exist. Review found that legacy MBB copy values did not resolve to a bank; a new test reproduced null versus970422 before the alias fix. That regression now checks all supported displayed provider codes in both datasets.
+- Final `scripts/mvn.ps1 verify`: 66 Java tests, zero failures/errors, packaged JAR. Frontend `npm test`: 40 tests passing; production build passed. `node scripts/browser-directory-smoke.mjs` passed on real local APIs in temporary-profile Chrome at 1440×1000 and 390×844: load, accentless/name/account/bank search, duplicate entries, no results, clipboard equality including leading zeros, unsupported wallet, profile switching and no horizontal overflow. No page errors were observed.
+- Desktop/mobile screenshots were inspected under `.local/directory-*.png`; mobile list height was reduced and focus styling adjusted for readability. Browser test syntax and public-build JWT/key-variable scans passed. A final read-only review found no remaining important issues. API failure/retry and clipboard-denial UI paths exist but were not exercised by this browser script.
+- Final restart uses the verified JAR with sacompay data and remote AI. Catalog readiness confirmed 23 banks / 8 beneficiaries at http://127.0.0.1:5173. Oracle/Redis integration and Azure deployment remain outside these checks.
+
+## Rejected draft fields / objection — 2026-11-17
+
+- Read AI specification page2500624558: objection carries field/claim/evidence; supported fields are bank,account_no,amount,reference, and unknown fields are ignored. Added typed preservation/validation in the Spring AI model and a real HTTP client regression proving the object reaches Chat.
+- Chat now invalidates rejected values, dependent official recipient names, obsolete choices and provenance. Explicit text objections have a bounded Vietnamese fallback; valid AI objections require evidence from the current text. An unspecified “Sai rồi” asks which field, preserves existing values but sets review_ready=false. Valid form corrections resolve outstanding clarification/reference flags. Replacement candidates still pass existing evidence, amount, bank and lookup verification.
+- RED observed for missing invalidation, old-value refill, form-flag persistence, different rejected values and whole-sentence rejected evidence. Review findings were reproduced and fixed. Candidate evidence overlap with explicit rejected clauses is checked; numeric punctuation is preserved. Local negation is scoped by clause/field, so rejecting bank does not clear an amount the user said was correct. Positive “Sai số tiền, sửa thành600k” remains covered.
+- Final Maven verify: 70 Java tests, zero failures/errors and packaged JAR. AI mock suite15 tests passed after contract regeneration. No frontend source changed in this task; frontend suite was not rerun.
+- After loading the final JAR, `node scripts/objection-smoke.mjs` passed through Vite -> Java/Spring AI -> remote AI: QR-seeded draft, amount objection without replacement, committed replay, verified600k replacement, rejected bank/name cleared, form recovery, unspecified rejection blocks readiness and asks clarification, rejected recipient clears bank/account/name. Same-draft identity and replay were verified; smoke session was closed. Final runtime remains sacompay + remote AI on http://127.0.0.1:5173.
+- Follow-up read-only review confirmed the reported whole-sentence evidence case is addressed. This does not claim exhaustive natural-language objection recognition. No old-image reread, real transfer, Oracle/Redis run or Azure deployment was added. Demo question codes are used where the source lacks a complete official TB-05 template.
+
+## Java package refactor — 2026-11-17
+
+- Split the flat `vn.sacompay.chat` namespace into api, application, transfer, persistence, coordination, ai, config, demo, media, message, security and support. ChatApplication remains the component-scan root. Moved all nine test classes, preserving their assertions.
+- Extracted the existing top-level ApiErrors and ChatLocaleConfiguration into separate files. Relocated both action-validation methods unchanged from ChatRepository to transfer.DraftActions to avoid a transfer -> persistence cycle. Cross-package visibility and three fixture policy getters are the only other structural accommodations; no business-rule changes were introduced.
+- Saved an ignored before-edit snapshot. Normalized source audit passed for 28 existing class bodies, both relocated validation methods and all nine tests. The comparison accounts for package/import/access changes, getter access and validator relocation while preserving literals and SQL tokens. SHA-256 inventory comparison confirmed all main resources and contracts unchanged; project package imports have no cycles.
+- Baseline and post-refactor `powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify` both passed: **70 Java tests**, zero failures/errors/skips, executable JAR produced. Clean packaging contains only ChatApplication in the original root package, with no stale flat-package classes.
+- Restarted the rebuilt packaged app with sacompay fixtures and remote AI. `node scripts/remote-ai-smoke.mjs` passed same-draft completion, replay/history, QR, duplicate selection, supported banks, official-name lookup, virtual accounts, unknown lookup and risk handling. `node scripts/objection-smoke.mjs` passed rejected amount/bank/recipient, verified replacement, clarification, form recovery and replay.
+- `node scripts/browser-directory-smoke.mjs` passed against local APIs in temporary-profile Chrome at 1440px and 390px: catalog load, search, exact copying, unsupported-bank display and profile isolation. No frontend or AI mock source changed; their unit suites were not rerun for this Java-only refactor.
+- Final read-only review found no important issues in component scanning, bean names/profiles, routes, resource references or validator behavior. Updated README source links and package map. Local demo remains at http://127.0.0.1:5173; Oracle/Redis and Azure deployment were not revalidated or changed.
+
+## Document recheck and source formatting — 2026-11-18
+
+- Fetched nine published Confluence pages: SRS v4, SRS FE v3, Mapping v16, AI v6, one-turn v6, SAS v8, API list v3, send-message API v4 and integration v4. Core versions remain unchanged. The legacy API-Chat-03 page returned 404; this limitation is recorded in source-audit.md. The previously agreed milestone remains UI -> reviewable transfer draft.
+- Formatted Java main/test and Java fixture-generation scripts with fmt-maven-plugin2.29 / Google Java Format1.28.0, AOSP style. Added a verify-phase format check. Formatted React/TypeScript/CSS, the AI mock and Node development scripts with Prettier3.6.2, pinned in a separate root development-tools package/lockfile. Added editor settings and documented write/check commands. Runtime dependencies and package boundaries are unchanged.
+- Before-edit snapshot and comparison passed: all40 Java files have identical code tokens, including string/SQL literals;26 JavaScript/TypeScript files produce equivalent emitted ASTs after normalizing adjacent JSX text chunks/parentheses;2 CSS files differ only in layout and equivalent quote/number/final-semicolon spelling;8 main resources have identical SHA-256 hashes. POM XML comparison passes after excluding the one added formatter plugin. Contracts were not regenerated and no business-rule fix was needed in this document pass.
+- Baseline and final `powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify`: **70 Java tests**, zero failures/errors/skips, executable JAR; final Java style check processed40 files with0 non-complying. `npm.cmd run format:check` passes. Baseline frontend suite40 passed; final `scripts/check.ps1 -SkipBackend` passed AI mock15, frontend40 and production build.
+- Rebuilt packaged runtime, legacy fixtures and separate HTTP AI mock: `node scripts/smoke.mjs` passed all13 groups, covering same-draft completion, replay/conflict/ownership, interleaved cursor history, empty/duplicate contacts, stale choices, recipient/amount corrections, concurrent turns, AI errors, actual PNG QR variants and fallback, policy, cancellation, synthetic OCR, image-attempt cap and closed sessions.
+- Restarted with sacompay fixtures and remote AI: remote-ai-smoke and objection-smoke both passed. Verified500000 VND completion, official recipient names, replay/history, QR,22 supported bank choices, duplicate selection, virtual accounts, unknown lookup, risk closure and rejected amount/bank/recipient recovery.
+- Temporary-profile Chrome: browser-chat-smoke passed8 cases (1440px and390px, missing amount/bank/account and ready draft), with the actual response question visible in the viewport. Browser-directory-smoke passed both desktop/mobile catalog/search/copy/unsupported-bank/profile-isolation cases.
+- Initialized local Git on main using the existing configured author identity. Candidate-file scan found no copies of configured private keys/passcodes/tokens, JWTs or PEM private keys. Local env files, .local, dependency caches, build output and generated IDE hook artifacts remain excluded. No remote repository or push was added.
+- Fresh read-only review found no actionable issue in the current task delta. The reviewer independently confirmed40 unchanged Java token streams and8 unchanged resource files, checked formatter/build settings, staged inventory and selected action/replay/history paths, and assessed the change as suitable for the local commit. Confluence/contract checks were performed by the primary agent; Oracle/Redis and production readiness remain unverified.
+- Local demo remains at http://127.0.0.1:5173 using Java/Spring AI, sacompay data and remote AI. These checks do not validate live Oracle/Redis or deploy Azure services; confirmation, MFA and actual transfer execution remain outside the agreed draft milestone.

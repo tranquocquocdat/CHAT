@@ -1,0 +1,122 @@
+# SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
+
+## Nhiệm vụ
+
+Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **HTTP mock** cho AI. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
+
+Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển tiền. Người dùng mở Sami, gửi tin hoặc ảnh VietQR, bổ sung dữ liệu qua nhiều lượt, xem phiếu và cuộn lên đọc tin cũ của cùng phiên. Mốc demo kết thúc ở phiếu đủ thông tin để khách kiểm tra. Fund Transfer, MFA, chuyển tiền thật, FAQ, bàn giao nhân viên, quay lại phiên đã đóng, lấy lại ảnh từ lịch sử và tích hợp AI thật thuộc các mốc sau.
+
+## 1. Căn cứ và lựa chọn cho demo
+
+- **Tài liệu nghiệp vụ:** BRD/UC-WOW-001 mô tả tầm nhìn LifePilot rộng hơn. SRS, Mapping và luồng một lượt chat mô tả trọng tâm kỹ thuật của demo là ChatPay.
+- **Tài liệu đã đối chiếu:** SRS và SRS FE, SAS, Mapping mới, luồng một lượt chat, đặc tả AI, danh sách và các trang API Chat, tài liệu tích hợp App–Chat–AI, trang dữ liệu Chat Service và trang mã lỗi. Xem liên kết ở cuối file.
+- **Quyết định từ cuộc trao đổi:** React tạm thay Mobile. HTTP request–response đồng bộ cho từng lượt. Dữ liệu trả về từ các service phụ thuộc dùng fixture demo. Giải mã VietQR, điều phối lượt, kiểm chứng, lưu tin và cập nhật phiếu thực hiện trong Chat Service. React append tin mới và prepend lịch sử khi cuộn lên.
+- **Ưu tiên khi triển khai:** kiểm tra `AGENTS.md`, build, starter và parent POM, domain model, schema, cấu hình security, HTTP client và contract trong repo. Tái sử dụng những gì đã có. Các tên API, DTO và cấu trúc DB dưới đây chỉ là mặc định demo ở phần mà contract hiện hành chưa quy định. Ghi rõ các mặc định hoặc điểm lệch trong README.
+- **Phạm vi kiểm chứng của handoff:** rà tài liệu Confluence đọc được. Trang thiết kế Service Chat cũ và Board/whiteboard không đọc được qua kết nối hiện tại. Các trang SIT/UAT có thân trống. Schema OpenAPI trong repo, fixture và môi trường chạy thực tế chưa được xác minh. Bảng DB cũ là tham chiếu, ưu tiên migration hiện hành.
+
+## 2. Ai giữ trạng thái và ai làm gì
+
+| Thành phần | Trách nhiệm |
+|---|---|
+| React demo | Mở/đóng popup, sinh ID tin do client, gửi text hoặc ảnh, render phản hồi theo `blocks[]`, retry và cuộn lên tải lịch sử. |
+| Chat Service | Xác thực chủ phiên, giữ lịch sử và phiếu, giải mã VietQR, đối sánh danh bạ, kiểm chứng ứng viên AI, tra cứu tên người nhận, xác định phần còn thiếu, dựng response và lưu kết quả lượt. |
+| AI mock | Nhận HTTP `POST /internal/ai/v1/understand`, trả intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. Model giả lập chạy theo fixture, mỗi request độc lập. |
+| Oracle | Nguồn dữ liệu chính cho phiên, tin nhắn, lượt, kết quả để replay, phiếu và phiên bản phiếu. |
+| Redis | Khóa ngắn theo `chatId` khi chạy nhiều instance. Oracle vẫn bảo vệ tính duy nhất và kiểm tra phiên bản khi ghi. |
+| Kho ảnh tạm | Chat Service xử lý ảnh trong kho tạm có mã hóa theo SAS và xóa ảnh tạm khi lượt kết thúc. React hiển thị bản local trong phiên. |
+
+Cho demo dùng adapter fixture riêng cho Account, Beneficiary, Bank Info và tra cứu tài khoản đích. Dùng tài khoản nguồn giả, một người nhận biệt danh “mẹ”, ca danh bạ trống, ca trùng biệt danh và lookup theo cặp `(bank_code, account_number)`. Tạo các fixture VietQR khớp với dữ liệu tra cứu. Cặp ngoài fixture trả kết quả không tìm thấy. Tách cấu hình mock vào profile demo để dễ đổi sang tích hợp thật. Dùng toàn bộ dữ liệu và thông tin xác thực giả lập.
+
+## 3. API của Chat Service
+
+Prefix demo `/sami/v1` theo tài liệu luồng. Dùng tên field chính thức khi OpenAPI trong repo đã xác định.
+
+| Method và path | Hành vi |
+|---|---|
+| `POST /sami/v1/chats` | Mở phiên và trả định danh, lời chào hoặc cấu hình nếu contract có. |
+| `POST /sami/v1/chats/{chatId}/messages` | Nhận `TEXT`, `IMAGE` hoặc `ACTION` được demo hỗ trợ. Trả response đã xử lý trên cùng request. |
+| `GET /sami/v1/chats/{chatId}/messages?limit=20&before=<cursor>` | Đọc tin cũ của cùng phiên. Bỏ `before` ở trang đầu. Đây là bổ sung được yêu cầu cho demo. |
+| `DELETE /sami/v1/chats/{chatId}` | Kết thúc phiên và dọn state UI. Áp dụng quy tắc phiên và response của repo. |
+
+- POST text dùng `client_msg_id`, `type = TEXT`, `text` và `language` khi contract cần. Tài liệu cũ dùng `clientMessageId`. Khi có ảnh, gửi ảnh kèm text tùy chọn trong cùng lượt. Kiểm tra contract hiện có vì tài liệu có biến thể JSON/base64, upload ID và multipart. Nếu repo chưa có quy định, dùng JSON/base64 cho demo và ghi rõ giới hạn upload theo cấu hình.
+- Response cho React có định danh lượt, phase và `blocks[]` như `text`, `transfer_draft`, `notice`, `option_list`. Phiếu có định danh, phiên bản, ô còn thiếu và nội dung để khách kiểm tra. Sử dụng ID tin server ổn định cho cả POST và GET, giữ liên hệ giữa tin khách và `client_msg_id`. Nếu POST trong repo có hình dạng khác, giữ tương thích và dùng cách ghép tin đã có.
+- Khi xử lý `ACTION` như chọn người nhận trong demo, Chat xác minh option ref thuộc phiên, phiếu và phiên bản hiện tại. React hiển thị phản hồi Chat tiếp theo. Nút xác nhận giao dịch thật nằm ngoài demo.
+- Kiểm tra quyền truy cập phiên ở mọi endpoint. Dùng cơ chế xác thực sẵn có. Nếu repo chưa có, cách xác thực local chỉ nằm trong profile demo và phải phân biệt được hai chủ phiên để kiểm thử cách ly.
+
+### Lịch sử theo cursor
+
+GET đọc Oracle, dùng keyset pagination. Chọn thứ tự ổn định trong phiên, ưu tiên sequence sẵn có, hoặc cặp `(created_at, message_id)` nếu schema phù hợp. Truy vấn lấy tin mới nhất trước, giới hạn `limit + 1` để xác định `has_more`, rồi trả `items` theo thứ tự cũ → mới. Cursor biểu diễn tin cũ nhất đã trả và gắn với đúng `chatId`. BE kiểm tra cursor sai định dạng hoặc sai phiên. Hết trang trả `next_cursor = null` và `has_more = false`. Mỗi item chứa ID tin, vai trò, thời điểm và nội dung để render. Tin khách có mã tin client khi có dữ liệu. Tin Sami trả các block đã lưu. Dùng index phù hợp với trường lọc và sắp xếp của repo.
+
+### React
+
+- Khi gửi, sinh `client_msg_id` một lần rồi append tin khách với trạng thái đang gửi. Khi POST trả kết quả, ghép tin khách theo ID client và ghép phản hồi Sami theo ID server.
+- Retry cùng lượt giữ nguyên ID và payload. Lượt đang xử lý giữ trạng thái chờ khi nhận `409` theo contract. Khi tải lịch sử, merge theo ID server để tin trong POST và GET chỉ hiển thị một lần.
+- Khi cuộn lên và còn trang, lấy `next_cursor` rồi prepend tin cũ. Giữ vị trí cuộn. Bỏ qua response muộn nếu UI đã đổi hoặc đóng phiên.
+- Với ảnh, React hiển thị bản local trong phiên. Lịch sử có thể hiện dấu đính kèm nếu BE lưu metadata. Ảnh gốc trong kho tạm hết vòng đời khi lượt kết thúc.
+
+## 4. Luồng gửi tin, chống trùng và khôi phục
+
+1. Xác thực phiên và đầu vào. Dùng cặp `(chat_id, client_message_id)` làm khóa duy nhất của lượt, giữ namespace đúng chủ phiên. Nếu cùng ID với nội dung khác, xử lý theo policy idempotency của repo hoặc trả lỗi xung đột cho demo. Lượt hoàn tất thì trả lại response đã lưu.
+2. Tuần tự hóa xử lý theo phiên. Một lượt đang chạy nhận conflict khi app gửi lại hoặc gửi thêm theo contract. Dùng khóa Redis có quyền sở hữu và thời hạn phù hợp nếu chạy nhiều instance. Dùng cơ chế sẵn có trong repo.
+3. Transaction ngắn đầu ghi tin khách và bản ghi lượt đang xử lý. Commit trước khi gọi AI hoặc tra cứu từ xa. Tải phiếu đang mở, dữ liệu mẫu và ngữ cảnh tối thiểu cho bước phân tích.
+4. Chat xử lý action cục bộ hoặc phân tích text/ảnh theo phần dưới. Kiểm chứng dữ liệu, tra tên chính thức và xác định phần thiếu của phiếu. AI lỗi kỹ thuật thì lưu kết quả lỗi thích hợp và giữ phiếu nhất quán theo nhánh VietQR.
+5. Transaction ngắn thứ hai lưu phản hồi Sami, phiên bản phiếu khi có thay đổi và kết quả dùng để replay. Kiểm ownership của lượt xử lý và phiên bản phiếu trước khi ghi. Commit xong mới phản hồi. Nếu AI chậm quá thời hạn khóa, lượt cũ vẫn phải qua kiểm tra phiên bản/ownership trước khi cập nhật.
+6. Xử lý lượt treo do process chết giữa hai transaction. Dùng trạng thái/thời hạn nhận diện lượt cũ, chuyển trạng thái bằng cập nhật có điều kiện để một attempt duy nhất hoàn tất. Làm rõ behavior retry trong README và giữ idempotency cho các lượt đã hoàn tất.
+
+Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu kết quả và lịch sử. Mặc định demo một instance có thể dùng cơ chế tuần tự hóa phù hợp sẵn có, kèm kiểm tra trạng thái và phiên bản ở Oracle.
+
+## 5. Text, danh bạ và VietQR
+
+### Text
+
+- “Chuyển mẹ tiền chợ” tạo phiếu mới, Chat tìm biệt danh “mẹ” cục bộ. Một kết quả hợp lệ thì lấy ngân hàng và STK, lookup lấy tên chính thức. Nếu thiếu tiền thì hỏi “Bạn muốn chuyển bao nhiêu?”.
+- “500k” ở lượt sau dùng cùng chatId. Gửi phiếu đang mở và câu hỏi trước để mock trả `relation = continue`, `change_type = fill`, ứng viên `500000` với bằng chứng `500k`. Chat dùng AmountParser kiểm bằng chứng trước khi cập nhật chính phiếu đó.
+- Danh bạ trống hoặc thiếu người nhận thì giữ các ô đã xác định, hỏi theo thứ tự **ngân hàng → STK → số tiền**. VietQR hoặc ngân hàng + STK là đường đi cho tài khoản mới. Trùng biệt danh thì trả danh sách chọn.
+- Các ứng viên text/OCR cần bằng chứng khớp nguồn, chuẩn hóa và kiểm kiểu. Tên người nhận chính thức lấy từ lookup. Dùng kiểu chuỗi cho STK để giữ số 0 đầu. Dùng số nguyên đơn vị VND cho tiền, `null` cho số tiền chưa có.
+
+### VietQR và ảnh
+
+1. React chọn hoặc chụp ảnh rồi gửi lên Chat. Chat kiểm media type và kích thước, xử lý bằng bộ giải mã trong repo hoặc thư viện đã có, xác minh payload là VietQR chuyển tiền hợp lệ. Dùng ảnh fixture chứa mã thật cho kiểm thử. Tái sử dụng mã định danh ngân hàng và parser của dự án nếu có.
+2. VietQR có số tiền hợp lệ thì điền ngân hàng, STK và số tiền, tra tên người nhận rồi trả phiếu khi đủ điều kiện. VietQR thiếu số tiền thì dùng số tiền đã kiểm chứng từ text kèm theo, nếu vẫn thiếu thì hỏi ở lượt sau. VietQR động và text khác số tiền là ca xung đột cần bám contract chính thức. Với demo, trả trạng thái yêu cầu khách kiểm tra khi chưa có quy tắc thống nhất cho ca lệch.
+3. Theo Mapping và tài liệu luồng mới, VietQR hợp lệ vẫn dựng được phiếu từ dữ liệu QR nếu AI đọc ảnh lỗi hoặc timeout. Nếu duy nhất QR đủ để xử lý thì Chat có thể trả phiếu trực tiếp. Với text kèm ảnh mà cần hiểu ý thêm, giữ deadline và chỉ dùng trường đã xác minh khi fallback. Ảnh không đọc được mà chẳng có QR hợp lệ thì trả thông báo theo contract.
+4. Với ảnh có chữ nhưng thiếu QR, gửi ảnh sang AI mock theo fixture OCR nếu demo mở rộng nhánh này. Chat kiểm bằng chứng trước khi điền. Ảnh không liên quan được xử lý theo trạng thái ảnh trong contract. Giọng nói từ Mobile là text do app đã chuyển đổi. API AI nhận text hoặc ảnh.
+
+## 6. AI giả lập qua HTTP
+
+- Triển khai `POST /internal/ai/v1/understand` ở HTTP server mock riêng. Chat cấu hình base URL, timeout và header nội bộ theo repo. Khi AI thật có sẵn, kiểm thử hợp đồng rồi đổi endpoint qua cấu hình.
+- Request tối thiểu dùng `request_id`, `turn_id`, `intents_enabled`, `message`; dùng `schema_version`, `language`, `task_state`, `history` theo contract. Ảnh mới có thể chứa `image_id`, `media_type`, `data_base64` và QR do Chat giải mã theo schema. Chỉ gửi ngữ cảnh được phép. Danh bạ và lịch sử chuyển tiền giữ ở Chat. JWT, mã khách, STK nguồn và dữ liệu tài chính riêng giữ ngoài payload AI.
+- Response dùng `intent`, `relation`, `change_type`, `fields` và `meta` theo schema. Mỗi ứng viên có `value`, `evidence`, `from`. Thêm fixture cho lượt mới, lượt bổ sung 500k phụ thuộc `task_state`, unknown và timeout/lỗi HTTP.
+- Nếu có `contracts/ai-service.openapi.json` và `contracts/fixtures/understand/`, lấy chúng làm chuẩn. Đặc tả mô tả AI từ chối trường request lạ. Kiểm tra chính xác schema trước khi gửi `account_ref` hoặc `beneficiary_ref` ở phần phiếu.
+- Ba API AI theo kiến trúc là `/understand` để phân tích lượt, `/answer` để soạn từ đoạn dữ liệu đã cấp và `/summarize` để tóm tắt. Demo chỉ cần `/understand`.
+- Mốc tài liệu cho một lời gọi AI là ngân sách AI 15s, Chat chờ 17s, gateway từ 20s. Mục tiêu P95 riêng `/understand` là 1,5s text và 4,5s ảnh. Dùng timeout cấu hình được và test timeout ngắn riêng cho mock. Đây là mốc tài liệu, chưa có số đo mới cho demo.
+
+## 7. Điểm lệch giữa các tài liệu
+
+| Điểm | Cách xử lý trong demo |
+|---|---|
+| `client_msg_id` / `clientMessageId`, `blocks[]`, upload ảnh | Khớp contract trong repo. Nếu thiếu contract, công bố hình dạng demo theo phần 3. |
+| Đếm ứng viên mơ hồ | Mapping §3.4/§9.1 đếm trước kiểm chứng, tài liệu luồng 11/11 mô tả đếm sau. Với nhiều giá trị khác nhau, demo giữ ô chưa xác định và yêu cầu chọn/nhập lại. Chỉ hiển thị ứng viên qua kiểm chứng. |
+| Ảnh TIMEOUT/ERROR khi có VietQR | Demo dùng fallback theo Mapping và luồng mới. Đặc tả AI vẫn còn mô tả lỗi cả lượt. Kiểm thử riêng cả QR hợp lệ và ảnh thường. |
+| Danh bạ và tham chiếu AI | Chat đối sánh cục bộ theo đặc tả AI ngày 11/11. Các ví dụ từ tài liệu khác có biến thể. Schema đang dùng quyết định field wire. |
+| Ai gọi Fund Transfer và lấy kết quả | SRS/SAS mô tả Mobile mang lệnh đã ký sang Fund Transfer và làm MFA. Mapping có đoạn đặt lời gọi ở Chat. Để mở khi tích hợp thật. |
+| `account.inquiry` | SAS và các tài liệu hỏi đáp có mô tả khác nhau về dữ liệu riêng. Luồng này thuộc mốc sau và cần được xác nhận trước khi nối AI. |
+
+## 8. Thứ tự làm và tiêu chí bàn giao
+
+1. Kiểm tra repo và chọn đường chạy local. Làm mở phiên, nhắn text qua React, nối HTTP mock và ghi Oracle.
+2. Chạy luồng “chuyển mẹ tiền chợ” → “500k”, phát hiện cùng phiếu được cập nhật đúng. Thêm danh bạ trống, trùng biệt danh và lookup không tìm thấy bằng fixture.
+3. Chạy retry sau khi POST đã commit nhưng client mất response. Cùng `client_msg_id` chỉ tạo một lượt, một phản hồi và một lần cập nhật phiếu. Thử request đồng thời, AI lỗi và lượt cũ đến muộn.
+4. Chạy append/prepend. Dùng `limit=2` để kiểm tra nhiều trang, timestamps trùng nhau, tin mới xen giữa hai lần tải, cursor sai phiên và cách ly người dùng.
+5. Chạy VietQR có tiền, thiếu tiền, thiếu tiền kèm text, và VietQR hợp lệ khi AI lỗi. Kiểm tra ảnh thường hoặc không đọc được theo phạm vi mock đã triển khai. Kiểm tra file tạm được dọn cả khi xử lý thành công lẫn lỗi.
+6. Bàn giao source, API/fixture và migration theo quy ước repo, README có lệnh khởi động từng phần và curl tối thiểu để mở phiên, gửi hai lượt, retry và đọc cursor. Ghi các lệnh build/test thực sự đã chạy, kết quả, giả định và phần còn phụ thuộc hạ tầng.
+
+## Tài liệu đối chiếu
+
+- [Luồng xử lý một lượt chat](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2517860397)
+- [Mapping App ↔ Chat ↔ AI](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2500788329)
+- [Đặc tả Service AI](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2500624558)
+- [SAS và vòng đời dữ liệu](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2500624528)
+- [SRS UTI01](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2122383948) và [SRS xử lý FE](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2480898317)
+- [Danh sách API](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2122383966) và [Giải pháp tích hợp App–Chat–AI](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2494103553)
+- [BRD UTI01](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2122383930) và [UC-WOW-001](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2129788979)
+- [Bảng dữ liệu Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2487681027) và [Mã lỗi Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2484535456)

@@ -1,0 +1,6 @@
+.cache/
+.local/
+**/node_modules/
+**/target/
+**/dist/
+contracts/

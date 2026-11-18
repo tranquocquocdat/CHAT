@@ -1,0 +1,151 @@
+package vn.sacompay.chat.ai;
+
+import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.support.Json;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AiClientTest {
+    @Test
+    void validatesTypesAndRequiredFieldsAndClassifiesHttpErrors() throws Exception {
+        var mode = new java.util.concurrent.atomic.AtomicReference<>("version");
+        var mapper = new ObjectMapper();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/internal/ai/v1/understand",
+                exchange -> {
+                    var input = mapper.readTree(exchange.getRequestBody());
+                    var output = mapper.createObjectNode();
+                    output.put("schema_version", 1);
+                    output.put("request_id", input.path("request_id").asText());
+                    output.put("intent", "transfer.domestic");
+                    output.put("relation", "new");
+                    output.put("change_type", "fill");
+                    output.put("language", "vi");
+                    output.putObject("meta").put("prompt_version", "fixture");
+                    output.putObject("fields");
+                    if (mode.get().equals("version")) output.put("schema_version", "1");
+                    if (mode.get().equals("language")) output.remove("language");
+                    if (mode.get().equals("fields")) output.putArray("fields");
+                    if (mode.get().equals("extension")) {
+                        output.put("future_field", true);
+                        output.withObject("meta").put("latency_ms", 5);
+                    }
+                    if (mode.get().equals("objection"))
+                        output.putObject("objection")
+                                .put("field", "amount")
+                                .put("claim", "sai tiền")
+                                .put("evidence", "sai tiền");
+                    int status = mode.get().equals("http") ? 429 : 200;
+                    byte[] bytes = mapper.writeValueAsBytes(output);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(status, bytes.length);
+                    exchange.getResponseBody().write(bytes);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            var client =
+                    new AiClient(
+                            new Json(mapper),
+                            new Fixtures("legacy"),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "key",
+                            1000);
+            for (String invalid : java.util.List.of("version", "language", "fields")) {
+                mode.set(invalid);
+                assertThat(client.understand("t", Map.of("text", "500k"), null, null).error())
+                        .as(invalid)
+                        .isEqualTo("AI_OUTPUT_INVALID");
+            }
+            mode.set("extension");
+            assertThat(client.understand("t", Map.of("text", "500k"), null, null).failed())
+                    .isFalse();
+            mode.set("objection");
+            assertThat(
+                            client.understand("t", Map.of("text", "sai tiền"), null, null)
+                                    .body()
+                                    .path("objection")
+                                    .path("field")
+                                    .asText())
+                    .isEqualTo("amount");
+            mode.set("http");
+            assertThat(client.understand("t", Map.of("text", "500k"), null, null).error())
+                    .isEqualTo("AI_RATE_LIMITED");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void shortHttpDeadlineReturnsRecoverableFailureWithoutInventingFields() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var workers = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(workers);
+        server.createContext(
+                "/internal/ai/v1/understand",
+                exchange -> {
+                    try {
+                        Thread.sleep(400);
+                        exchange.sendResponseHeaders(503, -1);
+                    } catch (Exception ignored) {
+                    } finally {
+                        exchange.close();
+                    }
+                });
+        server.start();
+        try {
+            AiClient client =
+                    new AiClient(
+                            new Json(new ObjectMapper()),
+                            new Fixtures("legacy"),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "demo-internal-key",
+                            75);
+            AiClient.Answer answer =
+                    client.understand("turn-timeout", Map.of("text", "mock:timeout"), null, null);
+            assertThat(answer.error()).isEqualTo("AI_TIMEOUT");
+            assertThat(answer.body()).isNull();
+        } finally {
+            server.stop(0);
+            workers.close();
+        }
+    }
+
+    @Test
+    void mismatchedRequestIdentityIsRejectedBeforeCandidatesAreRead() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/internal/ai/v1/understand",
+                exchange -> {
+                    byte[] bytes =
+                            "{\"schema_version\":1,\"request_id\":\"wrong\",\"intent\":\"transfer.domestic\",\"relation\":\"new\",\"change_type\":\"fill\",\"language\":\"vi\",\"meta\":{\"prompt_version\":\"fixture\"},\"fields\":{\"amount\":[{\"value\":500000,\"evidence\":\"500k\",\"from\":\"text\"}]}}"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    exchange.getResponseBody().write(bytes);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            AiClient client =
+                    new AiClient(
+                            new Json(new ObjectMapper()),
+                            new Fixtures("legacy"),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "demo-internal-key",
+                            1000);
+            assertThat(client.understand("turn-wrong", Map.of("text", "500k"), null, null).error())
+                    .isEqualTo("AI_OUTPUT_INVALID");
+        } finally {
+            server.stop(0);
+        }
+    }
+}

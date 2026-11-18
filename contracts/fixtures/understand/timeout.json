@@ -1,0 +1,25 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "unknown"
+    ],
+    "message": {
+      "text": "mock:timeout",
+      "image": null
+    }
+  },
+  "response": {
+    "http_status": 504,
+    "error": {
+      "code": "AI_TIMEOUT",
+      "message": "Hết thời gian theo fixture demo.",
+      "retryable": true,
+      "request_id": "req-fixture"
+    }
+  }
+}

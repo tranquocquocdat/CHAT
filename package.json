@@ -1,0 +1,12 @@
+{
+  "name": "sami-dev-tools",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"frontend/src/**/*.{ts,tsx,css}\" \"frontend/vite.config.ts\" \"ai-mock/**/*.mjs\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check \"frontend/src/**/*.{ts,tsx,css}\" \"frontend/vite.config.ts\" \"ai-mock/**/*.mjs\" \"scripts/*.mjs\""
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}

@@ -1,0 +1,679 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const obj = (properties, required = []) => ({
+  type: 'object',
+  properties,
+  required,
+  additionalProperties: false,
+});
+const str = { type: 'string' };
+const text = { type: 'string', minLength: 1 };
+const integer = { type: 'integer' };
+const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
+const list = (items) => ({ type: 'array', items });
+const en = (...values) => ({ type: 'string', enum: values });
+const qr = obj(
+  {
+    kind: en('VIETQR_TRANSFER', 'EMVCO_OTHER', 'GENERIC'),
+    crc_valid: { type: 'boolean' },
+    index: { type: 'integer', minimum: 1 },
+    static: { type: 'boolean' },
+    account_type: en('account', 'card'),
+    parsed: obj({
+      bank_bin: str,
+      bank_name: str,
+      account_no: str,
+      amount: { type: 'integer', minimum: 1 },
+      reference: str,
+      name: str,
+    }),
+  },
+  ['kind', 'crc_valid'],
+);
+const aiImage = obj(
+  {
+    image_id: text,
+    media_type: en('image/png', 'image/jpeg', 'image/webp'),
+    data_base64: text,
+    qr: list(qr),
+  },
+  ['image_id', 'media_type', 'data_base64'],
+);
+const question = obj(
+  {
+    asked_fields: list(str),
+    text: str,
+    options: list(
+      obj({ index: { type: 'integer', minimum: 1 }, label: str, ref: str }, [
+        'index',
+        'label',
+        'ref',
+      ]),
+    ),
+  },
+  ['asked_fields', 'text', 'options'],
+);
+const stateField = obj({
+  state: str,
+  source: nullable(str),
+  value: nullable({ type: ['string', 'integer'] }),
+  bank_code: str,
+});
+const task = obj(
+  {
+    task_type: { const: 'transfer.domestic' },
+    draft_version: { type: 'integer', minimum: 1 },
+    status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
+    phase: en('NEED_BENEFICIARY', 'NEED_INFORMATION', 'NEED_SOURCE_ACCOUNT', 'NEED_CONFIRMATION'),
+    fields: obj(
+      Object.fromEntries(
+        ['bank', 'account_no', 'recipient_name', 'amount', 'reference'].map((k) => [k, stateField]),
+      ),
+    ),
+    missing: list(str),
+    last_question: nullable(question),
+    rejected_candidates: list(
+      obj({ field: str, value: { type: ['string', 'integer'] }, reason: str }, [
+        'field',
+        'value',
+        'reason',
+      ]),
+    ),
+  },
+  ['task_type', 'draft_version', 'status', 'phase'],
+);
+const message = obj({ text: nullable(str), image: nullable(aiImage) });
+const aiRequest = obj(
+  {
+    schema_version: { type: 'integer', const: 1 },
+    request_id: text,
+    turn_id: text,
+    language: nullable(en('vi', 'en')),
+    intents_enabled: {
+      type: 'array',
+      minItems: 1,
+      uniqueItems: true,
+      items: en('transfer.domestic', 'unknown'),
+    },
+    message,
+    task_state: nullable(task),
+    history: obj({
+      summary: nullable(str),
+      turns: list(
+        obj({ role: en('user', 'assistant'), text: str, image_id: str, draft_summary: str }, [
+          'role',
+          'text',
+        ]),
+      ),
+    }),
+  },
+  ['request_id', 'turn_id', 'intents_enabled', 'message'],
+);
+const candidate = (value) =>
+  obj({ value, evidence: text, from: en('text', 'image') }, ['value', 'evidence', 'from']);
+const aiResponse = obj(
+  {
+    schema_version: { type: 'integer', const: 1 },
+    request_id: text,
+    intent: en('transfer.domestic', 'unknown'),
+    relation: en('new', 'continue', 'other'),
+    change_type: en('fill', 'correction', 'new_recipient', 'cancel', 'none'),
+    language: en('vi', 'en'),
+    fields: obj({
+      bank: list(candidate(str)),
+      account_no: list(candidate(str)),
+      amount: list(candidate({ type: 'integer', minimum: 1 })),
+      reference: list(candidate(str)),
+      recipient_name_on_image: list(candidate(str)),
+    }),
+    secondary: list(obj({ intent: str, query: str }, ['intent', 'query'])),
+    needs: list(str),
+    safety: obj({ prompt_attack: { type: 'boolean' }, location: nullable(en('text', 'image')) }, [
+      'prompt_attack',
+    ]),
+    reason: str,
+    meta: { ...obj({ prompt_version: text }, ['prompt_version']), additionalProperties: true },
+    image: nullable(
+      obj({ status: en('OK', 'TIMEOUT', 'ERROR', 'NOT_A_DOCUMENT'), description: nullable(str) }, [
+        'status',
+      ]),
+    ),
+  },
+  ['schema_version', 'request_id', 'intent', 'relation', 'change_type', 'language', 'meta'],
+);
+aiResponse.additionalProperties = true;
+aiResponse.properties.objection = nullable(
+  obj({ field: str, claim: str, evidence: str }, ['field', 'claim', 'evidence']),
+);
+const aiError = obj(
+  {
+    error: obj({ code: str, message: str, retryable: { type: 'boolean' }, request_id: str }, [
+      'code',
+      'message',
+      'retryable',
+      'request_id',
+    ]),
+  },
+  ['error'],
+);
+const jsonContent = (schema) => ({ 'application/json': { schema } });
+const ai = {
+  openapi: '3.1.0',
+  info: {
+    title: 'SAMI AI demo subset — locally authored',
+    version: '0.1.0-demo',
+    description:
+      'Strict privacy-preserving subset reconstructed from readable Confluence. Not the upstream generated schema. Fields/customer_context/OCR history unsupported in this demo.',
+  },
+  paths: {
+    '/internal/ai/v1/understand': {
+      post: {
+        operationId: 'understand',
+        security: [{ internalKey: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent({ $ref: '#/components/schemas/UnderstandRequest' }),
+        },
+        responses: {
+          200: {
+            description: 'Verified extraction candidates',
+            content: jsonContent({ $ref: '#/components/schemas/UnderstandResponse' }),
+          },
+          ...Object.fromEntries(
+            [400, 401, 413, 422, 503, 504].map((status) => [
+              status,
+              {
+                description: 'AI technical error',
+                content: jsonContent({ $ref: '#/components/schemas/AiError' }),
+              },
+            ]),
+          ),
+        },
+      },
+    },
+    '/healthz': { get: { responses: { 200: { description: 'Mock is alive' } } } },
+  },
+  components: {
+    securitySchemes: { internalKey: { type: 'apiKey', in: 'header', name: 'X-Internal-Key' } },
+    schemas: { UnderstandRequest: aiRequest, UnderstandResponse: aiResponse, AiError: aiError },
+  },
+};
+
+const selection = obj(
+  {
+    type: { const: 'SELECT_OPTION' },
+    draft_id: text,
+    version: { type: 'integer', minimum: 1 },
+    option_ref: text,
+  },
+  ['draft_id', 'version', 'option_ref'],
+);
+const changes = obj({
+  bank_code: text,
+  account_no: { type: 'string', pattern: '^(?=.*[0-9])[A-Za-z0-9]{6,34}$' },
+  amount: { type: 'integer', minimum: 1 },
+  reference: { type: 'string', maxLength: 190 },
+  source_account_ref: text,
+});
+changes.minProperties = 1;
+const edit = obj(
+  {
+    type: { const: 'EDIT_DRAFT' },
+    draft_id: text,
+    version: { type: 'integer', minimum: 1 },
+    changes,
+  },
+  ['type', 'draft_id', 'version', 'changes'],
+);
+const clientRequest = obj(
+  {
+    client_msg_id: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' },
+    type: en('TEXT', 'IMAGE', 'ACTION'),
+    text: nullable({ type: 'string', maxLength: 500 }),
+    language: en('vi', 'en'),
+    image: nullable(
+      obj({ media_type: en('image/png', 'image/jpeg'), data_base64: text }, [
+        'media_type',
+        'data_base64',
+      ]),
+    ),
+    action: nullable({ oneOf: [selection, edit] }),
+  },
+  ['client_msg_id', 'type'],
+);
+clientRequest.allOf = [
+  {
+    if: { properties: { type: { const: 'TEXT' } } },
+    then: {
+      required: ['text'],
+      properties: {
+        text: { type: 'string', minLength: 1, pattern: '\\S' },
+        image: { type: 'null' },
+        action: { type: 'null' },
+      },
+    },
+  },
+  {
+    if: { properties: { type: { const: 'IMAGE' } } },
+    then: {
+      required: ['image'],
+      properties: { image: { type: 'object' }, action: { type: 'null' } },
+    },
+  },
+  {
+    if: { properties: { type: { const: 'ACTION' } } },
+    then: {
+      required: ['action'],
+      properties: { action: { type: 'object' }, text: { type: 'null' }, image: { type: 'null' } },
+    },
+  },
+];
+const draft = obj(
+  {
+    draft_id: text,
+    version: { type: 'integer', minimum: 1 },
+    status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
+    source_account: nullable(obj({ ref: str, display: str }, ['ref', 'display'])),
+    target_bank: nullable(obj({ code: str, name: str }, ['code', 'name'])),
+    target_account: nullable(str),
+    beneficiary_name: nullable(str),
+    amount: nullable({ type: 'integer', minimum: 1 }),
+    transfer_content: nullable(str),
+    missing_fields: list(str),
+    field_states: { type: 'object' },
+    sources: { type: 'object' },
+    review_ready: { type: 'boolean' },
+    is_new_recipient: { type: 'boolean' },
+    source_options: list(
+      obj({ ref: str, display: str, balance: { type: 'integer' } }, ['ref', 'display', 'balance']),
+    ),
+    bank_options: list(obj({ code: str, name: str }, ['code', 'name'])),
+    action_button: obj({ label: str, enabled: { type: 'boolean' } }, ['label', 'enabled']),
+  },
+  [
+    'draft_id',
+    'version',
+    'status',
+    'source_account',
+    'target_bank',
+    'target_account',
+    'beneficiary_name',
+    'amount',
+    'transfer_content',
+    'missing_fields',
+  ],
+);
+const block = {
+  oneOf: [
+    obj({ type: { const: 'text' }, content: str, tb_code: str }, ['type', 'content']),
+    obj(
+      {
+        type: { const: 'notice' },
+        content: str,
+        code: str,
+        tb_code: str,
+        level: en('info', 'warning', 'danger'),
+      },
+      ['type', 'content'],
+    ),
+    obj({ type: { const: 'transfer_draft' }, draft }, ['type', 'draft']),
+    obj(
+      {
+        type: { const: 'option_list' },
+        draft_id: text,
+        version: integer,
+        field: str,
+        options: list(obj({ ref: text, label: str, detail: str }, ['ref', 'label', 'detail'])),
+      },
+      ['type', 'draft_id', 'version', 'options'],
+    ),
+    obj(
+      {
+        type: { const: 'amount_suggestions' },
+        draft_id: text,
+        version: integer,
+        values: list({ type: 'integer', minimum: 1 }),
+      },
+      ['type', 'draft_id', 'version', 'values'],
+    ),
+  ],
+};
+const activeDraft = nullable(
+  obj({ draft_id: text, version: { type: 'integer', minimum: 1 } }, ['draft_id', 'version']),
+);
+const chatMessage = obj(
+  {
+    message_id: text,
+    sequence: { type: 'integer', minimum: 1 },
+    role: en('USER', 'SAMI'),
+    created_at: { type: 'string', format: 'date-time' },
+    client_msg_id: nullable(str),
+    text: nullable(str),
+    attachment: nullable(obj({ media_type: str }, ['media_type'])),
+    blocks: list(block),
+    active_draft: activeDraft,
+  },
+  ['message_id', 'sequence', 'role', 'created_at'],
+);
+const phase = en('CHAT', 'NEED_INFO', 'NEED_SELECTION', 'NEED_EDIT', 'ENOUGH_INFO');
+const turnResponse = obj(
+  {
+    chat_id: text,
+    turn_id: text,
+    phase,
+    draft_status: nullable(en('PENDING_INPUT', 'PENDING_CONFIRM')),
+    blocks: list(block),
+    user_message: chatMessage,
+    assistant_message: chatMessage,
+    active_draft: activeDraft,
+    image_enabled: { type: 'boolean' },
+  },
+  [
+    'chat_id',
+    'turn_id',
+    'phase',
+    'draft_status',
+    'blocks',
+    'user_message',
+    'assistant_message',
+    'active_draft',
+    'image_enabled',
+  ],
+);
+const chatError = obj({ code: text, message: str, retryable: { type: 'boolean' } }, [
+  'code',
+  'message',
+  'retryable',
+]);
+const chatId = { name: 'chatId', in: 'path', required: true, schema: text };
+const errors = Object.fromEntries(
+  [400, 401, 404, 409, 413, 415, 503].map((status) => [
+    status,
+    {
+      description: 'Demo error; see README',
+      content: jsonContent({ $ref: '#/components/schemas/Error' }),
+    },
+  ]),
+);
+const openConfig = obj(
+  {
+    image_enabled: { type: 'boolean' },
+    image_limit_bytes: { type: 'integer' },
+    text_limit: { const: 500 },
+  },
+  ['image_enabled', 'image_limit_bytes', 'text_limit'],
+);
+const chat = {
+  openapi: '3.1.0',
+  info: {
+    title: 'SAMI ChatPay demo API',
+    version: '0.2.0-demo',
+    description:
+      'Demo-auth tokens require explicit local/demo profile. Stops at a reviewable draft.',
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    '/sami/v1/chats': {
+      post: {
+        operationId: 'openChat',
+        responses: {
+          201: {
+            description: 'Session created with greeting',
+            content: jsonContent(
+              obj({ chat_id: text, phase, messages: list(chatMessage), config: openConfig }, [
+                'chat_id',
+                'phase',
+                'messages',
+                'config',
+              ]),
+            ),
+          },
+          ...errors,
+        },
+      },
+    },
+    '/sami/v1/chats/{chatId}': {
+      delete: {
+        operationId: 'closeChat',
+        parameters: [chatId],
+        responses: { 204: { description: 'Closed; no body' }, ...errors },
+      },
+    },
+    '/sami/v1/chats/{chatId}/messages': {
+      post: {
+        operationId: 'sendMessage',
+        parameters: [chatId],
+        requestBody: {
+          required: true,
+          content: jsonContent({ $ref: '#/components/schemas/MessageRequest' }),
+        },
+        responses: {
+          200: {
+            description: 'Committed or replayed result',
+            content: jsonContent({ $ref: '#/components/schemas/TurnResponse' }),
+          },
+          ...errors,
+        },
+      },
+      get: {
+        operationId: 'getHistory',
+        parameters: [
+          chatId,
+          {
+            name: 'limit',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+          { name: 'before', in: 'query', schema: str },
+        ],
+        responses: {
+          200: {
+            description: 'Chronological page, newest page first',
+            content: jsonContent(
+              obj(
+                {
+                  items: list(chatMessage),
+                  next_cursor: nullable(str),
+                  has_more: { type: 'boolean' },
+                },
+                ['items', 'next_cursor', 'has_more'],
+              ),
+            ),
+          },
+          ...errors,
+        },
+      },
+    },
+  },
+  components: {
+    securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },
+    schemas: {
+      MessageRequest: clientRequest,
+      Message: chatMessage,
+      Block: block,
+      Draft: draft,
+      TurnResponse: turnResponse,
+      Error: chatError,
+    },
+  },
+};
+
+const demoCatalog = obj(
+  {
+    dataset: en('sacompay', 'legacy'),
+    banks: list(
+      obj(
+        {
+          code: text,
+          provider_code: text,
+          name: text,
+          description: str,
+          supported: { type: 'boolean' },
+        },
+        ['code', 'provider_code', 'name', 'description', 'supported'],
+      ),
+    ),
+    beneficiaries: list(
+      obj(
+        {
+          id: text,
+          display_name: text,
+          name: text,
+          bank_code: text,
+          bank_name: text,
+          account_no: text,
+        },
+        ['id', 'display_name', 'name', 'bank_code', 'bank_name', 'account_no'],
+      ),
+    ),
+  },
+  ['dataset', 'banks', 'beneficiaries'],
+);
+chat.components.schemas.DemoCatalog = demoCatalog;
+chat.paths['/sami/v1/demo/catalog'] = {
+  get: {
+    operationId: 'getDemoCatalog',
+    description:
+      'Read-only fixture directory for the authenticated fake owner. Only available in local/demo profiles. Does not open a chat.',
+    responses: {
+      200: {
+        description: 'Selected demo dataset; Cache-Control: no-store',
+        content: jsonContent({ $ref: '#/components/schemas/DemoCatalog' }),
+      },
+      ...errors,
+    },
+  },
+};
+
+await mkdir(`${root}/contracts/fixtures/understand`, { recursive: true });
+await writeFile(`${root}/contracts/ai-service.openapi.json`, JSON.stringify(ai, null, 2) + '\n');
+await writeFile(
+  `${root}/contracts/chat-service.openapi.json`,
+  JSON.stringify(chat, null, 2) + '\n',
+);
+const fixture = (name, request, response) =>
+  writeFile(
+    `${root}/contracts/fixtures/understand/${name}.json`,
+    JSON.stringify({ request, response }, null, 2) + '\n',
+  );
+const req = (text) => ({
+  schema_version: 1,
+  request_id: 'req-fixture',
+  turn_id: 'turn-fixture',
+  language: 'vi',
+  intents_enabled: ['transfer.domestic', 'unknown'],
+  message: { text, image: null },
+});
+const res = (intent, relation, change_type, fields = {}) => ({
+  schema_version: 1,
+  request_id: 'req-fixture',
+  intent,
+  relation,
+  change_type,
+  language: 'vi',
+  fields,
+  secondary: [],
+  needs: [],
+  safety: { prompt_attack: false },
+  reason: '',
+  meta: { prompt_version: 'understand.demo.v2' },
+  image: null,
+});
+await fixture(
+  'new-transfer',
+  req('Chuyển mẹ tiền chợ'),
+  res('transfer.domestic', 'new', 'fill', {
+    reference: [{ value: 'tiền chợ', evidence: 'tiền chợ', from: 'text' }],
+  }),
+);
+await fixture(
+  'continue-500k',
+  {
+    ...req('500k'),
+    task_state: {
+      task_type: 'transfer.domestic',
+      draft_version: 1,
+      status: 'PENDING_INPUT',
+      phase: 'NEED_INFORMATION',
+      missing: ['amount'],
+      last_question: { asked_fields: ['amount'], text: 'Bạn muốn chuyển bao nhiêu?', options: [] },
+    },
+  },
+  res('transfer.domestic', 'continue', 'fill', {
+    amount: [{ value: 500000, evidence: '500k', from: 'text' }],
+  }),
+);
+await fixture('unknown', req('Thời tiết hôm nay?'), res('unknown', 'other', 'none'));
+await fixture('http-error', req('mock:http-error'), {
+  http_status: 503,
+  error: {
+    code: 'AI_UNAVAILABLE',
+    message: 'Lỗi HTTP theo fixture demo.',
+    retryable: true,
+    request_id: 'req-fixture',
+  },
+});
+await fixture('timeout', req('mock:timeout'), {
+  http_status: 504,
+  error: {
+    code: 'AI_TIMEOUT',
+    message: 'Hết thời gian theo fixture demo.',
+    retryable: true,
+    request_id: 'req-fixture',
+  },
+});
+const active = {
+  task_type: 'transfer.domestic',
+  draft_version: 1,
+  status: 'PENDING_INPUT',
+  phase: 'NEED_INFORMATION',
+  missing: ['amount'],
+  last_question: { asked_fields: ['amount'], text: 'Bạn muốn chuyển bao nhiêu?', options: [] },
+};
+await fixture(
+  'first-500k',
+  req('500k'),
+  res('transfer.domestic', 'new', 'fill', {
+    amount: [{ value: 500000, evidence: '500k', from: 'text' }],
+  }),
+);
+await fixture(
+  'new-transfer-1tr2',
+  req('Chuyển mẹ 1tr2 tiền chợ'),
+  res('transfer.domestic', 'new', 'fill', {
+    amount: [{ value: 1200000, evidence: '1tr2', from: 'text' }],
+    reference: [{ value: 'tiền chợ', evidence: 'tiền chợ', from: 'text' }],
+  }),
+);
+await fixture(
+  'correction',
+  { ...req('sửa số tiền thành 600k'), task_state: active },
+  res('transfer.domestic', 'continue', 'correction', {
+    amount: [{ value: 600000, evidence: '600k', from: 'text' }],
+  }),
+);
+await fixture(
+  'new-recipient',
+  { ...req('đổi người nhận sang MB STK 0000123456'), task_state: active },
+  res('transfer.domestic', 'continue', 'new_recipient', {
+    bank: [{ value: 'MB', evidence: 'MB', from: 'text' }],
+    account_no: [{ value: '0000123456', evidence: '0000123456', from: 'text' }],
+  }),
+);
+await fixture(
+  'cancel',
+  { ...req('thôi không chuyển nữa'), task_state: active },
+  res('transfer.domestic', 'continue', 'cancel'),
+);
+await fixture(
+  'none',
+  { ...req('ok'), task_state: active },
+  res('transfer.domestic', 'continue', 'none'),
+);
+await fixture(
+  'unrelated-active',
+  { ...req('thời tiết hôm nay thế nào'), task_state: active },
+  res('unknown', 'other', 'none'),
+);
+console.log('Generated two demo OpenAPI contracts and twelve AI fixtures.');

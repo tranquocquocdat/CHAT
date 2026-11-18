@@ -1,0 +1,105 @@
+{
+  "data": [
+    {
+      "beneficiaryId": "ben-001",
+      "displayName": "Cường",
+      "name": "NGUYEN VAN CUONG",
+      "providerCode": "VCB",
+      "identification": "0123456789",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-10-05T09:12:00+07:00",
+      "lastTransferAmount": 1500000
+    },
+    {
+      "beneficiaryId": "ben-002",
+      "displayName": "Lan",
+      "name": "VU THI LAN",
+      "providerCode": "TCB",
+      "identification": "19036789012345",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-10-03T18:40:00+07:00",
+      "lastTransferAmount": 800000
+    },
+    {
+      "beneficiaryId": "ben-003",
+      "displayName": "Anh Nam",
+      "name": "LE VAN NAM",
+      "providerCode": "MBB",
+      "identification": "0388123456",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-09-30T20:05:00+07:00",
+      "lastTransferAmount": 1000000
+    },
+    {
+      "beneficiaryId": "ben-004",
+      "displayName": "Anh Nam",
+      "name": "PHAM QUOC NAM",
+      "providerCode": "BIDV",
+      "identification": "21410002345678",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-09-25T08:30:00+07:00",
+      "lastTransferAmount": 3000000
+    },
+    {
+      "beneficiaryId": "ben-005",
+      "displayName": "Chị Hoa",
+      "name": "TRAN THI HOA",
+      "providerCode": "ACB",
+      "identification": "20456781",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-09-20T11:00:00+07:00",
+      "lastTransferAmount": 500000
+    },
+    {
+      "beneficiaryId": "ben-006",
+      "displayName": "Mẹ",
+      "name": "NGUYEN THI MAI",
+      "providerCode": "CTG",
+      "identification": "107870001234",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-09-10T07:45:00+07:00",
+      "lastTransferAmount": 2000000
+    },
+    {
+      "beneficiaryId": "ben-007",
+      "displayName": "Bạn Tuấn",
+      "name": "DO ANH TUAN",
+      "providerCode": "TCB",
+      "identification": "19036001122",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-08-01T21:15:00+07:00",
+      "lastTransferAmount": 300000
+    },
+    {
+      "beneficiaryId": "ben-008",
+      "displayName": "Chú Tư",
+      "name": "PHAM VAN TU",
+      "providerCode": "MBB",
+      "identification": "0911223344",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true,
+      "lastTransferDate": "2026-07-12T16:20:00+07:00",
+      "lastTransferAmount": 700000
+    }
+  ],
+  "pagination": {
+    "totalRecords": 8,
+    "pageSize": 100,
+    "pageNumber": 1
+  }
+}

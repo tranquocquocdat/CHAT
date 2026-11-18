@@ -1,0 +1,202 @@
+package vn.sacompay.chat.transfer;
+
+import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.support.ApiException;
+import vn.sacompay.chat.support.Json;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+
+class SacompayFixturesTest {
+    final Fixtures fixtures = new Fixtures();
+    final Json json = new Json(new ObjectMapper());
+
+    TransferProcessor processor(Map<String, Object> fields) {
+        var ai =
+                new AiClient(json, fixtures, "http://127.0.0.1:1", "unused", 50) {
+                    @Override
+                    public Answer understand(
+                            String turn,
+                            Map<String, Object> input,
+                            Map<String, Object> draft,
+                            VietQrDecoder.Decoded qr) {
+                        return new Answer(
+                                json.node(
+                                        json.write(
+                                                Map.of(
+                                                        "intent",
+                                                        "transfer.domestic",
+                                                        "relation",
+                                                        draft == null ? "new" : "continue",
+                                                        "change_type",
+                                                        "fill",
+                                                        "fields",
+                                                        fields))),
+                                null);
+                    }
+                };
+        return new TransferProcessor(fixtures, ai, json);
+    }
+
+    TransferProcessor.Result text(String owner, String message, Map<String, Object> fields) {
+        return processor(fields)
+                .process(owner, "turn", Map.of("type", "TEXT", "text", message), null, null);
+    }
+
+    Map<String, Object> candidate(Object value, String evidence) {
+        return Map.of("value", value, "evidence", evidence, "from", "text");
+    }
+
+    @Test
+    void motherUsesSavedBankButOfficialNameFromInquiry() {
+        var result = text("demo-alice", "Chuyển mẹ tiền chợ", Map.of());
+        assertThat(Json.map(result.draft().get("target_bank")).get("code")).isEqualTo("970415");
+        assertThat(result.draft())
+                .containsEntry("target_account", "107870001234")
+                .containsEntry("beneficiary_name", "NGUYEN THI MAI");
+        assertThat(result.phase()).isEqualTo("NEED_INFO");
+    }
+
+    @Test
+    void bankCatalogMapsProviderAliasesToNapasAndExcludesUnsupportedWallet() {
+        assertThat(fixtures.bankCode("TCB")).isEqualTo("970407");
+        assertThat(fixtures.bankCode("MBB")).isEqualTo("970422");
+        assertThat(fixtures.bankCode("Ngân hàng VietinBank")).isEqualTo("970415");
+        assertThat(fixtures.bankCode("546034")).isEqualTo("546034");
+        assertThat(fixtures.supportedBanks()).hasSize(22);
+        assertThat(fixtures.bankCode("EWDEMO")).isNull();
+        assertThat(fixtures.verifiedUnsupportedBank("EWDEMO", "Ví điện tử Demo")).isTrue();
+        assertThat(fixtures.verifiedUnsupportedBank("EWDEMO", "500k")).isFalse();
+        assertThat(fixtures.verifiedUnsupportedBank("TCB", "Techcombank")).isFalse();
+    }
+
+    @Test
+    void everySupportedBankCodeCopiedFromTheDirectoryResolvesToItsBin() {
+        for (String dataset : List.of("legacy", "sacompay")) {
+            var selected = new Fixtures(dataset);
+            for (var bank : selected.demoCatalog("demo-alice").banks())
+                if (bank.supported())
+                    assertThat(selected.bankCode(bank.provider_code()))
+                            .as(dataset + " / " + bank.provider_code())
+                            .isEqualTo(bank.code());
+        }
+    }
+
+    @Test
+    void officialLookupUsesBothBankAndExactAccountIncludingLeadingZero() {
+        assertThat(fixtures.lookup("970436", "0123456789").name()).isEqualTo("NGUYEN VAN CUONG");
+        assertThat(fixtures.lookup("970422", "0123456789").name()).isEqualTo("TRAN MINH TUAN");
+        assertThat(fixtures.lookup("970416", "0123456789").name()).isEqualTo("LE THI BICH");
+        assertThat(fixtures.lookup("970436", "123456789")).isNull();
+        assertThat(fixtures.lookup("970436", "unknown")).isNull();
+        assertThat(fixtures.risky("970436", "0999000002")).isTrue();
+        assertThat(fixtures.risky("970436", "0999000003")).isTrue();
+        assertThat(fixtures.risky("970436", "0999000004")).isFalse();
+    }
+
+    @Test
+    void savedNicknamesResolveLocallyAndDuplicateNamesRequireSelection() {
+        for (String message : List.of("Chuyển Cường 500k", "chuyen cuong 500k")) {
+            var result =
+                    text(
+                            "demo-alice",
+                            message,
+                            Map.of("amount", List.of(candidate(500000, "500k"))));
+            assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
+            assertThat(result.draft())
+                    .containsEntry("beneficiary_name", "NGUYEN VAN CUONG")
+                    .containsEntry("is_new_recipient", false);
+        }
+        var duplicate =
+                text(
+                        "demo-alice",
+                        "Chuyển Anh Nam 500k",
+                        Map.of("amount", List.of(candidate(500000, "500k"))));
+        assertThat(duplicate.phase()).isEqualTo("NEED_SELECTION");
+        assertThat((List<?>) duplicate.draft().get("_options")).hasSize(2);
+        assertThat(duplicate.draft().get("target_account")).isNull();
+    }
+
+    @Test
+    void unknownEmptyAndSubstringAliasesNeverInventRecipient() {
+        for (var input :
+                List.of(
+                        List.of("demo-empty", "Chuyển Cường 500k"),
+                        List.of("demo-alice", "Chuyển lần này 500k"),
+                        List.of("demo-alice", "Chuyển Lananh 500k"),
+                        List.of("demo-alice", "Chuyển Huy 500k"))) {
+            var result =
+                    text(
+                            input.get(0),
+                            input.get(1),
+                            Map.of("amount", List.of(candidate(500000, "500k"))));
+            assertThat(result.draft().get("target_account")).as(input.toString()).isNull();
+            assertThat(result.phase()).isEqualTo("NEED_INFO");
+        }
+    }
+
+    @Test
+    void virtualAccountTextAndEditPreserveIdentifierWithoutTreatingItAsAmount() {
+        var result =
+                text(
+                        "demo-alice",
+                        "Chuyển CAKE STK V0888309634187 500k",
+                        Map.of(
+                                "bank",
+                                List.of(candidate("CAKE", "CAKE")),
+                                "account_no",
+                                List.of(candidate("V0888309634187", "V0888309634187")),
+                                "amount",
+                                List.of(candidate(500000, "500k"))));
+        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
+        assertThat(result.draft())
+                .containsEntry("target_account", "V0888309634187")
+                .containsEntry("beneficiary_name", "CHO TOT - 3096341");
+        assertThatCode(() -> DraftActions.validateChanges(Map.of("account_no", "BDSVNA00542071")))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> DraftActions.validateChanges(Map.of("account_no", "INVALID!")))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void remoteSentenceEvidenceAcceptsOnlyOneUnambiguousVerifiedAmount() {
+        var result =
+                text(
+                        "demo-alice",
+                        "Chuyển Anh Nam 500k",
+                        Map.of("amount", List.of(candidate(500000, "Chuyển Anh Nam 500k"))));
+        assertThat(result.draft().get("amount")).isEqualTo(500000L);
+        for (String evidence :
+                List.of(
+                        "Chuyển mẹ 500k hoặc 600k",
+                        "Chuyển mẹ 500k hoặc 600000",
+                        "Không chuyển 500k, chuyển 600000",
+                        "Chuyển mẹ -500k",
+                        "Chuyển mẹ - 500k",
+                        "Chuyển mẹ 500kabc",
+                        "Chuyển mẹ 500k.5",
+                        "Chuyển STK 500000k",
+                        "Chuyển STK 500k000",
+                        "Chuyển STK 500000")) {
+            var rejected =
+                    text(
+                            "demo-alice",
+                            evidence,
+                            Map.of("amount", List.of(candidate(500000, evidence))));
+            assertThat(rejected.draft().get("amount")).as(evidence).isNull();
+        }
+        String withAccount = "Chuyển Cường 500k tới VCB STK 0123456789";
+        assertThat(
+                        text(
+                                        "demo-alice",
+                                        withAccount,
+                                        Map.of("amount", List.of(candidate(500000, withAccount))))
+                                .draft()
+                                .get("amount"))
+                .isEqualTo(500000L);
+    }
+}

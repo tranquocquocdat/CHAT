@@ -1,0 +1,382 @@
+{
+  "data": [
+    {
+      "providerCode": "VCB",
+      "identification": "0601000888999",
+      "displayName": "TRUONG DAI HOC ABC",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0601000777111",
+      "displayName": "TRUONG DAI HOC XYZ",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "CTG",
+      "identification": "111000222333",
+      "displayName": "TRUONG DAI HOC KINH TE",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "BIDV",
+      "identification": "31410001234567",
+      "displayName": "TRUONG CAO DANG HOA SEN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19036112233",
+      "displayName": "TRUONG QUOC TE VIET UC",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "99887766",
+      "displayName": "TRUONG THPT NGUYEN DU",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0071001234567",
+      "displayName": "CONG TY DIEN LUC THANH PHO",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "BIDV",
+      "identification": "31510009876543",
+      "displayName": "CONG TY CAP NUOC SAI GON",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MBB",
+      "identification": "1122334455",
+      "displayName": "BAN QUAN LY CHUNG CU SUNRISE",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19033445566",
+      "displayName": "CONG TY QUAN LY TOA NHA RIVERSIDE",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0071009988776",
+      "displayName": "CONG TY INTERNET VIET",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MBB",
+      "identification": "5566778899",
+      "displayName": "BAN QUAN LY CHUNG CU GREEN PARK",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "CTG",
+      "identification": "107870001234",
+      "displayName": "NGUYEN THI MAI",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "20456781",
+      "displayName": "TRAN THI HOA",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MBB",
+      "identification": "0388123456",
+      "displayName": "LE VAN NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "BIDV",
+      "identification": "21410002345678",
+      "displayName": "PHAM QUOC NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19036789012345",
+      "displayName": "VU THI LAN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0123456789",
+      "displayName": "NGUYEN VAN CUONG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MBB",
+      "identification": "0123456789",
+      "displayName": "TRAN MINH TUAN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "0123456789",
+      "displayName": "LE THI BICH",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19036001122",
+      "displayName": "DO ANH TUAN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MBB",
+      "identification": "0911223344",
+      "displayName": "PHAM VAN TU",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VPB",
+      "identification": "0388990011",
+      "displayName": "HOANG THI THU",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TPB",
+      "identification": "02345678901",
+      "displayName": "DO THI LAN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0441002003004",
+      "displayName": "BUI VAN DUNG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "SHB",
+      "identification": "3300112233",
+      "displayName": "VO THI HANH",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "OCB",
+      "identification": "0050001122334",
+      "displayName": "DANG QUOC KHANH",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "MSB",
+      "identification": "8001122334455",
+      "displayName": "NGUYEN HOANG LONG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VIB",
+      "identification": "601234567",
+      "displayName": "LY THI KIM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "STB",
+      "identification": "060123456789",
+      "displayName": "NGUYEN VAN AN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "STB",
+      "identification": "060987654321",
+      "displayName": "TRAN VAN BAO",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0602000999888",
+      "displayName": "PHAN VAN SON",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "CTG",
+      "identification": "108870004444",
+      "displayName": "LUU THI PHUONG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0999000001",
+      "displayName": "TAI KHOAN CHAM",
+      "scenario": "SLOW_INQUIRY"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0999000002",
+      "displayName": "TAI KHOAN BI KHOA",
+      "scenario": "BLOCKED"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0999000003",
+      "displayName": "TAI KHOAN NGHI NGO",
+      "scenario": "RISK_WARNING"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0999000004",
+      "displayName": "TAI KHOAN LOI GIAO DICH",
+      "scenario": "TRANSFER_FAILED"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0999000005",
+      "displayName": "TAI KHOAN HAN CHE 6",
+      "scenario": "RISK_WARNING"
+    },
+    {
+      "providerCode": "EWDEMO",
+      "identification": "0900123456",
+      "displayName": "VI DIEN TU DEMO",
+      "scenario": "UNSUPPORTED_BANK"
+    },
+    {
+      "providerCode": "BIDV",
+      "identification": "8848054546",
+      "displayName": "CONG TY DICH VU KINH DOANH 360",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ABB",
+      "identification": "0811003890061",
+      "displayName": "CONG TY TNHH MTV VAT LIEU XAY DUNG HIEP HA",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19129185152018",
+      "displayName": "CONG TY CO PHAN COLOR LIFE",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0181003561026",
+      "displayName": "VO HOANG NHUT",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0451000302069",
+      "displayName": "CT CP TRUYEN THONG GMOB VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "35144929",
+      "displayName": "CONG TY TNHH P.A VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19024993382016",
+      "displayName": "NGUYEN MINH TUAN",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "115533888",
+      "displayName": "HA NGUYEN QUANG CUONG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0071001371867",
+      "displayName": "TRANG NGUYEN THIEN THANH",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "CAKE",
+      "identification": "V0888309634187",
+      "displayName": "CHO TOT - 3096341",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "BDSVNA00542071",
+      "displayName": "CONG TY CP BDS VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VIB",
+      "identification": "883704066668888",
+      "displayName": "CONG TY CP CONG NGHE VA DICH VU IMAP",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "1012629017",
+      "displayName": "CONG TY CO PHAN CONG NGHE GIAO DUC GITIHO VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19135511792014",
+      "displayName": "CONG TY CO PHAN CONG NGHE GIAO DUC GITIHO VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "CTG",
+      "identification": "113002809176",
+      "displayName": "CONG TY CO PHAN CONG NGHE GIAO DUC GITIHO VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VPB",
+      "identification": "205637486",
+      "displayName": "CONG TY CO PHAN CONG NGHE GIAO DUC GITIHO VIET NAM",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "BIDV",
+      "identification": "CASSO000014574962",
+      "displayName": "CONG TY TNHH CASSO",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "999999999",
+      "displayName": "BUI TAN VIET",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "ACB",
+      "identification": "21137519",
+      "displayName": "VAN PHONG MISA HA NOI",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VBARD",
+      "identification": "6100205290995",
+      "displayName": "TANG PHAM HONG OANH",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "STB",
+      "identification": "040106749762",
+      "displayName": "TRAN VAN NHAC",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "6868221295",
+      "displayName": "HOANG THI THU DUNG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "VCB",
+      "identification": "0421000409333",
+      "displayName": "MAI NGOC THUY TRANG",
+      "scenario": "NORMAL"
+    },
+    {
+      "providerCode": "TCB",
+      "identification": "19021783747012",
+      "displayName": "NGUYEN PHI HUNG",
+      "scenario": "NORMAL"
+    }
+  ]
+}

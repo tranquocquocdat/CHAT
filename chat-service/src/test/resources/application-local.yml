@@ -1,0 +1,19 @@
+logging:
+  level:
+    root: WARN
+    org.springframework: WARN
+spring:
+  main:
+    banner-mode: "off"
+  data:
+    redis:
+      repositories:
+        enabled: false
+  datasource:
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    locations: classpath:db/migration/h2
+chat:
+  lease: local

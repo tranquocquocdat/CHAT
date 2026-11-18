@@ -1,0 +1,16 @@
+.cache/
+**/node_modules/
+**/.npm-cache/
+**/target/
+**/dist/
+**/*.tsbuildinfo
+**/coverage/
+.env
+.env.local
+.env.*.local
+*.log
+.local/
+*.mv.db
+*.trace.db
+.superpowers/
+.github/modernize/

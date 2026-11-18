@@ -1,0 +1,35 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "unknown"
+    ],
+    "message": {
+      "text": "Thời tiết hôm nay?",
+      "image": null
+    }
+  },
+  "response": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "intent": "unknown",
+    "relation": "other",
+    "change_type": "none",
+    "language": "vi",
+    "fields": {},
+    "secondary": [],
+    "needs": [],
+    "safety": {
+      "prompt_attack": false
+    },
+    "reason": "",
+    "meta": {
+      "prompt_version": "understand.demo.v2"
+    },
+    "image": null
+  }
+}

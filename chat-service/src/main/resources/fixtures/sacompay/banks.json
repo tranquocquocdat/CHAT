@@ -1,0 +1,396 @@
+{
+  "data": [
+    {
+      "bankId": "bnk-001",
+      "name": "Sacombank",
+      "bankLegalName": "STB",
+      "hintName": "Sài Gòn Thương Tín",
+      "hintNameEn": "Sacombank",
+      "countryCode": "VNM",
+      "bankCode": "STB",
+      "bankCitadCode": "00100001",
+      "bankNapasCode": "970403",
+      "logoUrl": "/mock/static/banks/STB.png",
+      "supportedTransferTypes": [],
+      "isInternalBank": true,
+      "displayOrder": 1
+    },
+    {
+      "bankId": "bnk-002",
+      "name": "Vietcombank",
+      "bankLegalName": "VCB",
+      "hintName": "Ngoại thương Việt Nam",
+      "hintNameEn": "Vietcombank",
+      "countryCode": "VNM",
+      "bankCode": "VCB",
+      "bankCitadCode": "00200002",
+      "bankNapasCode": "970436",
+      "logoUrl": "/mock/static/banks/VCB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 2
+    },
+    {
+      "bankId": "bnk-003",
+      "name": "VietinBank",
+      "bankLegalName": "CTG",
+      "hintName": "Công thương Việt Nam",
+      "hintNameEn": "VietinBank",
+      "countryCode": "VNM",
+      "bankCode": "CTG",
+      "bankCitadCode": "00300003",
+      "bankNapasCode": "970415",
+      "logoUrl": "/mock/static/banks/CTG.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 3
+    },
+    {
+      "bankId": "bnk-004",
+      "name": "BIDV",
+      "bankLegalName": "BIDV",
+      "hintName": "Đầu tư và Phát triển Việt Nam",
+      "hintNameEn": "BIDV",
+      "countryCode": "VNM",
+      "bankCode": "BIDV",
+      "bankCitadCode": "00400004",
+      "bankNapasCode": "970418",
+      "logoUrl": "/mock/static/banks/BIDV.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 4
+    },
+    {
+      "bankId": "bnk-005",
+      "name": "Agribank",
+      "bankLegalName": "VBARD",
+      "hintName": "Nông nghiệp và Phát triển Nông thôn",
+      "hintNameEn": "Agribank",
+      "countryCode": "VNM",
+      "bankCode": "VBARD",
+      "bankCitadCode": "00500005",
+      "bankNapasCode": "970405",
+      "logoUrl": "/mock/static/banks/VBARD.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 5
+    },
+    {
+      "bankId": "bnk-006",
+      "name": "Techcombank",
+      "bankLegalName": "TCB",
+      "hintName": "Kỹ thương Việt Nam",
+      "hintNameEn": "Techcombank",
+      "countryCode": "VNM",
+      "bankCode": "TCB",
+      "bankCitadCode": "00600006",
+      "bankNapasCode": "970407",
+      "logoUrl": "/mock/static/banks/TCB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 6
+    },
+    {
+      "bankId": "bnk-007",
+      "name": "MB",
+      "bankLegalName": "MBB",
+      "hintName": "Quân đội",
+      "hintNameEn": "MB",
+      "countryCode": "VNM",
+      "bankCode": "MBB",
+      "bankCitadCode": "00700007",
+      "bankNapasCode": "970422",
+      "logoUrl": "/mock/static/banks/MBB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 7
+    },
+    {
+      "bankId": "bnk-008",
+      "name": "ACB",
+      "bankLegalName": "ACB",
+      "hintName": "Á Châu",
+      "hintNameEn": "ACB",
+      "countryCode": "VNM",
+      "bankCode": "ACB",
+      "bankCitadCode": "00800008",
+      "bankNapasCode": "970416",
+      "logoUrl": "/mock/static/banks/ACB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 8
+    },
+    {
+      "bankId": "bnk-009",
+      "name": "VPBank",
+      "bankLegalName": "VPB",
+      "hintName": "Việt Nam Thịnh Vượng",
+      "hintNameEn": "VPBank",
+      "countryCode": "VNM",
+      "bankCode": "VPB",
+      "bankCitadCode": "00900009",
+      "bankNapasCode": "970432",
+      "logoUrl": "/mock/static/banks/VPB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 9
+    },
+    {
+      "bankId": "bnk-010",
+      "name": "TPBank",
+      "bankLegalName": "TPB",
+      "hintName": "Tiên Phong",
+      "hintNameEn": "TPBank",
+      "countryCode": "VNM",
+      "bankCode": "TPB",
+      "bankCitadCode": "01000010",
+      "bankNapasCode": "970423",
+      "logoUrl": "/mock/static/banks/TPB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 10
+    },
+    {
+      "bankId": "bnk-011",
+      "name": "VIB",
+      "bankLegalName": "VIB",
+      "hintName": "Quốc tế",
+      "hintNameEn": "VIB",
+      "countryCode": "VNM",
+      "bankCode": "VIB",
+      "bankCitadCode": "01100011",
+      "bankNapasCode": "970441",
+      "logoUrl": "/mock/static/banks/VIB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 11
+    },
+    {
+      "bankId": "bnk-012",
+      "name": "SHB",
+      "bankLegalName": "SHB",
+      "hintName": "Sài Gòn – Hà Nội",
+      "hintNameEn": "SHB",
+      "countryCode": "VNM",
+      "bankCode": "SHB",
+      "bankCitadCode": "01200012",
+      "bankNapasCode": "970443",
+      "logoUrl": "/mock/static/banks/SHB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 12
+    },
+    {
+      "bankId": "bnk-013",
+      "name": "HDBank",
+      "bankLegalName": "HDB",
+      "hintName": "Phát triển TP.HCM",
+      "hintNameEn": "HDBank",
+      "countryCode": "VNM",
+      "bankCode": "HDB",
+      "bankCitadCode": "01300013",
+      "bankNapasCode": "970437",
+      "logoUrl": "/mock/static/banks/HDB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 13
+    },
+    {
+      "bankId": "bnk-014",
+      "name": "OCB",
+      "bankLegalName": "OCB",
+      "hintName": "Phương Đông",
+      "hintNameEn": "OCB",
+      "countryCode": "VNM",
+      "bankCode": "OCB",
+      "bankCitadCode": "01400014",
+      "bankNapasCode": "970448",
+      "logoUrl": "/mock/static/banks/OCB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 14
+    },
+    {
+      "bankId": "bnk-015",
+      "name": "MSB",
+      "bankLegalName": "MSB",
+      "hintName": "Hàng Hải",
+      "hintNameEn": "MSB",
+      "countryCode": "VNM",
+      "bankCode": "MSB",
+      "bankCitadCode": "01500015",
+      "bankNapasCode": "970426",
+      "logoUrl": "/mock/static/banks/MSB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 15
+    },
+    {
+      "bankId": "bnk-016",
+      "name": "SeABank",
+      "bankLegalName": "SSB",
+      "hintName": "Đông Nam Á",
+      "hintNameEn": "SeABank",
+      "countryCode": "VNM",
+      "bankCode": "SSB",
+      "bankCitadCode": "01600016",
+      "bankNapasCode": "970440",
+      "logoUrl": "/mock/static/banks/SSB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 16
+    },
+    {
+      "bankId": "bnk-017",
+      "name": "Eximbank",
+      "bankLegalName": "EIB",
+      "hintName": "Xuất nhập khẩu",
+      "hintNameEn": "Eximbank",
+      "countryCode": "VNM",
+      "bankCode": "EIB",
+      "bankCitadCode": "01700017",
+      "bankNapasCode": "970431",
+      "logoUrl": "/mock/static/banks/EIB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 17
+    },
+    {
+      "bankId": "bnk-018",
+      "name": "LPBank",
+      "bankLegalName": "LPB",
+      "hintName": "Lộc Phát",
+      "hintNameEn": "LPBank",
+      "countryCode": "VNM",
+      "bankCode": "LPB",
+      "bankCitadCode": "01800018",
+      "bankNapasCode": "970449",
+      "logoUrl": "/mock/static/banks/LPB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 18
+    },
+    {
+      "bankId": "bnk-019",
+      "name": "Nam A Bank",
+      "bankLegalName": "NAB",
+      "hintName": "Nam Á",
+      "hintNameEn": "Nam A Bank",
+      "countryCode": "VNM",
+      "bankCode": "NAB",
+      "bankCitadCode": "01900019",
+      "bankNapasCode": "970428",
+      "logoUrl": "/mock/static/banks/NAB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 19
+    },
+    {
+      "bankId": "bnk-020",
+      "name": "VietABank",
+      "bankLegalName": "VAB",
+      "hintName": "Việt Á",
+      "hintNameEn": "VietABank",
+      "countryCode": "VNM",
+      "bankCode": "VAB",
+      "bankCitadCode": "02000020",
+      "bankNapasCode": "970427",
+      "logoUrl": "/mock/static/banks/VAB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 20
+    },
+    {
+      "bankId": "bnk-021",
+      "name": "Ví điện tử Demo",
+      "bankLegalName": "EWDEMO",
+      "hintName": "Ví điện tử Demo",
+      "hintNameEn": "Ví điện tử Demo",
+      "countryCode": "VNM",
+      "bankCode": "EWDEMO",
+      "bankCitadCode": "02100021",
+      "bankNapasCode": "999999",
+      "logoUrl": null,
+      "supportedTransferTypes": [],
+      "isInternalBank": false,
+      "displayOrder": 21
+    },
+    {
+      "bankId": "bnk-022",
+      "name": "ABBANK",
+      "bankLegalName": "ABB",
+      "hintName": "An Bình",
+      "hintNameEn": "An Binh Bank",
+      "countryCode": "VNM",
+      "bankCode": "ABB",
+      "bankCitadCode": "02200022",
+      "bankNapasCode": "970425",
+      "logoUrl": "/mock/static/banks/ABB.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 22
+    },
+    {
+      "bankId": "bnk-023",
+      "name": "CAKE by VPBank",
+      "bankLegalName": "CAKE",
+      "hintName": "Ngân hàng số CAKE",
+      "hintNameEn": "CAKE Digital Bank",
+      "countryCode": "VNM",
+      "bankCode": "CAKE",
+      "bankCitadCode": "02300023",
+      "bankNapasCode": "546034",
+      "logoUrl": "/mock/static/banks/CAKE.png",
+      "supportedTransferTypes": [
+        "NAPAS"
+      ],
+      "isInternalBank": false,
+      "displayOrder": 23
+    }
+  ],
+  "pagination": {
+    "totalRecords": 23,
+    "pageSize": 200,
+    "pageNumber": 1
+  }
+}

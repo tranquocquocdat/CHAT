@@ -1,0 +1,11 @@
+.cache
+.local
+.git
+**/node_modules
+**/.npm-cache
+**/target
+**/dist
+**/*.log
+**/.env
+**/.env.local
+**/.env.*.local

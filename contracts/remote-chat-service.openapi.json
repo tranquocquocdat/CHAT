@@ -1,0 +1,1526 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sami chat-service",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sami/v1/chats": {
+      "post": {
+        "summary": "Open Chat",
+        "operationId": "open_chat_sami_v1_chats_post",
+        "parameters": [
+          {
+            "name": "x-demo-passcode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Passcode"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-deviceid",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deviceid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ChatOpenRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sami/v1/chats/{chat_id}/messages": {
+      "post": {
+        "summary": "Post Message",
+        "operationId": "post_message_sami_v1_chats__chat_id__messages_post",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          },
+          {
+            "name": "x-demo-passcode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Passcode"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-deviceid",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deviceid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageReply"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Messages",
+        "operationId": "list_messages_sami_v1_chats__chat_id__messages_get",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "name": "x-demo-passcode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Passcode"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-deviceid",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deviceid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/demo/v1/turns/{turn_id}/trace": {
+      "get": {
+        "summary": "Trace",
+        "operationId": "trace_demo_v1_turns__turn_id__trace_get",
+        "parameters": [
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "x-demo-passcode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Passcode"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-deviceid",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Deviceid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Trace Demo V1 Turns  Turn Id  Trace Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/demo/v1/access": {
+      "get": {
+        "summary": "Access",
+        "description": "The demo page's passcode check (IMP-64): 204 when the passcode is right or none is set.",
+        "operationId": "access_demo_v1_access_get",
+        "parameters": [
+          {
+            "name": "x-demo-passcode",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-Passcode"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Prometheus",
+        "operationId": "prometheus_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/sami/v1/events/transaction": {
+      "post": {
+        "summary": "Transaction Event",
+        "operationId": "transaction_event_internal_sami_v1_events_transaction_post",
+        "parameters": [
+          {
+            "name": "x-internal-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BankFieldView": {
+        "properties": {
+          "bank_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "filled",
+              "verified",
+              "missing",
+              "error",
+              "user_entered"
+            ],
+            "title": "State",
+            "default": "missing"
+          }
+        },
+        "type": "object",
+        "title": "BankFieldView"
+      },
+      "BankPickerBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "bank_picker",
+            "title": "Type",
+            "default": "bank_picker"
+          },
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "draft_version": {
+            "type": "integer",
+            "title": "Draft Version"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/BankPickerOption"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "allow_full_list": {
+            "type": "boolean",
+            "title": "Allow Full List",
+            "default": true
+          },
+          "open_full_list": {
+            "type": "boolean",
+            "title": "Open Full List",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "draft_version",
+          "title",
+          "options"
+        ],
+        "title": "BankPickerBlock"
+      },
+      "BankPickerOption": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "option_id",
+          "label"
+        ],
+        "title": "BankPickerOption"
+      },
+      "ChatOpenRequest": {
+        "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vi",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChatOpenRequest"
+      },
+      "ChatOpened": {
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "title": "Chat Id"
+          },
+          "feature_enabled": {
+            "type": "boolean",
+            "title": "Feature Enabled"
+          },
+          "resumed": {
+            "type": "boolean",
+            "title": "Resumed"
+          },
+          "greeting_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "chat_id",
+          "feature_enabled",
+          "resumed"
+        ],
+        "title": "ChatOpened"
+      },
+      "CodeText": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "CodeText"
+      },
+      "DraftFieldsView": {
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/BankFieldView"
+          },
+          "account_no": {
+            "$ref": "#/components/schemas/ValueFieldView"
+          },
+          "recipient_name": {
+            "$ref": "#/components/schemas/ValueFieldView"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/ValueFieldView"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ValueFieldView"
+          },
+          "source_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAccountView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "DraftFieldsView"
+      },
+      "DraftState": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "version",
+          "status"
+        ],
+        "title": "DraftState"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ImageBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "image",
+            "title": "Type",
+            "default": "image"
+          },
+          "attachment_id": {
+            "type": "string",
+            "title": "Attachment Id"
+          },
+          "thumbnail_data_url": {
+            "type": "string",
+            "title": "Thumbnail Data Url",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "attachment_id"
+        ],
+        "title": "ImageBlock"
+      },
+      "InfoAnswerBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "info_answer",
+            "title": "Type",
+            "default": "info_answer"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "InfoAnswerBlock",
+        "description": "An answer from the knowledge base (IMP-69): ``text`` is the model's wording of the cited passages; ``sources`` are\nthe documents it comes from."
+      },
+      "Message": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "title": "Message Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "user"
+            ],
+            "title": "Role"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "blocks": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ImageBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/QuickRepliesBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/NoticeBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/TransferDraftBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/BankPickerBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ReceiptBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/InfoAnswerBlock"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "bank_picker": "#/components/schemas/BankPickerBlock",
+                  "image": "#/components/schemas/ImageBlock",
+                  "info_answer": "#/components/schemas/InfoAnswerBlock",
+                  "notice": "#/components/schemas/NoticeBlock",
+                  "quick_replies": "#/components/schemas/QuickRepliesBlock",
+                  "receipt": "#/components/schemas/ReceiptBlock",
+                  "text": "#/components/schemas/TextBlock",
+                  "transfer_draft": "#/components/schemas/TransferDraftBlock"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "role",
+          "created_at",
+          "blocks"
+        ],
+        "title": "Message"
+      },
+      "MessageReply": {
+        "properties": {
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "user_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftState"
+            },
+            "type": "array",
+            "title": "Drafts",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "MessageReply"
+      },
+      "MessagesPage": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftState"
+            },
+            "type": "array",
+            "title": "Drafts",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "MessagesPage"
+      },
+      "NoticeBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "notice",
+            "title": "Type",
+            "default": "notice"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "danger"
+            ],
+            "title": "Level",
+            "default": "info"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "NoticeBlock"
+      },
+      "QuickRepliesBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "quick_replies",
+            "title": "Type",
+            "default": "quick_replies"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/QuickReplyOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "options"
+        ],
+        "title": "QuickRepliesBlock"
+      },
+      "QuickReplyOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "QuickReplyOption"
+      },
+      "ReceiptBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "receipt",
+            "title": "Type",
+            "default": "receipt"
+          },
+          "transfer_id": {
+            "type": "string",
+            "title": "Transfer Id"
+          },
+          "transfer_code": {
+            "type": "string",
+            "title": "Transfer Code"
+          },
+          "core_ref_no": {
+            "type": "string",
+            "title": "Core Ref No"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "amount_fee": {
+            "type": "integer",
+            "title": "Amount Fee",
+            "default": 0
+          },
+          "recipient_name": {
+            "type": "string",
+            "title": "Recipient Name"
+          },
+          "bank_name": {
+            "type": "string",
+            "title": "Bank Name"
+          },
+          "account_no": {
+            "type": "string",
+            "title": "Account No"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "transaction_time": {
+            "type": "string",
+            "title": "Transaction Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transfer_id",
+          "transfer_code",
+          "core_ref_no",
+          "amount",
+          "recipient_name",
+          "bank_name",
+          "account_no",
+          "reference",
+          "transaction_time"
+        ],
+        "title": "ReceiptBlock"
+      },
+      "RiskView": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "warning",
+              "blocked"
+            ],
+            "title": "Level",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "title": "RiskView"
+      },
+      "SourceAccountView": {
+        "properties": {
+          "account_no": {
+            "type": "string",
+            "title": "Account No"
+          },
+          "display": {
+            "type": "string",
+            "title": "Display"
+          },
+          "changeable": {
+            "type": "boolean",
+            "title": "Changeable",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_no",
+          "display"
+        ],
+        "title": "SourceAccountView"
+      },
+      "SourceLink": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "SourceLink"
+      },
+      "TextBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "text",
+            "title": "Type",
+            "default": "text"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TextBlock"
+      },
+      "TransactionEvent": {
+        "properties": {
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "TRANSACTION_COMPLETED",
+              "TRANSACTION_FAILED"
+            ],
+            "title": "Event Type"
+          },
+          "transfer_id": {
+            "type": "string",
+            "title": "Transfer Id"
+          },
+          "channel": {
+            "type": "string",
+            "const": "SAMI",
+            "title": "Channel"
+          },
+          "external_ref": {
+            "type": "string",
+            "pattern": "^drf_[A-Za-z0-9]+:[0-9]+$",
+            "title": "External Ref"
+          },
+          "customer_id": {
+            "type": "string",
+            "title": "Customer Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "title": "Occurred At"
+          },
+          "result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_type",
+          "transfer_id",
+          "channel",
+          "external_ref",
+          "customer_id",
+          "occurred_at"
+        ],
+        "title": "TransactionEvent"
+      },
+      "TransferDraftBlock": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "fallback_text": {
+            "type": "string",
+            "title": "Fallback Text",
+            "default": ""
+          },
+          "type": {
+            "type": "string",
+            "const": "transfer_draft",
+            "title": "Type",
+            "default": "transfer_draft"
+          },
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "default": ""
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/DraftFieldsView"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/RiskView"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CodeText"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/CodeText"
+            },
+            "type": "array",
+            "title": "Notices",
+            "default": []
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          },
+          "transfer_request": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Request"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "version",
+          "status",
+          "expires_at",
+          "fields"
+        ],
+        "title": "TransferDraftBlock"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValueFieldView": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "filled",
+              "verified",
+              "missing",
+              "error",
+              "user_entered"
+            ],
+            "title": "State",
+            "default": "missing"
+          }
+        },
+        "type": "object",
+        "title": "ValueFieldView"
+      }
+    }
+  }
+}

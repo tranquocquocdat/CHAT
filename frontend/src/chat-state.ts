@@ -1,0 +1,290 @@
+import type {
+  ChatConfig,
+  ChatMessage,
+  HistoryPage,
+  OpenResponse,
+  PostResponse,
+  SendInput,
+  SendPayload,
+} from './types';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly retryable: boolean,
+  ) {
+    super(message);
+  }
+}
+
+export interface ChatApi {
+  create(): Promise<OpenResponse>;
+  post(chatId: string, payload: SendPayload): Promise<PostResponse>;
+  history(chatId: string, before: string | null): Promise<HistoryPage>;
+  close(chatId: string): Promise<void>;
+}
+
+export type PendingTurn = {
+  payload: SendPayload;
+  status: 'sending' | 'waiting' | 'failed';
+  error?: string;
+};
+export type ChatState = {
+  open: boolean;
+  status: 'closed' | 'opening' | 'ready' | 'error';
+  chatId: string | null;
+  messages: ChatMessage[];
+  phase: string;
+  pending: PendingTurn | null;
+  nextCursor: string | null;
+  hasMore: boolean;
+  loadingHistory: boolean;
+  error: string | null;
+  config: ChatConfig;
+};
+
+function initialState(): ChatState {
+  return {
+    open: false,
+    status: 'closed',
+    chatId: null,
+    messages: [],
+    phase: 'NEED_INFO',
+    pending: null,
+    nextCursor: null,
+    hasMore: true,
+    loadingHistory: false,
+    error: null,
+    config: { image_enabled: true, image_limit_bytes: 2 * 1024 * 1024, text_limit: 500 },
+  };
+}
+
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const merged = [...current];
+  for (const item of incoming) {
+    const index = merged.findIndex(
+      (existing) =>
+        existing.message_id === item.message_id ||
+        (item.role === 'USER' &&
+          item.client_msg_id &&
+          existing.role === 'USER' &&
+          existing.client_msg_id === item.client_msg_id),
+    );
+    const prior = index >= 0 ? merged[index] : undefined;
+    const updated: ChatMessage = {
+      ...prior,
+      ...item,
+      delivery: 'sent',
+      local_image: item.local_image || prior?.local_image,
+    };
+    if (index >= 0) merged[index] = updated;
+    else merged.push(updated);
+  }
+  return merged.sort((a, b) => a.sequence - b.sequence || a.message_id.localeCompare(b.message_id));
+}
+
+const errorText = (error: unknown) =>
+  error instanceof ApiError
+    ? error.message
+    : 'Chưa nhận được phản hồi. Bạn có thể thử lại cùng tin nhắn.';
+
+/** Owns one UI session. A generation fences every asynchronous response. */
+export class ChatController {
+  private state: ChatState = initialState();
+  private generation = 0;
+  private listeners = new Set<() => void>();
+
+  constructor(private readonly api: ChatApi) {}
+
+  getSnapshot = (): ChatState => this.state;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  private update(patch: Partial<ChatState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((listener) => listener());
+  }
+  private current(generation: number, chatId?: string) {
+    return (
+      this.generation === generation && this.state.open && (!chatId || this.state.chatId === chatId)
+    );
+  }
+
+  async open(): Promise<void> {
+    if (this.state.open && this.state.status !== 'error') return;
+    const generation = ++this.generation;
+    this.state = { ...initialState(), open: true, status: 'opening' };
+    this.update({});
+    try {
+      const result = await this.api.create();
+      if (!this.current(generation)) {
+        // A closed popup must not leave a newly created late session active.
+        await this.api.close(result.chat_id).catch(() => undefined);
+        return;
+      }
+      this.update({
+        chatId: result.chat_id,
+        status: 'ready',
+        phase: result.phase,
+        messages: mergeMessages([], result.messages),
+        config: { ...this.state.config, ...result.config },
+      });
+    } catch (error) {
+      if (this.current(generation))
+        this.update({
+          status: 'error',
+          error:
+            error instanceof ApiError
+              ? error.message
+              : 'Không kết nối được Sami. Kiểm tra Chat Service rồi thử lại.',
+        });
+    }
+  }
+
+  async close(): Promise<void> {
+    const chatId = this.state.chatId;
+    const generation = ++this.generation;
+    this.state = initialState();
+    this.update({});
+    if (chatId) {
+      try {
+        await this.api.close(chatId);
+      } catch {
+        if (this.generation === generation)
+          this.update({
+            error: 'Đã đóng cửa sổ. Chưa xác nhận được việc kết thúc phiên trên máy chủ.',
+          });
+      }
+    }
+  }
+
+  async send(input: SendInput, localImage?: string): Promise<void> {
+    if (!this.state.chatId || this.state.status !== 'ready' || this.state.pending) return;
+    if (
+      input.type !== 'ACTION' &&
+      (input.text?.length || 0) > Math.min(500, this.state.config.text_limit)
+    ) {
+      this.update({
+        error: `Tin nhắn tối đa ${Math.min(500, this.state.config.text_limit)} ký tự.`,
+      });
+      return;
+    }
+    if (input.type === 'IMAGE' && !this.state.config.image_enabled) {
+      this.update({ error: 'Phiên này chưa hỗ trợ gửi ảnh.' });
+      return;
+    }
+    // Option labels are presentation only; the ACTION wire schema has no text.
+    const wireInput: SendInput =
+      input.type === 'ACTION' ? { type: 'ACTION', action: input.action } : input;
+    const payload = structuredClone({
+      ...wireInput,
+      client_msg_id: crypto.randomUUID(),
+      language: 'vi' as const,
+    });
+    if (payload.image) Object.freeze(payload.image);
+    if (payload.action?.type === 'EDIT_DRAFT') Object.freeze(payload.action.changes);
+    if (payload.action) Object.freeze(payload.action);
+    Object.freeze(payload);
+    const optimistic: ChatMessage = {
+      message_id: `local-${payload.client_msg_id}`,
+      client_msg_id: payload.client_msg_id,
+      sequence: Number.MAX_SAFE_INTEGER,
+      role: 'USER',
+      created_at: new Date().toISOString(),
+      text:
+        input.type === 'ACTION'
+          ? input.text ||
+            (input.action?.type === 'EDIT_DRAFT' ? 'Cập nhật phiếu chuyển tiền' : 'Chọn người nhận')
+          : input.text,
+      attachment: input.image ? { media_type: input.image.media_type } : undefined,
+      local_image: localImage,
+      delivery: 'sending',
+    };
+    this.update({
+      messages: [...this.state.messages, optimistic],
+      pending: { payload, status: 'sending' },
+      error: null,
+    });
+    await this.deliver(payload);
+  }
+
+  async retry(): Promise<void> {
+    const pending = this.state.pending;
+    if (!pending || pending.status === 'sending') return;
+    this.update({
+      pending: { payload: pending.payload, status: 'sending' },
+      error: null,
+      messages: this.state.messages.map((item) =>
+        item.client_msg_id === pending.payload.client_msg_id
+          ? { ...item, delivery: 'sending' }
+          : item,
+      ),
+    });
+    await this.deliver(pending.payload);
+  }
+
+  private async deliver(payload: SendPayload): Promise<void> {
+    const chatId = this.state.chatId;
+    if (!chatId) return;
+    const generation = this.generation;
+    try {
+      const result = await this.api.post(chatId, payload);
+      if (!this.current(generation, chatId)) return;
+      const assistant = Object.hasOwn(result, 'active_draft')
+        ? { ...result.assistant_message, active_draft: result.active_draft }
+        : result.assistant_message;
+      this.update({
+        messages: mergeMessages(this.state.messages, [result.user_message, assistant]),
+        pending: null,
+        phase: result.phase,
+        error: null,
+        config:
+          typeof result.image_enabled === 'boolean'
+            ? { ...this.state.config, image_enabled: result.image_enabled }
+            : this.state.config,
+      });
+    } catch (error) {
+      if (!this.current(generation, chatId)) return;
+      const waiting =
+        error instanceof ApiError && error.status === 409 && error.code === 'TURN_IN_PROGRESS';
+      const retryable = !(error instanceof ApiError) || error.retryable;
+      const status = waiting ? 'waiting' : 'failed';
+      this.update({
+        messages: this.state.messages.map((item) =>
+          item.client_msg_id === payload.client_msg_id ? { ...item, delivery: status } : item,
+        ),
+        pending: retryable ? { payload, status, error: errorText(error) } : null,
+        error: retryable ? null : errorText(error),
+      });
+    }
+  }
+
+  async loadHistory(): Promise<void> {
+    const { chatId, nextCursor, hasMore, loadingHistory } = this.state;
+    if (!chatId || !hasMore || loadingHistory) return;
+    const generation = this.generation;
+    this.update({ loadingHistory: true, error: null });
+    try {
+      const result = await this.api.history(chatId, nextCursor);
+      if (!this.current(generation, chatId)) return;
+      this.update({
+        messages: mergeMessages(this.state.messages, result.items),
+        nextCursor: result.next_cursor,
+        hasMore: result.has_more,
+        loadingHistory: false,
+      });
+    } catch (error) {
+      if (this.current(generation, chatId))
+        this.update({
+          loadingHistory: false,
+          error:
+            error instanceof ApiError ? error.message : 'Chưa tải được tin cũ. Bạn có thể thử lại.',
+        });
+    }
+  }
+}

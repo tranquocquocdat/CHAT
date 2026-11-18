@@ -1,0 +1,50 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "unknown"
+    ],
+    "message": {
+      "text": "Chuyển mẹ 1tr2 tiền chợ",
+      "image": null
+    }
+  },
+  "response": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "intent": "transfer.domestic",
+    "relation": "new",
+    "change_type": "fill",
+    "language": "vi",
+    "fields": {
+      "amount": [
+        {
+          "value": 1200000,
+          "evidence": "1tr2",
+          "from": "text"
+        }
+      ],
+      "reference": [
+        {
+          "value": "tiền chợ",
+          "evidence": "tiền chợ",
+          "from": "text"
+        }
+      ]
+    },
+    "secondary": [],
+    "needs": [],
+    "safety": {
+      "prompt_attack": false
+    },
+    "reason": "",
+    "meta": {
+      "prompt_version": "understand.demo.v2"
+    },
+    "image": null
+  }
+}

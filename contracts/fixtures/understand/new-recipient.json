@@ -1,0 +1,66 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "unknown"
+    ],
+    "message": {
+      "text": "đổi người nhận sang MB STK 0000123456",
+      "image": null
+    },
+    "task_state": {
+      "task_type": "transfer.domestic",
+      "draft_version": 1,
+      "status": "PENDING_INPUT",
+      "phase": "NEED_INFORMATION",
+      "missing": [
+        "amount"
+      ],
+      "last_question": {
+        "asked_fields": [
+          "amount"
+        ],
+        "text": "Bạn muốn chuyển bao nhiêu?",
+        "options": []
+      }
+    }
+  },
+  "response": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "intent": "transfer.domestic",
+    "relation": "continue",
+    "change_type": "new_recipient",
+    "language": "vi",
+    "fields": {
+      "bank": [
+        {
+          "value": "MB",
+          "evidence": "MB",
+          "from": "text"
+        }
+      ],
+      "account_no": [
+        {
+          "value": "0000123456",
+          "evidence": "0000123456",
+          "from": "text"
+        }
+      ]
+    },
+    "secondary": [],
+    "needs": [],
+    "safety": {
+      "prompt_attack": false
+    },
+    "reason": "",
+    "meta": {
+      "prompt_version": "understand.demo.v2"
+    },
+    "image": null
+  }
+}
