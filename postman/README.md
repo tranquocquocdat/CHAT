@@ -1,0 +1,93 @@
+# SAMI ChatPay — bộ Postman local
+
+## Import và gọi thử
+
+1. Trong Postman chọn **Import**, chọn cả `SAMI-ChatPay.postman_collection.json` và `SAMI-Local.postman_environment.json`.
+2. Chọn environment **SAMI Local**. Giữ `baseUrl = http://127.0.0.1:8080` (không thêm `/sami/v1` hoặc dấu `/` cuối), `token = demo-alice`.
+3. Mở collection **SAMI ChatPay - Local demo (ordered)**, mở folder **01**, rồi bấm **Send** lần lượt từ request **01 → 10**.
+4. Muốn chạy tự động: chọn **Run collection**, chọn các folder cần chạy, **1 iteration**, không cần data file. Đợi mỗi response xong trước khi gọi request kế tiếp.
+5. Mỗi folder tự mở phiên riêng và đóng phiên ở request cuối. Muốn chạy lại, bắt đầu từ request mở phiên của folder đó; không gửi thêm tin vào phiên đã đóng.
+
+Các request có tab **Scripts / Post-response** để kiểm status, phase và dữ liệu. Với bản Postman cũ, phần này có tên **Tests**. Xem kết quả trong **Test Results**.
+
+## Ngữ cảnh tự động
+
+- Request mở phiên tạo `runId` mới và lưu `chatId` vào **collection variables**.
+- Response xử lý tin lưu `draftId` và `draftVersion` mới nhất. Body ACTION tự lấy các biến này; `version` là số JSON.
+- Response lựa chọn lưu `optionRef` đầu tiên. Đây là tham chiếu của phiếu, không phải ID từ danh mục người hưởng.
+- Trang lịch sử đầu lưu `cursor`; request kế tiếp gửi cursor đó để đọc tin cũ hơn.
+- Retry dùng cùng `runId`, cùng `client_msg_id` và cùng payload của request gốc; không tự sinh UUID mới cho retry.
+- **Không tự tạo** các biến `chatId`, `draftId`, `draftVersion`, `optionRef`, `cursor`, `runId` ở environment/global hoặc data file. Biến trùng tên ở scope ưu tiên cao hơn có thể che collection variables.
+- Chạy thủ công theo từng folder, không chạy song song trên cùng collection variables. Nếu dừng giữa chừng, dùng request đóng phiên của folder hiện tại trước khi mở phiên khác.
+
+## Thứ tự folder 01 — luồng chính
+
+| Bước | Request / ngữ cảnh | Kết quả mong đợi |
+| --- | --- | --- |
+| 01 | GET danh mục ngân hàng/người hưởng | 200, dataset SacomPay |
+| 02 | POST mở phiên | 201; tự lưu chatId |
+| 03 | “Chuyển mẹ tiền chợ” | NEED_INFO; NGUYEN THI MAI; thiếu tiền |
+| 04 | “500k” trong cùng phiên | ENOUGH_INFO; cùng phiếu; 500000 VND |
+| 05 | Retry nguyên request 04 | Response giống request 04, không thêm lượt |
+| 06 | EDIT_DRAFT số tiền 600000 | Cùng phiếu; version tăng |
+| 07 | EDIT_DRAFT TCB / 19036789012345 | Lookup VU THI LAN; giữ 600000 VND |
+| 08 | GET lịch sử limit=2 | Hai tin mới nhất; tự lưu cursor |
+| 09 | GET lịch sử trước cursor | Hai tin cũ hơn, không trùng trang trước |
+| 10 | DELETE đóng phiên | 204 |
+
+## Thứ tự folder 02 — trùng người nhận
+
+| Bước | Ngữ cảnh | Kết quả mong đợi |
+| --- | --- | --- |
+| 01 | Mở phiên riêng | 201 |
+| 02 | “Chuyển Anh Nam 500k” | NEED_SELECTION; hai lựa chọn |
+| 03 | SELECT_OPTION đầu tiên | ENOUGH_INFO; LE VAN NAM |
+| 04 | Đóng phiên | 204 |
+
+## Thứ tự folder 03 — VietQR và sửa sai bằng chat
+
+Ảnh PNG fixture thật đã nhúng base64 trong collection variables, không cần chọn file trên máy. API IMAGE dùng JSON/base64.
+
+| Bước | Ngữ cảnh | Kết quả mong đợi |
+| --- | --- | --- |
+| 01 | Mở phiên riêng | 201 |
+| 02 | Gửi VietQR chưa có tiền | NEED_INFO; thiếu số tiền |
+| 03 | Bổ sung “500k” | ENOUGH_INFO; 500000 VND |
+| 04 | Gửi VietQR có sẵn tiền | ENOUGH_INFO; NGUYEN VAN CUONG; 500000 VND |
+| 05 | “Sai số tiền 500k” | NEED_INFO; xóa số tiền bị phủ định |
+| 06 | “Sửa số tiền thành 600k” | ENOUGH_INFO; 600000 VND |
+| 07 | Đóng phiên | 204 |
+
+## Thứ tự folder 04 — lỗi dự kiến
+
+Các HTTP 409/404/400 trong folder này là **kết quả kiểm thử mong đợi**, không phải lỗi cần sửa request để chạy tiếp. Test phải PASS.
+
+| Bước | Ngữ cảnh | Kết quả mong đợi |
+| --- | --- | --- |
+| 01 | Mở phiên riêng | 201 |
+| 02 | “Chuyển mẹ 500k tiền chợ” | ENOUGH_INFO |
+| 03 | Dùng lại ID bước 02 nhưng đổi thành 600k | 409 / IDEMPOTENCY_CONFLICT |
+| 04 | demo-bob đọc lịch sử phiên demo-alice | 404 |
+| 05 | Sửa phiếu bằng version 999999 | 409 |
+| 06 | Đọc lịch sử với cursor sai | 400 / INVALID_CURSOR |
+| 07 | Đóng phiên | 204 |
+
+## Khởi động và phạm vi
+
+Từ thư mục gốc repo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
+```
+
+Collection dùng **Chat Java local + AI mock + fixture SacomPay**, bao phủ cả 5 operation của Chat OpenAPI. Không dùng `-FixtureDataset legacy` cho các kỳ vọng dữ liệu trong collection này. Không dùng bộ này cho Chat Azure vì wire contract/xác thực khác. Token trong environment là token demo giả.
+
+Demo kết thúc ở phiếu để kiểm tra; không có request thực thi chuyển tiền/MFA. Collection không chứa khóa AI nội bộ và không gọi trực tiếp AI `/answer` hay `/summarize`.
+
+Sinh lại JSON sau khi sửa nguồn:
+
+```powershell
+node scripts/generate-postman.mjs
+```
+
+Đã chạy bằng Newman6.2.1: **28 requests, 73 assertions, 0 failure** trên local AI mock. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).

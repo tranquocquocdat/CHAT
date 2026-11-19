@@ -23,6 +23,8 @@ Swagger được phục vụ từ Chat Java, không đi qua URL frontend. File n
 
 ## Xác thực và cách thử trên Swagger
 
+Muốn gọi bằng Postman: import [collection](../postman/SAMI-ChatPay.postman_collection.json) và [environment local](../postman/SAMI-Local.postman_environment.json), chọn **SAMI Local**, chạy folder01 từ request01 đến10. Bộ collection tự lưu biến và có thêm ca chọn người nhận/VietQR/lỗi; xem [thứ tự đầy đủ](../postman/README.md).
+
 Profile local/demo dùng các bearer giả: `demo-alice`, `demo-bob`, `demo-empty`, `demo-duplicate`. Không có authentication production.
 
 1. Mở Swagger UI và bấm **Authorize**.
