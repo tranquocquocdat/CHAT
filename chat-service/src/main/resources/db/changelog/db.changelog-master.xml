@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd" logicalFilePath="db/changelog/db.changelog-master.xml">
+    <!-- Reject incomplete/unrecognized schemas before marking any legacy change set as applied. -->
+    <preConditions onFail="HALT" onError="HALT">
+        <and>
+            <dbms type="h2,oracle" />
+            <or>
+                <and>
+                    <not>
+                        <tableExists tableName="chat_session" />
+                    </not>
+                    <not>
+                        <tableExists tableName="chat_message" />
+                    </not>
+                    <not>
+                        <tableExists tableName="chat_turn" />
+                    </not>
+                    <not>
+                        <tableExists tableName="transfer_draft_version" />
+                    </not>
+                </and>
+                <and>
+                    <tableExists tableName="chat_session" />
+                    <primaryKeyExists tableName="chat_session" />
+                    <columnExists tableName="chat_session" columnName="chat_id" />
+                    <columnExists tableName="chat_session" columnName="owner_id" />
+                    <columnExists tableName="chat_session" columnName="state" />
+                    <columnExists tableName="chat_session" columnName="next_seq" />
+                    <columnExists tableName="chat_session" columnName="draft_version" />
+                    <columnExists tableName="chat_session" columnName="draft_json" />
+                    <tableExists tableName="chat_message" />
+                    <primaryKeyExists tableName="chat_message" />
+                    <columnExists tableName="chat_message" columnName="message_id" />
+                    <columnExists tableName="chat_message" columnName="chat_id" />
+                    <columnExists tableName="chat_message" columnName="seq" />
+                    <columnExists tableName="chat_message" columnName="created_at" />
+                    <columnExists tableName="chat_message" columnName="body_json" />
+                    <tableExists tableName="chat_turn" />
+                    <primaryKeyExists tableName="chat_turn" />
+                    <columnExists tableName="chat_turn" columnName="turn_id" />
+                    <columnExists tableName="chat_turn" columnName="chat_id" />
+                    <columnExists tableName="chat_turn" columnName="client_message_id" />
+                    <columnExists tableName="chat_turn" columnName="payload_hash" />
+                    <columnExists tableName="chat_turn" columnName="state" />
+                    <columnExists tableName="chat_turn" columnName="attempt_token" />
+                    <columnExists tableName="chat_turn" columnName="deadline" />
+                    <columnExists tableName="chat_turn" columnName="base_version" />
+                    <columnExists tableName="chat_turn" columnName="user_message_id" />
+                    <columnExists tableName="chat_turn" columnName="replay_json" />
+                    <tableExists tableName="transfer_draft_version" />
+                    <primaryKeyExists tableName="transfer_draft_version" />
+                    <columnExists tableName="transfer_draft_version" columnName="draft_id" />
+                    <columnExists tableName="transfer_draft_version" columnName="version" />
+                    <columnExists tableName="transfer_draft_version" columnName="chat_id" />
+                    <columnExists tableName="transfer_draft_version" columnName="body_json" />
+                    <uniqueConstraintExists tableName="chat_message" constraintName="uq_message_seq" />
+                    <uniqueConstraintExists tableName="chat_turn" constraintName="uq_turn_client" />
+                    <indexExists tableName="chat_message" indexName="ix_chat_message_page" />
+                    <indexExists tableName="chat_turn" indexName="ix_turn_pending" />
+                    <or>
+                        <changeSetExecuted id="001-create-chat-h2" author="sami" changeLogFile="db/changelog/db.changelog-master.xml" />
+                        <changeSetExecuted id="001-create-chat-oracle" author="sami" changeLogFile="db/changelog/db.changelog-master.xml" />
+                        <and>
+                            <changeLogPropertyDefined property="allowLegacySchema" value="true" />
+                        <or>
+                            <tableExists tableName="flyway_schema_history" />
+                            <tableExists tableName="&quot;flyway_schema_history&quot;" />
+                        </or>
+                        </and>
+                    </or>
+                </and>
+            </or>
+        </and>
+    </preConditions>
+    <changeSet id="001-create-chat-h2" author="sami" dbms="h2">
+        <preConditions onFail="MARK_RAN" onError="HALT">
+            <not>
+                <tableExists tableName="chat_session" />
+            </not>
+        </preConditions>
+        <sqlFile path="db/migration/h2/V1__chat.sql" relativeToChangelogFile="false" encoding="UTF-8" splitStatements="true" />
+    </changeSet>
+    <changeSet id="002-image-attempts-h2" author="sami" dbms="h2">
+        <preConditions onFail="MARK_RAN" onError="HALT">
+            <not>
+                <columnExists tableName="chat_session" columnName="image_failures" />
+            </not>
+        </preConditions>
+        <sqlFile path="db/migration/h2/V2__image_attempts.sql" relativeToChangelogFile="false" encoding="UTF-8" splitStatements="true" />
+    </changeSet>
+    <changeSet id="001-create-chat-oracle" author="sami" dbms="oracle">
+        <preConditions onFail="MARK_RAN" onError="HALT">
+            <not>
+                <tableExists tableName="chat_session" />
+            </not>
+        </preConditions>
+        <sqlFile path="db/migration/oracle/V1__chat.sql" relativeToChangelogFile="false" encoding="UTF-8" splitStatements="true" />
+    </changeSet>
+    <changeSet id="002-image-attempts-oracle" author="sami" dbms="oracle">
+        <preConditions onFail="MARK_RAN" onError="HALT">
+            <not>
+                <columnExists tableName="chat_session" columnName="image_failures" />
+            </not>
+        </preConditions>
+        <sqlFile path="db/migration/oracle/V2__image_attempts.sql" relativeToChangelogFile="false" encoding="UTF-8" splitStatements="true" />
+    </changeSet>
+</databaseChangeLog>

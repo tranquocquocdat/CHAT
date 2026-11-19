@@ -546,6 +546,76 @@ chat.paths['/sami/v1/demo/catalog'] = {
   },
 };
 
+chat.info.description =
+  'ChatPay demo: text/image/action -> verified transfer draft. Bearer demo-alice, demo-bob, demo-empty or demo-duplicate in local/demo profiles. Retry keeps client_msg_id and identical payload; changed payload returns 409. No real transfer or MFA.';
+chat.servers = [{ url: '/', description: 'Current Chat Service origin' }];
+const operationDocs = {
+  openChat: [
+    'Chats',
+    'Open a new chat session',
+    'Returns the greeting and upload limits. Each popup opening creates a new session.',
+  ],
+  closeChat: [
+    'Chats',
+    'Close a chat session',
+    'Closes the owned session. A closed session cannot accept new messages.',
+  ],
+  sendMessage: [
+    'Messages',
+    'Send text, image or draft action',
+    'Synchronous turn. Reuse client_msg_id and exactly the same payload when retrying. Supports EDIT_DRAFT and SELECT_OPTION; ends at a reviewable draft.',
+  ],
+  getHistory: [
+    'Messages',
+    'Read earlier messages using a cursor',
+    'Same-session history, oldest-to-newest in each page. Use next_cursor as before; limit is 1-100.',
+  ],
+  getDemoCatalog: [
+    'Demo',
+    'Read banks and saved beneficiaries',
+    'Profile-scoped fixture directory; does not open a chat or call AI. Cache-Control: no-store.',
+  ],
+};
+for (const path of Object.values(chat.paths)) {
+  for (const operation of Object.values(path)) {
+    const description = operationDocs[operation.operationId];
+    if (!description) continue;
+    operation.tags = [description[0]];
+    operation.summary = description[1];
+    operation.description = description[2];
+  }
+}
+chat.paths['/sami/v1/chats/{chatId}/messages'].post.requestBody.content[
+  'application/json'
+].examples = {
+  transfer: {
+    summary: 'Create a draft for a saved beneficiary',
+    value: {
+      client_msg_id: 'swagger-transfer-1',
+      type: 'TEXT',
+      text: 'Chuyển mẹ tiền chợ',
+      language: 'vi',
+    },
+  },
+  amount: {
+    summary: 'Fill the amount in the same chat',
+    value: { client_msg_id: 'swagger-amount-1', type: 'TEXT', text: '500k', language: 'vi' },
+  },
+  edit: {
+    summary: 'Use draft_id/version from the latest response',
+    value: {
+      client_msg_id: 'swagger-edit-1',
+      type: 'ACTION',
+      action: {
+        type: 'EDIT_DRAFT',
+        draft_id: 'replace-with-current-draft-id',
+        version: 1,
+        changes: { amount: 600000 },
+      },
+    },
+  },
+};
+
 await mkdir(`${root}/contracts/fixtures/understand`, { recursive: true });
 await writeFile(`${root}/contracts/ai-service.openapi.json`, JSON.stringify(ai, null, 2) + '\n');
 await writeFile(

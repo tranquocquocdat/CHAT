@@ -91,7 +91,7 @@ docker compose logs -f chat
 
 UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080 · AI health: http://127.0.0.1:8091/healthz. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
 
-Profile **demo** dùng Oracle thật, migration [Oracle](chat-service/src/main/resources/db/migration/oracle/V1__chat.sql), Redis lease và fixture nghiệp vụ. Profile **local** dùng [migration H2](chat-service/src/main/resources/db/migration/h2/V1__chat.sql) riêng. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production.
+Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **local** dùng H2. Cả hai dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
 
 | Cấu hình Chat | Mặc định demo |
 | --- | --- |
@@ -219,7 +219,7 @@ Test được chuyển sang các package tương ứng; test luồng tích hợp
 
 Đợt chia package ngày 17/11 giữ nguyên logic nghiệp vụ và contract; xem [biên bản kiểm chứng](docs/verification.md#java-package-refactor--2026-11-17). Ngày 18/11, persistence được chuyển sang Spring Data JPA theo chuẩn dự án:
 
-| Entity | Bảng Flyway hiện có |
+| Entity | Bảng nghiệp vụ hiện có |
 | --- | --- |
 | `ChatSessionEntity` | `chat_session` |
 | `ChatMessageEntity` | `chat_message` |
@@ -232,9 +232,11 @@ ID vẫn do ứng dụng sinh. `AssignedIdEntity` dùng `Persistable` để enti
 
 Entity dùng Lombok `@Getter`, `@NoArgsConstructor(access = PROTECTED)` và `@Builder` trên constructor khởi tạo. Builder vẫn đi qua constructor để giữ các mặc định `ACTIVE`/`PROCESSING`, `nextSeq = 2` và lifecycle ID. Ví dụ: `ChatSessionEntity.builder().chatId(chat).ownerId(owner).build()`. Khóa ghép giữ `equals/hashCode` rõ ràng; record AI giữ nguyên. Lombok được Spring Boot BOM quản lý, Maven cấu hình annotation processor và loại thư viện này khỏi JAR runtime.
 
-Flyway tiếp tục quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. Không cần migration mới cho lần đổi JDBC sang JPA này. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
+Liquibase quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. SQL legacy được giữ nguyên làm payload Liquibase; Flyway không còn chạy. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
 
 ## Kiểm tra
+
+Swagger UI: **http://127.0.0.1:8080/swagger-ui/index.html**. OpenAPI: [JSON](http://127.0.0.1:8080/v3/api-docs) / [YAML](http://127.0.0.1:8080/v3/api-docs.yaml). Bấm Authorize và nhập `demo-alice` để Try it out. Xem [hướng dẫn tích hợp đầy đủ](docs/chat-service-integration.md), [migration Liquibase](docs/database-liquibase.md) và [contract nguồn](contracts/chat-service.openapi.json).
 
 Format source Java bằng Google Java Format (AOSP, thụt lề 4 khoảng trắng), React/TypeScript/CSS và Node bằng Prettier (2 khoảng trắng). Phiên bản formatter được ghim trong POM và lockfile; `.editorconfig` dùng cùng quy tắc. Các lệnh này giữ nguyên logic và contract:
 

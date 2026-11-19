@@ -3,6 +3,7 @@ WORKDIR /build
 COPY chat-service/pom.xml ./pom.xml
 RUN mvn -B dependency:go-offline
 COPY chat-service/src ./src
+COPY contracts/chat-service.openapi.json /contracts/chat-service.openapi.json
 RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21-jre

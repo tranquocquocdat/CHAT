@@ -1,0 +1,78 @@
+# Migration bằng Liquibase
+
+## Chuẩn hiện tại
+
+Migration runtime dùng Liquibase4.31.1 theo Spring Boot3.5.7 BOM. JPA/Hibernate chỉ validate schema, open-in-view=false; không dùng ddl-auto update/create. Dependency và cấu hình Flyway đã gỡ. SQL V1/V2 trong db/migration được giữ nguyên làm payload legacy để tránh thay đổi schema, nhưng được Liquibase điều khiển hoàn toàn.
+
+Nguồn chính: [db.changelog-master.xml](../chat-service/src/main/resources/db/changelog/db.changelog-master.xml). logicalFilePath cố định là db/changelog/db.changelog-master.xml; không đổi ID/author/path hoặc sửa SQL của changeset đã chạy. Thay đổi DB tiếp theo phải thêm changeset mới.
+
+| Changeset | DB | Payload / việc làm |
+| --- | --- | --- |
+|001-create-chat-h2 |h2 | V1 tạo4 bảng, FK, unique và index |
+|002-image-attempts-h2 |h2 | V2 thêm image_failures mặc định0 |
+|001-create-chat-oracle |oracle | V1 Oracle cùng mô hình, dùng VARCHAR2/NUMBER/CLOB |
+|002-image-attempts-oracle |oracle | V2 Oracle thêm image_failures |
+
+Một DB chỉ chạy2 changeset phù hợp dbms. Không có bước xóa bảng hoặc dữ liệu.
+
+## Tạo database mới
+
+Chạy ứng dụng với profile local hoặc demo. Liquibase chạy trước JPA, lấy lock DATABASECHANGELOGLOCK, áp dụng2 changeset rồi ghi DATABASECHANGELOG. Hibernate kiểm schema sau đó; API chỉ sẵn sàng khi khởi động thành công.
+
+```powershell
+# Local H2, HTTP AI mock, dữ liệu fixture:
+powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
+```
+
+Profile demo đọc ORACLE_URL/ORACLE_USER/ORACLE_PASSWORD và REDIS_HOST/REDIS_PORT như compose.yaml. User Oracle phải có quyền tạo/đổi các object cần thiết trong schema của mình. Không đưa credential thật vào source hoặc command đã ghi log.
+
+## Tiếp nhận database cũ từ Flyway
+
+Giữ nguyên flyway_schema_history; Liquibase không chuyển/xóa bảng đó. Nhánh adoption chỉ đánh dấu changeset tạo bảng là MARK_RAN sau khi nhận ra schema legacy phù hợp; nếu thiếu image_failures thì chỉ chạy V2. Lần khởi động sau được quản lý bởi DATABASECHANGELOG, không cần bật adoption tiếp.
+
+Điều kiện bảo vệ gồm: đủ4 bảng, các column V1, PK, unique chống trùng message/turn, index lịch sử/lượt; có marker Flyway khi nhận legacy và đã opt-in. Schema thiếu/không nhận ra bị HALT, không tạo bù tùy tiện. Guard không thay thế việc DBA đối chiếu kiểu dữ liệu, FK và lịch sử/checksum legacy; Hibernate còn validate kiểu/column khi ứng dụng mở.
+
+| Profile | LIQUIBASE_ADOPT_LEGACY mặc định |
+| --- | --- |
+|local |true, để nâng cấp file demo đã có |
+|demo/Oracle |false, cần chủ DB bật rõ ràng sau kiểm tra/backup |
+
+Quy trình Oracle đang có dữ liệu:
+
+1. Dừng/kiểm soát các instance ghi dữ liệu theo quy trình triển khai của đội DB.
+2. Backup DB/schema và đối chiếu V1/V2 legacy với schema thật.
+3. Xác nhận đây là schema ChatPay cần tiếp nhận, không phải schema chỉ tình cờ có tên bảng giống.
+4. Cấu hình LIQUIBASE_ADOPT_LEGACY=true trong môi trường deployment cho lần tiếp nhận.
+5. Khởi động một instance, kiểm log Liquibase, DATABASECHANGELOG, Hibernate validate và API health/readiness.
+6. Tắt flag adoption sau khi đã tiếp nhận, rồi mở các instance còn lại.
+
+Đối với local, script stop-local chỉ dừng các PID đã xác minh thuộc workspace. Backup file .local/chat.mv.db sau khi process Java đã dừng; không copy file đang mở để coi là backup nhất quán. Không xóa .local/chat.mv.db để "sửa" lỗi migration.
+
+## Kiểm tra sau migration
+
+```sql
+SELECT ID, AUTHOR, FILENAME, EXECTYPE, ORDEREXECUTED
+FROM DATABASECHANGELOG
+ORDER BY ORDEREXECUTED;
+
+SELECT COUNT(*) FROM chat_session;
+SELECT COUNT(*) FROM chat_message;
+SELECT COUNT(*) FROM chat_turn;
+SELECT COUNT(*) FROM transfer_draft_version;
+```
+
+Fresh DB có2 dòng EXECUTED. Legacy V2 tiếp nhận có2 dòng MARK_RAN; legacy V1 có1 MARK_RAN và1 EXECUTED. Khởi động lại không thêm dòng hoặc chạy lại DDL. So sánh số hàng/nội dung nghiệp vụ trước/sau; chạy luồng hai lượt, replay và lịch sử.
+
+## H2 tương thích tên chữ thường
+
+Local giữ DATABASE_TO_LOWER=TRUE để mở được file demo cũ. Liquibase4.31 mặc định chuẩn hóa tên H2 thành chữ hoa, gây lỗi tìm bảng/nhận schema khi chạy lại. LowercaseH2Database được đăng ký qua ServiceLoader cho H2 và chỉ đổi cách chuẩn hóa khi JDBC metadata báo storesLowerCaseIdentifiers=true; H2 tên chữ hoa vẫn chạy logic gốc của H2Database. Oracle giữ implementation chuẩn của Liquibase. Local cấu hình schema public và tracking table chữ thường tương ứng.
+
+## Khôi phục và phát triển tiếp
+
+Guard hiện kiểm tra các cột và index của baseline V1 cả sau khi Liquibase đã tiếp nhận schema. Khi thêm migration đổi tên hoặc xóa các đối tượng này, phải cập nhật guard tương ứng; nếu không, lần khởi động sau sẽ HALT. Migration chỉ thêm đối tượng không cần thay đổi guard này.
+
+Không có rollback phá hủy dữ liệu cho baseline. SQL-file changeset không cung cấp rollback tự động. Khi cần phục hồi, dùng backup/quy trình DBA hoặc migration sửa tiến; không dùng dropAll, clearCheckSums, changelogSync hay sửa lịch sử để vượt một lỗi chưa hiểu.
+
+Nếu precondition HALT: xem bảng/cột/constraint nào thiếu, kiểm profile, schema, marker legacy và flag adoption. Nếu checksum sai: kiểm xem SQL/changelog đã chạy có bị sửa không. Nếu lock còn giữ: xác minh process migration cũ thực sự đã kết thúc trước khi đội DB giải phóng lock. Lock migration của Liquibase độc lập với Redis lease theo chatId.
+
+Test tự động gồm fresh schema, repeat startup, tiếp nhận V1/V2 bảo toàn dữ liệu, từ chối partial/unrecognized schema và thiếu uniqueness. H2 test không chứng minh Liquibase/JPA CLOB/locking trên Oracle; live Oracle/Redis và Docker phải ghi nhận riêng trong [verification.md](verification.md).

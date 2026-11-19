@@ -16,7 +16,7 @@ Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển
 
 ## 2. Ai giữ trạng thái và ai làm gì
 
-**Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. Flyway quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB.
+**Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.
 
 | Thành phần | Trách nhiệm |
 |---|---|

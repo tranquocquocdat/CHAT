@@ -3,7 +3,7 @@
   "info": {
     "title": "SAMI ChatPay demo API",
     "version": "0.2.0-demo",
-    "description": "Demo-auth tokens require explicit local/demo profile. Stops at a reviewable draft."
+    "description": "ChatPay demo: text/image/action -> verified transfer draft. Bearer demo-alice, demo-bob, demo-empty or demo-duplicate in local/demo profiles. Retry keeps client_msg_id and identical payload; changed payload returns 409. No real transfer or MFA."
   },
   "security": [
     {
@@ -579,7 +579,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Chats"
+        ],
+        "summary": "Open a new chat session",
+        "description": "Returns the greeting and upload limits. Each popup opening creates a new session."
       }
     },
     "/sami/v1/chats/{chatId}": {
@@ -670,7 +675,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Chats"
+        ],
+        "summary": "Close a chat session",
+        "description": "Closes the owned session. A closed session cannot accept new messages."
       }
     },
     "/sami/v1/chats/{chatId}/messages": {
@@ -693,6 +703,41 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MessageRequest"
+              },
+              "examples": {
+                "transfer": {
+                  "summary": "Create a draft for a saved beneficiary",
+                  "value": {
+                    "client_msg_id": "swagger-transfer-1",
+                    "type": "TEXT",
+                    "text": "Chuyển mẹ tiền chợ",
+                    "language": "vi"
+                  }
+                },
+                "amount": {
+                  "summary": "Fill the amount in the same chat",
+                  "value": {
+                    "client_msg_id": "swagger-amount-1",
+                    "type": "TEXT",
+                    "text": "500k",
+                    "language": "vi"
+                  }
+                },
+                "edit": {
+                  "summary": "Use draft_id/version from the latest response",
+                  "value": {
+                    "client_msg_id": "swagger-edit-1",
+                    "type": "ACTION",
+                    "action": {
+                      "type": "EDIT_DRAFT",
+                      "draft_id": "replace-with-current-draft-id",
+                      "version": 1,
+                      "changes": {
+                        "amount": 600000
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -778,7 +823,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Send text, image or draft action",
+        "description": "Synchronous turn. Reuse client_msg_id and exactly the same payload when retrying. Supports EDIT_DRAFT and SELECT_OPTION; ends at a reviewable draft."
       },
       "get": {
         "operationId": "getHistory",
@@ -1353,13 +1403,18 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Read earlier messages using a cursor",
+        "description": "Same-session history, oldest-to-newest in each page. Use next_cursor as before; limit is 1-100."
       }
     },
     "/sami/v1/demo/catalog": {
       "get": {
         "operationId": "getDemoCatalog",
-        "description": "Read-only fixture directory for the authenticated fake owner. Only available in local/demo profiles. Does not open a chat.",
+        "description": "Profile-scoped fixture directory; does not open a chat or call AI. Cache-Control: no-store.",
         "responses": {
           "200": {
             "description": "Selected demo dataset; Cache-Control: no-store",
@@ -1441,7 +1496,11 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Demo"
+        ],
+        "summary": "Read banks and saved beneficiaries"
       }
     }
   },
@@ -4072,5 +4131,11 @@
         "additionalProperties": false
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current Chat Service origin"
+    }
+  ]
 }
