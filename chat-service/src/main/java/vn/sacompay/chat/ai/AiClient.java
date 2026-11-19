@@ -2,8 +2,10 @@ package vn.sacompay.chat.ai;
 
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.support.DraftStatus;
 import vn.sacompay.chat.support.Json;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.net.URI;
@@ -12,6 +14,7 @@ import java.time.Duration;
 import java.util.*;
 
 @Component
+@Slf4j
 public class AiClient {
     public record Answer(UnderstandModel.Understanding body, String error) {
         public boolean failed() {
@@ -19,9 +22,9 @@ public class AiClient {
         }
     }
 
-    final UnderstandModel model;
-    final Json json;
-    final Fixtures fixtures;
+    private final UnderstandModel model;
+    private final Json json;
+    private final Fixtures fixtures;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiClient(Json json, Fixtures fixtures, UnderstandModel model) {
@@ -88,7 +91,7 @@ public class AiClient {
         body.put("history", Map.of("summary", "", "turns", List.of()));
         if (draft != null) {
             String phase =
-                    "PENDING_CONFIRM".equals(draft.get("status"))
+                    DraftStatus.PENDING_CONFIRM.name().equals(draft.get("status"))
                             ? "NEED_CONFIRMATION"
                             : draft.get("_options") instanceof List<?> l && !l.isEmpty()
                                     ? "NEED_BENEFICIARY"

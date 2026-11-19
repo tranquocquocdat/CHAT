@@ -4,20 +4,17 @@ import vn.sacompay.chat.application.ChatService;
 import vn.sacompay.chat.persistence.ChatRepository;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 @RestController
 @RequestMapping(value = "/sami/v1/chats", produces = "application/json;charset=UTF-8")
+@RequiredArgsConstructor
 public class ChatController {
-    final ChatRepository repository;
-    final ChatService service;
-
-    ChatController(ChatRepository repository, ChatService service) {
-        this.repository = repository;
-        this.service = service;
-    }
+    private final ChatRepository repository;
+    private final ChatService service;
 
     @PostMapping
     ResponseEntity<Map<String, Object>> open(HttpServletRequest request) {

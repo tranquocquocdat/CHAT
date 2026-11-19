@@ -4,17 +4,18 @@ import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
-import vn.sacompay.chat.support.AccountIdentifier;
-import vn.sacompay.chat.support.ApiException;
-import vn.sacompay.chat.support.Json;
-
+import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.ai.UnderstandModel;
 import vn.sacompay.chat.ai.UnderstandModel.Candidate;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.regex.Pattern;
 
 @Component
+@Slf4j
 public class TransferProcessor {
     public record Result(
             Map<String, Object> draft,
@@ -37,14 +38,27 @@ public class TransferProcessor {
 
     record Verified(String value, boolean ambiguous, List<String> choices) {}
 
-    final Fixtures fixtures;
-    final AiClient ai;
-    final Json json;
+    private final Fixtures fixtures;
+    private final AiClient ai;
+    private final Json json;
+    private final MessageService messageService;
 
-    TransferProcessor(Fixtures fixtures, AiClient ai, Json json) {
+    public TransferProcessor(Fixtures fixtures, AiClient ai, Json json) {
+        this(fixtures, ai, json, null);
+    }
+
+    @Autowired
+    public TransferProcessor(
+            Fixtures fixtures, AiClient ai, Json json, MessageService messageService) {
         this.fixtures = fixtures;
         this.ai = ai;
         this.json = json;
+        this.messageService = messageService;
+    }
+
+    private String message(String code, String fallback) {
+        if (messageService == null) return fallback;
+        return messageService.getMessage(code, fallback);
     }
 
     public Result process(
@@ -56,16 +70,18 @@ public class TransferProcessor {
         Map<String, Object> draft = previous == null ? null : json.read(json.write(previous));
         List<Map<String, Object>> notices = new ArrayList<>();
         if (draft != null) draft.remove("_was_corrected");
-        if ("ACTION".equals(input.get("type"))) {
+        if (MessageType.ACTION.name().equals(input.get("type"))) {
             Map<String, Object> action = Json.map(input.get("action"));
             DraftActions.validateAction(draft, action);
-            if ("EDIT_DRAFT".equals(action.get("type"))) {
+            if (ActionType.EDIT_DRAFT.name().equals(action.get("type"))) {
                 Map<String, Object> changes = Json.map(action.get("changes"));
                 draft.remove("_clarify_correction");
                 if (changes.containsKey("reference")) draft.remove("_ask_reference");
                 if (changes.containsKey("bank_code")) {
                     String code = fixtures.bankCode((String) changes.get("bank_code"));
-                    if (code == null) throw ApiException.bad("Ngân hàng không được hỗ trợ.");
+                    if (code == null) {
+                        throw ApiException.bad(message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
+                    }
                     draft.put("target_bank", bank(code));
                     draft.put("beneficiary_name", null);
                     source(draft, "bank", "selection");
@@ -87,7 +103,9 @@ public class TransferProcessor {
                 if (changes.containsKey("source_account_ref")) {
                     var account =
                             fixtures.source(owner, (String) changes.get("source_account_ref"));
-                    if (account == null) throw ApiException.bad("Tài khoản nguồn không hợp lệ.");
+                    if (account == null) {
+                        throw ApiException.bad(message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
+                    }
                     draft.put(
                             "source_account",
                             Map.of("ref", account.get("ref"), "display", account.get("display")));
@@ -222,10 +240,11 @@ public class TransferProcessor {
                                 && Objects.toString(output.intent(), "")
                                         .equals("transfer.domestic"));
         if (!transfer) {
-            if (notices.isEmpty())
+            if (notices.isEmpty()) {
                 notices.add(ChatCopy.text(input.get("image") != null ? "TB-10" : "TB-91"));
+            }
             var shown = render(draft, notices);
-            return new Result(shown.draft(), "CHAT", shown.blocks());
+            return new Result(shown.draft(), ChatPhase.CHAT.name(), shown.blocks());
         }
         if (rejected.isEmpty()
                 && qr == null
@@ -234,9 +253,11 @@ public class TransferProcessor {
                         || Objects.toString(output.change_type(), "").equals("none")))
             return render(draft, notices);
         if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
-            if (CancellationIntent.matches(text))
+            if (CancellationIntent.matches(text)) {
                 return new Result(
-                        null, "CHAT", new ArrayList<>(List.of(ChatCopy.text("TB-34"))), true);
+                        null, ChatPhase.CHAT.name(), 
+                        new ArrayList<>(List.of(ChatCopy.text("TB-34"))), true);
+            }
             return render(draft, notices);
         }
         if (draft == null
@@ -245,7 +266,9 @@ public class TransferProcessor {
                         && (Objects.toString(output.relation(), "").equals("new")
                                 || Objects.toString(output.change_type(), "")
                                         .equals("new_recipient"))
-                || qr != null && "PENDING_CONFIRM".equals(draft.get("status"))) draft = newDraft();
+                || qr != null && DraftStatus.PENDING_CONFIRM.name().equals(draft.get("status"))) {
+            draft = newDraft();
+        }
         if (qr != null) {
             draft.put("target_bank", bank(qr.bank()));
             draft.put("target_account", qr.account());
@@ -419,23 +442,27 @@ public class TransferProcessor {
     }
 
     Result finish(String owner, Map<String, Object> draft, List<Map<String, Object>> notices) {
-        if (draft != null && "RISK".equals(DraftPolicy.evaluate(owner, draft, fixtures)))
+        if (draft != null && DraftStatus.RISK.name().equals(
+                DraftPolicy.evaluate(owner, draft, fixtures))) {
             return new Result(
                     null,
-                    "CHAT",
+                    ChatPhase.CHAT.name(),
                     new ArrayList<>(List.of(ChatCopy.notice("TB-NEW-SAFE", "danger"))),
                     true);
+        }
         return render(draft, notices);
     }
 
     public void validateEdit(String owner, Map<String, Object> changes) {
         DraftActions.validateChanges(changes);
         if (changes.containsKey("bank_code")
-                && fixtures.bankCode((String) changes.get("bank_code")) == null)
-            throw ApiException.bad("Ngân hàng không được hỗ trợ.");
+                && fixtures.bankCode((String) changes.get("bank_code")) == null) {
+            throw ApiException.bad(message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
+        }
         if (changes.containsKey("source_account_ref")
-                && fixtures.source(owner, (String) changes.get("source_account_ref")) == null)
-            throw ApiException.bad("Tài khoản nguồn không hợp lệ.");
+                && fixtures.source(owner, (String) changes.get("source_account_ref")) == null) {
+            throw ApiException.bad(message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
+        }
     }
 
     void resolveRecipient(
@@ -527,7 +554,7 @@ public class TransferProcessor {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("draft_id", Json.id());
         d.put("version", 1);
-        d.put("status", "PENDING_INPUT");
+        d.put("status", DraftStatus.PENDING_INPUT.name());
         d.put("source_account", Map.of("ref", "source-demo", "display", "SacomPay •• 6789"));
         d.put("target_bank", null);
         d.put("target_account", null);

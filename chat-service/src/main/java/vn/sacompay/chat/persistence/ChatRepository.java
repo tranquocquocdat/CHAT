@@ -1,12 +1,13 @@
 package vn.sacompay.chat.persistence;
 
+import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.message.ChatCopy;
-import vn.sacompay.chat.support.ApiException;
-import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.DraftActions;
 import vn.sacompay.chat.transfer.TransferProcessor;
 
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,6 +19,7 @@ import java.util.*;
 
 /** Every mutation locks the session row. No transaction spans remote HTTP work. */
 @Repository
+@Slf4j
 public class ChatRepository {
     record Chat(
             String id,
@@ -36,25 +38,14 @@ public class ChatRepository {
             Map<String, Object> draft,
             Map<String, Object> replay) {}
 
-    final ChatSessionJpaRepository sessions;
-    final ChatMessageJpaRepository messages;
-    final ChatTurnJpaRepository turns;
-    final DraftVersionJpaRepository versions;
-    final Json json;
-    final TransactionTemplate tx;
-    final long timeout;
-
-    @Value("${chat.enabled:true}")
-    boolean enabled = true;
-
-    @Value("${chat.image-enabled:true}")
-    boolean imageEnabled = true;
-
-    @Value("${chat.image-limit:2097152}")
-    int imageLimit = 2097152;
-
-    @Value("${chat.max-image-failures:3}")
-    int maxImageFailures = 3;
+    private final ChatSessionJpaRepository sessions;
+    private final ChatMessageJpaRepository messages;
+    private final ChatTurnJpaRepository turns;
+    private final DraftVersionJpaRepository versions;
+    private final Json json;
+    private final TransactionTemplate tx;
+    private final ChatConfiguration config;
+    private final MessageService messageService;
 
     ChatRepository(
             ChatSessionJpaRepository sessions,
@@ -63,22 +54,26 @@ public class ChatRepository {
             DraftVersionJpaRepository versions,
             Json json,
             PlatformTransactionManager manager,
-            @Value("${chat.turn-timeout-ms}") long timeout) {
+            ChatConfiguration config,
+            MessageService messageService) {
         this.sessions = sessions;
         this.messages = messages;
         this.turns = turns;
         this.versions = versions;
         this.json = json;
         this.tx = new TransactionTemplate(manager);
-        this.timeout = timeout;
+        this.config = config;
+        this.messageService = messageService;
     }
 
     private Chat owned(String id, String owner, boolean lock) {
         ChatSessionEntity row =
                 (lock ? sessions.findByIdForUpdate(id) : sessions.findById(id))
                         .orElseThrow(ApiException::missing);
-        if (!Objects.equals(row.getOwnerId(), owner) || !"ACTIVE".equals(row.getState()))
+        if (!Objects.equals(row.getOwnerId(), owner) 
+                || !SessionState.isActive(row.getState())) {
             throw ApiException.missing();
+        }
         return new Chat(
                 row.getChatId(),
                 row.getOwnerId(),
@@ -92,14 +87,13 @@ public class ChatRepository {
     public Map<String, Object> open(String owner) {
         return tx.execute(
                 status -> {
-                    if (!enabled)
+                    if (!config.isEnabled()) {
                         throw new ApiException(
-                                503,
-                                "SAMI_UNAVAILABLE",
-                                ChatCopy.local(
-                                        "Sami đang tạm ngưng phục vụ.",
-                                        "Sami is temporarily unavailable."),
+                                ErrorCode.SERVICE_UNAVAILABLE,
+                                ErrorCode.SAMI_UNAVAILABLE,
+                                messageService.getBilingual("service.unavailable"),
                                 true);
+                    }
                     String chat = Json.id();
                     sessions.saveAndFlush(
                             ChatSessionEntity.builder().chatId(chat).ownerId(owner).build());
@@ -107,7 +101,7 @@ public class ChatRepository {
                             message(
                                     chat,
                                     1,
-                                    "SAMI",
+                                    MessageRole.SAMI.name(),
                                     null,
                                     null,
                                     null,
@@ -116,22 +110,20 @@ public class ChatRepository {
                                                     "type",
                                                     "text",
                                                     "content",
-                                                    ChatCopy.local(
-                                                            "Xin chào! Sami giúp bạn lập phiếu chuyển tiền. Hãy nhập yêu cầu hoặc gửi ảnh VietQR.",
-                                                            "Hello! Sami helps you prepare a transfer draft. Enter a request or send a VietQR image."))));
+                                                    messageService.getBilingual("greeting.welcome"))));
                     return Map.of(
                             "chat_id",
                             chat,
                             "phase",
-                            "CHAT",
+                            ChatPhase.CHAT.name(),
                             "messages",
                             List.of(greeting),
                             "config",
                             Map.of(
                                     "image_enabled",
-                                    imageEnabled,
+                                    config.isImageEnabled(),
                                     "image_limit_bytes",
-                                    imageLimit,
+                                    config.imageLimit(),
                                     "text_limit",
                                     500));
                 });
@@ -149,13 +141,15 @@ public class ChatRepository {
         owned(chat, owner, false);
         var old = turns.findByChatIdAndClientMessageId(chat, client).orElse(null);
         if (old == null) return null;
-        if (!hash.equals(old.getPayloadHash()))
+        if (!hash.equals(old.getPayloadHash())) {
             throw new ApiException(
-                    409,
-                    "IDEMPOTENCY_CONFLICT",
-                    "Mã tin nhắn đã được dùng với nội dung khác.",
+                    ErrorCode.CONFLICT,
+                    ErrorCode.IDEMPOTENCY_CONFLICT,
+                    messageService.getMessage("idempotency.conflict"),
                     false);
-        return "COMPLETE".equals(old.getState()) ? json.read(old.getReplayJson()) : null;
+        }
+        return TurnState.COMPLETE.name().equals(old.getState()) 
+                ? json.read(old.getReplayJson()) : null;
     }
 
     public Started start(String chat, String owner, Map<String, Object> payload, String hash) {
@@ -169,13 +163,14 @@ public class ChatRepository {
                     String attempt = Json.id();
                     if (existing.isPresent()) {
                         var old = existing.get();
-                        if (!hash.equals(old.getPayloadHash()))
+                        if (!hash.equals(old.getPayloadHash())) {
                             throw new ApiException(
-                                    409,
-                                    "IDEMPOTENCY_CONFLICT",
-                                    "Mã tin nhắn đã được dùng với nội dung khác.",
+                                    ErrorCode.CONFLICT,
+                                    ErrorCode.IDEMPOTENCY_CONFLICT,
+                                    messageService.getMessage("idempotency.conflict"),
                                     false);
-                        if (old.getState().equals("COMPLETE"))
+                        }
+                        if (old.getState().equals(TurnState.COMPLETE.name())) {
                             return new Started(
                                     null,
                                     null,
@@ -183,14 +178,17 @@ public class ChatRepository {
                                     null,
                                     draft,
                                     json.read(old.getReplayJson()));
+                        }
                         if (old.getDeadline() >= now) throw ApiException.pending();
-                        if (old.getBaseVersion() != row.version)
+                        if (old.getBaseVersion() != row.version) {
                             throw new ApiException(
-                                    409,
-                                    "TURN_OBSOLETE",
-                                    "Phiếu đã thay đổi; không thể nhận lại lượt cũ.",
+                                    ErrorCode.CONFLICT,
+                                    ErrorCode.TURN_OBSOLETE,
+                                    messageService.getMessage("turn.obsolete"),
                                     false);
-                        int count = turns.takeOver(old.getTurnId(), attempt, now + timeout, now);
+                        }
+                        int count = turns.takeOver(
+                                old.getTurnId(), attempt, now + config.turnTimeoutMs(), now);
                         if (count != 1) throw ApiException.pending();
                         Map<String, Object> user =
                                 json.read(
@@ -200,17 +198,18 @@ public class ChatRepository {
                         return new Started(
                                 old.getTurnId(), attempt, row.version, user, draft, null);
                     }
-                    if (turns.existsByChatIdAndState(chat, "PROCESSING"))
+                    if (turns.existsByChatIdAndState(chat, TurnState.PROCESSING.name())) {
                         throw ApiException.pending();
+                    }
                     if (payload.get("image") != null
-                            && (!imageEnabled || row.imageFailures >= maxImageFailures))
+                            && (!config.isImageEnabled() 
+                                    || row.imageFailures >= config.maxImageFailures())) {
                         throw new ApiException(
-                                409,
-                                "IMAGE_DISABLED",
-                                ChatCopy.local(
-                                        "Sami chưa đọc được ảnh sau nhiều lần thử. Quý khách vui lòng nhập thông tin bằng chữ.",
-                                        "Sami could not read the image after several attempts. Please enter the details as text."),
+                                ErrorCode.CONFLICT,
+                                ErrorCode.IMAGE_DISABLED,
+                                messageService.getBilingual("service.image_after_failures"),
                                 false);
+                    }
                     if ("ACTION".equals(payload.get("type")))
                         DraftActions.validateAction(draft, Json.map(payload.get("action")));
                     Map<String, Object> attachment = null;
@@ -223,7 +222,7 @@ public class ChatRepository {
                             message(
                                     chat,
                                     row.next,
-                                    "USER",
+                                    MessageRole.USER.name(),
                                     client,
                                     Json.str(payload.get("text")),
                                     attachment,
@@ -237,7 +236,7 @@ public class ChatRepository {
                                     .clientMessageId(client)
                                     .payloadHash(hash)
                                     .attemptToken(attempt)
-                                    .deadline(now + timeout)
+                                    .deadline(now + config.turnTimeoutMs())
                                     .baseVersion(row.version)
                                     .userMessageId((String) user.get("message_id"))
                                     .build());
@@ -265,13 +264,15 @@ public class ChatRepository {
                                     : row.imageFailures;
                     sessions.updateImageFailures(chat, imageFailures);
                     List<Map<String, Object>> blocks = new ArrayList<>(processed.blocks());
-                    if (imageFailures >= maxImageFailures && row.imageFailures < maxImageFailures)
+                    if (imageFailures >= config.maxImageFailures() 
+                            && row.imageFailures < config.maxImageFailures()) {
                         blocks.add(ChatCopy.notice("DEMO-IMAGE-DISABLED", "warning"));
+                    }
                     if (processed.closeDraft() && row.draft != null) {
                         Map<String, Object> closed = json.read(row.draft);
                         int version = row.version + 1;
                         closed.put("version", version);
-                        closed.put("status", "CANCELLED");
+                        closed.put("status", DraftStatus.CANCELLED.name());
                         versions.saveAndFlush(
                                 DraftVersionEntity.builder()
                                         .draftId((String) closed.get("draft_id"))
@@ -309,7 +310,7 @@ public class ChatRepository {
                         }
                     }
                     Map<String, Object> assistant =
-                            message(chat, row.next, "SAMI", null, null, null, blocks);
+                            message(chat, row.next, MessageRole.SAMI.name(), null, null, null, blocks);
                     Map<String, Object> active =
                             draft == null
                                     ? null
@@ -331,7 +332,8 @@ public class ChatRepository {
                     result.put("user_message", start.user);
                     result.put("assistant_message", assistant);
                     result.put("active_draft", active);
-                    result.put("image_enabled", imageEnabled && imageFailures < maxImageFailures);
+                    result.put("image_enabled", 
+                            config.isImageEnabled() && imageFailures < config.maxImageFailures());
                     int count = turns.complete(start.turn, start.attempt, json.write(result));
                     if (count != 1) throw ApiException.pending();
                     return result;
@@ -368,7 +370,9 @@ public class ChatRepository {
 
     public Map<String, Object> history(String chat, String owner, int limit, String cursor) {
         owned(chat, owner, false);
-        if (limit < 1 || limit > 100) throw ApiException.bad("limit phải từ 1 đến 100.");
+        if (limit < 1 || limit > 100) {
+            throw ApiException.bad(messageService.getMessage("history.limit_range"));
+        }
         long before = Long.MAX_VALUE;
         if (cursor != null) {
             try {
@@ -383,9 +387,9 @@ public class ChatRepository {
                     throw new IllegalArgumentException();
             } catch (IllegalArgumentException e) {
                 throw new ApiException(
-                        400,
-                        "INVALID_CURSOR",
-                        "Cursor sai định dạng hoặc thuộc phiên khác.",
+                        ErrorCode.BAD_REQUEST,
+                        ErrorCode.INVALID_CURSOR,
+                        messageService.getMessage("history.invalid_cursor"),
                         false);
             }
         }

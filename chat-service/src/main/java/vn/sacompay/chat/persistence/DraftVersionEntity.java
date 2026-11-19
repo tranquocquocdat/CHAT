@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.io.Serial;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -44,6 +46,7 @@ public class DraftVersionEntity extends AssignedIdEntity<DraftVersionEntity.Key>
     @NoArgsConstructor
     @lombok.AllArgsConstructor
     public static class Key implements java.io.Serializable {
+        @Serial
         private static final long serialVersionUID = 1L;
         private String draftId;
         private int version;

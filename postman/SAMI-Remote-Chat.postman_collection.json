@@ -1,0 +1,130 @@
+{
+  "info": {
+    "_postman_id": "5d4f1d4a-21c7-4f9d-8e23-8f8bc071a001",
+    "name": "SAMI ChatPay - Remote Chat (Azure)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection cho deployed Azure Chat Service. Khong luu passcode/token vao collection. Set RemoteChat environment variables truoc khi chay."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{remoteToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "chatId", "value": "", "type": "string" },
+    { "key": "draftId", "value": "", "type": "string" },
+    { "key": "draftVersion", "value": "1", "type": "string" },
+    { "key": "clientTextId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] },
+        "description": "Kiem tra Chat Service remote san sang."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }],
+      "response": []
+    },
+    {
+      "name": "02 - Mo phien chat",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats"] },
+        "body": { "mode": "raw", "raw": "{\n  \"language\": \"vi\"\n}", "options": { "raw": { "language": "json" } } },
+        "description": "Mo phien moi va tu luu chatId."
+      },
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.unset('chatId');"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));", "const data = pm.response.json();", "pm.test('Co chat_id', () => pm.expect(data.chat_id).to.be.a('string').and.not.empty);", "if (data.chat_id) pm.collectionVariables.set('chatId', data.chat_id);"] } }
+      ],
+      "response": []
+    },
+    {
+      "name": "03 - Quick reply: chuyen tien bang tin nhan",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats/{{chatId}}/messages", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats", "{{chatId}}", "messages"] },
+        "body": { "mode": "raw", "raw": "{\n  \"client_message_id\": \"{{quickReplyId}}\",\n  \"type\": \"quick_reply\",\n  \"quick_reply_id\": \"qr:transfer_text\",\n  \"text\": \"Chuyen tien bang tin nhan\",\n  \"language\": \"vi\"\n}", "options": { "raw": { "language": "json" } } }
+      },
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('quickReplyId', pm.variables.replaceIn('{{$guid}}'));"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }],
+      "response": []
+    },
+    {
+      "name": "04 - Gui text 6000d",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats/{{chatId}}/messages", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats", "{{chatId}}", "messages"] },
+        "body": { "mode": "raw", "raw": "{\n  \"client_message_id\": \"{{textTurnId}}\",\n  \"type\": \"text\",\n  \"text\": \"6000d\",\n  \"language\": \"vi\"\n}", "options": { "raw": { "language": "json" } } }
+      },
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('textTurnId', pm.variables.replaceIn('{{$guid}}'));"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));", "const data = pm.response.json();", "const draft = (data.drafts || []).find(d => d.status || d.draft_id)?.draft || null;", "if (draft) { pm.collectionVariables.set('draftId', draft.draft_id); pm.collectionVariables.set('draftVersion', String(draft.draft_version || draft.version)); }"] } }
+      ],
+      "response": []
+    },
+    {
+      "name": "05 - Replay cung textTurnId",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats/{{chatId}}/messages", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats", "{{chatId}}", "messages"] },
+        "body": { "mode": "raw", "raw": "{\n  \"client_message_id\": \"{{textTurnId}}\",\n  \"type\": \"text\",\n  \"text\": \"6000d\",\n  \"language\": \"vi\"\n}", "options": { "raw": { "language": "json" } } }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }],
+      "response": []
+    },
+    {
+      "name": "06 - SAVE: sua amount 7000",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats/{{chatId}}/messages", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats", "{{chatId}}", "messages"] },
+        "body": { "mode": "raw", "raw": "{\n  \"client_message_id\": \"{{editTurnId}}\",\n  \"type\": \"action\",\n  \"action\": \"save\",\n  \"draft_id\": \"{{draftId}}\",\n  \"draft_version\": {{draftVersion}},\n  \"fields\": { \"amount\": 7000 },\n  \"language\": \"vi\"\n}", "options": { "raw": { "language": "json" } } }
+      },
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('editTurnId', pm.variables.replaceIn('{{$guid}}'));"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }
+      ],
+      "response": []
+    },
+    {
+      "name": "07 - Lich su phien",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "x-demo-passcode", "value": "{{demoPasscode}}" },
+          { "key": "x-deviceid", "value": "{{deviceId}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/sami/v1/chats/{{chatId}}/messages", "host": ["{{baseUrl}}"], "path": ["sami", "v1", "chats", "{{chatId}}", "messages"] },
+        "description": "Remote API dung after thay vi before/limit. Them ?after=<message_id> neu can."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }],
+      "response": []
+    }
+  ]
+}
