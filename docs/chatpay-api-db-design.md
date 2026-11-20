@@ -1,8 +1,8 @@
 # SAMI ChatPay — Thiết kế API và cơ sở dữ liệu
 
-**Mục đích:** Tài liệu review contract request/response, trạng thái database và migration cho demo SAMI ChatPay.  
-**Phạm vi:** Chat Service dừng ở phiếu chuyển tiền để khách kiểm tra. Chưa thực thi Fund Transfer, MFA, trừ tiền hay callback ngân hàng.  
-**Phiên bản tài liệu:** 1.0  
+**Mục đích:** Tài liệu review contract request/response, luồng xử lý và schema Oracle cho SAMI ChatPay.
+**Phạm vi:** Chat Service dừng ở phiếu chuyển tiền để khách kiểm tra. Chưa thực thi Fund Transfer, MFA, trừ tiền hay callback ngân hàng.
+**Phiên bản tài liệu:** 1.4
 **Ngày cập nhật:** 20/11/2026
 
 ## Mục lục
@@ -15,7 +15,7 @@
 6. Luồng xử lý một lượt
 7. Schema database
 8. Mẫu dữ liệu và luồng ví dụ
-9. Migration và truy cập dữ liệu
+9. Quản lý schema với Liquibase
 10. Quy tắc đồng bộ
 11. Hướng tối ưu production
 12. Phạm vi chưa có trong demo
@@ -28,7 +28,7 @@
 - React đóng vai Mobile trong demo.
 - Chat Service xử lý phiên, tin nhắn, phiếu, VietQR, danh bạ và kiểm chứng dữ liệu.
 - AI mock nhận HTTP đồng bộ `/internal/ai/v1/understand`.
-- Oracle là nguồn dữ liệu chính khi chạy môi trường demo/prod; H2 dùng local.
+- Oracle là nguồn dữ liệu nghiệp vụ chính cho Chat Service.
 - Redis điều phối khóa theo `chatId` khi nhiều instance; Oracle vẫn kiểm soát idempotency, ownership và version.
 - Liquibase quản lý migration; Hibernate chỉ validate schema.
 
@@ -422,7 +422,7 @@ POST message
   -> trả response
 ```
 
-Không mở transaction xuyên lời gọi AI hoặc VietQR. Redis lease là serialization trong multi-instance; Oracle/H2 vẫn là authority cho dữ liệu và replay.
+Không mở transaction xuyên lời gọi AI hoặc VietQR. Redis lease là serialization trong multi-instance; Oracle vẫn là authority cho dữ liệu và replay.
 
 ### 6.1 Trạng thái lượt treo
 
@@ -492,7 +492,7 @@ ON chat_message(chat_id, seq DESC);
 
 Mục đích:
 
-- USER lưu text, client message ID và local attachment metadata.
+- USER lưu text, client message ID và metadata ảnh.
 - SAMI lưu blocks đã render, được snapshot tại thời điểm tạo.
 - `seq` làm keyset pagination ổn định.
 
@@ -599,53 +599,31 @@ Ghi lại trong DB:
 | `chat_turn` | Hai turn COMPLETE; mỗi turn có replay JSON |
 | `transfer_draft` | Một dòng draft-001, version=2, amount=500000 |
 
-## 9. Migration và lịch sử Liquibase
+## 9. Quản lý schema với Liquibase
 
-Schema runtime do Liquibase quản lý; Hibernate chỉ validate. Không dùng `ddl-auto=create/update` để thay đổi schema.
+Liquibase quản lý schema Oracle; Hibernate chỉ validate. Không dùng `ddl-auto=create/update` để thay đổi cấu trúc bảng.
 
-### Bảng hệ thống Liquibase
+| Bảng hệ thống | Vai trò |
+| --- | --- |
+| `DATABASECHANGELOG` | Theo dõi changeset và checksum |
+| `DATABASECHANGELOGLOCK` | Điều phối để một migration chạy tại một thời điểm |
 
-| Bảng | Vai trò |
-|---|---|
-| `DATABASECHANGELOG` | Ghi changeset đã chạy, checksum, deployment và trạng thái |
-| `DATABASECHANGELOGLOCK` | Khóa migration, tránh hai instance áp dụng cùng lúc |
+Changeset được quản lý phiên bản và không sửa sau khi đã áp dụng. Trước khi nâng schema cần sao lưu, kiểm tra dữ liệu và bảo đảm các instance không ghi đồng thời trong quá trình chuyển đổi. Không xóa hoặc khởi tạo lại dữ liệu để vượt lỗi migration. Dữ liệu phiên, phiếu, lịch sử tin nhắn và replay phải giữ nhất quán sau nâng cấp.
 
-### Changeset baseline
+### Kiểu dữ liệu Oracle
 
-| Changeset | H2 | Oracle | Kết quả |
-|---|---|---|---|
-| `001-create-chat-h2` | `V1__chat.sql` | Không chạy | Tạo 4 bảng nghiệp vụ |
-| `002-image-attempts-h2` | `V2__image_attempts.sql` | Không chạy | Thêm `chat_session.image_failures` |
-| `001-create-chat-oracle` | Không chạy | `V1__chat.sql` | Tạo 4 bảng bằng kiểu Oracle |
-| `002-image-attempts-oracle` | Không chạy | `V2__image_attempts.sql` | Thêm `image_failures NUMBER(10)` |
-| `003-minimal-draft-schema` | Có | Có | Preflight snapshot/identity, chuyển sang transfer_draft hiện tại, bỏ bảng version và cột snapshot session legacy |
-
-V3 giữ nguyên message/replay đã lưu, chỉ chuyển trạng thái runtime của phiếu. Snapshot công khai của version cũ phải còn trong message/replay trước khi bỏ bảng legacy; thiếu snapshot hoặc identity không nhất quán thì HALT trước DDL. Xem [quy trình và giới hạn migration](database-liquibase.md).
-
-### Quy tắc tiếp nhận DB legacy
-
-- Không đổi/sửa changeset đã chạy.
-- Không xóa `flyway_schema_history`.
-- Chỉ tiếp nhận schema được marker và opt-in xác nhận.
-- Legacy đủ 4 bảng, unique, index và column mới được đánh dấu `MARK_RAN` hoặc bổ sung migration thiếu.
-- Schema partial hoặc không nhận diện được phải dừng khởi động.
-- Sau tiếp nhận, đổi flag adoption về false trước mở thêm instance.
-
-### Kiểu dữ liệu H2 và Oracle
-
-| Trường | H2 | Oracle |
-|---|---|---|
-| ID | `VARCHAR(64)` | `VARCHAR2(64 CHAR)` |
-| Client message ID | `VARCHAR(128)` | `VARCHAR2(128 CHAR)` |
-| Sequence/dùng đếm | `BIGINT` | `NUMBER(19)` |
-| Version | `INTEGER` | `NUMBER(10)` |
-| Image failures | `INTEGER` | `NUMBER(10)` |
-| JSON/snapshot | `CLOB` | `CLOB` |
+| Trường | Kiểu |
+| --- | --- |
+| ID | `VARCHAR2(64 CHAR)` |
+| Client message ID | `VARCHAR2(128 CHAR)` |
+| Sequence và thời gian epoch | `NUMBER(19)` |
+| Version và bộ đếm lỗi ảnh | `NUMBER(10)` |
+| JSON và snapshot | `CLOB` |
 
 ## 10. Quy tắc đồng bộ
 
 - Redis lease serialize xử lý theo `chatId` trong multi-instance.
-- Oracle/H2 unique constraint là authority cuối của idempotency/history.
+- Oracle unique constraint là authority cuối của idempotency/history.
 - Redis key timeout không được dùng để quyết định completion của lượt.
 - Session closed làm invalidate tất cả completion/work attempt cũ.
 - Stale draft action phải kiểm ownership, chat active, draft ID và version.
@@ -656,7 +634,7 @@ V3 giữ nguyên message/replay đã lưu, chỉ chuyển trạng thái runtime 
 - `transfer_draft` giữ nội dung hiện tại của mỗi phiếu; không giữ lại mọi version trong bảng nghiệp vụ runtime.
 - `chat_message.body_json` giữ snapshot render bất biến, kể cả phiếu cũ.
 - `chat_turn.replay_json` giữ response nguyên lượt và idempotency; `base_draft_id`/`base_version` cùng attempt token bảo vệ completion.
-- V3 bỏ bảng version legacy sau khi preflight xác minh snapshot và copy bản hiện tại. Runtime có đúng bốn bảng nghiệp vụ. Snapshot công khai cũ còn trong message/replay; cần backup ngoài DB trước nâng cấp.
+- Schema có đúng bốn bảng nghiệp vụ. Phiên bản cũ được đọc từ snapshot trong message/replay; phiếu hiện tại được đọc từ transfer_draft.
 
 Khi cần audit riêng hoặc tìm kiếm field nghiệp vụ, bổ sung thiết kế phù hợp bằng changeset mới. Không gộp chat_turn vào chat_message vì vẫn cần reclaim attempt, deadline, replay và kiểm payload hash.
 
