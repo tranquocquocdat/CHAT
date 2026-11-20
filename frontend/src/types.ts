@@ -1,4 +1,5 @@
 export type ActiveDraft = { draft_id: string; version: number };
+export type Bank = { code: string; name: string };
 export type ChatConfig = { image_enabled: boolean; image_limit_bytes: number; text_limit: number };
 export type DraftChanges = {
   bank_code?: string;
@@ -14,7 +15,7 @@ export type Draft = {
   version: number;
   status: string;
   source_account: { ref: string; display: string } | null;
-  target_bank: { code: string; name: string } | null;
+  target_bank: Bank | null;
   target_account: string | null;
   beneficiary_name: string | null;
   amount: number | null;
@@ -24,7 +25,6 @@ export type Draft = {
   is_new_recipient?: boolean;
   field_states?: Record<string, 'missing' | 'filled' | 'verified' | 'warning' | 'error'>;
   sources?: Record<string, string>;
-  bank_options?: { code: string; name: string }[];
   source_options?: { ref: string; display: string; balance: number }[];
   action_button?: { label: string; enabled: boolean };
 };

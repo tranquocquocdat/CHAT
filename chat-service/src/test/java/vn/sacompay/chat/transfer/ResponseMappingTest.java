@@ -27,6 +27,20 @@ class ResponseMappingTest {
     }
 
     @Test
+    void draftDoesNotEmbedBankCatalogEvenWhenResumingLegacyState() {
+        var d = draft();
+        d.put("bank_options", List.of(Map.of("code", "970436", "name", "Vietcombank")));
+        var result = processor.render(d, new ArrayList<>());
+        assertThat(result.draft()).doesNotContainKey("bank_options");
+        var block =
+                result.blocks().stream()
+                        .filter(b -> "transfer_draft".equals(b.get("type")))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(Json.map(block.get("draft"))).doesNotContainKey("bank_options");
+    }
+
+    @Test
     void asksBankThenAccountThenAmountWithStableCopyCodesAndDefaultContent() {
         var d = draft();
         assertThat(text(processor.render(d, new ArrayList<>())).get("tb_code")).isEqualTo("TB-08");

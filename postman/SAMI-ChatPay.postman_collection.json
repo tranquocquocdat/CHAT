@@ -1,4 +1,29 @@
 {
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(() => {",
+          "",
+          "if (pm.response.code === 200 && pm.request.url.toString().includes('/messages')) {",
+          "  const hasInlineBanks = value => {",
+          "    if (Array.isArray(value)) return value.some(hasInlineBanks);",
+          "    if (value && typeof value === 'object')",
+          "      return Object.prototype.hasOwnProperty.call(value, 'bank_options') || Object.values(value).some(hasInlineBanks);",
+          "    return false;",
+          "  };",
+          "  pm.test('Chat response không kèm danh mục ngân hàng', () => {",
+          "    pm.expect(hasInlineBanks(pm.response.json())).to.eql(false);",
+          "  });",
+          "}",
+          "",
+          "})();"
+        ]
+      }
+    }
+  ],
   "info": {
     "_postman_id": "f92d482e-2a4c-4d30-9f85-b5a285691f9a",
     "name": "SAMI ChatPay - Local demo (ordered)",

@@ -70,8 +70,7 @@ public class ChatRepository {
         ChatSessionEntity row =
                 (lock ? sessions.findByIdForUpdate(id) : sessions.findById(id))
                         .orElseThrow(ApiException::missing);
-        if (!Objects.equals(row.getOwnerId(), owner) 
-                || !SessionState.isActive(row.getState())) {
+        if (!Objects.equals(row.getOwnerId(), owner) || !SessionState.isActive(row.getState())) {
             throw ApiException.missing();
         }
         return new Chat(
@@ -110,7 +109,8 @@ public class ChatRepository {
                                                     "type",
                                                     "text",
                                                     "content",
-                                                    messageService.getBilingual("greeting.welcome"))));
+                                                    messageService.getBilingual(
+                                                            "greeting.welcome"))));
                     return Map.of(
                             "chat_id",
                             chat,
@@ -148,8 +148,9 @@ public class ChatRepository {
                     messageService.getMessage("idempotency.conflict"),
                     false);
         }
-        return TurnState.COMPLETE.name().equals(old.getState()) 
-                ? json.read(old.getReplayJson()) : null;
+        return TurnState.COMPLETE.name().equals(old.getState())
+                ? readResponse(old.getReplayJson())
+                : null;
     }
 
     public Started start(String chat, String owner, Map<String, Object> payload, String hash) {
@@ -177,7 +178,7 @@ public class ChatRepository {
                                     row.version,
                                     null,
                                     draft,
-                                    json.read(old.getReplayJson()));
+                                    readResponse(old.getReplayJson()));
                         }
                         if (old.getDeadline() >= now) throw ApiException.pending();
                         if (old.getBaseVersion() != row.version) {
@@ -187,8 +188,12 @@ public class ChatRepository {
                                     messageService.getMessage("turn.obsolete"),
                                     false);
                         }
-                        int count = turns.takeOver(
-                                old.getTurnId(), attempt, now + config.turnTimeoutMs(), now);
+                        int count =
+                                turns.takeOver(
+                                        old.getTurnId(),
+                                        attempt,
+                                        now + config.turnTimeoutMs(),
+                                        now);
                         if (count != 1) throw ApiException.pending();
                         Map<String, Object> user =
                                 json.read(
@@ -202,7 +207,7 @@ public class ChatRepository {
                         throw ApiException.pending();
                     }
                     if (payload.get("image") != null
-                            && (!config.isImageEnabled() 
+                            && (!config.isImageEnabled()
                                     || row.imageFailures >= config.maxImageFailures())) {
                         throw new ApiException(
                                 ErrorCode.CONFLICT,
@@ -264,7 +269,7 @@ public class ChatRepository {
                                     : row.imageFailures;
                     sessions.updateImageFailures(chat, imageFailures);
                     List<Map<String, Object>> blocks = new ArrayList<>(processed.blocks());
-                    if (imageFailures >= config.maxImageFailures() 
+                    if (imageFailures >= config.maxImageFailures()
                             && row.imageFailures < config.maxImageFailures()) {
                         blocks.add(ChatCopy.notice("DEMO-IMAGE-DISABLED", "warning"));
                     }
@@ -310,7 +315,14 @@ public class ChatRepository {
                         }
                     }
                     Map<String, Object> assistant =
-                            message(chat, row.next, MessageRole.SAMI.name(), null, null, null, blocks);
+                            message(
+                                    chat,
+                                    row.next,
+                                    MessageRole.SAMI.name(),
+                                    null,
+                                    null,
+                                    null,
+                                    blocks);
                     Map<String, Object> active =
                             draft == null
                                     ? null
@@ -332,7 +344,8 @@ public class ChatRepository {
                     result.put("user_message", start.user);
                     result.put("assistant_message", assistant);
                     result.put("active_draft", active);
-                    result.put("image_enabled", 
+                    result.put(
+                            "image_enabled",
                             config.isImageEnabled() && imageFailures < config.maxImageFailures());
                     int count = turns.complete(start.turn, start.attempt, json.write(result));
                     if (count != 1) throw ApiException.pending();
@@ -399,7 +412,7 @@ public class ChatRepository {
                                 .findByChatIdAndSeqLessThanOrderBySeqDesc(
                                         chat, before, PageRequest.of(0, limit + 1))
                                 .stream()
-                                .map(m -> json.read(m.getBodyJson()))
+                                .map(m -> readResponse(m.getBodyJson()))
                                 .toList());
         boolean more = items.size() > limit;
         if (more) items.removeLast();
@@ -417,6 +430,22 @@ public class ChatRepository {
         page.put("next_cursor", next);
         page.put("has_more", more);
         return page;
+    }
+
+    /** Project legacy stored responses onto the current contract without rewriting DB. */
+    private Map<String, Object> readResponse(String stored) {
+        Map<String, Object> response = json.read(stored);
+        removeLegacyBankCatalog(response);
+        return response;
+    }
+
+    private static void removeLegacyBankCatalog(Object value) {
+        if (value instanceof Map<?, ?> object) {
+            object.remove("bank_options");
+            object.values().forEach(ChatRepository::removeLegacyBankCatalog);
+        } else if (value instanceof List<?> list) {
+            list.forEach(ChatRepository::removeLegacyBankCatalog);
+        }
     }
 
     public static String hash(Map<String, Object> payload, Json json) {

@@ -304,25 +304,6 @@
                                             "additionalProperties": false
                                           }
                                         },
-                                        "bank_options": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "code": {
-                                                "type": "string"
-                                              },
-                                              "name": {
-                                                "type": "string"
-                                              }
-                                            },
-                                            "required": [
-                                              "code",
-                                              "name"
-                                            ],
-                                            "additionalProperties": false
-                                          }
-                                        },
                                         "action_button": {
                                           "type": "object",
                                           "properties": {
@@ -1132,25 +1113,6 @@
                                               "ref",
                                               "display",
                                               "balance"
-                                            ],
-                                            "additionalProperties": false
-                                          }
-                                        },
-                                        "bank_options": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "code": {
-                                                "type": "string"
-                                              },
-                                              "name": {
-                                                "type": "string"
-                                              }
-                                            },
-                                            "required": [
-                                              "code",
-                                              "name"
                                             ],
                                             "additionalProperties": false
                                           }
@@ -2012,25 +1974,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "bank_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "code": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "code",
-                              "name"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
                         "action_button": {
                           "type": "object",
                           "properties": {
@@ -2387,25 +2330,6 @@
                       "additionalProperties": false
                     }
                   },
-                  "bank_options": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "name"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
                   "action_button": {
                     "type": "object",
                     "properties": {
@@ -2666,25 +2590,6 @@
                 "ref",
                 "display",
                 "balance"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "bank_options": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "name"
               ],
               "additionalProperties": false
             }
@@ -2956,25 +2861,6 @@
                               "ref",
                               "display",
                               "balance"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "bank_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "code": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "code",
-                              "name"
                             ],
                             "additionalProperties": false
                           }
@@ -3360,25 +3246,6 @@
                                   "ref",
                                   "display",
                                   "balance"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "bank_options": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "code": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "code",
-                                  "name"
                                 ],
                                 "additionalProperties": false
                               }
@@ -3798,25 +3665,6 @@
                                   "ref",
                                   "display",
                                   "balance"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "bank_options": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "code": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "code",
-                                  "name"
                                 ],
                                 "additionalProperties": false
                               }

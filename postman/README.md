@@ -90,4 +90,4 @@ Sinh lại JSON sau khi sửa nguồn:
 node scripts/generate-postman.mjs
 ```
 
-Đã chạy bằng Newman6.2.1: **28 requests, 73 assertions, 0 failure** trên local AI mock. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).
+Đã chạy bằng Newman6.2.1: **28 requests, 88 assertions, 0 failure** trên local AI mock. Collection kiểm thêm POST, retry và lịch sử không kèm `bank_options`; danh mục vẫn được lấy riêng ở request01. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).

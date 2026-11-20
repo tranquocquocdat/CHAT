@@ -302,7 +302,6 @@ Response mẫu rút gọn:
     "reference": "filled"
   },
   "missing_fields": ["amount"],
-  "bank_options": [],
   "source_options": [],
   "is_new_recipient": false,
   "review_ready": false,

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createApi } from './api';
 import { ChatController } from './chat-state';
 import { ChatPanel } from './ChatPanel';
 import { Icon, SamiMark } from './icons';
 import { DemoDirectory } from './DemoDirectory';
+import type { DemoCatalog } from './demo-directory';
+import type { Bank } from './types';
 
 const identities = [
   { value: 'alice', name: 'Minh Anh', description: 'Một người nhận “mẹ”', initials: 'MA' },
@@ -20,6 +22,11 @@ const identities = [
 export function App() {
   const remote = import.meta.env.VITE_CHAT_MODE === 'remote';
   const [identity, setIdentity] = useState('alice');
+  const [bankCatalog, setBankCatalog] = useState<{ identity: string; banks: Bank[] } | null>(null);
+  const onCatalog = useCallback((owner: string, catalog: DemoCatalog) => {
+    setBankCatalog({ identity: owner, banks: catalog.banks.filter((bank) => bank.supported) });
+  }, []);
+  const banks = !remote && bankCatalog?.identity === identity ? bankCatalog.banks : [];
   const controller = useMemo(() => new ChatController(createApi(identity)), [identity]);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const selected = remote
@@ -203,7 +210,7 @@ export function App() {
               </span>
             </section>
 
-            {!remote && <DemoDirectory key={identity} identity={identity} />}
+            {!remote && <DemoDirectory key={identity} identity={identity} onCatalog={onCatalog} />}
             <section className="journey-card" id="huong-dan">
               <div className="section-title">
                 <h2>Chuyển tiền, nhẹ nhàng hơn</h2>
@@ -293,6 +300,7 @@ export function App() {
           key={`${identity}-${state.chatId || 'opening'}`}
           controller={controller}
           state={state}
+          banks={banks}
         />
       )}
     </div>

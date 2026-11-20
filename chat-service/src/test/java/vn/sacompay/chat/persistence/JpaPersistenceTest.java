@@ -21,6 +21,51 @@ class JpaPersistenceTest {
     @Autowired ChatTurnJpaRepository turns;
     @Autowired PlatformTransactionManager manager;
     @Autowired DraftVersionJpaRepository versions;
+    @Autowired ChatRepository repository;
+    @Autowired Json json;
+
+    @Test
+    void legacyHistoryAndReplayOmitEmbeddedBankCatalogWithoutRewritingStoredMessages() {
+        String chat = Json.id(), message = Json.id(), turn = Json.id();
+        String legacy =
+                """
+                {"blocks":[{"type":"transfer_draft","draft":{
+                  "draft_id":"legacy-draft","version":1,
+                  "target_bank":{"code":"970436","name":"Vietcombank"},
+                  "bank_options":[{"code":"970436","name":"Vietcombank"}]
+                }}]}
+                """;
+        new TransactionTemplate(manager)
+                .executeWithoutResult(
+                        status -> {
+                            sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+                            messages.saveAndFlush(
+                                    new ChatMessageEntity(message, chat, 1, 123, legacy));
+                            turns.saveAndFlush(
+                                    new ChatTurnEntity(
+                                            turn,
+                                            chat,
+                                            "legacy-client",
+                                            "hash",
+                                            "attempt",
+                                            Long.MAX_VALUE,
+                                            0,
+                                            message));
+                            turns.complete(turn, "attempt", legacy);
+                        });
+        assertThat(json.write(repository.history(chat, "owner", 20, null)))
+                .doesNotContain("\"bank_options\"")
+                .contains("Vietcombank");
+        assertThat(json.write(repository.replay(chat, "owner", "legacy-client", "hash")))
+                .doesNotContain("\"bank_options\"")
+                .contains("Vietcombank");
+        var replay =
+                repository.start(
+                        chat, "owner", java.util.Map.of("client_msg_id", "legacy-client"), "hash");
+        assertThat(json.write(replay.replay())).doesNotContain("\"bank_options\"");
+        assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo(legacy);
+        assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo(legacy);
+    }
 
     @Test
     void aNewEntityWithAnExistingIdCannotOverwriteMessageOrDraftHistory() {

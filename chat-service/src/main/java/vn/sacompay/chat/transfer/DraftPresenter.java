@@ -1,6 +1,5 @@
 package vn.sacompay.chat.transfer;
 
-import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.Json;
 
@@ -12,8 +11,10 @@ import java.util.*;
  */
 final class DraftPresenter {
     static TransferProcessor.Result present(
-            Map<String, Object> d, List<Map<String, Object>> incoming, Fixtures fixtures) {
+            Map<String, Object> d, List<Map<String, Object>> incoming) {
         if (d == null) return new TransferProcessor.Result(null, "CHAT", incoming);
+        // Existing persisted drafts may still contain the old inline catalog.
+        d.remove("bank_options");
         String content = Objects.toString(d.get("transfer_content"), "");
         content =
                 Normalizer.normalize(content, Normalizer.Form.NFD)
@@ -81,7 +82,6 @@ final class DraftPresenter {
         d.put("sources", sources);
         d.put("field_states", states);
         d.put("missing_fields", missing);
-        d.put("bank_options", fixtures.supportedBanks());
         d.put(
                 "is_new_recipient",
                 d.get("beneficiary_name") != null

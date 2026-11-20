@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
-import type { ActiveDraft, Block, ChatMessage, Draft, SendInput } from './types';
+import type { ActiveDraft, Bank, Block, ChatMessage, Draft, SendInput } from './types';
 import { activeDraft, reviewReady, supplementInput, type DraftFormValues } from './response-model';
 
 const money = (value: number) =>
@@ -26,10 +26,12 @@ const fieldLabels: Record<string, string> = {
 
 export function TransferSlip({
   draft,
+  banks = [],
   disabled = false,
   onSupplement,
 }: {
   draft: Draft;
+  banks?: Bank[];
   disabled?: boolean;
   onSupplement?: (input: SendInput) => void;
 }) {
@@ -65,7 +67,6 @@ export function TransferSlip({
   const supplement = supplementInput(draft, values);
   const change = (field: keyof DraftFormValues, value: string) =>
     setValues((previous) => ({ ...previous, [field]: value }));
-  const banks = draft.bank_options || [];
   const sources = draft.source_options || [];
   return (
     <article
@@ -169,7 +170,7 @@ export function TransferSlip({
           </label>
           <label>
             Ngân hàng nhận
-            {draft.bank_entry === 'input' ? (
+            {draft.bank_entry === 'input' || banks.length === 0 ? (
               <input
                 value={values.bank_code}
                 onChange={(event) => change('bank_code', event.target.value)}
@@ -255,11 +256,13 @@ export function TransferSlip({
 
 export function MessageBlocks({
   blocks,
+  banks,
   latestDraft,
   disabled,
   onAction,
 }: {
   blocks: Block[];
+  banks?: Bank[];
   latestDraft?: ActiveDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
@@ -290,6 +293,7 @@ export function MessageBlocks({
               <TransferSlip
                 key={`${block.draft.draft_id}-${block.draft.version}`}
                 draft={block.draft}
+                banks={banks}
                 disabled={
                   disabled ||
                   latestDraft?.draft_id !== block.draft.draft_id ||
@@ -381,11 +385,13 @@ export function MessageBlocks({
 
 function Message({
   item,
+  banks,
   latestDraft,
   disabled,
   onAction,
 }: {
   item: ChatMessage;
+  banks?: Bank[];
   latestDraft?: ActiveDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
@@ -421,6 +427,7 @@ function Message({
           ) : (
             <MessageBlocks
               blocks={item.blocks || []}
+              banks={banks}
               latestDraft={latestDraft}
               disabled={disabled}
               onAction={onAction}
@@ -448,7 +455,15 @@ function Message({
   );
 }
 
-export function ChatPanel({ controller, state }: { controller: ChatController; state: ChatState }) {
+export function ChatPanel({
+  controller,
+  state,
+  banks,
+}: {
+  controller: ChatController;
+  state: ChatState;
+  banks?: Bank[];
+}) {
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<{
     dataUrl: string;
@@ -680,6 +695,7 @@ export function ChatPanel({ controller, state }: { controller: ChatController; s
             <Message
               key={item.message_id}
               item={item}
+              banks={banks}
               latestDraft={latestDraft}
               disabled={!available}
               onAction={action}

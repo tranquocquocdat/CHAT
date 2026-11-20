@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { directorySearch, loadDemoCatalog, type DemoCatalog } from './demo-directory';
 import './DemoDirectory.css';
 
-export function DemoDirectory({ identity }: { identity: string }) {
+export function DemoDirectory({
+  identity,
+  onCatalog,
+}: {
+  identity: string;
+  onCatalog?: (identity: string, catalog: DemoCatalog) => void;
+}) {
   const [catalog, setCatalog] = useState<DemoCatalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -15,14 +21,17 @@ export function DemoDirectory({ identity }: { identity: string }) {
     setError(null);
     loadDemoCatalog(identity, abort.signal)
       .then((data) => {
-        if (!abort.signal.aborted) setCatalog(data);
+        if (!abort.signal.aborted) {
+          setCatalog(data);
+          onCatalog?.(identity, data);
+        }
       })
       .catch((reason) => {
         if (!abort.signal.aborted)
           setError(reason instanceof Error ? reason.message : 'Chưa tải được danh sách demo.');
       });
     return () => abort.abort();
-  }, [identity, attempt]);
+  }, [identity, attempt, onCatalog]);
   const needle = directorySearch(query);
   const matches = (...values: string[]) => directorySearch(values.join(' ')).includes(needle);
   const beneficiaries =

@@ -21,6 +21,18 @@ const draft: Draft = {
   sources: { account_no: 'qr' },
 };
 describe('backend response presentation', () => {
+  it('uses the separately loaded bank catalog instead of draft data', () => {
+    const html = renderToStaticMarkup(
+      <TransferSlip
+        draft={draft}
+        banks={[{ code: '970407', name: 'Techcombank from catalog API' }]}
+        onSupplement={() => {}}
+      />,
+    );
+    expect(html).toContain('<option value="970407">Techcombank from catalog API</option>');
+    const fallback = renderToStaticMarkup(<TransferSlip draft={draft} onSupplement={() => {}} />);
+    expect(fallback).toContain('placeholder="Mã ngân hàng, ví dụ VCB"');
+  });
   it('renders supported quick replies and disables unsupported handoff or pending choices', () => {
     const options = [
       { id: 'qr:transfer_text', label: 'Chuyển tiền bằng tin nhắn', enabled: true },

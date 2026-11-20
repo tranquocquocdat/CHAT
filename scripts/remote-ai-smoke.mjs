@@ -55,8 +55,10 @@ try {
   assert.equal(image.phase, 'ENOUGH_INFO');
   assert.equal(draft(image)?.amount, 500000);
   assert.equal(draft(image).beneficiary_name, 'NGUYEN VAN CUONG');
-  assert.equal(draft(first).bank_options.length, 22);
-  assert.ok(!draft(first).bank_options.some((bank) => bank.code === '999999'));
+  assert.ok(!Object.hasOwn(draft(first), 'bank_options'));
+  const catalog = await call('GET', '/demo/catalog');
+  assert.equal(catalog.banks.filter((bank) => bank.supported).length, 22);
+  assert.ok(!catalog.banks.some((bank) => bank.code === '999999' && bank.supported));
   const another = await call('POST', '/chats', {});
   chats.push(another.chat_id);
   const anotherPath = `/chats/${another.chat_id}/messages`;

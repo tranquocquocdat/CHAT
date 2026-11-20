@@ -288,7 +288,6 @@ const draft = obj(
     source_options: list(
       obj({ ref: str, display: str, balance: { type: 'integer' } }, ['ref', 'display', 'balance']),
     ),
-    bank_options: list(obj({ code: str, name: str }, ['code', 'name'])),
     action_button: obj({ label: str, enabled: { type: 'boolean' } }, ['label', 'enabled']),
   },
   [

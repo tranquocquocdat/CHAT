@@ -82,6 +82,8 @@ changes chỉ gồm ô đã sửa: bank_code,account_no,amount,reference,source_
 
 Chat quyết định phase và câu hiển thị. AI chỉ đưa ý định/ứng viên; không trả câu chuyển tiền trực tiếp cho React.
 
+Phiếu không chứa `bank_options`. Mobile lấy danh mục ngân hàng qua API riêng; React demo dùng `GET /sami/v1/demo/catalog` và lọc `banks[].supported = true` cho ô chọn. Nếu danh mục chưa tải được, form cho nhập mã ngân hàng. Chat vẫn kiểm mã ngân hàng và lookup cặp ngân hàng/STK khi sửa phiếu. Lịch sử/replay cũ cũng bỏ field danh mục khi trả về, không sửa dữ liệu đã lưu trong DB.
+
 | Phase | UI |
 | --- | --- |
 | CHAT | Hiển thị phản hồi; theo active_draft để giữ/vô hiệu phiếu cũ |

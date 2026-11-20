@@ -80,7 +80,8 @@ public class TransferProcessor {
                 if (changes.containsKey("bank_code")) {
                     String code = fixtures.bankCode((String) changes.get("bank_code"));
                     if (code == null) {
-                        throw ApiException.bad(message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
+                        throw ApiException.bad(
+                                message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
                     }
                     draft.put("target_bank", bank(code));
                     draft.put("beneficiary_name", null);
@@ -104,7 +105,10 @@ public class TransferProcessor {
                     var account =
                             fixtures.source(owner, (String) changes.get("source_account_ref"));
                     if (account == null) {
-                        throw ApiException.bad(message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
+                        throw ApiException.bad(
+                                message(
+                                        "error.source_account_invalid",
+                                        "Tài khoản nguồn không hợp lệ"));
                     }
                     draft.put(
                             "source_account",
@@ -255,8 +259,10 @@ public class TransferProcessor {
         if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
             if (CancellationIntent.matches(text)) {
                 return new Result(
-                        null, ChatPhase.CHAT.name(), 
-                        new ArrayList<>(List.of(ChatCopy.text("TB-34"))), true);
+                        null,
+                        ChatPhase.CHAT.name(),
+                        new ArrayList<>(List.of(ChatCopy.text("TB-34"))),
+                        true);
             }
             return render(draft, notices);
         }
@@ -442,8 +448,8 @@ public class TransferProcessor {
     }
 
     Result finish(String owner, Map<String, Object> draft, List<Map<String, Object>> notices) {
-        if (draft != null && DraftStatus.RISK.name().equals(
-                DraftPolicy.evaluate(owner, draft, fixtures))) {
+        if (draft != null
+                && DraftStatus.RISK.name().equals(DraftPolicy.evaluate(owner, draft, fixtures))) {
             return new Result(
                     null,
                     ChatPhase.CHAT.name(),
@@ -457,11 +463,13 @@ public class TransferProcessor {
         DraftActions.validateChanges(changes);
         if (changes.containsKey("bank_code")
                 && fixtures.bankCode((String) changes.get("bank_code")) == null) {
-            throw ApiException.bad(message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
+            throw ApiException.bad(
+                    message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
         }
         if (changes.containsKey("source_account_ref")
                 && fixtures.source(owner, (String) changes.get("source_account_ref")) == null) {
-            throw ApiException.bad(message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
+            throw ApiException.bad(
+                    message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
         }
     }
 
@@ -582,7 +590,7 @@ public class TransferProcessor {
 
     public Result render(Map<String, Object> d, List<Map<String, Object>> blocks) {
         if (d != null) DraftChoices.prepare(d, fixtures);
-        Result result = DraftPresenter.present(d, blocks, fixtures);
+        Result result = DraftPresenter.present(d, blocks);
         if (d != null) d.remove("_was_corrected");
         return result;
     }
