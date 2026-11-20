@@ -20,7 +20,7 @@ class JpaPersistenceTest {
     @Autowired ChatMessageJpaRepository messages;
     @Autowired ChatTurnJpaRepository turns;
     @Autowired PlatformTransactionManager manager;
-    @Autowired DraftVersionJpaRepository versions;
+    @Autowired TransferDraftJpaRepository drafts;
     @Autowired ChatRepository repository;
     @Autowired Json json;
 
@@ -35,11 +35,14 @@ class JpaPersistenceTest {
                   "bank_options":[{"code":"970436","name":"Vietcombank"}]
                 }}]}
                 """;
-        String legacyReplay = json.write(java.util.Map.of(
-                "blocks", json.read(legacy).get("blocks"),
-                "assistant_message", json.read(legacy),
-                "active_draft", java.util.Map.of("draft_id", "legacy-draft", "version", 1),
-                "draft_status", "PENDING_INPUT"));
+        String legacyReplay =
+                json.write(
+                        java.util.Map.of(
+                                "blocks", json.read(legacy).get("blocks"),
+                                "assistant_message", json.read(legacy),
+                                "active_draft",
+                                        java.util.Map.of("draft_id", "legacy-draft", "version", 1),
+                                "draft_status", "PENDING_INPUT"));
         new TransactionTemplate(manager)
                 .executeWithoutResult(
                         status -> {
@@ -63,7 +66,9 @@ class JpaPersistenceTest {
                 .contains("Vietcombank");
         var projected = repository.replay(chat, "owner", "legacy-client", "hash");
         assertThat(projected).doesNotContainKeys("blocks", "active_draft", "draft_status");
-        assertThat(Json.map(projected.get("assistant_message"))).containsKey("blocks").containsKey("active_draft");
+        assertThat(Json.map(projected.get("assistant_message")))
+                .containsKey("blocks")
+                .containsKey("active_draft");
         assertThat(json.write(projected))
                 .doesNotContain("\"bank_options\"")
                 .contains("Vietcombank");
@@ -76,11 +81,11 @@ class JpaPersistenceTest {
     }
 
     @Test
-    void aNewEntityWithAnExistingIdCannotOverwriteMessageOrDraftHistory() {
+    void aNewEntityWithAnExistingIdCannotOverwriteMessagesOrTheCurrentDraft() {
         String chat = Json.id(), message = Json.id(), draft = Json.id();
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
         messages.saveAndFlush(new ChatMessageEntity(message, chat, 1, 123, "original"));
-        versions.saveAndFlush(new DraftVersionEntity(draft, 1, chat, "original"));
+        drafts.saveAndFlush(new TransferDraftEntity(draft, chat, 1, "original"));
         assertThatThrownBy(
                         () ->
                                 messages.saveAndFlush(
@@ -88,15 +93,28 @@ class JpaPersistenceTest {
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThatThrownBy(
                         () ->
-                                versions.saveAndFlush(
-                                        new DraftVersionEntity(draft, 1, chat, "overwrite")))
+                                drafts.saveAndFlush(
+                                        new TransferDraftEntity(draft, chat, 1, "overwrite")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo("original");
-        assertThat(
-                        versions.findById(new DraftVersionEntity.Key(draft, 1))
-                                .orElseThrow()
-                                .getBodyJson())
-                .isEqualTo("original");
+        assertThat(drafts.findById(draft).orElseThrow().getBodyJson()).isEqualTo("original");
+    }
+
+    @Test
+    void draftUpdatesRequireTheOwningChatAndExpectedVersion() {
+        String chat = Json.id(), otherChat = Json.id(), draft = Json.id();
+        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        sessions.saveAndFlush(new ChatSessionEntity(otherChat, "other-owner"));
+        drafts.saveAndFlush(new TransferDraftEntity(draft, chat, 1, "original"));
+        assertThat(drafts.updateDraft(draft, otherChat, 1, 2, "foreign")).isZero();
+        assertThat(drafts.updateDraft(draft, chat, 2, 3, "stale")).isZero();
+        assertThat(drafts.updateDraft(draft, chat, 1, 2, "updated")).isEqualTo(1);
+        assertThat(drafts.updateDraft(draft, chat, 1, 2, "overwrite")).isZero();
+        var current = drafts.findByDraftIdAndChatId(draft, chat).orElseThrow();
+        assertThat(current.getVersion()).isEqualTo(2);
+        assertThat(current.getBodyJson()).isEqualTo("updated");
+        assertThat(drafts.findByDraftIdAndChatId(draft, otherChat)).isEmpty();
+        assertThat(drafts.findAll().stream().filter(d -> d.getDraftId().equals(draft))).hasSize(1);
     }
 
     @Test
@@ -185,8 +203,8 @@ class JpaPersistenceTest {
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
         messages.saveAndFlush(new ChatMessageEntity(user, chat, 1, 123, "{}"));
         turns.saveAndFlush(new ChatTurnEntity(turn, chat, "client", "hash", "old", 0, 0, user));
-        assertThat(turns.takeOver(turn, "new", 1000, 1)).isEqualTo(1);
-        assertThat(turns.takeOver(turn, "other", 1000, 1)).isZero();
+        assertThat(turns.takeOver(turn, "new", 1000, 1, null, 0)).isEqualTo(1);
+        assertThat(turns.takeOver(turn, "other", 1000, 1, null, 0)).isZero();
         assertThat(turns.complete(turn, "old", "{}")).isZero();
         assertThat(turns.complete(turn, "new", "{\"done\":true}")).isEqualTo(1);
         assertThat(turns.complete(turn, "new", "{}")).isZero();

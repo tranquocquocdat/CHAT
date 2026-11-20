@@ -12,12 +12,25 @@ Nguồn chính: [db.changelog-master.xml](../chat-service/src/main/resources/db/
 |002-image-attempts-h2 |h2 | V2 thêm image_failures mặc định0 |
 |001-create-chat-oracle |oracle | V1 Oracle cùng mô hình, dùng VARCHAR2/NUMBER/CLOB |
 |002-image-attempts-oracle |oracle | V2 Oracle thêm image_failures |
+|003-minimal-draft-schema |h2, oracle | Preflight dữ liệu, chuyển phiếu hiện tại và bỏ schema version legacy |
 
-Một DB chỉ chạy2 changeset phù hợp dbms. Không có bước xóa bảng hoặc dữ liệu.
+V1/V2 là baseline legacy bất biến. Changeset `003-minimal-draft-schema` chạy tiếp trên H2 và Oracle để chuyển sang schema tối giản; không sửa checksum/SQL baseline.
+
+## V3: schema phiếu tối giản
+
+Changeset `003-minimal-draft-schema` chuyển trạng thái hiện tại của mỗi phiếu sang `transfer_draft(draft_id, chat_id, version, body_json)`. Phiên chỉ giữ `current_draft_id`; lượt giữ thêm `base_draft_id` cùng `base_version` để chặn worker cũ khi hai phiếu khác nhau có cùng version. `PROCESSING` legacy được chuẩn hóa thành `PENDING`. Runtime dùng `PENDING`, `COMPLETE`, `FAILED`; đóng phiên chuyển các lượt còn chờ sang `FAILED`.
+
+Quy tắc `COMPLETE` phải có `replay_json` được bảo vệ bằng CHECK `ck_turn_replay` trên H2. Oracle không cho CHECK tham chiếu CLOB, nên dùng trigger `tr_turn_replay` trước INSERT/UPDATE; vi phạm trả `ORA-20001`. User migration Oracle cần thêm quyền `CREATE TRIGGER`. Trigger được gửi nguyên khối PL/SQL qua JDBC, không có dấu `/` của SQL*Plus. Xem [giới hạn constraint của Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/constraint.html).
+
+Preflight Java chạy trước DDL V3, đối chiếu latest/session/base identity và kiểm snapshot lịch sử. Mỗi version cũ không còn là latest phải còn snapshot công khai tương đương trong `chat_message.body_json` hoặc `chat_turn.replay_json`; các field nội bộ bắt đầu bằng `_` và `bank_options` được bỏ qua khi so sánh. Latest giữ nguyên full body trong `transfer_draft`. Message và replay CLOB đã có không bị viết lại.
+
+Sau preflight và copy, V3 bỏ `transfer_draft_version`, `chat_session.draft_json` và `chat_session.draft_version`. Schema runtime có đúng bốn bảng nghiệp vụ; không giữ bảng archive trong cùng schema.
+
+Nếu thiếu snapshot hoặc identity không nhất quán, migration HALT trước DDL. Cần backup, đối chiếu và lưu trữ/khôi phục snapshot có chủ đích trước khi chạy lại; không bỏ qua preflight hoặc xóa dữ liệu để vượt lỗi. Oracle DDL có implicit commit: dừng writer, backup trước nâng cấp, và dùng backup/quy trình DBA để phục hồi nếu DDL bất ngờ lỗi giữa chừng.
 
 ## Tạo database mới
 
-Chạy ứng dụng với profile local hoặc demo. Liquibase chạy trước JPA, lấy lock DATABASECHANGELOGLOCK, áp dụng2 changeset rồi ghi DATABASECHANGELOG. Hibernate kiểm schema sau đó; API chỉ sẵn sàng khi khởi động thành công.
+Chạy ứng dụng với profile local hoặc demo. Liquibase chạy trước JPA, lấy lock DATABASECHANGELOGLOCK, áp dụng hai changeset baseline theo DBMS và `003-minimal-draft-schema`, rồi ghi DATABASECHANGELOG. Hibernate kiểm schema sau đó; API chỉ sẵn sàng khi khởi động thành công.
 
 ```powershell
 # Local H2, HTTP AI mock, dữ liệu fixture:
@@ -58,10 +71,10 @@ ORDER BY ORDEREXECUTED;
 SELECT COUNT(*) FROM chat_session;
 SELECT COUNT(*) FROM chat_message;
 SELECT COUNT(*) FROM chat_turn;
-SELECT COUNT(*) FROM transfer_draft_version;
+SELECT COUNT(*) FROM transfer_draft;
 ```
 
-Fresh DB có2 dòng EXECUTED. Legacy V2 tiếp nhận có2 dòng MARK_RAN; legacy V1 có1 MARK_RAN và1 EXECUTED. Khởi động lại không thêm dòng hoặc chạy lại DDL. So sánh số hàng/nội dung nghiệp vụ trước/sau; chạy luồng hai lượt, replay và lịch sử.
+Fresh DB có 3 dòng EXECUTED. Legacy V2 tiếp nhận có 2 dòng MARK_RAN và V3 EXECUTED; legacy V1 có 1 MARK_RAN, V2 và V3 EXECUTED. Khởi động lại không thêm dòng hoặc chạy lại DDL. So sánh số hàng/nội dung nghiệp vụ trước/sau; chạy luồng hai lượt, replay và lịch sử.
 
 ## H2 tương thích tên chữ thường
 
@@ -69,7 +82,7 @@ Local giữ DATABASE_TO_LOWER=TRUE để mở được file demo cũ. Liquibase4
 
 ## Khôi phục và phát triển tiếp
 
-Guard hiện kiểm tra các cột và index của baseline V1 cả sau khi Liquibase đã tiếp nhận schema. Khi thêm migration đổi tên hoặc xóa các đối tượng này, phải cập nhật guard tương ứng; nếu không, lần khởi động sau sẽ HALT. Migration chỉ thêm đối tượng không cần thay đổi guard này.
+Guard nhận diện cả baseline legacy trước V3 và schema tối giản sau V3. Không thay đổi baseline V1/V2; mọi thay đổi schema tiếp theo phải có changeset riêng và cập nhật guard tương ứng khi đổi/xóa đối tượng được kiểm tra.
 
 Không có rollback phá hủy dữ liệu cho baseline. SQL-file changeset không cung cấp rollback tự động. Khi cần phục hồi, dùng backup/quy trình DBA hoặc migration sửa tiến; không dùng dropAll, clearCheckSums, changelogSync hay sửa lịch sử để vượt một lỗi chưa hiểu.
 

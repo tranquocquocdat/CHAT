@@ -29,12 +29,8 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     @Column(name = "next_seq", nullable = false)
     private long nextSeq;
 
-    @Column(name = "draft_version", nullable = false)
-    private int draftVersion;
-
-    @Lob
-    @Column(name = "draft_json")
-    private String draftJson;
+    @Column(name = "current_draft_id", length = 64)
+    private String currentDraftId;
 
     @Column(name = "image_failures", nullable = false)
     private int imageFailures;

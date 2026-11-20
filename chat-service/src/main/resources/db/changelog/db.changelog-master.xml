@@ -18,6 +18,9 @@
                     <not>
                         <tableExists tableName="transfer_draft_version" />
                     </not>
+                    <not>
+                        <tableExists tableName="transfer_draft" />
+                    </not>
                 </and>
                 <and>
                     <tableExists tableName="chat_session" />
@@ -62,12 +65,71 @@
                         <changeSetExecuted id="001-create-chat-oracle" author="sami" changeLogFile="db/changelog/db.changelog-master.xml" />
                         <and>
                             <changeLogPropertyDefined property="allowLegacySchema" value="true" />
-                        <or>
-                            <tableExists tableName="flyway_schema_history" />
-                            <tableExists tableName="&quot;flyway_schema_history&quot;" />
-                        </or>
+                            <or>
+                                <tableExists tableName="flyway_schema_history" />
+                                <tableExists tableName="&quot;flyway_schema_history&quot;" />
+                            </or>
                         </and>
                     </or>
+                    <not>
+                        <tableExists tableName="transfer_draft" />
+                    </not>
+                    <not>
+                        <columnExists tableName="chat_session" columnName="current_draft_id" />
+                    </not>
+                    <not>
+                        <columnExists tableName="chat_turn" columnName="base_draft_id" />
+                    </not>
+                </and>
+                <and>
+                    <tableExists tableName="chat_session" />
+                    <primaryKeyExists tableName="chat_session" />
+                    <columnExists tableName="chat_session" columnName="chat_id" />
+                    <columnExists tableName="chat_session" columnName="owner_id" />
+                    <columnExists tableName="chat_session" columnName="state" />
+                    <columnExists tableName="chat_session" columnName="next_seq" />
+                    <tableExists tableName="chat_message" />
+                    <primaryKeyExists tableName="chat_message" />
+                    <columnExists tableName="chat_message" columnName="message_id" />
+                    <columnExists tableName="chat_message" columnName="chat_id" />
+                    <columnExists tableName="chat_message" columnName="seq" />
+                    <columnExists tableName="chat_message" columnName="created_at" />
+                    <columnExists tableName="chat_message" columnName="body_json" />
+                    <tableExists tableName="chat_turn" />
+                    <primaryKeyExists tableName="chat_turn" />
+                    <columnExists tableName="chat_turn" columnName="turn_id" />
+                    <columnExists tableName="chat_turn" columnName="chat_id" />
+                    <columnExists tableName="chat_turn" columnName="client_message_id" />
+                    <columnExists tableName="chat_turn" columnName="payload_hash" />
+                    <columnExists tableName="chat_turn" columnName="state" />
+                    <columnExists tableName="chat_turn" columnName="attempt_token" />
+                    <columnExists tableName="chat_turn" columnName="deadline" />
+                    <columnExists tableName="chat_turn" columnName="base_version" />
+                    <columnExists tableName="chat_turn" columnName="user_message_id" />
+                    <columnExists tableName="chat_turn" columnName="replay_json" />
+                    <uniqueConstraintExists tableName="chat_message" constraintName="uq_message_seq" />
+                    <uniqueConstraintExists tableName="chat_turn" constraintName="uq_turn_client" />
+                    <indexExists tableName="chat_turn" indexName="ix_turn_pending" />
+                    <changeSetExecuted changeLogFile="db/changelog/db.changelog-master.xml" author="sami" id="003-minimal-draft-schema" />
+                    <columnExists tableName="chat_session" columnName="current_draft_id" />
+                    <columnExists tableName="chat_session" columnName="image_failures" />
+                    <columnExists tableName="chat_turn" columnName="base_draft_id" />
+                    <foreignKeyConstraintExists foreignKeyName="fk_session_draft" foreignKeyTableName="chat_session" />
+                    <tableExists tableName="transfer_draft" />
+                    <primaryKeyExists tableName="transfer_draft" />
+                    <columnExists tableName="transfer_draft" columnName="draft_id" />
+                    <columnExists tableName="transfer_draft" columnName="chat_id" />
+                    <columnExists tableName="transfer_draft" columnName="version" />
+                    <columnExists tableName="transfer_draft" columnName="body_json" />
+                    <not>
+                        <columnExists tableName="chat_session" columnName="draft_version" />
+                    </not>
+                    <not>
+                        <columnExists tableName="chat_session" columnName="draft_json" />
+                    </not>
+                    <not>
+                        <tableExists tableName="transfer_draft_version" />
+                    </not>
                 </and>
             </or>
         </and>
@@ -103,5 +165,8 @@
             </not>
         </preConditions>
         <sqlFile path="db/migration/oracle/V2__image_attempts.sql" relativeToChangelogFile="false" encoding="UTF-8" splitStatements="true" />
+    </changeSet>
+    <changeSet author="sami" id="003-minimal-draft-schema" dbms="h2,oracle">
+        <customChange class="vn.sacompay.chat.persistence.migration.MinimalDraftSchemaMigration" />
     </changeSet>
 </databaseChangeLog>

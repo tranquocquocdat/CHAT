@@ -18,6 +18,8 @@ Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển
 
 **Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.
 
+**Schema tối giản chốt ngày 20/11/2026:** bốn bảng nghiệp vụ là chat_session, chat_message, chat_turn, transfer_draft. Session chỉ giữ current_draft_id; transfer_draft giữ một dòng hiện tại cho mỗi draft_id, version tăng khi sửa. Snapshot lịch sử nằm trong tin Sami, kết quả retry ở replay_json. Không dùng draft_json/draft_version trên session hoặc transfer_draft_version sau V3. Lượt dùng PENDING/COMPLETE/FAILED; fencing kiểm cả base_draft_id, base_version và attempt token. Tiếp quản chỉ khi base vẫn khớp; lượt FAILED trả TURN_FAILED, đóng phiên chuyển lượt PENDING thành FAILED. Lời chào vẫn là seq1, không thay API response sáu field.
+
 | Thành phần | Trách nhiệm |
 |---|---|
 | React demo | Mở/đóng popup, sinh ID tin do client, gửi text hoặc ảnh, render phản hồi theo `blocks[]`, retry và cuộn lên tải lịch sử. |

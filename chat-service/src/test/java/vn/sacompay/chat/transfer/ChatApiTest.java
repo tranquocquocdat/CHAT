@@ -308,8 +308,11 @@ class ChatApiTest {
         JsonNode assistant = response.path("assistant_message");
         assertThat(assistant.path("blocks").isArray()).isTrue();
         assertThat(assistant.path("active_draft").path("draft_id").asText()).isNotBlank();
-        JsonNode history = json.readTree(json.writeValueAsString(repository.history(chat, "demo-alice", 20, null)));
-        assertThat(history.path("items").get(history.path("items").size() - 1)).isEqualTo(assistant);
+        JsonNode history =
+                json.readTree(
+                        json.writeValueAsString(repository.history(chat, "demo-alice", 20, null)));
+        assertThat(history.path("items").get(history.path("items").size() - 1))
+                .isEqualTo(assistant);
         assertThat(send(chat, "simple-response", "Chuyển mẹ tiền chợ")).isEqualTo(response);
     }
 
@@ -391,7 +394,13 @@ class ChatApiTest {
                                 .getResponse()
                                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         assertThat(replay).isEqualTo(first);
-        assertThat(send(chat, "next-vi", "500k").path("assistant_message").path("blocks").get(0).path("content").asText())
+        assertThat(
+                        send(chat, "next-vi", "500k")
+                                .path("assistant_message")
+                                .path("blocks")
+                                .get(0)
+                                .path("content")
+                                .asText())
                 .contains("Quý khách");
     }
 
@@ -406,6 +415,34 @@ class ChatApiTest {
         assertThat(draft(second).path("version").asInt()).isEqualTo(2);
         assertThat(draft(second).path("amount").asLong()).isEqualTo(500000);
         assertThat(second.path("phase").asText()).isEqualTo("ENOUGH_INFO");
+        String draftId = draft(first).path("draft_id").asText();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM transfer_draft WHERE chat_id=?",
+                                Integer.class,
+                                c))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT version FROM transfer_draft WHERE draft_id=?",
+                                Integer.class,
+                                draftId))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT current_draft_id FROM chat_session WHERE chat_id=?",
+                                String.class,
+                                c))
+                .isEqualTo(draftId);
+        JsonNode history =
+                json.readTree(
+                        json.writeValueAsString(repository.history(c, "demo-alice", 20, null)));
+        JsonNode historicalFirst = null;
+        for (JsonNode item : history.path("items"))
+            if (item.path("message_id").equals(first.path("assistant_message").path("message_id")))
+                historicalFirst = item;
+        assertThat(historicalFirst).isEqualTo(first.path("assistant_message"));
+        assertThat(send(c, "a", "Chuyển mẹ tiền chợ")).isEqualTo(first);
         assertThat(send(c, "b", "500k")).isEqualTo(second);
         assertThat(sent.get().path("task_state").path("missing").get(0).asText())
                 .isEqualTo("amount");
@@ -457,7 +494,8 @@ class ChatApiTest {
                                 .getContentAsString());
         assertThat(sent.get()).isSameAs(lastAi);
         assertThat(edited.path("phase").asText()).isEqualTo("ENOUGH_INFO");
-        assertThat(edited.path("assistant_message").path("active_draft").path("version").asInt()).isEqualTo(2);
+        assertThat(edited.path("assistant_message").path("active_draft").path("version").asInt())
+                .isEqualTo(2);
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
                                 .header("Authorization", "Bearer demo-alice")
@@ -470,12 +508,13 @@ class ChatApiTest {
         assertThat(send(chat, "cancel", "thôi không chuyển nữa")).isEqualTo(closed);
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT draft_json FROM chat_session WHERE chat_id=?",
+                                "SELECT current_draft_id FROM chat_session WHERE chat_id=?",
                                 String.class,
                                 chat))
                 .isNull();
         JsonNode next = send(chat, "next", "500k");
         assertThat(draft(next).path("draft_id")).isNotEqualTo(draft(first).path("draft_id"));
+        assertThat(draft(next).path("version").asInt()).isEqualTo(1);
         assertThat(draft(next).path("target_account").isNull()).isTrue();
         JsonNode history =
                 json.readTree(
@@ -636,8 +675,32 @@ class ChatApiTest {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/sami/v1/chats/" + c).header("Authorization", "Bearer demo-alice"))
                 .andExpect(status().isNoContent());
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT state FROM chat_turn WHERE chat_id=? AND client_message_id='slow'",
+                                String.class,
+                                c))
+                .isEqualTo("FAILED");
         slowRelease.countDown();
         assertThat(pending.get(5, TimeUnit.SECONDS)).isEqualTo(404);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT state FROM chat_turn WHERE chat_id=? AND client_message_id='slow'",
+                                String.class,
+                                c))
+                .isEqualTo("FAILED");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_message WHERE chat_id=?",
+                                Integer.class,
+                                c))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM transfer_draft WHERE chat_id=?",
+                                Integer.class,
+                                c))
+                .isZero();
         worker.shutdownNow();
         mvc.perform(
                         get("/sami/v1/chats/" + c + "/messages")
@@ -672,7 +735,8 @@ class ChatApiTest {
         JsonNode result = sendAs(c, "b", "VCB STK 0123456789 500k", "demo-duplicate");
         assertThat(result.path("phase").asText()).isEqualTo("ENOUGH_INFO");
         assertThat(draft(result).path("status").asText()).isEqualTo("PENDING_CONFIRM");
-        assertThat(result.path("assistant_message").path("blocks").findValuesAsText("type")).doesNotContain("option_list");
+        assertThat(result.path("assistant_message").path("blocks").findValuesAsText("type"))
+                .doesNotContain("option_list");
     }
 
     @Test
@@ -725,6 +789,92 @@ class ChatApiTest {
                                 Integer.class,
                                 c))
                 .isEqualTo(3);
+    }
+
+    @Test
+    void failedTurnCannotBeReclaimedOrCreateDuplicateMessages() throws Exception {
+        String chat = open("demo-alice");
+        Map<String, Object> payload =
+                Map.of("client_msg_id", "failed", "type", "TEXT", "text", "500k");
+        ChatRepository.Started started =
+                repository.start(chat, "demo-alice", payload, ChatRepository.hash(payload, codec));
+        jdbc.update(
+                "UPDATE chat_turn SET state='FAILED',deadline=0 WHERE turn_id=?", started.turn());
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(json.writeValueAsString(payload)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TURN_FAILED"));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_message WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT state FROM chat_turn WHERE turn_id=?",
+                                String.class,
+                                started.turn()))
+                .isEqualTo("FAILED");
+    }
+
+    @Test
+    void completionAndReclaimRejectAReplacementDraftWithTheSameVersion() throws Exception {
+        String chat = open("demo-alice");
+        JsonNode first = send(chat, "first", "Chuyển mẹ tiền chợ");
+        Map<String, Object> payload =
+                Map.of("client_msg_id", "stale-worker", "type", "TEXT", "text", "500k");
+        String hash = ChatRepository.hash(payload, codec);
+        ChatRepository.Started started = repository.start(chat, "demo-alice", payload, hash);
+        Map<String, Object> replacement = processor.newDraft();
+        String replacementId = (String) replacement.get("draft_id");
+        replacement.put("version", 1);
+        jdbc.update(
+                "INSERT INTO transfer_draft(draft_id,version,chat_id,body_json) VALUES (?,?,?,?)",
+                replacementId,
+                1,
+                chat,
+                codec.write(replacement));
+        jdbc.update(
+                "UPDATE chat_session SET current_draft_id=? WHERE chat_id=?", replacementId, chat);
+        var result = processor.render(started.draft(), new ArrayList<>());
+        assertThatThrownBy(() -> repository.finish(chat, "demo-alice", started, result))
+                .isInstanceOf(ApiException.class);
+        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", started.turn());
+        assertThatThrownBy(() -> repository.start(chat, "demo-alice", payload, hash))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> {
+                            assertThat(error.status).isEqualTo(409);
+                            assertThat(error.code).isEqualTo("TURN_OBSOLETE");
+                        });
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT current_draft_id FROM chat_session WHERE chat_id=?",
+                                String.class,
+                                chat))
+                .isEqualTo(replacementId);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT version FROM transfer_draft WHERE draft_id=?",
+                                Integer.class,
+                                draft(first).path("draft_id").asText()))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_message WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isEqualTo(4);
     }
 
     JsonNode image(String chat, String id, String file, String text) throws Exception {

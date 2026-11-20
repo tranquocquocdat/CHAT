@@ -386,6 +386,8 @@ Lưu ý:
 | 400 | `VALIDATION_ERROR` | Field/type/payload không hợp lệ |
 | 404 | `CHAT_NOT_FOUND` | Session không tồn tại hoặc chủ khác |
 | 409 | `TURN_IN_PROGRESS` | Một lượt đang xử lý cho session |
+| 409 | `TURN_FAILED` | Lượt đã thất bại; gửi lượt mới với client ID mới |
+| 409 | `TURN_OBSOLETE` | Phiếu đã đổi ID/version so với lúc nhận lượt |
 | 409 | `IDEMPOTENCY_CONFLICT` | Cùng client ID nhưng payload khác |
 | 409 | `STALE_DRAFT_VERSION` | Action dùng version/draft không còn mới |
 | 413 | `IMAGE_TOO_LARGE` | Ảnh vượt giới hạn |
@@ -401,6 +403,7 @@ POST message
   -> tìm (chat_id, client_message_id)
        -> COMPLETE: trả replay_json
        -> PENDING: trả 409 TURN_IN_PROGRESS
+       -> FAILED: trả 409 TURN_FAILED
        -> cùng ID khác payload: trả 409 IDEMPOTENCY_CONFLICT
        -> chưa có: tiếp tục
   -> acquire Redis lease theo chatId
@@ -411,7 +414,7 @@ POST message
   -> xử lý ACTION hoặc gọi AI/VietQR/fixture
   -> kiểm chứng ngân hàng, STK, tên, amount
   -> transaction 2:
-       tạo draft version mới nếu có thay đổi
+       cập nhật transfer_draft bằng điều kiện draft ID + version nếu có thay đổi
        ghi chat_message SAMI
        ghi replay_json và COMPLETE turn
        commit
@@ -426,7 +429,7 @@ Không mở transaction xuyên lời gọi AI hoặc VietQR. Redis lease là ser
 - `PENDING` có deadline.
 - Attempt hết hạn có thể được reclaim bởi attempt mới.
 - Attempt cũ không được ghi nếu token không còn ownership.
-- Draft completion phải kiểm `base_version` và draft version hiện hành.
+- Draft completion và reclaim phải kiểm cả `base_draft_id` lẫn `base_version` với phiếu hiện hành; hai phiếu khác nhau có thể cùng version 1.
 - Process chết giữa hai transaction không tạo response đôi vì `(chat_id, client_message_id)` vẫn là unique key.
 
 ## 7. Schema database
@@ -437,7 +440,7 @@ Không mở transaction xuyên lời gọi AI hoặc VietQR. Redis lease là ser
 chat_session
   ├── chat_message
   ├── chat_turn
-  └── transfer_draft_version
+  └── transfer_draft
 ```
 
 Bốn bảng không phải lưu dữ liệu trùng; mỗi bảng giữ một trách nhiệm.
@@ -449,9 +452,8 @@ Bốn bảng không phải lưu dữ liệu trùng; mỗi bảng giữ một tr�
 | `chat_id` | varchar64 | Khóa phiên | PK |
 | `owner_id` | varchar64 | Chủ phiên | Không null |
 | `state` | varchar16 | Trạng thái phiên | `ACTIVE`, `CLOSED` |
-| `next_seq` | bigint | Sequence tin tiếp theo | Mặc định 1 |
-| `draft_version` | integer | Version phiếu hiện tại | Mặc định 0 |
-| `draft_json` | CLOB | Snapshot phiếu hiện tại | Nullable |
+| `next_seq` | bigint | Sequence tin tiếp theo | DB mặc định 1; ứng dụng đặt 2 sau tin chào |
+| `current_draft_id` | varchar64 | Phiếu hiện hành trong transfer_draft | Nullable; cùng chat_id |
 | `image_failures` | integer/NUMBER(10) | Số lần gửi ảnh thất bại liên tiếp | Mặc định 0; không null |
 
 State:
@@ -505,7 +507,8 @@ Mục đích:
 | `state` | varchar16 | Trạng thái lượt | `PENDING`, `COMPLETE`, `FAILED` |
 | `attempt_token` | varchar64 | Owner attempt hiện tại | Không null |
 | `deadline` | bigint | Hạn reclaim attempt | Không null |
-| `base_version` | integer | Phiên bản draft trước khi xử lý | Không null |
+| `base_draft_id` | varchar64 | ID phiếu khi nhận lượt | Nullable khi chưa có phiếu |
+| `base_version` | integer | Phiên bản draft trước khi xử lý | Không null; 0 khi chưa có phiếu |
 | `user_message_id` | varchar64 | Tin user của lượt | FK message |
 | `replay_json` | CLOB | Response hoàn tất để replay | Nullable |
 
@@ -534,35 +537,22 @@ Rule:
 - Replay chỉ khi `state = COMPLETE` và payload hash trùng.
 - Payload hash khác tạo conflict.
 - PENDING đang trong deadline tạo TURN_IN_PROGRESS.
+- FAILED là trạng thái cuối: retry cùng ID trả 409 TURN_FAILED; client gửi lượt mới với ID mới.
+- Đóng phiên chuyển mọi lượt PENDING sang FAILED và chặn completion muộn.
 - Attempt cũ không được ghi nếu token không còn sở hữu.
 
-### 7.5 Bảng `transfer_draft_version`
+### 7.5 Bảng `transfer_draft`
 
 | Cột | Kiểu demo | Ý nghĩa | Ràng buộc |
 |---|---|---|---|
-| `draft_id` | varchar64 | ID phiếu | Một phần PK |
-| `version` | integer | Phiên bản phiếu | Một phần PK |
+| `draft_id` | varchar64 | ID phiếu | PK |
 | `chat_id` | varchar64 | Phiên sở hữu | FK session |
-| `body_json` | CLOB | Snapshot draft version | Không null |
+| `version` | integer | Phiên bản hiện tại của phiếu | Tăng khi nội dung đổi |
+| `body_json` | CLOB | Nội dung hiện tại | Không null |
 
-Primary key:
+Mỗi phiếu chỉ có một dòng hiện tại. Cập nhật dùng điều kiện `(draft_id, chat_id, version)`; phiếu mới bắt đầu ở version 1. `chat_message.body_json` giữ snapshot bất biến để đọc lịch sử; `chat_turn.replay_json` giữ response đúng lượt để retry. Không dựng lại tin cũ từ phiếu hiện tại.
 
-```sql
-PRIMARY KEY(draft_id, version)
-```
-
-Ví dụ:
-
-| draft_id | chat_id | version | status | amount | missing_fields |
-|---|---|---:|---|---:|---|
-| draft-001 | chat-001 | 1 | PENDING_INPUT | null | `["amount"]` |
-| draft-001 | chat-001 | 2 | PENDING_CONFIRM | 500000 | `[]` |
-
-Draft state:
-
-- `PENDING_INPUT`: thiếu hoặc sai field.
-- `PENDING_CONFIRM`: đủ dữ liệu để khách kiểm tra.
-- `CLOSED`: draft không còn action.
+Phiếu bị hủy được lưu với trạng thái `CLOSED`, phiên bỏ `current_draft_id`. Phiếu mới có ID mới và version bắt đầu lại từ 1.
 
 ### 7.6 Quan hệ dữ liệu
 
@@ -570,11 +560,13 @@ Draft state:
 chat_session
   ├── chat_message(chat_id)
   ├── chat_turn(chat_id)
-  └── transfer_draft_version(chat_id)
+  └── transfer_draft(chat_id)
 
 chat_turn.user_message_id -> chat_message.message_id
 (chat_id, client_message_id) -> replay_turn
-(draft_id, version) -> immutable_draft_snapshot
+draft_id -> mutable_current_draft
+chat_session.current_draft_id -> transfer_draft.draft_id (cùng chat_id)
+chat_message.body_json -> immutable_render_snapshot
 (chat_id, seq) -> history_keyset
 ```
 
@@ -602,10 +594,10 @@ Ghi lại trong DB:
 
 | Bảng | Dòng được ghi |
 |---|---|
-| `chat_session` | ACTIVE, next_seq=5, draft_version=2 |
+| `chat_session` | ACTIVE, next_seq=6 (có tin chào), current_draft_id=draft-001 |
 | `chat_message` | USER và SAMI cho lượt 1 và lượt 2 |
 | `chat_turn` | Hai turn COMPLETE; mỗi turn có replay JSON |
-| `transfer_draft_version` | Draft v1 và draft v2 |
+| `transfer_draft` | Một dòng draft-001, version=2, amount=500000 |
 
 ## 9. Migration và lịch sử Liquibase
 
@@ -626,6 +618,9 @@ Schema runtime do Liquibase quản lý; Hibernate chỉ validate. Không dùng `
 | `002-image-attempts-h2` | `V2__image_attempts.sql` | Không chạy | Thêm `chat_session.image_failures` |
 | `001-create-chat-oracle` | Không chạy | `V1__chat.sql` | Tạo 4 bảng bằng kiểu Oracle |
 | `002-image-attempts-oracle` | Không chạy | `V2__image_attempts.sql` | Thêm `image_failures NUMBER(10)` |
+| `003-minimal-draft-schema` | Có | Có | Preflight snapshot/identity, chuyển sang transfer_draft hiện tại, bỏ bảng version và cột snapshot session legacy |
+
+V3 giữ nguyên message/replay đã lưu, chỉ chuyển trạng thái runtime của phiếu. Snapshot công khai của version cũ phải còn trong message/replay trước khi bỏ bảng legacy; thiếu snapshot hoặc identity không nhất quán thì HALT trước DDL. Xem [quy trình và giới hạn migration](database-liquibase.md).
 
 ### Quy tắc tiếp nhận DB legacy
 
@@ -655,42 +650,15 @@ Schema runtime do Liquibase quản lý; Hibernate chỉ validate. Không dùng `
 - Session closed làm invalidate tất cả completion/work attempt cũ.
 - Stale draft action phải kiểm ownership, chat active, draft ID và version.
 
-## 11. Hướng tối ưu production
+## 11. Ranh giới dữ liệu và hướng phát triển
 
-### Tối ưu được giữ nguyên
+- `chat_session` giữ owner, trạng thái phiên, sequence và con trỏ `current_draft_id`.
+- `transfer_draft` giữ nội dung hiện tại của mỗi phiếu; không giữ lại mọi version trong bảng nghiệp vụ runtime.
+- `chat_message.body_json` giữ snapshot render bất biến, kể cả phiếu cũ.
+- `chat_turn.replay_json` giữ response nguyên lượt và idempotency; `base_draft_id`/`base_version` cùng attempt token bảo vệ completion.
+- V3 bỏ bảng version legacy sau khi preflight xác minh snapshot và copy bản hiện tại. Runtime có đúng bốn bảng nghiệp vụ. Snapshot công khai cũ còn trong message/replay; cần backup ngoài DB trước nâng cấp.
 
-- `chat_session`: owner/session state.
-- `chat_turn`: idempotency/replay/attempt.
-- `chat_message`: lịch sử tin và block.
-- `transfer_draft_version`: immutable audit.
-
-### Tối ưu dữ liệu đề xuất
-
-- Bỏ full `draft_json` khỏi `chat_session`; thay bằng `active_draft_id` và `active_draft_version`.
-- Ghi field nghiệp vụ của draft ra column thay vì chỉ CLOB:
-  - `bank_code`
-  - `account_no`
-  - `beneficiary_name`
-  - `amount`
-  - `status`
-  - `missing_fields_json` hoặc relation table
-- Giảm duplicate replay:
-  - `chat_turn.replay_json` cho retry chính xác.
-  - `chat_message.body_json` giữ snapshot render/history.
-- Không thay đổi immutable version key `(draft_id, version)`.
-- Không thay đổi unique key `(chat_id, client_message_id)`.
-
-### Không tối ưu bằng cách gộp
-
-Không gộp `chat_turn` vào `chat_message` nếu vẫn cần:
-
-- reclaim attempt;
-- pending deadline;
-- exact replay;
-- conflict payload hash;
-- transaction ngoài cuộc gọi AI.
-
-Không gộp draft snapshot vào một JSON lớn duy nhất nếu cần hỗ trợ audit và chống stale action theo từng version.
+Khi cần audit riêng hoặc tìm kiếm field nghiệp vụ, bổ sung thiết kế phù hợp bằng changeset mới. Không gộp chat_turn vào chat_message vì vẫn cần reclaim attempt, deadline, replay và kiểm payload hash.
 
 ## 12. Phạm vi chưa có trong demo
 

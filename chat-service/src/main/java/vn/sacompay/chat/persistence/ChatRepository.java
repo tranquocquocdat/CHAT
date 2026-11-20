@@ -27,6 +27,7 @@ public class ChatRepository {
             String state,
             long next,
             int version,
+            String draftId,
             String draft,
             int imageFailures) {}
 
@@ -34,6 +35,7 @@ public class ChatRepository {
             String turn,
             String attempt,
             int baseVersion,
+            String baseDraftId,
             Map<String, Object> user,
             Map<String, Object> draft,
             Map<String, Object> replay) {}
@@ -41,7 +43,7 @@ public class ChatRepository {
     private final ChatSessionJpaRepository sessions;
     private final ChatMessageJpaRepository messages;
     private final ChatTurnJpaRepository turns;
-    private final DraftVersionJpaRepository versions;
+    private final TransferDraftJpaRepository drafts;
     private final Json json;
     private final TransactionTemplate tx;
     private final ChatConfiguration config;
@@ -51,7 +53,7 @@ public class ChatRepository {
             ChatSessionJpaRepository sessions,
             ChatMessageJpaRepository messages,
             ChatTurnJpaRepository turns,
-            DraftVersionJpaRepository versions,
+            TransferDraftJpaRepository drafts,
             Json json,
             PlatformTransactionManager manager,
             ChatConfiguration config,
@@ -59,7 +61,7 @@ public class ChatRepository {
         this.sessions = sessions;
         this.messages = messages;
         this.turns = turns;
-        this.versions = versions;
+        this.drafts = drafts;
         this.json = json;
         this.tx = new TransactionTemplate(manager);
         this.config = config;
@@ -73,13 +75,22 @@ public class ChatRepository {
         if (!Objects.equals(row.getOwnerId(), owner) || !SessionState.isActive(row.getState())) {
             throw ApiException.missing();
         }
+        TransferDraftEntity draft =
+                row.getCurrentDraftId() == null
+                        ? null
+                        : drafts.findByDraftIdAndChatId(row.getCurrentDraftId(), id)
+                                .orElseThrow(
+                                        () ->
+                                                new IllegalStateException(
+                                                        "Invalid current draft ownership"));
         return new Chat(
                 row.getChatId(),
                 row.getOwnerId(),
                 row.getState(),
                 row.getNextSeq(),
-                row.getDraftVersion(),
-                row.getDraftJson(),
+                draft == null ? 0 : draft.getVersion(),
+                row.getCurrentDraftId(),
+                draft == null ? null : draft.getBodyJson(),
                 row.getImageFailures());
     }
 
@@ -133,6 +144,7 @@ public class ChatRepository {
         tx.executeWithoutResult(
                 status -> {
                     owned(chat, owner, true);
+                    turns.failPending(chat);
                     sessions.closeSession(chat);
                 });
     }
@@ -148,6 +160,7 @@ public class ChatRepository {
                     messageService.getMessage("idempotency.conflict"),
                     false);
         }
+        if (TurnState.FAILED.name().equals(old.getState())) throw failedTurn();
         return TurnState.COMPLETE.name().equals(old.getState())
                 ? readResponse(old.getReplayJson())
                 : null;
@@ -176,24 +189,28 @@ public class ChatRepository {
                                     null,
                                     null,
                                     row.version,
+                                    row.draftId,
                                     null,
                                     draft,
                                     readResponse(old.getReplayJson()));
                         }
+                        if (TurnState.FAILED.name().equals(old.getState())) throw failedTurn();
                         if (old.getDeadline() >= now) throw ApiException.pending();
-                        if (old.getBaseVersion() != row.version) {
+                        if (!Objects.equals(old.getBaseDraftId(), row.draftId)
+                                || old.getBaseVersion() != row.version)
                             throw new ApiException(
-                                    ErrorCode.CONFLICT,
-                                    ErrorCode.TURN_OBSOLETE,
+                                    409,
+                                    "TURN_OBSOLETE",
                                     messageService.getMessage("turn.obsolete"),
                                     false);
-                        }
                         int count =
                                 turns.takeOver(
                                         old.getTurnId(),
                                         attempt,
                                         now + config.turnTimeoutMs(),
-                                        now);
+                                        now,
+                                        row.draftId,
+                                        row.version);
                         if (count != 1) throw ApiException.pending();
                         Map<String, Object> user =
                                 json.read(
@@ -201,9 +218,15 @@ public class ChatRepository {
                                                 .orElseThrow()
                                                 .getBodyJson());
                         return new Started(
-                                old.getTurnId(), attempt, row.version, user, draft, null);
+                                old.getTurnId(),
+                                attempt,
+                                row.version,
+                                row.draftId,
+                                user,
+                                draft,
+                                null);
                     }
-                    if (turns.existsByChatIdAndState(chat, TurnState.PROCESSING.name())) {
+                    if (turns.existsByChatIdAndState(chat, TurnState.PENDING.name())) {
                         throw ApiException.pending();
                     }
                     if (payload.get("image") != null
@@ -242,10 +265,11 @@ public class ChatRepository {
                                     .payloadHash(hash)
                                     .attemptToken(attempt)
                                     .deadline(now + config.turnTimeoutMs())
+                                    .baseDraftId(row.draftId)
                                     .baseVersion(row.version)
                                     .userMessageId((String) user.get("message_id"))
                                     .build());
-                    return new Started(turn, attempt, row.version, user, draft, null);
+                    return new Started(turn, attempt, row.version, row.draftId, user, draft, null);
                 });
     }
 
@@ -259,8 +283,11 @@ public class ChatRepository {
                                     start.turn,
                                     start.attempt,
                                     System.currentTimeMillis(),
-                                    row.version);
-                    if (match != 1 || row.version != start.baseVersion)
+                                    row.version,
+                                    row.draftId);
+                    if (match != 1
+                            || row.version != start.baseVersion
+                            || !Objects.equals(row.draftId, start.baseDraftId))
                         throw ApiException.pending();
                     Map<String, Object> draft = processed.draft();
                     int imageFailures =
@@ -275,34 +302,33 @@ public class ChatRepository {
                     }
                     if (processed.closeDraft() && row.draft != null) {
                         Map<String, Object> closed = json.read(row.draft);
-                        int version = row.version + 1;
-                        closed.put("version", version);
-                        closed.put("status", DraftStatus.CANCELLED.name());
-                        versions.saveAndFlush(
-                                DraftVersionEntity.builder()
-                                        .draftId((String) closed.get("draft_id"))
-                                        .version(version)
-                                        .chatId(chat)
-                                        .bodyJson(json.write(closed))
-                                        .build());
-                        if (sessions.updateDraft(chat, version, null, row.version) != 1)
-                            throw ApiException.pending();
+                        closed.put("version", row.version + 1);
+                        closed.put("status", "CLOSED");
+                        if (drafts.updateDraft(
+                                        row.draftId,
+                                        chat,
+                                        row.version,
+                                        row.version + 1,
+                                        json.write(closed))
+                                != 1) throw ApiException.pending();
+                        sessions.pointToDraft(chat, null);
                     }
                     if (draft != null
                             && !Objects.equals(
                                     row.draft == null ? null : json.read(row.draft), draft)) {
-                        int version = start.baseVersion + 1;
+                        String id = (String) draft.get("draft_id");
+                        boolean same = Objects.equals(id, row.draftId);
+                        int version = same ? row.version + 1 : 1;
                         draft.put("version", version);
-                        versions.saveAndFlush(
-                                DraftVersionEntity.builder()
-                                        .draftId((String) draft.get("draft_id"))
-                                        .version(version)
-                                        .chatId(chat)
-                                        .bodyJson(json.write(draft))
-                                        .build());
-                        if (sessions.updateDraft(
-                                        chat, version, json.write(draft), start.baseVersion)
-                                != 1) throw ApiException.pending();
+                        if (same) {
+                            if (drafts.updateDraft(
+                                            id, chat, row.version, version, json.write(draft))
+                                    != 1) throw ApiException.pending();
+                        } else {
+                            drafts.saveAndFlush(
+                                    new TransferDraftEntity(id, chat, version, json.write(draft)));
+                            sessions.pointToDraft(chat, id);
+                        }
                     }
                     if (draft != null) {
                         for (Map<String, Object> block : processed.blocks()) {
@@ -452,6 +478,16 @@ public class ChatRepository {
         } else if (value instanceof List<?> list) {
             list.forEach(ChatRepository::removeLegacyBankCatalog);
         }
+    }
+
+    private static ApiException failedTurn() {
+        return new ApiException(
+                409,
+                "TURN_FAILED",
+                ChatCopy.local(
+                        "Lượt đã kết thúc lỗi. Hãy gửi yêu cầu mới với ID mới.",
+                        "This turn failed. Send a new request with a new client ID."),
+                false);
     }
 
     public static String hash(Map<String, Object> payload, Json json) {

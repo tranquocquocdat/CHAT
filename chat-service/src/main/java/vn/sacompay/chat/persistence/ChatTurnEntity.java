@@ -44,6 +44,9 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Column(name = "deadline", nullable = false)
     private long deadline;
 
+    @Column(name = "base_draft_id", length = 64)
+    private String baseDraftId;
+
     @Column(name = "base_version", nullable = false)
     private int baseVersion;
 
@@ -54,7 +57,6 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Column(name = "replay_json")
     private String replayJson;
 
-    @Builder
     public ChatTurnEntity(
             String turnId,
             String chatId,
@@ -64,13 +66,37 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
             long deadline,
             int baseVersion,
             String userMessageId) {
+        this(
+                turnId,
+                chatId,
+                clientMessageId,
+                payloadHash,
+                attemptToken,
+                deadline,
+                null,
+                baseVersion,
+                userMessageId);
+    }
+
+    @Builder
+    public ChatTurnEntity(
+            String turnId,
+            String chatId,
+            String clientMessageId,
+            String payloadHash,
+            String attemptToken,
+            long deadline,
+            String baseDraftId,
+            int baseVersion,
+            String userMessageId) {
         this.turnId = turnId;
         this.chatId = chatId;
         this.clientMessageId = clientMessageId;
         this.payloadHash = payloadHash;
-        this.state = "PROCESSING";
+        this.state = "PENDING";
         this.attemptToken = attemptToken;
         this.deadline = deadline;
+        this.baseDraftId = baseDraftId;
         this.baseVersion = baseVersion;
         this.userMessageId = userMessageId;
     }

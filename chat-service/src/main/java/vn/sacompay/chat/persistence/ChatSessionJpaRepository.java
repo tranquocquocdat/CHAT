@@ -30,11 +30,6 @@ public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntit
 
     @Modifying(flushAutomatically = true)
     @Transactional
-    @Query(
-            "update ChatSessionEntity s set s.draftVersion=:version,s.draftJson=:body where s.chatId=:id and s.draftVersion=:expected")
-    int updateDraft(
-            @Param("id") String id,
-            @Param("version") int version,
-            @Param("body") String body,
-            @Param("expected") int expected);
+    @Query("update ChatSessionEntity s set s.currentDraftId=:draft where s.chatId=:id")
+    int pointToDraft(@Param("id") String id, @Param("draft") String draftId);
 }

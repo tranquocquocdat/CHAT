@@ -26,7 +26,7 @@ class LiquibaseMigrationTest {
                         new JdbcTemplate(db)
                                 .queryForObject(
                                         "SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(3);
     }
 
     DataSource database() {
@@ -72,10 +72,10 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq,draft_version) VALUES('new','owner','ACTIVE',2,0)");
+                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('new','owner','ACTIVE',2)");
         apply(db, false);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(3);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT image_failures FROM chat_session WHERE chat_id='new'",
@@ -107,6 +107,175 @@ class LiquibaseMigrationTest {
     }
 
     @Test
+    void backfillsCurrentDraftsAndTurnBasesWithoutRewritingHistory() throws Exception {
+        var db = database();
+        legacy(db, true);
+        var jdbc = new JdbcTemplate(db);
+        String first = "{\"draft_id\":\"d1\",\"version\":1,\"amount\":null}";
+        String latest = "{\"draft_id\":\"d1\",\"version\":2,\"amount\":500000}";
+        String nextDraft = "{\"draft_id\":\"d2\",\"version\":3,\"amount\":700000}";
+        String message =
+                "{ \"role\":\"SAMI\", \"blocks\":[{\"type\":\"transfer_draft\",\"draft\":"
+                        + first
+                        + "}] }";
+        String replay =
+                "{\"legacy_field\":true,\"assistant_message\":{\"blocks\":[{\"type\":\"transfer_draft\",\"draft\":"
+                        + latest
+                        + "}]}}";
+        jdbc.update("UPDATE chat_message SET body_json=? WHERE message_id='old-msg'", message);
+        String firstInternal =
+                first.substring(0, first.length() - 1)
+                        + ",\"_options\":[\"private\"],\"bank_options\":[]}";
+        for (String body : new String[] {firstInternal, latest, nextDraft}) {
+            var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            jdbc.update(
+                    "INSERT INTO transfer_draft_version(draft_id,version,chat_id,body_json) VALUES(?,?,'old',?)",
+                    parsed.get("draft_id").asText(),
+                    parsed.get("version").asInt(),
+                    body);
+        }
+        jdbc.update(
+                "UPDATE chat_session SET draft_version=3,draft_json=? WHERE chat_id='old'",
+                nextDraft);
+        jdbc.update(
+                "INSERT INTO chat_turn VALUES('t1','old','c1','hash','COMPLETE','attempt',1,1,'old-msg',?)",
+                replay);
+        jdbc.update(
+                "INSERT INTO chat_turn VALUES('t2','old','c2','hash','PROCESSING','attempt',2,3,'old-msg',NULL)");
+        apply(db, true);
+        apply(db, false);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT current_draft_id FROM chat_session WHERE chat_id='old'",
+                                String.class))
+                .isEqualTo("d2");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT version FROM transfer_draft WHERE draft_id='d1'",
+                                Integer.class))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT body_json FROM transfer_draft WHERE draft_id='d2'",
+                                String.class))
+                .isEqualTo(nextDraft);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT base_draft_id FROM chat_turn WHERE turn_id='t1'",
+                                String.class))
+                .isEqualTo("d1");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT base_draft_id FROM chat_turn WHERE turn_id='t2'",
+                                String.class))
+                .isEqualTo("d2");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT state FROM chat_turn WHERE turn_id='t2'", String.class))
+                .isEqualTo("PENDING");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT body_json FROM chat_message WHERE message_id='old-msg'",
+                                String.class))
+                .isEqualTo(message);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT replay_json FROM chat_turn WHERE turn_id='t1'",
+                                String.class))
+                .isEqualTo(replay);
+        assertThatThrownBy(
+                        () ->
+                                jdbc.queryForObject(
+                                        "SELECT COUNT(*) FROM transfer_draft_version",
+                                        Integer.class))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test
+    void closedDraftKeepsItsLatestBodyAndClearsTheFollowingTurnsBase() throws Exception {
+        var db = database();
+        legacy(db, true);
+        var jdbc = new JdbcTemplate(db);
+        String body =
+                "{\"draft_id\":\"closed\",\"version\":2,\"status\":\"CANCELLED\",\"_options\":[1]}";
+        jdbc.update("INSERT INTO transfer_draft_version VALUES('closed',2,'old',?)", body);
+        jdbc.update("UPDATE chat_session SET draft_version=2,draft_json=NULL WHERE chat_id='old'");
+        jdbc.update(
+                "INSERT INTO chat_turn VALUES('t','old','client','hash','PROCESSING','attempt',1,2,'old-msg',NULL)");
+        apply(db, true);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT body_json FROM transfer_draft WHERE draft_id='closed'",
+                                String.class))
+                .isEqualTo(body);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT current_draft_id FROM chat_session WHERE chat_id='old'",
+                                String.class))
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT base_draft_id FROM chat_turn WHERE turn_id='t'",
+                                String.class))
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT base_version FROM chat_turn WHERE turn_id='t'",
+                                Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void refusesToDiscardAnUnrepresentedHistoricalSnapshotBeforeChangingSchema() {
+        var db = database();
+        legacy(db, true);
+        var jdbc = new JdbcTemplate(db);
+        jdbc.update(
+                "INSERT INTO transfer_draft_version VALUES('d1',1,'old','{\"draft_id\":\"d1\",\"version\":1}')");
+        jdbc.update(
+                "INSERT INTO transfer_draft_version VALUES('d1',2,'old','{\"draft_id\":\"d1\",\"version\":2}')");
+        assertThatThrownBy(() -> apply(db, true))
+                .hasStackTraceContaining("Historical snapshot is not preserved");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM transfer_draft_version", Integer.class))
+                .isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT draft_version FROM chat_session WHERE chat_id='old'",
+                                Integer.class))
+                .isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='transfer_draft'",
+                                Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void targetConstraintsRejectInvalidStateAndDraftReferences() throws Exception {
+        var db = database();
+        apply(db, false);
+        var jdbc = new JdbcTemplate(db);
+        jdbc.update(
+                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('c','owner','ACTIVE',1)");
+        jdbc.update("INSERT INTO chat_message VALUES('m','c',1,1,'{}')");
+        for (String sql :
+                new String[] {
+                    "UPDATE chat_session SET state='OTHER' WHERE chat_id='c'",
+                    "UPDATE chat_session SET next_seq=0 WHERE chat_id='c'",
+                    "UPDATE chat_session SET image_failures=-1 WHERE chat_id='c'",
+                    "UPDATE chat_session SET current_draft_id='missing' WHERE chat_id='c'",
+                    "INSERT INTO transfer_draft VALUES('d','c',0,'{}')",
+                    "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','COMPLETE','a',1,0,'m')",
+                    "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PENDING','a',1,1,'m')",
+                    "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PROCESSING','a',1,0,'m')"
+                })
+            assertThatThrownBy(() -> jdbc.execute(sql))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     void legacyV1GetsOnlyTheMissingImageCounter() throws Exception {
         var db = database();
         legacy(db, false);
@@ -121,7 +290,7 @@ class LiquibaseMigrationTest {
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED'",
                                 Integer.class))
-                .isEqualTo(1);
+                .isEqualTo(2);
     }
 
     @Test

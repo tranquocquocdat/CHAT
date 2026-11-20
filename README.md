@@ -224,13 +224,13 @@ Test được chuyển sang các package tương ứng; test luồng tích hợp
 | `ChatSessionEntity` | `chat_session` |
 | `ChatMessageEntity` | `chat_message` |
 | `ChatTurnEntity` | `chat_turn` |
-| `DraftVersionEntity` | `transfer_draft_version`, khóa ghép `(draft_id, version)` |
+| `TransferDraftEntity` | `transfer_draft`, khóa chính `draft_id`; UPDATE cùng dòng khi tăng version |
 
 Mỗi entity có `JpaRepository` riêng. `ChatRepository` giữ API nội bộ hiện tại và hai transaction ngắn bằng `TransactionTemplate`/`JpaTransactionManager`; HTTP AI nằm giữa hai transaction. Khóa phiên dùng `PESSIMISTIC_WRITE`; JPQL update có điều kiện giữ việc kiểm attempt token, deadline và phiên bản phiếu. Lịch sử dùng keyset theo sequence và `PageRequest(limit + 1)`, không dùng offset cho các trang cũ.
 
 ID vẫn do ứng dụng sinh. `AssignedIdEntity` dùng `Persistable` để entity mới được INSERT, tránh `save` hiểu ID có sẵn là dữ liệu cần merge và ghi đè lịch sử. JSON lịch sử/replay/phiếu ánh xạ `@Lob`; entity không được trả trực tiếp ra REST. DTO/record AI giữ nguyên vai trò trao đổi dữ liệu.
 
-Entity dùng Lombok `@Getter`, `@NoArgsConstructor(access = PROTECTED)` và `@Builder` trên constructor khởi tạo. Builder vẫn đi qua constructor để giữ các mặc định `ACTIVE`/`PROCESSING`, `nextSeq = 2` và lifecycle ID. Ví dụ: `ChatSessionEntity.builder().chatId(chat).ownerId(owner).build()`. Khóa ghép giữ `equals/hashCode` rõ ràng; record AI giữ nguyên. Lombok được Spring Boot BOM quản lý, Maven cấu hình annotation processor và loại thư viện này khỏi JAR runtime.
+Entity dùng Lombok `@Getter`, `@NoArgsConstructor(access = PROTECTED)` và `@Builder` trên constructor khởi tạo. Builder giữ mặc định `ACTIVE`/`PENDING` và lifecycle ID; `nextSeq = 2` sau lời chào seq1. Session chỉ trỏ `current_draft_id`; phiếu hiện tại ở `transfer_draft`, lịch sử phiên bản nằm trong snapshot tin Sami. Record AI tách khỏi entity. Lombok được Spring Boot BOM quản lý, Maven cấu hình annotation processor và loại thư viện này khỏi JAR runtime.
 
 Liquibase quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. SQL legacy được giữ nguyên làm payload Liquibase; Flyway không còn chạy. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
 
