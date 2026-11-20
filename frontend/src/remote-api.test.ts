@@ -129,15 +129,18 @@ describe('deployed Chat Service adapter', () => {
     expect(result.user_message.role).toBe('USER');
     expect(result.user_message.text).toBe('6000d');
     expect(result.assistant_message.role).toBe('SAMI');
+    expect(result).not.toHaveProperty('blocks');
+    expect(result).not.toHaveProperty('active_draft');
+    expect(result).not.toHaveProperty('draft_status');
     expect(result.phase).toBe('NEED_INFO');
-    expect(result.blocks).toContainEqual(
+    expect(result.assistant_message.blocks!).toContainEqual(
       expect.objectContaining({
         type: 'notice',
         code: 'TB-05',
         content: 'Cần ngân hàng và số tài khoản.',
       }),
     );
-    const slip = result.blocks.find((b) => b.type === 'transfer_draft');
+    const slip = result.assistant_message.blocks!.find((b) => b.type === 'transfer_draft');
     expect(slip?.type === 'transfer_draft' && slip.draft).toMatchObject({
       amount: 6000,
       target_bank: null,
@@ -146,7 +149,7 @@ describe('deployed Chat Service adapter', () => {
       missing_fields: ['bank', 'account_no'],
       bank_entry: 'input',
     });
-    expect(result.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
+    expect(result.assistant_message.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
   });
   it('opens with the deployed greeting envelope and closes locally without a nonexistent DELETE', async () => {
     const fetcher = server({
@@ -252,7 +255,7 @@ describe('deployed Chat Service adapter', () => {
     });
     const api = createRemoteApi();
     const result = await api.post('cht-test', payload);
-    expect(result.active_draft).toBeNull();
+    expect(result.assistant_message.active_draft).toBeNull();
     await expect(
       api.post('cht-test', {
         ...payload,
@@ -327,7 +330,7 @@ describe('deployed Chat Service adapter', () => {
       drafts: [...reply.drafts, { draft_id: 'old-draft', version: 9, status: 'CANCELLED' }],
     });
     const result = await createRemoteApi().post('cht-test', payload);
-    expect(result.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
+    expect(result.assistant_message.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
   });
   it('does not reactivate a terminal transfer block when the states array is empty', async () => {
     server({
@@ -335,6 +338,8 @@ describe('deployed Chat Service adapter', () => {
       drafts: [],
       message: message('finished', 'assistant', [{ ...draft, status: 'COMPLETED' }]),
     });
-    expect((await createRemoteApi().post('cht-test', payload)).active_draft).toBeNull();
+    expect(
+      (await createRemoteApi().post('cht-test', payload)).assistant_message.active_draft,
+    ).toBeNull();
   });
 });

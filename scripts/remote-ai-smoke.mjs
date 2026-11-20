@@ -24,10 +24,11 @@ const text = (value) => ({
   text: value,
   language: 'vi',
 });
-const draft = (result) => result.blocks.find((block) => block.type === 'transfer_draft')?.draft;
+const draft = (result) =>
+  result.assistant_message.blocks.find((block) => block.type === 'transfer_draft')?.draft;
 try {
   const first = await call('POST', path, text('Chuyển mẹ tiền chợ'));
-  assert.equal(first.phase, 'NEED_INFO', JSON.stringify(first.blocks));
+  assert.equal(first.phase, 'NEED_INFO', JSON.stringify(first.assistant_message.blocks));
   assert.equal(draft(first)?.target_account, '107870001234');
   assert.equal(draft(first).target_bank.code, '970415');
   assert.equal(draft(first).beneficiary_name, 'NGUYEN THI MAI');
@@ -64,7 +65,9 @@ try {
   const anotherPath = `/chats/${another.chat_id}/messages`;
   const duplicate = await call('POST', anotherPath, text('Chuyển Anh Nam 500k'));
   assert.equal(duplicate.phase, 'NEED_SELECTION');
-  const options = duplicate.blocks.find((block) => block.type === 'option_list').options;
+  const options = duplicate.assistant_message.blocks.find(
+    (block) => block.type === 'option_list',
+  ).options;
   assert.equal(options.length, 2);
   let current = await call('POST', anotherPath, {
     client_msg_id: randomUUID(),
@@ -76,7 +79,7 @@ try {
       option_ref: options[0].ref,
     },
   });
-  assert.equal(current.phase, 'ENOUGH_INFO', JSON.stringify(current.blocks));
+  assert.equal(current.phase, 'ENOUGH_INFO', JSON.stringify(current.assistant_message.blocks));
   assert.equal(draft(current).beneficiary_name, 'LE VAN NAM');
   async function edit(changes) {
     current = await call('POST', anotherPath, {
@@ -103,7 +106,7 @@ try {
   assert.equal(draft(current).beneficiary_name, null);
   await edit({ account_no: '0999000003' });
   assert.equal(current.phase, 'CHAT');
-  assert.equal(current.active_draft, null);
+  assert.equal(current.assistant_message.active_draft, null);
   console.log(
     JSON.stringify({
       result: 'PASS',

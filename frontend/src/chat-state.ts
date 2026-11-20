@@ -235,11 +235,11 @@ export class ChatController {
     try {
       const result = await this.api.post(chatId, payload);
       if (!this.current(generation, chatId)) return;
-      const assistant = Object.hasOwn(result, 'active_draft')
-        ? { ...result.assistant_message, active_draft: result.active_draft }
-        : result.assistant_message;
       this.update({
-        messages: mergeMessages(this.state.messages, [result.user_message, assistant]),
+        messages: mergeMessages(this.state.messages, [
+          result.user_message,
+          result.assistant_message,
+        ]),
         pending: null,
         phase: result.phase,
         error: null,

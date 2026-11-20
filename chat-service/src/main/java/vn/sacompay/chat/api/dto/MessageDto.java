@@ -18,5 +18,6 @@ public record MessageDto(
     String clientMsgId,
     String text,
     AttachmentDto attachment,
-    List<BlockDto> blocks
+    List<BlockDto> blocks,
+    ActiveDraftDto activeDraft
 ) {}

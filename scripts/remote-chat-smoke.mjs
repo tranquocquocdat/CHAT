@@ -39,12 +39,15 @@ try {
     language: 'vi',
   };
   const first = await api.post(opened.chat_id, payload);
-  const draft = first.blocks.find((b) => b.type === 'transfer_draft')?.draft;
+  const draft = first.assistant_message.blocks.find((b) => b.type === 'transfer_draft')?.draft;
   assert.equal(draft?.amount, 6000);
   assert.equal(first.phase, 'NEED_INFO');
   const replay = await api.post(opened.chat_id, payload);
   assert.equal(replay.assistant_message.message_id, first.assistant_message.message_id);
-  assert.equal(replay.active_draft.version, first.active_draft.version);
+  assert.equal(
+    replay.assistant_message.active_draft.version,
+    first.assistant_message.active_draft.version,
+  );
   const edited = await api.post(opened.chat_id, {
     client_msg_id: crypto.randomUUID(),
     type: 'ACTION',
@@ -56,7 +59,7 @@ try {
       changes: { amount: 7000 },
     },
   });
-  const changed = edited.blocks.find((b) => b.type === 'transfer_draft')?.draft;
+  const changed = edited.assistant_message.blocks.find((b) => b.type === 'transfer_draft')?.draft;
   assert.equal(changed?.amount, 7000);
   assert.ok(changed.version > draft.version);
   const history = await api.history(opened.chat_id, null);
@@ -75,7 +78,7 @@ try {
     });
     imageResult = {
       phase: image.phase,
-      amount: image.blocks.find((b) => b.type === 'transfer_draft')?.draft.amount,
+      amount: image.assistant_message.blocks.find((b) => b.type === 'transfer_draft')?.draft.amount,
     };
     assert.ok(image.assistant_message.message_id);
   }

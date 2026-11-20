@@ -15,10 +15,7 @@ public record TurnCompleteResponse(
     String chatId,
     String turnId,
     ChatPhase phase,
-    DraftStatus draftStatus,
-    List<BlockDto> blocks,
     MessageDto userMessage,
     MessageDto assistantMessage,
-    ActiveDraftDto activeDraft,
     boolean imageEnabled
 ) {}

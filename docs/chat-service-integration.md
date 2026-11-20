@@ -43,7 +43,7 @@ Mỗi yêu cầu mới cần client_msg_id riêng. Retry giữ đúng ID và pay
 | Method/path sau /sami/v1 | Thành công | Nội dung |
 | --- | --- | --- |
 | POST /chats |201 | Mở phiên, trả greeting, config giới hạn nhập |
-| POST /chats/{chatId}/messages |200 | Một lượt đồng bộ TEXT/IMAGE/ACTION; trả phase, blocks, hai tin server và active_draft |
+| POST /chats/{chatId}/messages |200 | Một lượt đồng bộ TEXT/IMAGE/ACTION; trả phase, image_enabled và hai tin server; nội dung chỉ nằm trong assistant_message.blocks |
 | GET /chats/{chatId}/messages?limit=20&before=... |200 | Cursor cùng phiên; items cũ→mới, next_cursor và has_more |
 | DELETE /chats/{chatId} |204 | Đóng phiên của chủ hiện tại |
 | GET /demo/catalog |200 | Dữ liệu ngân hàng/người hưởng theo chủ demo; no-store |
@@ -92,9 +92,11 @@ Phiếu không chứa `bank_options`. Mobile lấy danh mục ngân hàng qua AP
 | NEED_EDIT | Mở phần sửa phiếu theo field_states/policy |
 | ENOUGH_INFO | Hiển thị phiếu để kiểm tra; action thực thi vẫn tắt |
 
-blocks gồm text,notice,transfer_draft,option_list,amount_suggestions. Dùng content cho text; phiếu nằm trong block.draft. active_draft=null vô hiệu thao tác trên phiếu cũ. image_enabled=false chuyển sang nhập chữ. Đọc schema trong Swagger cho toàn bộ field bắt buộc/nullable.
+`assistant_message.blocks` gồm text,notice,transfer_draft,option_list,amount_suggestions. Dùng content cho text; phiếu nằm trong block.draft. `assistant_message.active_draft=null` vô hiệu thao tác trên phiếu cũ. image_enabled=false chuyển sang nhập chữ. Không có blocks, active_draft hoặc draft_status ở cấp ngoài; trạng thái phiếu đọc từ block transfer_draft. Đọc schema trong Swagger cho toàn bộ field bắt buộc/nullable.
 
 POST trả user_message/assistant_message với ID server ổn định. UI ghép tin khách theo client_msg_id rồi deduplicate bằng message_id; GET dùng cùng ID. Khi tải lịch sử, gửi next_cursor vào before, prepend và giữ scroll; không ghép lịch sử giữa chatId khác. Ảnh gốc không lưu trong lịch sử, chỉ metadata.
+
+FE chỉ có một đường render: ghép `[response.user_message, response.assistant_message]` vào danh sách; mỗi item dùng `text` cho USER và `blocks` cho SAMI. GET `items[]` dùng đúng cùng component. Không dựng thêm tin Sami từ field cấp ngoài. Retry response đã lưu theo contract cũ cũng được chuẩn hóa khi đọc, không viết lại DB.
 
 ## Retry và lỗi
 

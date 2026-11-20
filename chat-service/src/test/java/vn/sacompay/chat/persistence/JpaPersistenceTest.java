@@ -35,6 +35,11 @@ class JpaPersistenceTest {
                   "bank_options":[{"code":"970436","name":"Vietcombank"}]
                 }}]}
                 """;
+        String legacyReplay = json.write(java.util.Map.of(
+                "blocks", json.read(legacy).get("blocks"),
+                "assistant_message", json.read(legacy),
+                "active_draft", java.util.Map.of("draft_id", "legacy-draft", "version", 1),
+                "draft_status", "PENDING_INPUT"));
         new TransactionTemplate(manager)
                 .executeWithoutResult(
                         status -> {
@@ -51,12 +56,15 @@ class JpaPersistenceTest {
                                             Long.MAX_VALUE,
                                             0,
                                             message));
-                            turns.complete(turn, "attempt", legacy);
+                            turns.complete(turn, "attempt", legacyReplay);
                         });
         assertThat(json.write(repository.history(chat, "owner", 20, null)))
                 .doesNotContain("\"bank_options\"")
                 .contains("Vietcombank");
-        assertThat(json.write(repository.replay(chat, "owner", "legacy-client", "hash")))
+        var projected = repository.replay(chat, "owner", "legacy-client", "hash");
+        assertThat(projected).doesNotContainKeys("blocks", "active_draft", "draft_status");
+        assertThat(Json.map(projected.get("assistant_message"))).containsKey("blocks").containsKey("active_draft");
+        assertThat(json.write(projected))
                 .doesNotContain("\"bank_options\"")
                 .contains("Vietcombank");
         var replay =
@@ -64,7 +72,7 @@ class JpaPersistenceTest {
                         chat, "owner", java.util.Map.of("client_msg_id", "legacy-client"), "hash");
         assertThat(json.write(replay.replay())).doesNotContain("\"bank_options\"");
         assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo(legacy);
-        assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo(legacy);
+        assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo(legacyReplay);
     }
 
     @Test

@@ -28,8 +28,6 @@ const response = (payload: SendPayload): PostResponse => ({
   chat_id: 'chat-1',
   turn_id: 'turn-1',
   phase: 'ENOUGH_INFO',
-  draft_status: 'PENDING_CONFIRM',
-  blocks: [],
   user_message: message('user-2', 2, 'USER', payload.client_msg_id),
   assistant_message: message('sami-3', 3),
 });
@@ -168,7 +166,12 @@ describe('ChatController session and delivery behavior', () => {
         post: async (_id, payload) => {
           sent.push(payload);
           if (sent.length === 1) throw new Error('response lost');
-          return { ...response(payload), phase: 'CHAT', active_draft: null };
+          const completed = response(payload);
+          return {
+            ...completed,
+            phase: 'CHAT',
+            assistant_message: { ...completed.assistant_message, active_draft: null },
+          };
         },
       }),
     );

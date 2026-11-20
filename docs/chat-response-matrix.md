@@ -20,7 +20,7 @@ Chrome headless với profile tạm đã kiểm chứng 8 ca ở desktop 1440×9
 
 - Người dùng đã chọn sửa AI/Spring AI trong mốc phiếu. Form bổ sung/sửa gửi ACTION EDIT_DRAFT có draft/version và changes, không nhờ AI đọc lại form. Nội dung reference tối đa 190 ký tự.
 - Thêm CHAT và NEED_EDIT; kiểm fixture K1–K5 sau text, lựa chọn và EDIT_DRAFT. TB-17 cho hạn mức, TB-18 cho số dư; cho đổi nguồn hoặc sửa tiền. DEMO-MIN-AMOUNT dùng ngưỡng demo 2.000 VND có cấu hình, không khẳng định tài liệu đã thống nhất.
-- TB-NEW-SAFE đóng phiếu rủi ro; TB-34 đóng phiếu khi text hủy được kiểm chứng. Phiên chat tiếp tục. active_draft=null trong response và tin Sami được lưu khiến mọi action trên thẻ cũ chỉ đọc.
+- TB-NEW-SAFE đóng phiếu rủi ro; TB-34 đóng phiếu khi text hủy được kiểm chứng. Phiên chat tiếp tục. assistant_message.active_draft=null (và cùng marker trên tin Sami trong lịch sử) khiến mọi action trên thẻ cũ chỉ đọc.
 - Thẻ phiếu luôn trả khi đã có/tạo được phiếu chuyển tiền; unknown/lỗi trước khi có phiếu chỉ có thông báo. NEED_SELECTION có thể là người nhận, ngân hàng, STK hoặc amount.
 - AI envelope/type/evidence/current-image/relation/change_type/image-error gate đã sửa. Mock hiểu 500k lượt đầu, 1tr2/12tr5/2 củ. history.text, secondary objects và safety.location đã đồng bộ contract. OCR chỉ cho PNG fixture theo hash; đối chiếu tên OCR, objection và intent ngoài phạm vi vẫn chưa đầy đủ.
 - Ảnh mặc định 2 MiB PNG/JPEG, text 500 ký tự. Số lần ảnh thất bại liên tiếp giới hạn theo cấu hình; hết lượt ảnh thì nhập chữ. Số dư/hạn mức/rủi ro là dữ liệu fixture giả lập.

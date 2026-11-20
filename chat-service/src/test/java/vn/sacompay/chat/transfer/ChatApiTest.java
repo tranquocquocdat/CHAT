@@ -292,9 +292,25 @@ class ChatApiTest {
     }
 
     JsonNode draft(JsonNode response) {
-        for (JsonNode block : response.path("blocks"))
+        for (JsonNode block : response.path("assistant_message").path("blocks"))
             if (block.path("type").asText().equals("transfer_draft")) return block.path("draft");
         throw new AssertionError("Missing transfer draft");
+    }
+
+    @Test
+    void completedTurnContainsContentOnceAndMatchesTheStoredAssistantMessage() throws Exception {
+        String chat = open("demo-alice");
+        JsonNode response = send(chat, "simple-response", "Chuyển mẹ tiền chợ");
+        assertThat(response.has("blocks")).isFalse();
+        assertThat(response.has("active_draft")).isFalse();
+        assertThat(response.has("draft_status")).isFalse();
+        assertThat(response.size()).isEqualTo(6);
+        JsonNode assistant = response.path("assistant_message");
+        assertThat(assistant.path("blocks").isArray()).isTrue();
+        assertThat(assistant.path("active_draft").path("draft_id").asText()).isNotBlank();
+        JsonNode history = json.readTree(json.writeValueAsString(repository.history(chat, "demo-alice", 20, null)));
+        assertThat(history.path("items").get(history.path("items").size() - 1)).isEqualTo(assistant);
+        assertThat(send(chat, "simple-response", "Chuyển mẹ tiền chợ")).isEqualTo(response);
     }
 
     @Test
@@ -360,7 +376,7 @@ class ChatApiTest {
                                 .andReturn()
                                 .getResponse()
                                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-        assertThat(first.path("blocks").get(0).path("content").asText())
+        assertThat(first.path("assistant_message").path("blocks").get(0).path("content").asText())
                 .isEqualTo("How much would you like to transfer?");
         JsonNode replay =
                 json.readTree(
@@ -375,7 +391,7 @@ class ChatApiTest {
                                 .getResponse()
                                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         assertThat(replay).isEqualTo(first);
-        assertThat(send(chat, "next-vi", "500k").path("blocks").get(0).path("content").asText())
+        assertThat(send(chat, "next-vi", "500k").path("assistant_message").path("blocks").get(0).path("content").asText())
                 .contains("Quý khách");
     }
 
@@ -441,7 +457,7 @@ class ChatApiTest {
                                 .getContentAsString());
         assertThat(sent.get()).isSameAs(lastAi);
         assertThat(edited.path("phase").asText()).isEqualTo("ENOUGH_INFO");
-        assertThat(edited.path("active_draft").path("version").asInt()).isEqualTo(2);
+        assertThat(edited.path("assistant_message").path("active_draft").path("version").asInt()).isEqualTo(2);
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
                                 .header("Authorization", "Bearer demo-alice")
@@ -449,7 +465,7 @@ class ChatApiTest {
                                 .content(edit.replace("\"edit\"", "\"stale-edit\"")))
                 .andExpect(status().isConflict());
         JsonNode closed = send(chat, "cancel", "thôi không chuyển nữa");
-        assertThat(closed.path("active_draft").isNull()).isTrue();
+        assertThat(closed.path("assistant_message").path("active_draft").isNull()).isTrue();
         assertThat(closed.path("phase").asText()).isEqualTo("CHAT");
         assertThat(send(chat, "cancel", "thôi không chuyển nữa")).isEqualTo(closed);
         assertThat(
@@ -558,7 +574,7 @@ class ChatApiTest {
         JsonNode first = sendAs(c, "a", "Chuyển mẹ tiền chợ", "demo-duplicate");
         assertThat(first.path("phase").asText()).isEqualTo("NEED_SELECTION");
         JsonNode list = null;
-        for (JsonNode b : first.path("blocks"))
+        for (JsonNode b : first.path("assistant_message").path("blocks"))
             if (b.path("type").asText().equals("option_list")) list = b;
         Map<String, Object> action =
                 Map.of(
@@ -656,7 +672,7 @@ class ChatApiTest {
         JsonNode result = sendAs(c, "b", "VCB STK 0123456789 500k", "demo-duplicate");
         assertThat(result.path("phase").asText()).isEqualTo("ENOUGH_INFO");
         assertThat(draft(result).path("status").asText()).isEqualTo("PENDING_CONFIRM");
-        assertThat(result.path("blocks").findValuesAsText("type")).doesNotContain("option_list");
+        assertThat(result.path("assistant_message").path("blocks").findValuesAsText("type")).doesNotContain("option_list");
     }
 
     @Test

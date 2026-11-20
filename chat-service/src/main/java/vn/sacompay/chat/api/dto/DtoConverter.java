@@ -58,11 +58,8 @@ public class DtoConverter {
             .chatId((String) map.get("chat_id"))
             .turnId((String) map.get("turn_id"))
             .phase(parsePhase(map.get("phase")))
-            .draftStatus(parseDraftStatus(map.get("draft_status")))
-            .blocks(parseBlocks((List<?>) map.get("blocks")))
             .userMessage(parseMessage((Map<?, ?>) map.get("user_message")))
             .assistantMessage(parseMessage((Map<?, ?>) map.get("assistant_message")))
-            .activeDraft(parseActiveDraft((Map<?, ?>) map.get("active_draft")))
             .imageEnabled(Boolean.TRUE.equals(map.get("image_enabled")))
             .build();
     }
@@ -173,6 +170,7 @@ public class DtoConverter {
             .text((String) message.get("text"))
             .attachment(parseAttachment((Map<String, Object>) message.get("attachment")))
             .blocks(parseBlocks((List<?>) message.get("blocks")))
+            .activeDraft(parseActiveDraft((Map<?, ?>) message.get("active_draft")))
             .build();
     }
 

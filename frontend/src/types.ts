@@ -86,10 +86,7 @@ export type PostResponse = {
   chat_id: string;
   turn_id: string;
   phase: string;
-  draft_status: string;
-  active_draft?: ActiveDraft | null;
   image_enabled?: boolean;
-  blocks: Block[];
   user_message: ChatMessage;
   assistant_message: ChatMessage;
 };

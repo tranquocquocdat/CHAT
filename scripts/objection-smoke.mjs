@@ -15,7 +15,7 @@ async function call(method, path, body) {
 }
 const opened = await call('POST', '', {}),
   path = '/' + opened.chat_id;
-const draft = (r) => r.blocks.find((b) => b.type === 'transfer_draft')?.draft;
+const draft = (r) => r.assistant_message.blocks.find((b) => b.type === 'transfer_draft')?.draft;
 const payload = (text) => ({
   type: 'TEXT',
   text,
@@ -49,7 +49,7 @@ try {
   const id = draft(current).draft_id;
   const reject = payload('Sai số tiền 500k');
   current = await call('POST', path + '/messages', reject);
-  assert.equal(current.phase, 'NEED_INFO', JSON.stringify(current.blocks));
+  assert.equal(current.phase, 'NEED_INFO', JSON.stringify(current.assistant_message.blocks));
   assert.equal(draft(current).amount, null);
   assert.equal(draft(current).draft_id, id);
   assert.deepEqual(await call('POST', path + '/messages', reject), current);

@@ -197,31 +197,46 @@ Response mẫu rút gọn:
   "chat_id": "c554a540-5b54-46bf-a21c-8762800eecc2",
   "turn_id": "312b1670-c9ab-4a27-911f-c6a15afe71ab",
   "phase": "NEED_INFO",
-  "draft_status": "PENDING_INPUT",
-  "blocks": [
-    {
-      "type": "text",
-      "tb_code": "DEMO-ASK-AMOUNT",
-      "content": "Quý khách muốn chuyển bao nhiêu?"
-    },
-    {
-      "type": "transfer_draft",
-      "draft": {}
-    },
-    {
-      "type": "amount_suggestions",
-      "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-      "version": 1,
-      "values": [100000, 200000, 500000]
-    }
-  ],
-  "user_message": {},
-  "assistant_message": {},
-  "active_draft": {
-    "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-    "version": 1
+  "image_enabled": true,
+  "user_message": {
+    "message_id": "user-message-id",
+    "sequence": 2,
+    "role": "USER",
+    "created_at": "2026-11-20T08:47:22Z",
+    "client_msg_id": "client-message-id",
+    "text": "Chuyển mẹ tiền chợ"
   },
-  "image_enabled": true
+  "assistant_message": {
+    "message_id": "sami-message-id",
+    "sequence": 3,
+    "role": "SAMI",
+    "created_at": "2026-11-20T08:47:23Z",
+    "blocks": [
+      {
+        "type": "text",
+        "tb_code": "DEMO-ASK-AMOUNT",
+        "content": "Quý khách muốn chuyển bao nhiêu?"
+      },
+      {
+        "type": "transfer_draft",
+        "draft": {}
+      },
+      {
+        "type": "amount_suggestions",
+        "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
+        "version": 1,
+        "values": [
+          100000,
+          200000,
+          500000
+        ]
+      }
+    ],
+    "active_draft": {
+      "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
+      "version": 1
+    }
+  }
 }
 ```
 
@@ -232,11 +247,11 @@ Response mẫu rút gọn:
 | `chat_id` | Phiên chat |
 | `turn_id` | Lượt server vừa xử lý |
 | `phase` | Trạng thái hội thoại hiện tại |
-| `draft_status` | Trạng thái phiếu hiện tại |
-| `blocks` | Nội dung React render ở response mới |
+| `assistant_message.blocks[].draft.status` | Trạng thái trong block transfer_draft |
+| `assistant_message.blocks` | Nội dung React render, cùng cấu trúc tin lịch sử |
 | `user_message` | Tin khách vừa gửi |
 | `assistant_message` | Tin Sami lưu trong lịch sử |
-| `active_draft` | Phiếu đang hoạt động |
+| `assistant_message.active_draft` | Phiếu đang hoạt động, null sau khi đóng/hủy phiếu |
 | `image_enabled` | Cho phép gửi ảnh ở lượt tiếp theo |
 
 ### 3.2 Phase

@@ -390,11 +390,8 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         chat_id: chat,
         turn_id: string(data.turn_id) || `turn-${payload.client_msg_id}`,
         phase: phase(string(rawDraft?.phase)),
-        draft_status: draft?.status || '',
-        blocks: assistant.blocks || [],
         user_message: user,
         assistant_message: assistant,
-        active_draft: active,
       };
     },
     async history(chat, before): Promise<HistoryPage> {

@@ -339,11 +339,8 @@ public class ChatRepository {
                     result.put("chat_id", chat);
                     result.put("turn_id", start.turn);
                     result.put("phase", processed.phase());
-                    result.put("draft_status", draft == null ? null : draft.get("status"));
-                    result.put("blocks", blocks);
                     result.put("user_message", start.user);
                     result.put("assistant_message", assistant);
-                    result.put("active_draft", active);
                     result.put(
                             "image_enabled",
                             config.isImageEnabled() && imageFailures < config.maxImageFailures());
@@ -436,6 +433,15 @@ public class ChatRepository {
     private Map<String, Object> readResponse(String stored) {
         Map<String, Object> response = json.read(stored);
         removeLegacyBankCatalog(response);
+        if (response.get("assistant_message") instanceof Map<?, ?>) {
+            Map<String, Object> assistant = Json.map(response.get("assistant_message"));
+            if (!assistant.containsKey("active_draft") && response.containsKey("active_draft")) {
+                assistant.put("active_draft", response.get("active_draft"));
+            }
+            response.remove("blocks");
+            response.remove("active_draft");
+            response.remove("draft_status");
+        }
         return response;
     }
 

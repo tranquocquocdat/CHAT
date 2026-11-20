@@ -14,7 +14,7 @@ const phase = (value) =>
   `pm.test('Phase ${value}', () => pm.expect(data.phase).to.eql('${value}'));`;
 const parsed = 'const data = pm.response.json();';
 const saveDraft = `
-const draft = (data.blocks || []).find(block => block.type === 'transfer_draft')?.draft;
+const draft = (data.assistant_message.blocks || []).find(block => block.type === 'transfer_draft')?.draft;
 pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));
 if (draft) {
   pm.collectionVariables.set('draftId', draft.draft_id);
@@ -280,7 +280,7 @@ const selection = {
         body: text('duplicate', 'Chuyển Anh Nam 500k'),
         tests: successDraft(
           'NEED_SELECTION',
-          `const options = data.blocks.find(block => block.type === 'option_list')?.options;
+          `const options = data.assistant_message.blocks.find(block => block.type === 'option_list')?.options;
 pm.test('Có hai lựa chọn', () => pm.expect(options).to.have.lengthOf(2));
 if (options?.length) pm.collectionVariables.set('optionRef', options[0].ref);`,
         ),
@@ -464,6 +464,14 @@ if (pm.response.code === 200 && pm.request.url.toString().includes('/messages'))
   pm.test('Chat response không kèm danh mục ngân hàng', () => {
     pm.expect(hasInlineBanks(pm.response.json())).to.eql(false);
   });
+  const response = pm.response.json();
+  if (response.assistant_message) {
+    pm.test('Nội dung và trạng thái phiếu chỉ nằm trong assistant_message', () => {
+      pm.expect(Object.keys(response).sort()).to.deep.eql(['chat_id','turn_id','phase','image_enabled','user_message','assistant_message'].sort());
+      pm.expect(response.assistant_message.blocks).to.be.an('array');
+      pm.expect(response.assistant_message).to.have.property('active_draft');
+    });
+  }
 }
 `,
     ),

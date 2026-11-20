@@ -13,7 +13,7 @@ Các request có tab **Scripts / Post-response** để kiểm status, phase và 
 ## Ngữ cảnh tự động
 
 - Request mở phiên tạo `runId` mới và lưu `chatId` vào **collection variables**.
-- Response xử lý tin lưu `draftId` và `draftVersion` mới nhất. Body ACTION tự lấy các biến này; `version` là số JSON.
+- Response xử lý tin lấy phiếu từ `assistant_message.blocks` để lưu `draftId` và `draftVersion` mới nhất; marker hiện hành ở `assistant_message.active_draft`. Body ACTION tự lấy các biến này; `version` là số JSON.
 - Response lựa chọn lưu `optionRef` đầu tiên. Đây là tham chiếu của phiếu, không phải ID từ danh mục người hưởng.
 - Trang lịch sử đầu lưu `cursor`; request kế tiếp gửi cursor đó để đọc tin cũ hơn.
 - Retry dùng cùng `runId`, cùng `client_msg_id` và cùng payload của request gốc; không tự sinh UUID mới cho retry.
@@ -90,4 +90,4 @@ Sinh lại JSON sau khi sửa nguồn:
 node scripts/generate-postman.mjs
 ```
 
-Đã chạy bằng Newman6.2.1: **28 requests, 88 assertions, 0 failure** trên local AI mock. Collection kiểm thêm POST, retry và lịch sử không kèm `bank_options`; danh mục vẫn được lấy riêng ở request01. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).
+Đã chạy bằng Newman6.2.1: **28 requests, 101 assertions, 0 failure** trên local AI mock. Collection kiểm POST/retry có đúng sáu field cấp ngoài, nội dung và marker phiếu chỉ nằm trong assistant_message; POST/retry/lịch sử không kèm bank_options. Danh mục vẫn được lấy riêng ở request01. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).

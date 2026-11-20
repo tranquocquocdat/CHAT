@@ -54,7 +54,8 @@ const text = (message) => ({
   text: message,
   language: 'vi',
 });
-const draft = (response) => response.blocks.find((block) => block.type === 'transfer_draft')?.draft;
+const draft = (response) =>
+  response.assistant_message.blocks.find((block) => block.type === 'transfer_draft')?.draft;
 const image = async (name, caption) => ({
   client_msg_id: randomUUID(),
   type: 'IMAGE',
@@ -86,8 +87,10 @@ try {
   assert.equal(draft(first).target_account, '0123456789');
   assert.equal(draft(first).amount, null);
   assert.equal(first.phase, 'NEED_INFO');
-  assert.ok(first.blocks.some((block) => block.tb_code === 'DEMO-ASK-AMOUNT'));
-  const suggestions = first.blocks.find((block) => block.type === 'amount_suggestions');
+  assert.ok(first.assistant_message.blocks.some((block) => block.tb_code === 'DEMO-ASK-AMOUNT'));
+  const suggestions = first.assistant_message.blocks.find(
+    (block) => block.type === 'amount_suggestions',
+  );
   assert.equal(suggestions.version, draft(first).version);
   const fill = text('500k');
   const second = await post(id, fill);
@@ -97,8 +100,8 @@ try {
   assert.equal(second.phase, 'ENOUGH_INFO');
   assert.equal(draft(second).review_ready, true);
   assert.equal(draft(second).action_button.enabled, false);
-  assert.ok(second.blocks.some((block) => block.tb_code === 'TB-03'));
-  assert.ok(second.blocks.some((block) => block.tb_code === 'TB-30'));
+  assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-03'));
+  assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-30'));
   log('two-turn transfer uses one draft, verified amount and official lookup');
   assert.deepEqual(await post(id, fill), second);
   const mismatch = await call('POST', `/sami/v1/chats/${id}/messages`, { ...fill, text: '600k' });
@@ -159,14 +162,16 @@ try {
   const missing = await post(empty, text('Chuyển mẹ tiền chợ'), 'demo-empty');
   assert.equal(draft(missing).target_bank, null);
   assert.equal(missing.phase, 'NEED_INFO');
-  assert.ok(missing.blocks.some((block) => block.tb_code === 'DEMO-CONTACT-NOT-FOUND'));
-  assert.ok(missing.blocks.some((block) => block.tb_code === 'TB-08'));
+  assert.ok(
+    missing.assistant_message.blocks.some((block) => block.tb_code === 'DEMO-CONTACT-NOT-FOUND'),
+  );
+  assert.ok(missing.assistant_message.blocks.some((block) => block.tb_code === 'TB-08'));
   const newRecipient = await post(empty, text('Vietcombank STK 0123456789 500k'), 'demo-empty');
   assert.equal(draft(newRecipient).amount, 500000);
   assert.equal(newRecipient.phase, 'ENOUGH_INFO');
   assert.equal(draft(newRecipient).is_new_recipient, true);
   assert.ok(
-    newRecipient.blocks.some(
+    newRecipient.assistant_message.blocks.some(
       (block) => block.tb_code === 'TB-NEW-ACC-1' && block.level === 'warning',
     ),
   );
@@ -187,10 +192,14 @@ try {
   assert.equal(draft(lookupFailure).beneficiary_name, null);
   assert.equal(lookupFailure.phase, 'NEED_INFO');
   assert.equal(draft(lookupFailure).field_states.account_no, 'error');
-  assert.ok(lookupFailure.blocks.some((block) => block.tb_code === 'DEMO-LOOKUP-NOT-FOUND'));
+  assert.ok(
+    lookupFailure.assistant_message.blocks.some(
+      (block) => block.tb_code === 'DEMO-LOOKUP-NOT-FOUND',
+    ),
+  );
   const duplicate = await open('demo-duplicate');
   const choices = await post(duplicate, text('Chuyển mẹ tiền chợ'), 'demo-duplicate');
-  const options = choices.blocks.find((block) => block.type === 'option_list');
+  const options = choices.assistant_message.blocks.find((block) => block.type === 'option_list');
   assert.equal(options.options.length, 2);
   const action = {
     client_msg_id: randomUUID(),
@@ -217,7 +226,7 @@ try {
   await post(typedChoice, text('Chuyển mẹ tiền chợ'), 'demo-duplicate');
   const explicitChoice = await post(typedChoice, text('VCB STK 0123456789 500k'), 'demo-duplicate');
   assert.equal(explicitChoice.phase, 'ENOUGH_INFO');
-  assert.ok(!explicitChoice.blocks.some((block) => block.type === 'option_list'));
+  assert.ok(!explicitChoice.assistant_message.blocks.some((block) => block.type === 'option_list'));
   log(
     'typed destination resolves an obsolete alias choice; account-only input never supplies amount',
   );
@@ -231,7 +240,9 @@ try {
   const ambiguous = await post(correctionChat, text('500k hoặc 600k'));
   assert.equal(draft(ambiguous).amount, null);
   assert.equal(ambiguous.phase, 'NEED_SELECTION');
-  const amountOptions = ambiguous.blocks.find((block) => block.type === 'option_list');
+  const amountOptions = ambiguous.assistant_message.blocks.find(
+    (block) => block.type === 'option_list',
+  );
   assert.equal(amountOptions.field, 'amount');
   const selectedAmount = await post(correctionChat, {
     client_msg_id: randomUUID(),
@@ -276,7 +287,7 @@ try {
   const complete = await post(qrChat, await image('vietqr-amount'));
   assert.equal(complete.phase, 'ENOUGH_INFO');
   assert.equal(draft(complete).amount, 500000);
-  assert.ok(complete.blocks.some((block) => block.tb_code === 'TB-02'));
+  assert.ok(complete.assistant_message.blocks.some((block) => block.tb_code === 'TB-02'));
   assert.equal(draft(complete).sources.bank, 'qr');
   const noAmount = await open();
   const qrFirst = await post(noAmount, await image('vietqr-no-amount'));
@@ -323,8 +334,8 @@ try {
     const chat = await open();
     const response = await post(chat, text(phrase));
     assert.equal(draft(response).amount, amount, phrase);
-    assert.equal(response.active_draft.draft_id, draft(response).draft_id);
-    assert.deepEqual(response.assistant_message.active_draft, response.active_draft);
+    assert.equal(response.assistant_message.active_draft.draft_id, draft(response).draft_id);
+    assert.ok(!Object.hasOwn(response, 'active_draft'));
   }
   const editable = await open();
   const initial = await post(editable, text('Chuyển mẹ tiền chợ'));
@@ -341,7 +352,7 @@ try {
   const changePayload = editPayload(initial, { amount: 30000000, reference: 'tien cho' });
   const insufficient = await post(editable, changePayload);
   assert.equal(insufficient.phase, 'NEED_EDIT');
-  assert.ok(insufficient.blocks.some((b) => b.tb_code === 'TB-18'));
+  assert.ok(insufficient.assistant_message.blocks.some((b) => b.tb_code === 'TB-18'));
   const funded = await post(
     editable,
     editPayload(insufficient, { source_account_ref: 'source-reserve' }),
@@ -355,11 +366,11 @@ try {
   assert.equal(staleEdit.status, 409);
   const limited = await post(editable, editPayload(funded, { amount: 60000000 }));
   assert.equal(limited.phase, 'NEED_EDIT');
-  assert.ok(limited.blocks.some((b) => b.tb_code === 'TB-17'));
+  assert.ok(limited.assistant_message.blocks.some((b) => b.tb_code === 'TB-17'));
   const cancelledPayload = text('thôi không chuyển nữa');
   const cancelled = await post(editable, cancelledPayload);
   assert.equal(cancelled.phase, 'CHAT');
-  assert.equal(cancelled.active_draft, null);
+  assert.equal(cancelled.assistant_message.active_draft, null);
   assert.deepEqual(await post(editable, cancelledPayload), cancelled);
   const cancelHistory = await call('GET', `/sami/v1/chats/${editable}/messages?limit=2`);
   assert.equal(cancelHistory.data.items.at(-1).active_draft, null);
@@ -369,8 +380,8 @@ try {
   const riskChat = await open();
   const risk = await post(riskChat, text('Chuyển VCB STK 0999999998 500k'));
   assert.equal(risk.phase, 'CHAT');
-  assert.equal(risk.active_draft, null);
-  assert.ok(risk.blocks.some((b) => b.tb_code === 'TB-NEW-SAFE'));
+  assert.equal(risk.assistant_message.active_draft, null);
+  assert.ok(risk.assistant_message.blocks.some((b) => b.tb_code === 'TB-NEW-SAFE'));
   const neutralChat = await open();
   const neutral = await post(neutralChat, text('Chuyển mẹ 500k'));
   const none = await post(neutralChat, text('ok'));
@@ -393,7 +404,7 @@ try {
   const dailyChat = await open('demo-bob');
   const daily = await post(dailyChat, text('Chuyển mẹ 30tr'), 'demo-bob');
   assert.equal(daily.phase, 'NEED_EDIT');
-  assert.ok(daily.blocks.some((b) => b.tb_code === 'TB-17'));
+  assert.ok(daily.assistant_message.blocks.some((b) => b.tb_code === 'TB-17'));
   log(
     'SRS amounts, typed edits, balances/limits/risk, cancellation, none/other and fixture OCR through Spring AI',
   );
@@ -405,7 +416,7 @@ try {
   const capped = await post(imageCapChat, lastImage);
   assert.equal(capped.image_enabled, false);
   assert.deepEqual(await post(imageCapChat, lastImage), capped);
-  assert.ok(capped.blocks.some((b) => b.tb_code === 'DEMO-IMAGE-DISABLED'));
+  assert.ok(capped.assistant_message.blocks.some((b) => b.tb_code === 'DEMO-IMAGE-DISABLED'));
   const blockedImage = await call(
     'POST',
     `/sami/v1/chats/${imageCapChat}/messages`,
@@ -420,13 +431,13 @@ try {
   await post(partialChoiceChat, text('Chuyển mẹ tiền chợ'), 'demo-duplicate');
   const partialChoice = await post(partialChoiceChat, text('VCB'), 'demo-duplicate');
   assert.equal(partialChoice.phase, 'NEED_INFO');
-  assert.ok(!partialChoice.blocks.some((b) => b.type === 'option_list'));
+  assert.ok(!partialChoice.assistant_message.blocks.some((b) => b.type === 'option_list'));
   const noCancelChat = await open();
   const noCancelInitial = await post(noCancelChat, text('Chuyển mẹ 500k'));
   const negated = await post(noCancelChat, text('không hủy'));
-  assert.equal(negated.active_draft.draft_id, draft(noCancelInitial).draft_id);
+  assert.equal(negated.assistant_message.active_draft.draft_id, draft(noCancelInitial).draft_id);
   const namedHuy = await post(noCancelChat, text('chuyển cho Huy 500k'));
-  assert.notEqual(namedHuy.active_draft, null);
+  assert.notEqual(namedHuy.assistant_message.active_draft, null);
   assert.notEqual(draft(namedHuy).draft_id, draft(noCancelInitial).draft_id);
   assert.equal(draft(namedHuy).target_bank, null);
   log(
