@@ -72,7 +72,7 @@ class ResponseMappingTest {
     }
 
     @Test
-    void readyIncludesReviewGateSafetyAndNewRecipientWarning() {
+    void readyIncludesReviewGateAndNewRecipientWarningWithoutRetiredNotice() {
         var d = draft();
         processor.setRecipient(d, fixtures.lookup("970436", "0123456789"));
         d.put("amount", 500000);
@@ -81,7 +81,7 @@ class ResponseMappingTest {
         assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
         assertThat(d.get("review_ready")).isEqualTo(true);
         assertThat(text(result).get("tb_code")).isEqualTo("TB-36");
-        assertThat(result.blocks()).anyMatch(b -> "TB-30".equals(b.get("tb_code")));
+        assertThat(result.blocks()).noneMatch(b -> "TB-30".equals(b.get("tb_code")));
         assertThat(result.blocks())
                 .anyMatch(
                         b ->

@@ -89,13 +89,13 @@ Gợi ý số tiền là mặc định UI của demo, không phải hạn mức 
 
 | Nguồn của phiếu đủ | Câu chính | Khối kèm |
 | --- | --- | --- |
-| Text / nhập bank-STK trực tiếp | TB-36: Sami đã ghi nhận đầy đủ thông tin… | Phiếu + TB-30 |
-| VietQR | TB-02: Sami đã lấy thông tin từ mã QR… | Phiếu + TB-30 |
-| Đối sánh biệt danh danh bạ | TB-03: Sami tìm thấy người nhận trong danh bạ… | Phiếu + TB-30 |
+| Text / nhập bank-STK trực tiếp | TB-36: Sami đã ghi nhận đầy đủ thông tin… | Phiếu |
+| VietQR | TB-02: Sami đã lấy thông tin từ mã QR… | Phiếu |
+| Đối sánh biệt danh danh bạ | TB-03: Sami tìm thấy người nhận trong danh bạ… | Phiếu |
 | Lượt sửa được AI đánh dấu correction | Câu chính theo trạng thái mới | Thêm TB-26, phiếu mới nhất |
 | Inquiry hợp lệ nhưng ngoài danh bạ | Như các dòng trên | Thêm TB-NEW-ACC-1, badge “Người nhận mới” |
 
-Các câu TB-02/TB-26/TB-30/TB-36 của demo bỏ lời mời bấm xác nhận/Smart OTP, vì chức năng đó nằm ngoài mốc này. Không tự gán “người nhận mới” trước khi lookup thành công.
+Các câu TB-02/TB-26/TB-36 của demo bỏ lời mời bấm xác nhận/Smart OTP, vì chức năng đó nằm ngoài mốc này. Không tự gán “người nhận mới” trước khi lookup thành công.
 
 ## 4. Mapping sang React
 
@@ -140,7 +140,7 @@ Các câu TB-02/TB-26/TB-30/TB-36 của demo bỏ lời mời bấm xác nhận/
 
 ## 6. Ca thử nhanh
 
-- `demo-alice`: “Chuyển mẹ tiền chợ” → TB-03 chỉ khi đủ, trước đó hỏi số tiền; “500k” → phiếu đủ + TB-03/TB-30.
+- `demo-alice`: “Chuyển mẹ tiền chợ” → TB-03 chỉ khi đủ, trước đó hỏi số tiền; “500k” → phiếu đủ + TB-03.
 - `demo-empty`: “Chuyển mẹ tiền chợ” → notice không tìm thấy danh bạ + hỏi bank; “VCB” → hỏi STK; “0123456789” → tên chính thức + cảnh báo người nhận mới + hỏi amount; “500k” → phiếu đủ.
 - `demo-duplicate`: “Chuyển mẹ 500k” → TB-93 + 2 lựa chọn + phiếu giữ amount; chọn một → inquiry và phiếu đủ.
 - `demo-empty`: “Chuyển VCB STK 0999999999 500k” → không ready; form sửa bank/STK.

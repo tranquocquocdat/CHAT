@@ -48,9 +48,6 @@ public final class ChatCopy {
                             "Sami has all required details. Please review the transfer draft."),
                     Map.entry("TB-26", "Sami updated the draft. Please review it."),
                     Map.entry(
-                            "TB-30",
-                            "Check the recipient and amount carefully. This demo does not transfer money."),
-                    Map.entry(
                             "TB-31",
                             "The image and message contain different amounts. Please enter the amount again."),
                     Map.entry("TB-93", "Which recipient would you like to select?"),
@@ -125,9 +122,6 @@ public final class ChatCopy {
                     Map.entry(
                             "TB-26",
                             "Sami đã cập nhật thông tin chuyển tiền. Quý khách vui lòng kiểm tra lại phiếu bên dưới."),
-                    Map.entry(
-                            "TB-30",
-                            "Chỉ chuyển tiền khi Quý khách biết rõ người nhận và kiểm tra chính xác số tiền. Phiếu demo chưa thực hiện giao dịch."),
                     Map.entry(
                             "TB-31",
                             "Thông tin trong ảnh và trong tin nhắn khác nhau. Quý khách vui lòng nhập lại số tiền muốn chuyển."),

@@ -101,7 +101,7 @@ try {
   assert.equal(draft(second).status, 'PENDING_CONFIRM');
   assert.ok(!Object.hasOwn(draft(second), 'action_button'));
   assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-03'));
-  assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-30'));
+  assert.ok(!second.assistant_message.blocks.some((block) => block.tb_code === 'TB-30'));
   log('two-turn transfer uses one draft, verified amount and official lookup');
   assert.deepEqual(await post(id, fill), second);
   const mismatch = await call('POST', `/sami/v1/chats/${id}/messages`, { ...fill, text: '600k' });

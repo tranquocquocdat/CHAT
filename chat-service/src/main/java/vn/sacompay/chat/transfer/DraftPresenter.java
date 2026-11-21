@@ -183,7 +183,6 @@ final class DraftPresenter {
                                     d.get("version"),
                                     "values",
                                     List.of(100000, 200000, 500000))));
-        if (ready) blocks.add(ChatCopy.notice("TB-30", "info"));
         return new TransferProcessor.Result(d, phase, blocks);
     }
 }

@@ -36,7 +36,14 @@ public final class BasicChatPayload {
             return result;
         }
         if (value instanceof List<?> list)
-            return list.stream().map(BasicChatPayload::copy).toList();
+            return list.stream().filter(item -> !isRetiredNotice(item)).map(BasicChatPayload::copy).toList();
         return value;
+    }
+
+    /** Drop the retired block on read as well, without rewriting old persisted messages. */
+    private static boolean isRetiredNotice(Object value) {
+        return value instanceof Map<?, ?> block
+                && "notice".equals(block.get("type"))
+                && ("TB-30".equals(block.get("tb_code")) || "TB-30".equals(block.get("code")));
     }
 }

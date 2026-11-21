@@ -6,6 +6,17 @@ import org.junit.jupiter.api.Test;
 
 class BasicChatPayloadTest {
     @Test
+    void removesRetiredNoticeFromLegacyReplayAndHistoryButKeepsOtherMessages() {
+        var retired = Map.of("type", "notice", "tb_code", "TB-30", "code", "TB-30", "content", "old");
+        var codeOnly = Map.of("type", "notice", "code", "TB-30", "content", "old");
+        var other = Map.of("type", "notice", "code", "TB-26", "content", "updated");
+        var text = Map.of("type", "text", "content", "TB-30");
+        var message = Map.<String,Object>of("blocks", List.of(retired, codeOnly, other, text));
+        var response = BasicChatPayload.project(Map.of("assistant_message", message, "items", List.of(message)));
+        assertThat(response.toString()).doesNotContain("content=old").contains("content=updated", "content=TB-30");
+        assertThat((List<?>) message.get("blocks")).hasSize(4);
+    }
+    @Test
     void stripsAdvancedDraftDataInNestedHistoryAndReplayWithoutChangingInternalState() {
         var draft = new LinkedHashMap<String, Object>();
         draft.put("draft_id", "d1");
