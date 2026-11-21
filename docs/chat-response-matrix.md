@@ -103,13 +103,11 @@ Các câu TB-02/TB-26/TB-30/TB-36 của demo bỏ lời mời bấm xác nhận/
 | --- | --- |
 | `text.content`, `tb_code` | Render đúng content; mã TB phục vụ truy vết, không hiện raw code cho khách |
 | `notice.level` | Info / warning / danger; người nhận mới có nền vàng |
-| `draft.field_states` | Ô thiếu, lỗi và cảnh báo; lookup thất bại tô bank/STK; nguồn thiếu không bịa display |
-| `draft.sources` | Nhãn “Từ mã QR”, “Từ danh bạ”, “Từ tin nhắn”, “Đã tra cứu tên chính thức”, “Mặc định” |
 | Danh mục ngân hàng riêng | UI tải `GET /sami/v1/demo/catalog`, lọc `banks[].supported`; phiếu không kèm danh mục. Nếu chưa tải được thì nhập mã ngân hàng |
 | `option_list` | Chọn đúng ref/draft/version; lựa chọn cũ bị vô hiệu hóa |
 | `amount_suggestions` | Quick reply gửi TEXT với VND; ràng buộc phiên bản đang hiển thị |
 | Phiếu thiếu/lỗi | Form nhập bank/STK/amount còn thiếu; bấm “Gửi thông tin bổ sung” rồi chờ backend đánh giá lại |
-| `review_ready`, status, missing, field_states | Chỉ hiện “Đủ thông tin” khi các gate nhất quán; nút chuyển tiền luôn disabled |
+| status, missing_fields | Hiển thị trạng thái và ô còn thiếu; nút chuyển tiền luôn disabled trong demo |
 | POST/GET stored blocks | Cùng dữ liệu hiển thị khi retry hoặc prepend lịch sử; không dựng lại câu bằng AI |
 
 ## 5. Các lỗi và mã còn lại: có gì / chưa có gì

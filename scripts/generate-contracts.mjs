@@ -281,14 +281,6 @@ const draft = obj(
     amount: nullable({ type: 'integer', minimum: 1 }),
     transfer_content: nullable(str),
     missing_fields: list(str),
-    field_states: { type: 'object' },
-    sources: { type: 'object' },
-    review_ready: { type: 'boolean' },
-    is_new_recipient: { type: 'boolean' },
-    source_options: list(
-      obj({ ref: str, display: str, balance: { type: 'integer' } }, ['ref', 'display', 'balance']),
-    ),
-    action_button: obj({ label: str, enabled: { type: 'boolean' } }, ['label', 'enabled']),
   },
   [
     'draft_id',

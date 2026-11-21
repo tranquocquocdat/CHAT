@@ -98,8 +98,8 @@ try {
   assert.equal(draft(second).amount, 500000);
   assert.ok(draft(second).version > draft(first).version);
   assert.equal(second.phase, 'ENOUGH_INFO');
-  assert.equal(draft(second).review_ready, true);
-  assert.equal(draft(second).action_button.enabled, false);
+  assert.equal(draft(second).status, 'PENDING_CONFIRM');
+  assert.ok(!Object.hasOwn(draft(second), 'action_button'));
   assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-03'));
   assert.ok(second.assistant_message.blocks.some((block) => block.tb_code === 'TB-30'));
   log('two-turn transfer uses one draft, verified amount and official lookup');
@@ -169,7 +169,7 @@ try {
   const newRecipient = await post(empty, text('Vietcombank STK 0123456789 500k'), 'demo-empty');
   assert.equal(draft(newRecipient).amount, 500000);
   assert.equal(newRecipient.phase, 'ENOUGH_INFO');
-  assert.equal(draft(newRecipient).is_new_recipient, true);
+  assert.ok(!Object.hasOwn(draft(newRecipient), 'is_new_recipient'));
   assert.ok(
     newRecipient.assistant_message.blocks.some(
       (block) => block.tb_code === 'TB-NEW-ACC-1' && block.level === 'warning',
@@ -191,7 +191,7 @@ try {
   );
   assert.equal(draft(lookupFailure).beneficiary_name, null);
   assert.equal(lookupFailure.phase, 'NEED_INFO');
-  assert.equal(draft(lookupFailure).field_states.account_no, 'error');
+  assert.ok(draft(lookupFailure).missing_fields.includes('beneficiary_name'));
   assert.ok(
     lookupFailure.assistant_message.blocks.some(
       (block) => block.tb_code === 'DEMO-LOOKUP-NOT-FOUND',
@@ -288,7 +288,7 @@ try {
   assert.equal(complete.phase, 'ENOUGH_INFO');
   assert.equal(draft(complete).amount, 500000);
   assert.ok(complete.assistant_message.blocks.some((block) => block.tb_code === 'TB-02'));
-  assert.equal(draft(complete).sources.bank, 'qr');
+  assert.ok(!Object.hasOwn(draft(complete), 'sources'));
   const noAmount = await open();
   const qrFirst = await post(noAmount, await image('vietqr-no-amount'));
   assert.equal(draft(qrFirst).amount, null);
@@ -400,7 +400,7 @@ try {
     image: { media_type: 'image/png', data_base64: ocrBytes.toString('base64') },
   });
   assert.equal(ocr.phase, 'ENOUGH_INFO');
-  assert.equal(draft(ocr).sources.amount, 'image');
+  assert.ok(!Object.hasOwn(draft(ocr), 'field_states'));
   const dailyChat = await open('demo-bob');
   const daily = await post(dailyChat, text('Chuyển mẹ 30tr'), 'demo-bob');
   assert.equal(daily.phase, 'NEED_EDIT');

@@ -2,6 +2,7 @@ package vn.sacompay.chat.persistence;
 
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.message.ChatCopy;
+import vn.sacompay.chat.message.BasicChatPayload;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.DraftActions;
 import vn.sacompay.chat.transfer.TransferProcessor;
@@ -393,6 +394,7 @@ public class ChatRepository {
         if (text != null) m.put("text", text);
         if (attachment != null) m.put("attachment", attachment);
         if (blocks != null) m.put("blocks", blocks);
+        m = BasicChatPayload.project(m);
         messages.saveAndFlush(
                 ChatMessageEntity.builder()
                         .messageId((String) m.get("message_id"))
@@ -468,7 +470,7 @@ public class ChatRepository {
             response.remove("active_draft");
             response.remove("draft_status");
         }
-        return response;
+        return BasicChatPayload.project(response);
     }
 
     private static void removeLegacyBankCatalog(Object value) {

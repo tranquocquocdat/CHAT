@@ -2,7 +2,7 @@
 
 **Mục đích:** Tài liệu review contract request/response, luồng xử lý và schema Oracle cho SAMI ChatPay.
 **Phạm vi:** Chat Service dừng ở phiếu chuyển tiền để khách kiểm tra. Chưa thực thi Fund Transfer, MFA, trừ tiền hay callback ngân hàng.
-**Phiên bản tài liệu:** 1.4
+**Phiên bản tài liệu:** 1.5
 **Ngày cập nhật:** 20/11/2026
 
 ## Mục lục
@@ -301,29 +301,9 @@ Response mẫu rút gọn:
   "beneficiary_name": "NGUYEN THI MAI",
   "amount": null,
   "transfer_content": "tien cho",
-  "sources": {
-    "reference": "text",
-    "bank": "beneficiary",
-    "account_no": "beneficiary",
-    "source_account": "default",
-    "beneficiary_name": "name_inquiry"
-  },
-  "field_states": {
-    "bank": "filled",
-    "account_no": "filled",
-    "beneficiary_name": "verified",
-    "amount": "missing",
-    "source_account": "filled",
-    "reference": "filled"
-  },
-  "missing_fields": ["amount"],
-  "source_options": [],
-  "is_new_recipient": false,
-  "review_ready": false,
-  "action_button": {
-    "enabled": false,
-    "label": "Chưa hỗ trợ chuyển tiền trong demo"
-  }
+  "missing_fields": [
+    "amount"
+  ]
 }
 ```
 
@@ -331,11 +311,8 @@ Response mẫu rút gọn:
 |---|---|
 | ID/version | Định danh và fencing action |
 | Account/destination | Tài khoản nguồn và người thụ hưởng |
-| Sources | Dữ liệu đến từ text, ảnh, danh bạ, lookup |
-| Field states | `missing`, `filled`, `verified`, `warning`, `error` |
 | Missing fields | Danh sách field Chat đang hỏi |
-| Options | Danh sách ngân hàng/tài khoản nguồn cho UI |
-| Review/action | Trạng thái đủ để review và action có được bật không |
+| Status | PENDING_INPUT khi cần bổ sung/sửa; PENDING_CONFIRM khi đủ để kiểm tra |
 
 ## 4. Response lịch sử
 
@@ -662,3 +639,7 @@ Chat remote/Azure có wire khác local:
 - Không có `DELETE /chats/{chatId}` trong OpenAPI remote.
 
 React dùng adapter riêng để chuẩn hóa remote về cùng model local trước khi render block và draft.
+
+## Payload cơ bản cho FE
+
+Phiếu chỉ trả ID/version, status, tài khoản nguồn, ngân hàng/STK/tên người nhận, số tiền, nội dung và missing_fields. FE dùng status và thông báo để hiển thị; Chat vẫn giữ đầy đủ trạng thái kiểm chứng nội bộ. Lịch sử/replay được chiếu về cùng payload cơ bản khi đọc, không sửa JSON cũ trong DB. Danh mục tài khoản/số dư và metadata hiển thị nâng cao có thể bổ sung bằng API riêng khi cần.

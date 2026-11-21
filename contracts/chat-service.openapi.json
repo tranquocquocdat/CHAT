@@ -268,57 +268,6 @@
                                           "items": {
                                             "type": "string"
                                           }
-                                        },
-                                        "field_states": {
-                                          "type": "object"
-                                        },
-                                        "sources": {
-                                          "type": "object"
-                                        },
-                                        "review_ready": {
-                                          "type": "boolean"
-                                        },
-                                        "is_new_recipient": {
-                                          "type": "boolean"
-                                        },
-                                        "source_options": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "ref": {
-                                                "type": "string"
-                                              },
-                                              "display": {
-                                                "type": "string"
-                                              },
-                                              "balance": {
-                                                "type": "integer"
-                                              }
-                                            },
-                                            "required": [
-                                              "ref",
-                                              "display",
-                                              "balance"
-                                            ],
-                                            "additionalProperties": false
-                                          }
-                                        },
-                                        "action_button": {
-                                          "type": "object",
-                                          "properties": {
-                                            "label": {
-                                              "type": "string"
-                                            },
-                                            "enabled": {
-                                              "type": "boolean"
-                                            }
-                                          },
-                                          "required": [
-                                            "label",
-                                            "enabled"
-                                          ],
-                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -1081,57 +1030,6 @@
                                           "items": {
                                             "type": "string"
                                           }
-                                        },
-                                        "field_states": {
-                                          "type": "object"
-                                        },
-                                        "sources": {
-                                          "type": "object"
-                                        },
-                                        "review_ready": {
-                                          "type": "boolean"
-                                        },
-                                        "is_new_recipient": {
-                                          "type": "boolean"
-                                        },
-                                        "source_options": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "ref": {
-                                                "type": "string"
-                                              },
-                                              "display": {
-                                                "type": "string"
-                                              },
-                                              "balance": {
-                                                "type": "integer"
-                                              }
-                                            },
-                                            "required": [
-                                              "ref",
-                                              "display",
-                                              "balance"
-                                            ],
-                                            "additionalProperties": false
-                                          }
-                                        },
-                                        "action_button": {
-                                          "type": "object",
-                                          "properties": {
-                                            "label": {
-                                              "type": "string"
-                                            },
-                                            "enabled": {
-                                              "type": "boolean"
-                                            }
-                                          },
-                                          "required": [
-                                            "label",
-                                            "enabled"
-                                          ],
-                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -1938,57 +1836,6 @@
                           "items": {
                             "type": "string"
                           }
-                        },
-                        "field_states": {
-                          "type": "object"
-                        },
-                        "sources": {
-                          "type": "object"
-                        },
-                        "review_ready": {
-                          "type": "boolean"
-                        },
-                        "is_new_recipient": {
-                          "type": "boolean"
-                        },
-                        "source_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "ref": {
-                                "type": "string"
-                              },
-                              "display": {
-                                "type": "string"
-                              },
-                              "balance": {
-                                "type": "integer"
-                              }
-                            },
-                            "required": [
-                              "ref",
-                              "display",
-                              "balance"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "action_button": {
-                          "type": "object",
-                          "properties": {
-                            "label": {
-                              "type": "string"
-                            },
-                            "enabled": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "label",
-                            "enabled"
-                          ],
-                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -2294,57 +2141,6 @@
                     "items": {
                       "type": "string"
                     }
-                  },
-                  "field_states": {
-                    "type": "object"
-                  },
-                  "sources": {
-                    "type": "object"
-                  },
-                  "review_ready": {
-                    "type": "boolean"
-                  },
-                  "is_new_recipient": {
-                    "type": "boolean"
-                  },
-                  "source_options": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "ref": {
-                          "type": "string"
-                        },
-                        "display": {
-                          "type": "string"
-                        },
-                        "balance": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "ref",
-                        "display",
-                        "balance"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "action_button": {
-                    "type": "object",
-                    "properties": {
-                      "label": {
-                        "type": "string"
-                      },
-                      "enabled": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "label",
-                      "enabled"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -2558,57 +2354,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "field_states": {
-            "type": "object"
-          },
-          "sources": {
-            "type": "object"
-          },
-          "review_ready": {
-            "type": "boolean"
-          },
-          "is_new_recipient": {
-            "type": "boolean"
-          },
-          "source_options": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "ref": {
-                  "type": "string"
-                },
-                "display": {
-                  "type": "string"
-                },
-                "balance": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "ref",
-                "display",
-                "balance"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "action_button": {
-            "type": "object",
-            "properties": {
-              "label": {
-                "type": "string"
-              },
-              "enabled": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "label",
-              "enabled"
-            ],
-            "additionalProperties": false
           }
         },
         "required": [
@@ -2876,57 +2621,6 @@
                               "items": {
                                 "type": "string"
                               }
-                            },
-                            "field_states": {
-                              "type": "object"
-                            },
-                            "sources": {
-                              "type": "object"
-                            },
-                            "review_ready": {
-                              "type": "boolean"
-                            },
-                            "is_new_recipient": {
-                              "type": "boolean"
-                            },
-                            "source_options": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "ref": {
-                                    "type": "string"
-                                  },
-                                  "display": {
-                                    "type": "string"
-                                  },
-                                  "balance": {
-                                    "type": "integer"
-                                  }
-                                },
-                                "required": [
-                                  "ref",
-                                  "display",
-                                  "balance"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "action_button": {
-                              "type": "object",
-                              "properties": {
-                                "label": {
-                                  "type": "string"
-                                },
-                                "enabled": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "label",
-                                "enabled"
-                              ],
-                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -3295,57 +2989,6 @@
                               "items": {
                                 "type": "string"
                               }
-                            },
-                            "field_states": {
-                              "type": "object"
-                            },
-                            "sources": {
-                              "type": "object"
-                            },
-                            "review_ready": {
-                              "type": "boolean"
-                            },
-                            "is_new_recipient": {
-                              "type": "boolean"
-                            },
-                            "source_options": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "ref": {
-                                    "type": "string"
-                                  },
-                                  "display": {
-                                    "type": "string"
-                                  },
-                                  "balance": {
-                                    "type": "integer"
-                                  }
-                                },
-                                "required": [
-                                  "ref",
-                                  "display",
-                                  "balance"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "action_button": {
-                              "type": "object",
-                              "properties": {
-                                "label": {
-                                  "type": "string"
-                                },
-                                "enabled": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "label",
-                                "enabled"
-                              ],
-                              "additionalProperties": false
                             }
                           },
                           "required": [

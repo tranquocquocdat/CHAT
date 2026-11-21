@@ -305,6 +305,15 @@ class ChatApiTest {
         assertThat(response.has("active_draft")).isFalse();
         assertThat(response.has("draft_status")).isFalse();
         assertThat(response.size()).isEqualTo(6);
+        for (String field :
+                List.of(
+                        "sources",
+                        "field_states",
+                        "review_ready",
+                        "is_new_recipient",
+                        "source_options",
+                        "action_button"))
+            assertThat(draft(response).has(field)).as(field).isFalse();
         JsonNode assistant = response.path("assistant_message");
         assertThat(assistant.path("blocks").isArray()).isTrue();
         assertThat(assistant.path("active_draft").path("draft_id").asText()).isNotBlank();

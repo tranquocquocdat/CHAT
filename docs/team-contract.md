@@ -5,7 +5,7 @@ Current wire authority: `contracts/chat-service.openapi.json` and `contracts/ai-
 - Open returns config `{image_enabled,image_limit_bytes,text_limit}`; default PNG/JPEG limit 2 MiB and text 500 characters. Phases: CHAT, NEED_INFO, NEED_SELECTION, NEED_EDIT, ENOUGH_INFO.
 - Only the SAMI message carries `active_draft:{draft_id,version}|null`, including in POST assistant_message. Latest stored marker is authoritative, including null after cancellation/risk; historical slips stay read-only. POST returns image_enabled for the current session.
 - Form edits use ACTION `{type:EDIT_DRAFT,draft_id,version,changes:{bank_code?,account_no?,amount?,reference?,source_account_ref?}}`, only changed fields. Chat verifies owner/source, draft/version, lookup and fixture K1–K5; no AI call. Legacy SELECT_OPTION without type remains accepted.
-- Draft source_account may be null. Response includes amount_suggestions, option_list.field, TB/severity metadata, review_ready, disabled action_button, source_options (fake balances) and is_new_recipient. The bank directory is fetched separately through GET /sami/v1/demo/catalog in the local demo; drafts do not embed bank_options. See OpenAPI for exact required/optional fields.
+- Basic draft payload contains only draft_id, version, status, source_account, target_bank, target_account, beneficiary_name, amount, transfer_content and missing_fields. source_account may be null. Extraction sources, field decoration, review_ready, is_new_recipient, source account lists/balances and button configuration stay outside this client view. Notices and choices remain blocks. The bank directory is fetched separately through GET /sami/v1/demo/catalog. See OpenAPI for exact required/optional fields.
 - Spring AI 1.1.5 Generic Model wraps the existing HTTP /understand business protocol with typed DTOs, envelope validation and configurable timeout. No provider Chat Completions or AI chat memory. Oracle remains authoritative.
 - AI history turns use text; secondary uses intent/query objects; safety supports location text/image. Minimal task fields carry state only, never saved recipient/source values. Request strictness follows AI OpenAPI; response extensions tolerated.
 - Twelve JSON fixtures cover new/fill/correction/new_recipient/cancel/none/unknown/HTTP errors. Synthetic transfer-details.png alone simulates OCR by hash. General OCR, Fund Transfer/MFA and FAQ/handoff remain excluded.
@@ -30,7 +30,7 @@ Message: `{message_id,sequence,role:'USER'|'SAMI',created_at,client_msg_id?,text
 Blocks:
 - `{type:'text',content:string}`
 - `{type:'notice',content:string,code?:string}`
-- `{type:'transfer_draft',draft:{draft_id,version,status,source_account:{ref,display},target_bank:{code,name}|null,target_account:string|null,beneficiary_name:string|null,amount:number|null,transfer_content:string|null,missing_fields:string[],field_states?,sources?}}`
+- `{type:'transfer_draft',draft:{draft_id,version,status,source_account:{ref,display}|null,target_bank:{code,name}|null,target_account:string|null,beneficiary_name:string|null,amount:number|null,transfer_content:string|null,missing_fields:string[]}}`
 - `{type:'option_list',draft_id,version,options:[{ref,label,detail}]}`
 
 Phase `NEED_INFO|NEED_SELECTION|ENOUGH_INFO`. Draft status `PENDING_INPUT|PENDING_CONFIRM`; conflict amount remains NEED_INFO/PENDING_INPUT with a notice and must not render ready to confirm.

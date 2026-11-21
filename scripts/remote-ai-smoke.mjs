@@ -97,7 +97,7 @@ try {
   await edit({ bank_code: 'TCB', account_no: '19036789012345' });
   assert.equal(current.phase, 'ENOUGH_INFO');
   assert.equal(draft(current).beneficiary_name, 'VU THI LAN');
-  assert.equal(draft(current).is_new_recipient, false);
+  assert.ok(!Object.hasOwn(draft(current), 'source_options'));
   await edit({ bank_code: 'CAKE', account_no: 'V0888309634187' });
   assert.equal(current.phase, 'ENOUGH_INFO');
   assert.equal(draft(current).beneficiary_name, 'CHO TOT - 3096341');

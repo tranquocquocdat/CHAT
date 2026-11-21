@@ -32,7 +32,7 @@ Profile local/demo dùng các bearer giả: `demo-alice`, `demo-bob`, `demo-empt
 3. Execute `POST /sami/v1/chats`; ghi lại chat_id từ response201.
 4. Mở POST messages, nhập chatId và chọn example transfer. Gửi “Chuyển mẹ tiền chợ”.
 5. Trong cùng chatId, chọn example amount để gửi “500k” với client_msg_id mới.
-6. Kiểm phiếu cùng draft_id, version tăng, amount500000 và review_ready=true nếu policy/lookup hợp lệ.
+6. Kiểm phiếu cùng draft_id, version tăng, amount500000 và status=PENDING_CONFIRM nếu policy/lookup hợp lệ.
 7. Khi sửa bằng action, lấy draft_id/version mới nhất từ response; example edit có placeholder phải thay trước khi gửi.
 8. Kết thúc bằng DELETE chat để trả204.
 
@@ -89,7 +89,7 @@ Phiếu không chứa `bank_options`. Mobile lấy danh mục ngân hàng qua AP
 | CHAT | Hiển thị phản hồi; theo active_draft để giữ/vô hiệu phiếu cũ |
 | NEED_INFO | Hiển thị câu hỏi ô thiếu; thiếu amount đơn thuần nhập tiếp trong chat |
 | NEED_SELECTION | Render option_list, gửi option_ref có version |
-| NEED_EDIT | Mở phần sửa phiếu theo field_states/policy |
+| NEED_EDIT | Hiển thị thông báo và form sửa thông tin; Chat kiểm chứng lại khi gửi |
 | ENOUGH_INFO | Hiển thị phiếu để kiểm tra; action thực thi vẫn tắt |
 
 `assistant_message.blocks` gồm text,notice,transfer_draft,option_list,amount_suggestions. Dùng content cho text; phiếu nằm trong block.draft. `assistant_message.active_draft=null` vô hiệu thao tác trên phiếu cũ. image_enabled=false chuyển sang nhập chữ. Không có blocks, active_draft hoặc draft_status ở cấp ngoài; trạng thái phiếu đọc từ block transfer_draft. Đọc schema trong Swagger cho toàn bộ field bắt buộc/nullable.

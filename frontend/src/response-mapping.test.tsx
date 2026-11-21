@@ -21,6 +21,31 @@ const draft: Draft = {
   sources: { account_no: 'qr' },
 };
 describe('backend response presentation', () => {
+  it('renders and edits the basic payload without decoration, balance lists or button config', () => {
+    const basic: Draft = {
+      draft_id: 'basic',
+      version: 1,
+      status: 'PENDING_CONFIRM',
+      source_account: { ref: 'source-demo', display: 'SacomPay' },
+      target_bank: { code: '970436', name: 'Vietcombank' },
+      target_account: '0123456789',
+      beneficiary_name: 'NGUYEN THI LAN',
+      amount: 500000,
+      transfer_content: 'Tien cho',
+      missing_fields: [],
+    };
+    expect(renderToStaticMarkup(<TransferSlip draft={basic} onSupplement={() => {}} />)).toContain(
+      'Chỉnh sửa thông tin',
+    );
+    const incomplete = renderToStaticMarkup(
+      <TransferSlip
+        draft={{ ...basic, status: 'PENDING_INPUT', amount: null, missing_fields: ['amount'] }}
+        onSupplement={() => {}}
+      />,
+    );
+    expect(incomplete).toContain('Chưa có số tiền');
+    expect(incomplete).not.toContain('supplement-form');
+  });
   it('uses the separately loaded bank catalog instead of draft data', () => {
     const html = renderToStaticMarkup(
       <TransferSlip

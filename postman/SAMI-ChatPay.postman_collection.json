@@ -300,7 +300,7 @@
                   "  pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('firstDraftId'));",
                   "  pm.expect(draft.version).to.be.above(Number(pm.collectionVariables.get('firstVersion')));",
                   "  pm.expect(draft.amount).to.eql(500000);",
-                  "  pm.expect(draft.review_ready).to.eql(true);",
+                  "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
                   "});",
                   "pm.collectionVariables.set('replayResponse', pm.response.text());",
                   "if (draft) pm.collectionVariables.set('fillVersion', draft.version);",

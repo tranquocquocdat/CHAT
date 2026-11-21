@@ -62,7 +62,7 @@ try {
   assert.equal(current.phase, 'ENOUGH_INFO');
   await say('Sai rồi');
   assert.equal(current.phase, 'NEED_INFO');
-  assert.equal(draft(current).review_ready, false);
+  assert.equal(draft(current).status, 'PENDING_INPUT');
   await edit({ amount: 700000 });
   assert.equal(current.phase, 'ENOUGH_INFO');
   await say('Sai người nhận rồi');
