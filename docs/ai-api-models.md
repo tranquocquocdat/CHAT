@@ -38,6 +38,38 @@ Các model nội bộ bọc Spring AI trong cùng file:
 
 `task_state`, image và history hiện còn các cấu trúc Map theo subset cũ; danh mục này không tuyên bố đã chuyển mọi cấu trúc con của understand sang record. Các field đầy đủ ở upstream như secondary/references không thuộc DTO demo đang sử dụng. Request context và response nghiệp vụ vẫn được kiểm theo contract local; Chat kiểm evidence, lookup, policy và dựng blocks cho UI.
 
+### Mapper từ response AI sang model Chat
+
+`TransferProcessor` gọi `AiUnderstandingMapper.toModel(answer.body())` ngay sau khi
+nhận kết quả thành công từ `AiClient`:
+
+```text
+AI JSON → UnderstandModel.Understanding → AiUnderstandingMapper
+        → TransferUnderstanding → kiểm chứng/lookup → phiếu → response FE
+```
+
+`UnderstandModel.Understanding` giữ contract của AI. `TransferUnderstanding` là
+record riêng của Chat, không phụ thuộc Spring AI hoặc annotation JSON. Mapper dùng
+Java tường minh, không cần thêm dependency ModelMapper. JPA entity chỉ được cập
+nhật sau bước kiểm chứng trong luồng hiện có.
+
+| Response AI | Model Chat |
+| --- | --- |
+| `schema_version`, `request_id`, `change_type` | `schemaVersion`, `requestId`, `changeType` |
+| `intent`, `relation`, `language` | Giữ nguyên ý nghĩa |
+| `fields[field][]` | `fields[field][]` với candidate riêng của Chat |
+| `value`, `evidence`, `from` | Giữ nguyên giá trị, bằng chứng và nguồn |
+| `safety.prompt_attack`, `safety.location` | `safety.promptAttack`, `safety.location` |
+| `image.status`, `image.description` | `image.status`, `image.description` |
+| `meta.prompt_version` | `promptVersion` |
+| `objection.field`, `claim`, `evidence` | `objection.field`, `claim`, `evidence` |
+
+Sau mapper, Chat kiểm evidence và chuẩn hóa ứng viên: `bank` đi tới `target_bank`,
+`account_no` tới `target_account`, `amount` tới `amount`, `reference` tới
+`transfer_content`. Tên người nhận lấy từ lookup. Mapper không tự chọn ứng viên,
+không đổi STK thành số, không tự điền phiếu hoặc thay thế kiểm chứng nghiệp vụ.
+Danh sách ứng viên của model Chat được sao chép để xử lý không sửa DTO AI gốc.
+
 ## 3. Answer — DTO đã bổ sung
 
 File: [AnswerModels.java](../chat-service/src/main/java/vn/sacompay/chat/ai/dto/AnswerModels.java).

@@ -3,7 +3,6 @@ package vn.sacompay.chat.transfer;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.support.Json;
 
-import vn.sacompay.chat.ai.UnderstandModel;
 import java.util.*;
 
 /** Deterministic invalidation of rejected fields, never an instruction to transfer. */
@@ -38,7 +37,7 @@ final class Objections {
         return false;
     }
 
-    static Set<String> detect(String text, UnderstandModel.Understanding output) {
+    static Set<String> detect(String text, TransferUnderstanding output) {
         String folded = Fixtures.normalize(text);
         Set<String> fields = new LinkedHashSet<>();
         Set<String> denied = new HashSet<>();

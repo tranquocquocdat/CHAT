@@ -5,8 +5,7 @@ import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.ai.UnderstandModel;
-import vn.sacompay.chat.ai.UnderstandModel.Candidate;
+import vn.sacompay.chat.transfer.TransferUnderstanding.Candidate;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -179,8 +178,10 @@ public class TransferProcessor {
             notices.add(warning);
             if (qr == null) return render(draft, notices);
         }
-        UnderstandModel.Understanding output =
-                answer == null || answer.failed() ? null : answer.body();
+        TransferUnderstanding output =
+                answer == null || answer.failed()
+                        ? null
+                        : AiUnderstandingMapper.toModel(answer.body());
         boolean imageAttack =
                 output != null
                         && output.promptAttack()
@@ -254,9 +255,9 @@ public class TransferProcessor {
                 && qr == null
                 && output != null
                 && (Objects.toString(output.relation(), "").equals("other")
-                        || Objects.toString(output.change_type(), "").equals("none")))
+                        || Objects.toString(output.changeType(), "").equals("none")))
             return render(draft, notices);
-        if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
+        if (output != null && Objects.toString(output.changeType(), "").equals("cancel")) {
             if (CancellationIntent.matches(text)) {
                 return new Result(
                         null,
@@ -270,7 +271,7 @@ public class TransferProcessor {
                 || rejected.isEmpty()
                         && output != null
                         && (Objects.toString(output.relation(), "").equals("new")
-                                || Objects.toString(output.change_type(), "")
+                                || Objects.toString(output.changeType(), "")
                                         .equals("new_recipient"))
                 || qr != null && DraftStatus.PENDING_CONFIRM.name().equals(draft.get("status"))) {
             draft = newDraft();
@@ -334,7 +335,7 @@ public class TransferProcessor {
                     amount = amountField.value();
             if (bank != null || account != null || reference != null || amount != null) {
                 draft.remove("_clarify_correction");
-                if (Objects.toString(output.change_type(), "").equals("correction"))
+                if (Objects.toString(output.changeType(), "").equals("correction"))
                     draft.put("_was_corrected", true);
             }
             for (var entry :
@@ -506,7 +507,7 @@ public class TransferProcessor {
     Verified one(
             List<Candidate> candidates,
             String text,
-            UnderstandModel.Understanding output,
+            TransferUnderstanding output,
             String field,
             List<Map<String, Object>> notices) {
         if (candidates == null) return new Verified(null, false, List.of());
