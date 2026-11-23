@@ -1,6 +1,7 @@
 package vn.sacompay.chat.ai;
 
 import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.DraftStatus;
 import vn.sacompay.chat.support.Json;
@@ -16,7 +17,7 @@ import java.util.*;
 @Component
 @Slf4j
 public class AiClient {
-    public record Answer(UnderstandModel.Understanding body, String error) {
+    public record Answer(UnderstandResponse body, String error) {
         public boolean failed() {
             return error != null;
         }

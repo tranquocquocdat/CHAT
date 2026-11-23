@@ -6,7 +6,7 @@
 
 | Method / endpoint | Mục đích | Model body request | Model body response | Trạng thái code |
 | --- | --- | --- | --- | --- |
-| `POST /internal/ai/v1/understand` | Hiểu ý định, quan hệ với phiếu, ứng viên dữ liệu, ảnh/an toàn/phản đối | `UnderstandModel.Payload` | `UnderstandModel.Understanding` | Đang gọi qua Spring AI Generic Model |
+| `POST /internal/ai/v1/understand` | Hiểu ý định, quan hệ với phiếu, ứng viên dữ liệu, ảnh/an toàn/phản đối | `UnderstandModel.Payload` | `UnderstandResponse` | Đang gọi qua Spring AI Generic Model |
 | `POST /internal/ai/v1/answer` | Soạn câu trả lời dựa trên passages do Chat cấp | `AnswerModels.Request` | `AnswerModels.Response` | Có DTO; chưa gọi HTTP |
 | `POST /internal/ai/v1/summarize` | Tóm tắt lịch sử hoặc nội dung bàn giao nhân viên | `SummarizeModels.Request` | `SummarizeModels.Response` | Có DTO; chưa gọi HTTP |
 
@@ -14,14 +14,14 @@ Các API dùng HTTP JSON và header nội bộ theo contract. Key nằm trong c�
 
 ## 2. Understand — model đang sử dụng
 
-File: [UnderstandModel.java](../chat-service/src/main/java/vn/sacompay/chat/ai/UnderstandModel.java). Đây là subset đã có contract local và được chạy trong demo.
+Files: [UnderstandModel.java](../chat-service/src/main/java/vn/sacompay/chat/ai/UnderstandModel.java) (adapter/request) và [UnderstandResponse.java](../chat-service/src/main/java/vn/sacompay/chat/ai/dto/UnderstandResponse.java) (response dùng chung). Đây là subset đã có contract local và được chạy trong demo.
 
 | Record | Field và kiểu |
 | --- | --- |
 | `Payload` | `schema_version: int`, `request_id: String`, `turn_id: String`, `language: String`, `intents_enabled: List<String>`, `message: Message`, `task_state: Map<String,Object>`, `history: History` |
 | `Message` | `text: String`, `image: Map<String,Object>` |
 | `History` | `summary: String`, `turns: List<Map<String,Object>>` |
-| `Understanding` | `schema_version: int`, `request_id`, `intent`, `relation`, `change_type`, `language`: String; `fields: Map<String,List<Candidate>>`, `safety: Safety`, `image: Image`, `meta: Meta`, `objection: Objection` |
+| `UnderstandResponse` | `schema_version: int`, `request_id`, `intent`, `relation`, `change_type`, `language`: String; `fields: Map<String,List<Candidate>>`, `safety: Safety`, `image: Image`, `meta: Meta`, `objection: Objection` |
 | `Candidate` | `value: Object` (chuỗi hoặc số theo field), `evidence: String`, `from: String` (`text`/`image`) |
 | `Safety` | `prompt_attack: boolean`, `location: String` |
 | `Image` | `status: String`, `description: String` |
@@ -31,44 +31,36 @@ File: [UnderstandModel.java](../chat-service/src/main/java/vn/sacompay/chat/ai/U
 Các model nội bộ bọc Spring AI trong cùng file:
 
 - `Request(Payload input)` implements `ModelRequest`; HTTP gửi **Payload nguyên văn**, không gửi thêm lớp `{input: ...}`.
-- `Result(Understanding output)` implements `ModelResult`.
-- `Response(Result result)` implements `ModelResponse`; HTTP response được đọc thành Understanding trước khi bọc.
+- `Result(UnderstandResponse output)` implements `ModelResult`.
+- `Response(Result result)` implements `ModelResponse`; HTTP response được đọc thành UnderstandResponse trước khi bọc.
 - `Metadata` cung cấp prompt_version cho Spring AI; `Failure` là exception nội bộ.
-- `AiClient.Answer(Understanding body, String error)` là kết quả adapter cho Chat, không phải body wire của AI.
+- `AiClient.Answer(UnderstandResponse body, String error)` là kết quả adapter cho Chat, không phải body wire của AI.
 
 `task_state`, image và history hiện còn các cấu trúc Map theo subset cũ; danh mục này không tuyên bố đã chuyển mọi cấu trúc con của understand sang record. Các field đầy đủ ở upstream như secondary/references không thuộc DTO demo đang sử dụng. Request context và response nghiệp vụ vẫn được kiểm theo contract local; Chat kiểm evidence, lookup, policy và dựng blocks cho UI.
 
-### Mapper từ response AI sang model Chat
+### Một DTO dùng trực tiếp cho AI và Chat
 
-`TransferProcessor` gọi `AiUnderstandingMapper.toModel(answer.body())` ngay sau khi
-nhận kết quả thành công từ `AiClient`:
+File: [UnderstandResponse.java](../chat-service/src/main/java/vn/sacompay/chat/ai/dto/UnderstandResponse.java).
 
 ```text
-AI JSON → UnderstandModel.Understanding → AiUnderstandingMapper
-        → TransferUnderstanding → kiểm chứng/lookup → phiếu → response FE
+AI JSON → UnderstandResponse → kiểm chứng/lookup → phiếu → response FE
 ```
 
-`UnderstandModel.Understanding` giữ contract của AI. `TransferUnderstanding` là
-record riêng của Chat, không phụ thuộc Spring AI hoặc annotation JSON. Mapper dùng
-Java tường minh, không cần thêm dependency ModelMapper. JPA entity chỉ được cập
-nhật sau bước kiểm chứng trong luồng hiện có.
+DTO có cùng tên field và cấu trúc với response AI: `schema_version`, `request_id`,
+`intent`, `relation`, `change_type`, `language`, `fields`, `safety`, `image`, `meta`,
+`objection`. Các record con `Candidate`, `Safety`, `Image`, `Meta`, `Objection` nằm
+trong cùng file. Không đổi snake_case sang camelCase, không flatten `meta`.
 
-| Response AI | Model Chat |
-| --- | --- |
-| `schema_version`, `request_id`, `change_type` | `schemaVersion`, `requestId`, `changeType` |
-| `intent`, `relation`, `language` | Giữ nguyên ý nghĩa |
-| `fields[field][]` | `fields[field][]` với candidate riêng của Chat |
-| `value`, `evidence`, `from` | Giữ nguyên giá trị, bằng chứng và nguồn |
-| `safety.prompt_attack`, `safety.location` | `safety.promptAttack`, `safety.location` |
-| `image.status`, `image.description` | `image.status`, `image.description` |
-| `meta.prompt_version` | `promptVersion` |
-| `objection.field`, `claim`, `evidence` | `objection.field`, `claim`, `evidence` |
+Spring AI adapter deserialize JSON trực tiếp thành `UnderstandResponse`;
+`AiClient.Answer.body()` và `TransferProcessor` dùng cùng DTO đó, không qua mapper
+hoặc model trung gian. `TransferUnderstanding` và `AiUnderstandingMapper` đã bỏ.
+DTO độc lập với Spring AI và JPA entity.
 
-Sau mapper, Chat kiểm evidence và chuẩn hóa ứng viên: `bank` đi tới `target_bank`,
-`account_no` tới `target_account`, `amount` tới `amount`, `reference` tới
-`transfer_content`. Tên người nhận lấy từ lookup. Mapper không tự chọn ứng viên,
-không đổi STK thành số, không tự điền phiếu hoặc thay thế kiểm chứng nghiệp vụ.
-Danh sách ứng viên của model Chat được sao chép để xử lý không sửa DTO AI gốc.
+Chat vẫn kiểm evidence và chuẩn hóa ứng viên trước khi điền phiếu: `bank` đi tới
+`target_bank`, `account_no` tới `target_account`, `amount` tới `amount`, `reference`
+tới `transfer_content`. Tên người nhận lấy từ lookup. STK giữ dạng chuỗi; số tiền
+chuyển sang long chính xác, không làm tròn. `fields` và danh sách ứng viên được sao
+chép bất biến; lọc ứng viên bằng `withFields` tạo DTO mới, không sửa response gốc.
 
 ## 3. Answer — DTO đã bổ sung
 

@@ -43,7 +43,7 @@ class SrsFlowTest {
                         return new Answer(
                                 json.mapper.convertValue(
                                         json.node(json.write(out)),
-                                        vn.sacompay.chat.ai.UnderstandModel.Understanding.class),
+                                        vn.sacompay.chat.ai.dto.UnderstandResponse.class),
                                 null);
                     }
                 };

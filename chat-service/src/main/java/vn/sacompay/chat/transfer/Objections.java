@@ -1,5 +1,7 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
+
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.support.Json;
 
@@ -37,7 +39,7 @@ final class Objections {
         return false;
     }
 
-    static Set<String> detect(String text, TransferUnderstanding output) {
+    static Set<String> detect(String text, UnderstandResponse output) {
         String folded = Fixtures.normalize(text);
         Set<String> fields = new LinkedHashSet<>();
         Set<String> denied = new HashSet<>();

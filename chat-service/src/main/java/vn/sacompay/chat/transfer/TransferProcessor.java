@@ -1,11 +1,13 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
+
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.transfer.TransferUnderstanding.Candidate;
+import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -178,10 +180,7 @@ public class TransferProcessor {
             notices.add(warning);
             if (qr == null) return render(draft, notices);
         }
-        TransferUnderstanding output =
-                answer == null || answer.failed()
-                        ? null
-                        : AiUnderstandingMapper.toModel(answer.body());
+        UnderstandResponse output = answer == null || answer.failed() ? null : answer.body();
         boolean imageAttack =
                 output != null
                         && output.promptAttack()
@@ -255,9 +254,9 @@ public class TransferProcessor {
                 && qr == null
                 && output != null
                 && (Objects.toString(output.relation(), "").equals("other")
-                        || Objects.toString(output.changeType(), "").equals("none")))
+                        || Objects.toString(output.change_type(), "").equals("none")))
             return render(draft, notices);
-        if (output != null && Objects.toString(output.changeType(), "").equals("cancel")) {
+        if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
             if (CancellationIntent.matches(text)) {
                 return new Result(
                         null,
@@ -271,7 +270,7 @@ public class TransferProcessor {
                 || rejected.isEmpty()
                         && output != null
                         && (Objects.toString(output.relation(), "").equals("new")
-                                || Objects.toString(output.changeType(), "")
+                                || Objects.toString(output.change_type(), "")
                                         .equals("new_recipient"))
                 || qr != null && DraftStatus.PENDING_CONFIRM.name().equals(draft.get("status"))) {
             draft = newDraft();
@@ -335,7 +334,7 @@ public class TransferProcessor {
                     amount = amountField.value();
             if (bank != null || account != null || reference != null || amount != null) {
                 draft.remove("_clarify_correction");
-                if (Objects.toString(output.changeType(), "").equals("correction"))
+                if (Objects.toString(output.change_type(), "").equals("correction"))
                     draft.put("_was_corrected", true);
             }
             for (var entry :
@@ -507,7 +506,7 @@ public class TransferProcessor {
     Verified one(
             List<Candidate> candidates,
             String text,
-            TransferUnderstanding output,
+            UnderstandResponse output,
             String field,
             List<Map<String, Object>> notices) {
         if (candidates == null) return new Verified(null, false, List.of());

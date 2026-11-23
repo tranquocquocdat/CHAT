@@ -37,7 +37,7 @@ class SacompayFixturesTest {
                                                                 "fill",
                                                                 "fields",
                                                                 fields))),
-                                        vn.sacompay.chat.ai.UnderstandModel.Understanding.class),
+                                        vn.sacompay.chat.ai.dto.UnderstandResponse.class),
                                 null);
                     }
                 };
