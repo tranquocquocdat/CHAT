@@ -1,5 +1,10 @@
 # SAMI ChatPay UTI01
 
+Để demo với bốn API nghiệp vụ mock qua HTTP, dùng
+`scripts/start-banking-demo.ps1` thay cho `start-local.ps1`.
+Xem [Banking mock: Account, Beneficiary, Bank Directory, Name Inquiry](docs/banking-mock.md)
+và [collection Postman riêng](postman/SAMI-Banking-Mock.postman_collection.json).
+
 Demo SacomPay: React → Java 21 / Spring Boot Chat Service → Azure AI → phiếu chuyển tiền để khách kiểm tra. Chat giữ phiên, lịch sử, chống trùng, giải mã VietQR và kiểm chứng dữ liệu. Demo dừng ở phiếu, chưa có lệnh chuyển tiền hoặc MFA.
 
 Repo ban đầu chỉ có `AGENTS.md`. Không có source, parent POM, migration, fixture hay OpenAPI để kế thừa; tab IDE `SAMI_CHATPAY_CODEX.md` chưa có trên đĩa. Các contract trong repo này được soạn cho demo, có đối chiếu tài liệu Confluence; xem [đối chiếu nguồn](docs/source-audit.md).

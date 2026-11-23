@@ -35,6 +35,7 @@ public class Fixtures {
 
     private final SacompayCatalog catalog;
     private final String dataset;
+    private BankingClient banking;
     final Recipient mother;
     final Recipient second;
 
@@ -42,7 +43,6 @@ public class Fixtures {
         this("sacompay");
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public Fixtures(
             @org.springframework.beans.factory.annotation.Value("${chat.fixture-dataset:sacompay}")
                     String dataset) {
@@ -64,7 +64,31 @@ public class Fixtures {
                         : catalog.saved.getFirst().recipient();
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    public Fixtures(
+            @org.springframework.beans.factory.annotation.Value("${chat.fixture-dataset:sacompay}")
+                    String dataset,
+            BankingClient banking) {
+        this(dataset);
+        this.banking = banking;
+        if (banking.enabled() && !dataset.equals("sacompay"))
+            throw new IllegalArgumentException("Banking HTTP mock requires sacompay dataset");
+    }
+
+    private boolean usesHttp() {
+        return banking != null && banking.enabled();
+    }
+
+    private List<SacompayCatalog.Bank> banks() {
+        return usesHttp() ? banking.banks() : catalog.banks;
+    }
+
+    private SacompayCatalog.Bank bankDetails(String value) {
+        return usesHttp() ? banking.bank(value) : catalog.bank(value);
+    }
+
     private List<SacompayCatalog.Saved> saved(String owner) {
+        if (usesHttp()) return banking.beneficiaries(owner);
         if ("demo-empty".equals(owner)) return List.of();
         if (catalog == null)
             return "demo-duplicate".equals(owner)
@@ -93,7 +117,7 @@ public class Fixtures {
                                         "Ngoại thương Việt Nam",
                                         true),
                                 new DemoCatalog.Bank("970422", "MBB", "MB", "Quân đội", true))
-                        : catalog.banks.stream()
+                        : banks().stream()
                                 .map(
                                         b ->
                                                 new DemoCatalog.Bank(
@@ -151,6 +175,7 @@ public class Fixtures {
     }
 
     public Recipient lookup(String bank, String account) {
+        if (usesHttp()) return banking.lookup(bank, account);
         return catalog == null
                 ? List.of(
                                 mother,
@@ -172,6 +197,7 @@ public class Fixtures {
     }
 
     public List<Map<String, Object>> sources(String owner) {
+        if (usesHttp()) return banking.accounts(owner);
         return List.of(
                 Map.of("ref", "source-demo", "display", "SacomPay •• 6789", "balance", 20000000L),
                 Map.of(
@@ -197,7 +223,7 @@ public class Fixtures {
     public String bankName(String code) {
         if (catalog == null)
             return "970436".equals(code) ? "Vietcombank" : "970422".equals(code) ? "MB" : null;
-        var bank = catalog.bank(code);
+        var bank = bankDetails(code);
         return bank != null && bank.supported() ? bank.name() : null;
     }
 
@@ -206,7 +232,7 @@ public class Fixtures {
                 ? List.of(
                         Map.of("code", "970436", "name", "Vietcombank"),
                         Map.of("code", "970422", "name", "MB"))
-                : catalog.banks.stream()
+                : banks().stream()
                         .filter(SacompayCatalog.Bank::supported)
                         .map(b -> Map.of("code", b.bin(), "name", b.name()))
                         .toList();
@@ -215,7 +241,7 @@ public class Fixtures {
     public String bankCode(String value) {
         if (value == null) return null;
         if (catalog != null) {
-            var bank = catalog.bank(value);
+            var bank = bankDetails(value);
             return bank != null && bank.supported() ? bank.bin() : null;
         }
         return switch (normalize(value)) {
@@ -227,8 +253,8 @@ public class Fixtures {
 
     public boolean verifiedUnsupportedBank(String value, String evidence) {
         if (catalog != null) {
-            var a = catalog.bank(value);
-            var b = catalog.bank(evidence);
+            var a = bankDetails(value);
+            var b = bankDetails(evidence);
             return a != null && !a.supported() && a.equals(b);
         }
         Set<String> techcombank = Set.of("techcombank", "tcb", "970407", "ngan hang techcombank");

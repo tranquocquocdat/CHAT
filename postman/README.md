@@ -1,5 +1,10 @@
 # SAMI ChatPay — bộ Postman local
 
+Để gọi riêng Account, Beneficiary, Bank Directory và Name Inquiry, import thêm
+[SAMI-Banking-Mock.postman_collection.json](SAMI-Banking-Mock.postman_collection.json)
+và chạy 01 → 07. Khởi động bằng `scripts/start-banking-demo.ps1`; xem
+[hướng dẫn banking mock](../docs/banking-mock.md).
+
 Luồng ảnh: QR-only, QR kèm text và ảnh thường đều gọi AI. Chat kiểm chứng QR và
 ứng viên trước khi dựng phiếu; QR đã xác minh vẫn fallback được sau khi AI lỗi.
 Collection dùng contract `/messages` duy nhất, không dùng `/messages/v2`.

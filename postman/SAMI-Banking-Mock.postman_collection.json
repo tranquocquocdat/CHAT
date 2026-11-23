@@ -1,0 +1,239 @@
+{
+  "info": {
+    "name": "SAMI - Banking mock APIs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Account, Beneficiary, Bank Directory and Name Inquiry. Mock data only; AI stays separate."
+  },
+  "variable": [
+    {
+      "key": "bankingUrl",
+      "value": "http://127.0.0.1:8092"
+    },
+    {
+      "key": "bankingKey",
+      "value": "demo-banking-key"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Source accounts and balances",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/accounts?customer_id=demo-alice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Available balance', () => pm.expect(pm.response.json().data[0].available_balance).to.eql(20000000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Saved beneficiaries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/beneficiaries?customer_id=demo-alice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Mother exists', () => pm.expect(pm.response.json().data.some(x => x.display_name === 'Mẹ')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Bank directory",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/banks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('22 supported banks', () => pm.expect(pm.response.json().data.filter(x => x.supported).length).to.eql(22));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Official account name",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/name-inquiry",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bank_code\": \"970436\",\n  \"account_no\": \"0123456789\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Name and leading zero', () => {const x=pm.response.json().data;pm.expect(x.name).to.eql('NGUYEN VAN CUONG');pm.expect(x.account_no).to.eql('0123456789');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Wrong bank has no match",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/name-inquiry",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bank_code\": \"970407\",\n  \"account_no\": \"0123456789\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Empty beneficiary profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/beneficiaries?customer_id=demo-empty"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Empty list', () => pm.expect(pm.response.json().data).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Duplicate mother profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/beneficiaries?customer_id=demo-duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Two mothers', () => pm.expect(pm.response.json().data.filter(x => x.display_name === 'Mẹ').length).to.eql(2));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
