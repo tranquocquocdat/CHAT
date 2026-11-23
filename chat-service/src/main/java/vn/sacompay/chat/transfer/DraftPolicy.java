@@ -7,22 +7,19 @@ import java.util.*;
 
 /** K1-K5 use explicitly fake, configurable policy values, never bank production limits. */
 final class DraftPolicy {
-    static String evaluate(String owner, Map<String, Object> d, Fixtures fixtures) {
-        d.remove("_policy_code");
-        d.remove("_policy_field");
-        d.put("source_options", fixtures.sources(owner));
-        if (d.get("target_bank") != null
-                && d.get("target_account") != null
-                && fixtures.risky(
-                        (String) Json.map(d.get("target_bank")).get("code"),
-                        (String) d.get("target_account"))) return "RISK";
-        if (!(d.get("amount") instanceof Number n)) return null;
-        long amount = n.longValue();
+    static String evaluate(String owner, TransferDraft d, Fixtures fixtures) {
+        d.metadata().remove("_policy_code");
+        d.metadata().remove("_policy_field");
+        d.metadata().put("source_options", fixtures.sources(owner));
+        if (d.bank() != null && d.account() != null && fixtures.risky(d.bankCode(), d.account()))
+            return "RISK";
+        if (d.amount() == null) return null;
+        long amount = d.amount();
         String code = null, field = "amount";
         if (amount < fixtures.minimumAmount()) code = "DEMO-MIN-AMOUNT";
         else if (amount > fixtures.perTransferLimit()
                 || amount > fixtures.dailyLimit() - fixtures.dailyUsed(owner)) code = "TB-17";
-        else if (d.get("source_account") instanceof Map<?, ?> source) {
+        else if (d.sourceAccount() instanceof Map<?, ?> source) {
             Map<String, Object> account =
                     fixtures.source(owner, Objects.toString(source.get("ref"), ""));
             if (account == null) {
@@ -34,8 +31,8 @@ final class DraftPolicy {
             }
         }
         if (code != null) {
-            d.put("_policy_code", code);
-            d.put("_policy_field", field);
+            d.metadata().put("_policy_code", code);
+            d.metadata().put("_policy_field", field);
         }
         return code;
     }

@@ -966,7 +966,7 @@
                 "messages"
               ]
             },
-            "description": "Ảnh thật vietqr-no-amount.png từ fixture repo. Chat giải mã QR; kỳ vọng hỏi số tiền.",
+            "description": "Ảnh thật vietqr-no-amount.png từ fixture repo. Chat giải mã/kiểm QR và luôn gọi AI; kỳ vọng hỏi số tiền.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_msg_id\": \"{{runId}}-qr-empty\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{vietqrNoAmountBase64}}\"\n  }\n}",
@@ -1086,7 +1086,7 @@
                 "messages"
               ]
             },
-            "description": "Ảnh thật vietqr-amount.png. Chat giải mã và lookup NGUYEN VAN CUONG.",
+            "description": "Ảnh thật vietqr-amount.png. Chat kiểm QR, luôn gọi AI rồi lookup NGUYEN VAN CUONG.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_msg_id\": \"{{runId}}-qr-amount\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{vietqrAmountBase64}}\"\n  }\n}",

@@ -56,11 +56,21 @@ Spring AI adapter deserialize JSON trực tiếp thành `UnderstandResponse`;
 hoặc model trung gian. `TransferUnderstanding` và `AiUnderstandingMapper` đã bỏ.
 DTO độc lập với Spring AI và JPA entity.
 
+Mọi lượt IMAGE được chấp nhận đều gọi `/understand`, bao gồm VietQR không kèm text.
+Chat kiểm chứng QR cục bộ, gửi ảnh và QR đã giải mã trong cùng request AI. Nếu AI
+lỗi, chỉ QR đã xác minh mới được dùng để fallback; không có nhánh bỏ qua AI cho QR.
+
 Chat vẫn kiểm evidence và chuẩn hóa ứng viên trước khi điền phiếu: `bank` đi tới
 `target_bank`, `account_no` tới `target_account`, `amount` tới `amount`, `reference`
 tới `transfer_content`. Tên người nhận lấy từ lookup. STK giữ dạng chuỗi; số tiền
 chuyển sang long chính xác, không làm tròn. `fields` và danh sách ứng viên được sao
 chép bất biến; lọc ứng viên bằng `withFields` tạo DTO mới, không sửa response gốc.
+
+`TransferDraft` cung cấp phương thức định kiểu cho dữ liệu phiếu, sử dụng trực tiếp
+document JSON hiện có. Không có thêm mapper AI hoặc bước serialize/deserialize
+JSON để sao chép phiếu. Metadata workflow và dữ liệu cũ được giữ nguyên. Candidate
+verification nằm ở `CandidateVerifier`; action xử lý riêng trong `processAction`.
+FE chỉ dùng contract `/messages` (POST/GET); nhánh DTO `/messages/v2` đã bỏ.
 
 ## 3. Answer — DTO đã bổ sung
 

@@ -39,7 +39,7 @@ public class ChatService {
         String client = (String) payload.get("client_msg_id");
         Map<String, Object> replay = repository.replay(chat, owner, client, hash);
         if (replay != null) return replay;
-        
+
         if (!config.isEnabled()) {
             throw new ApiException(
                     ErrorCode.SERVICE_UNAVAILABLE,
@@ -56,49 +56,11 @@ public class ChatService {
             if (start.replay() != null) return start.replay();
             TransferProcessor.Result result;
             try {
-                if (image != null)
-                    result =
-                            images.withImage(
-                                    image,
-                                    path -> {
-                                        VietQrDecoder.Decoded qr =
-                                                decoder.decode(images.read(path)).orElse(null);
-                                        var processed =
-                                                processor.process(
-                                                        owner,
-                                                        start.turn(),
-                                                        payload,
-                                                        start.draft(),
-                                                        qr);
-                                        boolean failed =
-                                                qr == null
-                                                        && processed.blocks().stream()
-                                                                .anyMatch(
-                                                                        b ->
-                                                                                Set.of(
-                                                                                                "TB-07",
-                                                                                                "TB-10",
-                                                                                                "TB-12",
-                                                                                                "TB-94",
-                                                                                                "IMAGE_UNREADABLE")
-                                                                                        .contains(
-                                                                                                Objects
-                                                                                                        .toString(
-                                                                                                                b
-                                                                                                                        .getOrDefault(
-                                                                                                                                "tb_code",
-                                                                                                                                b
-                                                                                                                                        .get(
-                                                                                                                                                "code")),
-                                                                                                                "")));
-                                        return new TransferProcessor.Result(
-                                                processed.draft(),
-                                                processed.phase(),
-                                                processed.blocks(),
-                                                processed.closeDraft(),
-                                                failed);
-                                    });
-                else result = processor.process(owner, start.turn(), payload, start.draft(), null);
+                result =
+                        image == null
+                                ? processor.process(
+                                        owner, start.turn(), payload, start.draft(), null)
+                                : processImage(owner, start, payload, image);
             } catch (RuntimeException e) {
                 var error =
                         processor.render(
@@ -118,9 +80,33 @@ public class ChatService {
         }
     }
 
+    /** Every accepted image reaches the processor and its AI call, including decoded VietQR. */
+    private TransferProcessor.Result processImage(
+            String owner, ChatRepository.Started start, Map<String, Object> payload, byte[] image) {
+        return images.withImage(
+                image,
+                path -> {
+                    var qr = decoder.decode(images.read(path)).orElse(null);
+                    var result = processor.process(owner, start.turn(), payload, start.draft(), qr);
+                    boolean failed =
+                            qr == null && result.blocks().stream().anyMatch(this::isImageFailure);
+                    return new TransferProcessor.Result(
+                            result.draft(),
+                            result.phase(),
+                            result.blocks(),
+                            result.closeDraft(),
+                            failed);
+                });
+    }
+
+    private boolean isImageFailure(Map<String, Object> block) {
+        String code = Objects.toString(block.getOrDefault("tb_code", block.get("code")), "");
+        return Set.of("TB-07", "TB-10", "TB-12", "TB-94", "IMAGE_UNREADABLE").contains(code);
+    }
+
     /**
-     * Validates incoming message and returns image bytes if present.
-     * Delegates to specific validators based on message type.
+     * Validates incoming message and returns image bytes if present. Delegates to specific
+     * validators based on message type.
      */
     byte[] validate(Map<String, Object> payload) {
         // Basic validation

@@ -388,7 +388,10 @@ POST message
        ghi chat_message USER
        ghi chat_turn PENDING
        commit
-  -> xử lý ACTION hoặc gọi AI/VietQR/fixture
+  -> ACTION: xử lý tại Chat
+     TEXT: gọi AI và kiểm chứng ứng viên
+     IMAGE: kiểm QR, luôn gọi AI (kể cả QR-only), kiểm chứng/lookup
+            nếu AI lỗi: chỉ fallback bằng QR đã xác minh
   -> kiểm chứng ngân hàng, STK, tên, amount
   -> transaction 2:
        cập nhật transfer_draft bằng điều kiện draft ID + version nếu có thay đổi

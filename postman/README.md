@@ -1,5 +1,9 @@
 # SAMI ChatPay — bộ Postman local
 
+Luồng ảnh: QR-only, QR kèm text và ảnh thường đều gọi AI. Chat kiểm chứng QR và
+ứng viên trước khi dựng phiếu; QR đã xác minh vẫn fallback được sau khi AI lỗi.
+Collection dùng contract `/messages` duy nhất, không dùng `/messages/v2`.
+
 ## Import và gọi thử
 
 1. Trong Postman chọn **Import**, chọn cả `SAMI-ChatPay.postman_collection.json` và `SAMI-Local.postman_environment.json`.

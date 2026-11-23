@@ -254,3 +254,27 @@ During development, failure-first regressions exposed and fixed amount ambiguity
 
 - Removed the TB-30 producer from DraftPresenter and both Vietnamese/English copy entries. Other notices and transfer validation remain unchanged. BasicChatPayload filters only notice blocks carrying TB-30 in tb_code or code, including legacy history/replay; persisted JSON and user text are not rewritten.
 - Regressions first failed for both ready-draft generation and legacy projection. Java package passed **98 tests**,0 failures/errors/skips. Legacy HTTP mock smoke passed **13 groups**, including the new assertion that a complete draft has no TB-30. Prettier check passed. No frontend, schema or OpenAPI shape change; those suites were not repeated. Demo restarted with SacomPay fixtures and HTTP AI mock.
+
+## 2026-11-23 — image AI routing and transfer simplification
+
+- Every accepted IMAGE, including QR-only, now calls AI understand. QR validation
+  stays in Chat and fallback runs only after the AI attempt. Ordinary images and
+  QR+text follow the same call path; completed retries still replay without AI.
+- UnderstandResponse is shared directly. TransferDraft provides typed business
+  access over the existing JSON document, preserving workflow metadata and using
+  in-memory copies instead of JSON roundtrips. Action handling, candidate
+  verification and image orchestration have separate methods/responsibilities.
+- Removed duplicate messages/v2 endpoints and their DTO converter. Canonical
+  POST/GET /messages and the existing six-field response remain unchanged.
+- `scripts/mvn.ps1 clean package`: BUILD SUCCESS, 104 tests, zero failures/errors.
+  Log: .local/image-ai-package.log.
+- AI mock: 15 tests passed. Frontend: 42 tests passed and production build passed.
+  Logs: .local/image-ai-mock-tests.log and .local/image-ai-web-tests.log.
+- Packaged HTTP smoke with legacy fixtures: all 13 groups passed, including QR
+  PNGs, AI HTTP/timeout fallback, replay, concurrency, history and image cleanup.
+  Log: .local/image-ai-smoke.log.
+- Newman with default SacomPay fixtures: 28 requests, 101 assertions, zero failures.
+  Report: .local/image-ai-postman.json. Postman regenerated and demo restarted in
+  default SacomPay fixture mode using the HTTP AI mock.
+- No schema migration or live Oracle/remote AI validation was needed for this
+  change. Public v2 clients must use the documented /messages contract.

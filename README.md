@@ -194,7 +194,7 @@ Chat dùng transaction ngắn để nhận lượt và ghi tin khách, commit tr
 
 History dùng sequence tăng dần trong phiên thay vì timestamp; truy vấn keyset `limit+1`, response cũ → mới, cursor gắn với `chatId`, trang cuối `next_cursor=null`, `has_more=false`. React merge theo server ID và client ID, giữ vị trí cuộn khi prepend và bỏ response đến muộn sau đổi/đóng phiên.
 
-VietQR do Chat giải mã và kiểm CRC/TLV trước khi điền; tên chính thức từ lookup. QR đủ dữ liệu vẫn dựng phiếu khi AI lỗi/timeout. QR động khác số tiền trong text yêu cầu khách kiểm tra và không chuyển sang trạng thái đủ thông tin. Ảnh thường/OCR chưa nằm trong phạm vi trích xuất của mock: trả thông báo phù hợp. File tạm được mã hóa AES-GCM và dọn trong `finally`; ảnh được đọc trong bộ nhớ, không qua ImageIO disk cache. File mồ côi sau process chết được dọn ở lần khởi động sau khi quá 24 giờ và instance cũ không còn giữ OS lock.
+Mọi lượt IMAGE được chấp nhận, kể cả QR không kèm text, đều gọi AI phân tích. VietQR do Chat giải mã và kiểm CRC/TLV trước khi điền; tên chính thức từ lookup. Sau khi đã gọi AI, QR đã xác minh đủ dữ liệu vẫn dựng phiếu khi AI lỗi/timeout. QR động khác số tiền trong text yêu cầu khách kiểm tra và không chuyển sang trạng thái đủ thông tin. Ảnh thường/OCR chưa nằm trong phạm vi trích xuất của mock: trả thông báo phù hợp. File tạm được mã hóa AES-GCM và dọn trong `finally`; ảnh được đọc trong bộ nhớ, không qua ImageIO disk cache. File mồ côi sau process chết được dọn ở lần khởi động sau khi quá 24 giờ và instance cũ không còn giữ OS lock.
 
 ## Cấu trúc Chat Service
 

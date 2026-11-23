@@ -1,0 +1,102 @@
+package vn.sacompay.chat.transfer;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.support.Json;
+
+class ImageAiFlowTest {
+    final Json json = new Json(new ObjectMapper());
+    final Fixtures fixtures = new Fixtures("legacy");
+
+    @Test
+    void everyImageCallsAiIncludingQrOnlyAndQrWithText() {
+        for (boolean hasQr : List.of(false, true)) {
+            for (String text : List.of("", "500k")) {
+                var calls = new AtomicInteger();
+                var qr =
+                        hasQr
+                                ? new VietQrDecoder.Decoded(
+                                        "970436", "0123456789", 500000L, null, false)
+                                : null;
+                var input =
+                        Map.<String, Object>of(
+                                "type",
+                                "IMAGE",
+                                "text",
+                                text,
+                                "image",
+                                Map.of("media_type", "image/png", "data_base64", "fixture"));
+                var ai =
+                        new AiClient(json, fixtures, "http://localhost:1", "demo", 50) {
+                            @Override
+                            public Answer understand(
+                                    String turn,
+                                    Map<String, Object> message,
+                                    Map<String, Object> draft,
+                                    VietQrDecoder.Decoded decoded) {
+                                calls.incrementAndGet();
+                                assertThat(message).isSameAs(input);
+                                assertThat(decoded).isSameAs(qr);
+                                return new Answer(
+                                        new UnderstandResponse(
+                                                1,
+                                                "r",
+                                                "transfer.domestic",
+                                                "new",
+                                                "fill",
+                                                "vi",
+                                                Map.of(),
+                                                null,
+                                                new UnderstandResponse.Image("OK", ""),
+                                                null,
+                                                null),
+                                        null);
+                            }
+                        };
+                var result =
+                        new TransferProcessor(fixtures, ai)
+                                .process("demo-alice", "t", input, null, qr);
+                assertThat(calls).as("hasQr=%s text=%s", hasQr, text).hasValue(1);
+                if (hasQr) assertThat(result.draft().get("target_account")).isEqualTo("0123456789");
+            }
+        }
+    }
+
+    @Test
+    void qrFallbackIsUsedOnlyAfterAttemptingAi() {
+        var calls = new AtomicInteger();
+        var ai =
+                new AiClient(json, fixtures, "http://localhost:1", "demo", 50) {
+                    @Override
+                    public Answer understand(
+                            String turn,
+                            Map<String, Object> message,
+                            Map<String, Object> draft,
+                            VietQrDecoder.Decoded qr) {
+                        calls.incrementAndGet();
+                        return new Answer(null, "AI_TIMEOUT");
+                    }
+                };
+        var result =
+                new TransferProcessor(fixtures, ai)
+                        .process(
+                                "demo-alice",
+                                "t",
+                                Map.of("type", "IMAGE", "image", Map.of("media_type", "image/png")),
+                                null,
+                                new VietQrDecoder.Decoded(
+                                        "970436", "0123456789", 500000L, null, false));
+        assertThat(calls).hasValue(1);
+        assertThat(result.draft().get("amount")).isEqualTo(500000L);
+        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
+        assertThat(result.blocks()).anyMatch(block -> "TB-12".equals(block.get("tb_code")));
+    }
+}

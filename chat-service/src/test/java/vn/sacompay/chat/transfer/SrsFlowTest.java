@@ -47,7 +47,7 @@ class SrsFlowTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai, json);
+        return new TransferProcessor(fixtures, ai);
     }
 
     Map<String, Object> ready(TransferProcessor p) {
@@ -360,7 +360,7 @@ class SrsFlowTest {
 
     @Test
     void editDraftRevalidatesBalanceAndLimitsWithoutCallingAi() {
-        var p = new TransferProcessor(fixtures, null, json);
+        var p = new TransferProcessor(fixtures, null);
         var old = ready(p);
         var edit =
                 Map.of(
@@ -418,7 +418,7 @@ class SrsFlowTest {
 
     @Test
     void policyCoversSingleDailyMinimumAndRiskFixtures() {
-        var p = new TransferProcessor(fixtures, null, json);
+        var p = new TransferProcessor(fixtures, null);
         for (var row :
                 List.of(
                         List.of("demo-alice", 1000L, "DEMO-MIN-AMOUNT"),
@@ -426,13 +426,13 @@ class SrsFlowTest {
                         List.of("demo-bob", 30000000L, "TB-17"))) {
             var d = ready(p);
             d.put("amount", row.get(1));
-            var result = p.finish((String) row.get(0), d, new ArrayList<>());
+            var result = p.finish((String) row.get(0), TransferDraft.wrap(d), new ArrayList<>());
             assertThat(result.phase()).isEqualTo("NEED_EDIT");
             assertThat(result.blocks()).anyMatch(b -> row.get(2).equals(b.get("tb_code")));
         }
         var risky = ready(p);
         risky.put("target_account", "0999999998");
-        var result = p.finish("demo-alice", risky, new ArrayList<>());
+        var result = p.finish("demo-alice", TransferDraft.wrap(risky), new ArrayList<>());
         assertThat(result.draft()).isNull();
         assertThat(result.closeDraft()).isTrue();
         assertThat(result.phase()).isEqualTo("CHAT");

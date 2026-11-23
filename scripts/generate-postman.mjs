@@ -319,7 +319,7 @@ const qr = {
       '02 - VietQR chưa có số tiền',
       'POST',
       messages,
-      'Ảnh thật vietqr-no-amount.png từ fixture repo. Chat giải mã QR; kỳ vọng hỏi số tiền.',
+      'Ảnh thật vietqr-no-amount.png từ fixture repo. Chat giải mã/kiểm QR và luôn gọi AI; kỳ vọng hỏi số tiền.',
       {
         body: image('qr-empty', 'vietqrNoAmountBase64'),
         tests: successDraft(
@@ -345,7 +345,7 @@ const qr = {
       '04 - VietQR có sẵn số tiền',
       'POST',
       messages,
-      'Ảnh thật vietqr-amount.png. Chat giải mã và lookup NGUYEN VAN CUONG.',
+      'Ảnh thật vietqr-amount.png. Chat kiểm QR, luôn gọi AI rồi lookup NGUYEN VAN CUONG.',
       {
         body: image('qr-amount', 'vietqrAmountBase64'),
         tests: successDraft(

@@ -93,13 +93,13 @@ final class Objections {
         return fields;
     }
 
-    static void clear(Map<String, Object> draft, Set<String> fields) {
-        draft.remove("_clarify_correction");
+    static void clear(TransferDraft draft, Set<String> fields) {
+        draft.metadata().remove("_clarify_correction");
         if (fields.contains("unknown")) {
-            draft.put("_clarify_correction", true);
+            draft.metadata().put("_clarify_correction", true);
             return;
         }
-        var sources = new LinkedHashMap<>(Json.map(draft.get("sources")));
+        var sources = new LinkedHashMap<>(Json.map(draft.metadata().get("sources")));
         for (String field : fields) {
             String key =
                     switch (field) {
@@ -108,20 +108,20 @@ final class Objections {
                         case "reference" -> "transfer_content";
                         default -> field;
                     };
-            draft.put(key, null);
+            draft.clearField(key);
             sources.remove(field);
         }
         if (fields.contains("bank") || fields.contains("account_no")) {
-            draft.put("beneficiary_name", null);
-            draft.remove("_recipient_in_contacts");
+            draft.beneficiaryName(null);
+            draft.metadata().remove("_recipient_in_contacts");
             sources.remove("beneficiary_name");
-            draft.put("_origin", "text");
+            draft.metadata().put("_origin", "text");
         }
-        if (fields.contains("amount")) draft.remove("_amount_conflict");
-        if (fields.contains("reference")) draft.put("_ask_reference", true);
-        draft.put("sources", sources);
-        draft.remove("_options");
-        draft.remove("_option_field");
-        draft.remove("_candidate_choices");
+        if (fields.contains("amount")) draft.metadata().remove("_amount_conflict");
+        if (fields.contains("reference")) draft.metadata().put("_ask_reference", true);
+        draft.metadata().put("sources", sources);
+        draft.metadata().remove("_options");
+        draft.metadata().remove("_option_field");
+        draft.metadata().remove("_candidate_choices");
     }
 }

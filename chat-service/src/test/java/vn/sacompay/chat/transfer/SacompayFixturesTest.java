@@ -41,7 +41,7 @@ class SacompayFixturesTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai, json);
+        return new TransferProcessor(fixtures, ai);
     }
 
     TransferProcessor.Result text(String owner, String message, Map<String, Object> fields) {

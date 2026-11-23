@@ -19,6 +19,21 @@ import org.springframework.core.io.ClassPathResource;
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class SwaggerContractTest {
+    @Autowired
+    org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings;
+
+    @Test
+    void messageRoutesUseOneCanonicalContract() {
+        var messageRoutes =
+                mappings.getHandlerMethods().entrySet().stream()
+                        .filter(entry -> entry.getValue().getBeanType() == ChatController.class)
+                        .flatMap(entry -> entry.getKey().getPatternValues().stream())
+                        .filter(path -> path.contains("/messages"))
+                        .distinct()
+                        .toList();
+        assertThat(messageRoutes).containsExactly("/sami/v1/chats/{chat}/messages");
+    }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
 

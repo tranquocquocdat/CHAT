@@ -9,20 +9,20 @@ import java.util.*;
  * Holds only already verified candidates; refs are persisted and validated with the draft version.
  */
 final class DraftChoices {
-    static void update(Map<String, Object> d, String field, List<String> values) {
-        var choices = new LinkedHashMap<>(Json.map(d.get("_candidate_choices")));
+    static void update(TransferDraft d, String field, List<String> values) {
+        var choices = new LinkedHashMap<>(Json.map(d.metadata().get("_candidate_choices")));
         if (values.size() > 1) choices.put(field, values);
         else choices.remove(field);
-        d.put("_candidate_choices", choices);
-        if (field.equals(d.get("_option_field"))) {
-            d.remove("_options");
-            d.remove("_option_field");
+        d.metadata().put("_candidate_choices", choices);
+        if (field.equals(d.metadata().get("_option_field"))) {
+            d.metadata().remove("_options");
+            d.metadata().remove("_option_field");
         }
     }
 
-    static void prepare(Map<String, Object> d, Fixtures fixtures) {
-        if (d.get("_options") instanceof List<?> current && !current.isEmpty()) return;
-        Map<String, Object> choices = Json.map(d.get("_candidate_choices"));
+    static void prepare(TransferDraft d, Fixtures fixtures) {
+        if (d.metadata().get("_options") instanceof List<?> current && !current.isEmpty()) return;
+        Map<String, Object> choices = Json.map(d.metadata().get("_candidate_choices"));
         if (choices.isEmpty()) return;
         String field =
                 List.of("bank", "account_no", "amount").stream()
@@ -57,7 +57,7 @@ final class DraftChoices {
                                     "value",
                                     value)));
         }
-        d.put("_option_field", field);
-        d.put("_options", options);
+        d.metadata().put("_option_field", field);
+        d.metadata().put("_options", options);
     }
 }

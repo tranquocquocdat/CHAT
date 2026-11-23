@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.*;
 class ResponseMappingTest {
     final Json json = new Json(new ObjectMapper());
     final Fixtures fixtures = new Fixtures("legacy");
-    final TransferProcessor processor = new TransferProcessor(fixtures, null, json);
+    final TransferProcessor processor = new TransferProcessor(fixtures, null);
 
     Map<String, Object> draft() {
         return processor.newDraft();
@@ -139,7 +139,7 @@ class ResponseMappingTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai, json);
+        return new TransferProcessor(fixtures, ai);
     }
 
     Map<String, Object> candidate(Object value, String evidence) {
