@@ -12,7 +12,7 @@ Current wire authority: `contracts/chat-service.openapi.json` and `contracts/ai-
 
 ## Historical implementation handoff (superseded where different above)
 
-Read `AGENTS.md` and `docs/source-audit.md` first. Root owns OpenAPI and AI mock. Backend owns Java files only. Frontend owns frontend files only.
+Read `AGENTS.md` and `docs/source-audit.md` first. Root owns OpenAPI and the Azure AI integration. Backend owns Java files only. Frontend owns frontend files only.
 
 ## Chat API
 
@@ -39,4 +39,4 @@ Image limits default 5 MiB decoded PNG/JPEG; client keeps local preview and stri
 
 ## AI
 
-Use exact strict schema documented in `docs/source-audit.md`, which is being fetched. Minimal task state must contain only documented keys and omit private account fields. Root implements mock from that schema; backend must not invent wire keys. Internal auth `X-Internal-Key: demo-internal-key`, configurable. Endpoint `/internal/ai/v1/understand` port 8091, Chat default 17 s read timeout; special messages `mock:http-error`, `mock:timeout` induce failures and may accompany QR images. Unknown input -> documented unknown intent. AI is stateless; amount-only continuation requires task_state.
+Use the documented strict schema and the configured Azure /internal/ai/v1/understand endpoint. Internal auth uses X-Internal-Key from AI_INTERNAL_KEY; no key is committed. Every accepted image including QR calls Azure. Missing captions use an empty text string. Failure/timeout simulation exists only in Java HTTP-stub tests. AI is stateless; continuation uses minimal task_state without private source account or beneficiary data.

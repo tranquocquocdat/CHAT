@@ -2,9 +2,9 @@
 
 ## Nhiệm vụ
 
-Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **HTTP mock** cho AI. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
+Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **Azure AI qua HTTP**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
 
-Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển tiền. Người dùng mở Sami, gửi tin hoặc ảnh VietQR, bổ sung dữ liệu qua nhiều lượt, xem phiếu và cuộn lên đọc tin cũ của cùng phiên. Mốc demo kết thúc ở phiếu đủ thông tin để khách kiểm tra. Fund Transfer, MFA, chuyển tiền thật, FAQ, bàn giao nhân viên, quay lại phiên đã đóng, lấy lại ảnh từ lịch sử và tích hợp AI thật thuộc các mốc sau.
+Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển tiền. Người dùng mở Sami, gửi tin hoặc ảnh VietQR, bổ sung dữ liệu qua nhiều lượt, xem phiếu và cuộn lên đọc tin cũ của cùng phiên. Mốc demo kết thúc ở phiếu đủ thông tin để khách kiểm tra. Fund Transfer, MFA, chuyển tiền thật, FAQ, bàn giao nhân viên, quay lại phiên đã đóng, lấy lại ảnh từ lịch sử thuộc các mốc sau.
 
 ## 1. Căn cứ và lựa chọn cho demo
 
@@ -24,7 +24,7 @@ Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển
 |---|---|
 | React demo | Mở/đóng popup, sinh ID tin do client, gửi text hoặc ảnh, render phản hồi theo `blocks[]`, retry và cuộn lên tải lịch sử. |
 | Chat Service | Xác thực chủ phiên, giữ lịch sử và phiếu, giải mã VietQR, đối sánh danh bạ, kiểm chứng ứng viên AI, tra cứu tên người nhận, xác định phần còn thiếu, dựng response và lưu kết quả lượt. |
-| AI mock | Nhận HTTP `POST /internal/ai/v1/understand`, trả intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. Model giả lập chạy theo fixture, mỗi request độc lập. |
+| Azure AI | Nhận HTTP `POST /internal/ai/v1/understand`, trả intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. AI Azure phân tích mỗi request độc lập; không còn chế độ AI mock lúc chạy. |
 | Oracle | Nguồn dữ liệu chính cho phiên, tin nhắn, lượt, kết quả để replay, phiếu và phiên bản phiếu. |
 | Redis | Khóa ngắn theo `chatId` khi chạy nhiều instance. Oracle vẫn bảo vệ tính duy nhất và kiểm tra phiên bản khi ghi. |
 | Kho ảnh tạm | Chat Service xử lý ảnh trong kho tạm có mã hóa theo SAS và xóa ảnh tạm khi lượt kết thúc. React hiển thị bản local trong phiên. |
@@ -74,7 +74,7 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 ### Text
 
 - “Chuyển mẹ tiền chợ” tạo phiếu mới, Chat tìm biệt danh “mẹ” cục bộ. Một kết quả hợp lệ thì lấy ngân hàng và STK, lookup lấy tên chính thức. Nếu thiếu tiền thì hỏi “Bạn muốn chuyển bao nhiêu?”.
-- “500k” ở lượt sau dùng cùng chatId. Gửi phiếu đang mở và câu hỏi trước để mock trả `relation = continue`, `change_type = fill`, ứng viên `500000` với bằng chứng `500k`. Chat dùng AmountParser kiểm bằng chứng trước khi cập nhật chính phiếu đó.
+- “500k” ở lượt sau dùng cùng chatId. Gửi phiếu đang mở và câu hỏi trước để AI trả `relation = continue`, `change_type = fill`, ứng viên `500000` với bằng chứng `500k`. Chat dùng AmountParser kiểm bằng chứng trước khi cập nhật chính phiếu đó.
 - Danh bạ trống hoặc thiếu người nhận thì giữ các ô đã xác định, hỏi theo thứ tự **ngân hàng → STK → số tiền**. VietQR hoặc ngân hàng + STK là đường đi cho tài khoản mới. Trùng biệt danh thì trả danh sách chọn.
 - Các ứng viên text/OCR cần bằng chứng khớp nguồn, chuẩn hóa và kiểm kiểu. Tên người nhận chính thức lấy từ lookup. Dùng kiểu chuỗi cho STK để giữ số 0 đầu. Dùng số nguyên đơn vị VND cho tiền, `null` cho số tiền chưa có.
 
@@ -83,11 +83,11 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 1. React chọn hoặc chụp ảnh rồi gửi lên Chat. Chat kiểm media type và kích thước, xử lý bằng bộ giải mã trong repo hoặc thư viện đã có, xác minh payload là VietQR chuyển tiền hợp lệ. Dùng ảnh fixture chứa mã thật cho kiểm thử. Tái sử dụng mã định danh ngân hàng và parser của dự án nếu có.
 2. VietQR có số tiền hợp lệ thì điền ngân hàng, STK và số tiền, tra tên người nhận rồi trả phiếu khi đủ điều kiện. VietQR thiếu số tiền thì dùng số tiền đã kiểm chứng từ text kèm theo, nếu vẫn thiếu thì hỏi ở lượt sau. VietQR động và text khác số tiền là ca xung đột cần bám contract chính thức. Với demo, trả trạng thái yêu cầu khách kiểm tra khi chưa có quy tắc thống nhất cho ca lệch.
 3. Theo Mapping và tài liệu luồng mới, VietQR hợp lệ vẫn dựng được phiếu từ dữ liệu QR nếu AI đọc ảnh lỗi hoặc timeout. Theo yêu cầu chủ dự án ngày 23/11/2026, mọi lượt IMAGE được chấp nhận, kể cả QR đủ dữ liệu và không có text, đều phải gọi AI trước khi dựng phiếu; không bỏ qua AI. Chat vẫn giải mã/kiểm chứng QR và chỉ fallback sau khi đã thử gọi AI. Với text kèm ảnh mà cần hiểu ý thêm, giữ deadline và chỉ dùng trường đã xác minh khi fallback. Ảnh không đọc được mà chẳng có QR hợp lệ thì trả thông báo theo contract.
-4. Với ảnh có chữ nhưng thiếu QR, gửi ảnh sang AI mock theo fixture OCR nếu demo mở rộng nhánh này. Chat kiểm bằng chứng trước khi điền. Ảnh không liên quan được xử lý theo trạng thái ảnh trong contract. Giọng nói từ Mobile là text do app đã chuyển đổi. API AI nhận text hoặc ảnh.
+4. Với ảnh có chữ nhưng thiếu QR, gửi ảnh sang Azure AI để phân tích. Chat kiểm bằng chứng trước khi điền. Ảnh không liên quan được xử lý theo trạng thái ảnh trong contract. Giọng nói từ Mobile là text do app đã chuyển đổi. API AI nhận text hoặc ảnh.
 
-## 6. AI giả lập qua HTTP
+## 6. Azure AI qua HTTP (chốt ngày 24/11/2026)
 
-- Triển khai `POST /internal/ai/v1/understand` ở HTTP server mock riêng. Chat cấu hình base URL, timeout và header nội bộ theo repo. Khi AI thật có sẵn, kiểm thử hợp đồng rồi đổi endpoint qua cấu hình.
+- Gọi `POST /internal/ai/v1/understand` tại Azure AI. Không triển khai hoặc khởi động server AI mock. AI_INTERNAL_KEY bắt buộc qua môi trường hoặc file riêng bị ignore; endpoint mặc định là Azure. Stub chỉ tồn tại trong kiểm thử Java.
 - Request tối thiểu dùng `request_id`, `turn_id`, `intents_enabled`, `message`; dùng `schema_version`, `language`, `task_state`, `history` theo contract. Ảnh mới có thể chứa `image_id`, `media_type`, `data_base64` và QR do Chat giải mã theo schema. Chỉ gửi ngữ cảnh được phép. Danh bạ và lịch sử chuyển tiền giữ ở Chat. JWT, mã khách, STK nguồn và dữ liệu tài chính riêng giữ ngoài payload AI.
 - Response dùng `intent`, `relation`, `change_type`, `fields` và `meta` theo schema. Mỗi ứng viên có `value`, `evidence`, `from`. Thêm fixture cho lượt mới, lượt bổ sung 500k phụ thuộc `task_state`, unknown và timeout/lỗi HTTP.
 - Nếu có `contracts/ai-service.openapi.json` và `contracts/fixtures/understand/`, lấy chúng làm chuẩn. Đặc tả mô tả AI từ chối trường request lạ. Kiểm tra chính xác schema trước khi gửi `account_ref` hoặc `beneficiary_ref` ở phần phiếu.
@@ -107,7 +107,7 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 
 ## 8. Thứ tự làm và tiêu chí bàn giao
 
-1. Kiểm tra repo và chọn đường chạy local. Làm mở phiên, nhắn text qua React, nối HTTP mock và ghi Oracle.
+1. Kiểm tra repo và chọn đường chạy local. Làm mở phiên, nhắn text qua React, nối Azure AI qua HTTP và ghi Oracle.
 2. Chạy luồng “chuyển mẹ tiền chợ” → “500k”, phát hiện cùng phiếu được cập nhật đúng. Thêm danh bạ trống, trùng biệt danh và lookup không tìm thấy bằng fixture.
 3. Chạy retry sau khi POST đã commit nhưng client mất response. Cùng `client_msg_id` chỉ tạo một lượt, một phản hồi và một lần cập nhật phiếu. Thử request đồng thời, AI lỗi và lượt cũ đến muộn.
 4. Chạy append/prepend. Dùng `limit=2` để kiểm tra nhiều trang, timestamps trùng nhau, tin mới xen giữa hai lần tải, cursor sai phiên và cách ly người dùng.

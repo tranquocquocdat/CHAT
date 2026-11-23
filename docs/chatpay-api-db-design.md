@@ -27,7 +27,7 @@
 
 - React đóng vai Mobile trong demo.
 - Chat Service xử lý phiên, tin nhắn, phiếu, VietQR, danh bạ và kiểm chứng dữ liệu.
-- AI mock nhận HTTP đồng bộ `/internal/ai/v1/understand`.
+- Azure AI nhận HTTP đồng bộ `/internal/ai/v1/understand`; runtime không có chế độ AI mock.
 - Oracle là nguồn dữ liệu nghiệp vụ chính cho Chat Service.
 - Redis điều phối khóa theo `chatId` khi nhiều instance; Oracle vẫn kiểm soát idempotency, ownership và version.
 - Liquibase quản lý migration; Hibernate chỉ validate schema.
@@ -629,7 +629,7 @@ Khi cần audit riêng hoặc tìm kiếm field nghiệp vụ, bổ sung thiết
 - Lưu danh bạ sau thành công.
 - Mở lại phiên đã đóng.
 - Oracle/Redis production thật.
-- AI thật thay mock.
+- Mở rộng AI answer/summarize khi triển khai các mốc tiếp theo.
 
 ## 13. Quy ước cấu trúc remote/local
 

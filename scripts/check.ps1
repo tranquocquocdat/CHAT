@@ -12,6 +12,6 @@ if (-not $SkipBackend) {
     & "$PSScriptRoot/mvn.ps1" test
     if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed.' }
 }
-Invoke-ProjectCheck "$projectRoot/ai-mock" 'npm.cmd' @('test')
+Invoke-ProjectCheck $projectRoot 'node' @('--test','scripts/runtime-config.test.mjs')
 Invoke-ProjectCheck "$projectRoot/frontend" 'npm.cmd' @('test')
 Invoke-ProjectCheck "$projectRoot/frontend" 'npm.cmd' @('run','build')

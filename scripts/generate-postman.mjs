@@ -481,7 +481,7 @@ if (pm.response.code === 200 && pm.request.url.toString().includes('/messages'))
     name: 'SAMI ChatPay - Local demo (ordered)',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     description:
-      'Import kèm SAMI-Local.postman_environment.json, chọn environment SAMI Local. Chạy từng folder từ trên xuống hoặc Run collection (1 iteration). Mỗi folder có phiên riêng và tự đóng ở cuối. Tất cả biến ngữ cảnh được lưu trong collection; không tự tạo Environment variable chatId/draftId/draftVersion/cursor. Local Java Chat API + AI mock + fixture SacomPay. Demo dừng ở phiếu; chưa chuyển tiền/MFA. README cùng thư mục ghi thứ tự đầy đủ. Không dùng collection này cho Chat Azure vì contract/xác thực khác.',
+      'Import kèm SAMI-Local.postman_environment.json, chọn environment SAMI Local. Chạy từng folder từ trên xuống hoặc Run collection (1 iteration). Mỗi folder có phiên riêng và tự đóng ở cuối. Tất cả biến ngữ cảnh được lưu trong collection; không tự tạo Environment variable chatId/draftId/draftVersion/cursor. Local Java Chat API + Azure AI + fixture SacomPay. Demo dừng ở phiếu; chưa chuyển tiền/MFA. README cùng thư mục ghi thứ tự đầy đủ. Không dùng collection này cho Chat Azure vì contract/xác thực khác.',
   },
   auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}', type: 'string' }] },
   variable: [

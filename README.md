@@ -1,21 +1,19 @@
 # SAMI ChatPay UTI01
 
-Demo SacomPay: React → Java 21 / Spring Boot Chat Service → HTTP AI mock → phiếu chuyển tiền để khách kiểm tra. Chat giữ phiên, lịch sử, chống trùng, giải mã VietQR và kiểm chứng dữ liệu. Demo dừng ở phiếu, chưa có lệnh chuyển tiền hoặc MFA.
+Demo SacomPay: React → Java 21 / Spring Boot Chat Service → Azure AI → phiếu chuyển tiền để khách kiểm tra. Chat giữ phiên, lịch sử, chống trùng, giải mã VietQR và kiểm chứng dữ liệu. Demo dừng ở phiếu, chưa có lệnh chuyển tiền hoặc MFA.
 
 Repo ban đầu chỉ có `AGENTS.md`. Không có source, parent POM, migration, fixture hay OpenAPI để kế thừa; tab IDE `SAMI_CHATPAY_CODEX.md` chưa có trên đĩa. Các contract trong repo này được soạn cho demo, có đối chiếu tài liệu Confluence; xem [đối chiếu nguồn](docs/source-audit.md).
 
-Đã cập nhật theo SRS trong mốc phiếu: form bổ sung/sửa dùng `EDIT_DRAFT`, kiểm fixture số dư/hạn mức/rủi ro, hủy phiếu và theo dõi phiếu hiện hành qua `active_draft`. AI mock và schema đã sửa; HTTP AI được gọi qua Spring AI 1.1.5 Generic Model. Xem [thiết kế](docs/superpowers/specs/2026-11-16-srs-flow-spring-ai-design.md) và [ma trận response](docs/chat-response-matrix.md).
+Đã cập nhật theo SRS trong mốc phiếu: form bổ sung/sửa dùng `EDIT_DRAFT`, kiểm fixture số dư/hạn mức/rủi ro, hủy phiếu và theo dõi phiếu hiện hành qua `active_draft`. Contract AI đã được định nghĩa; HTTP AI được gọi qua Spring AI 1.1.5 Generic Model. Xem [thiết kế](docs/superpowers/specs/2026-11-16-srs-flow-spring-ai-design.md) và [ma trận response](docs/chat-response-matrix.md).
 
-AI mock hiểu `500k` ngay lượt đầu, `1tr2` = 1.200.000, `12tr5` = 12.500.000, `2 củ` = 2.000.000 VND; phân biệt bổ sung/sửa/đổi người nhận/hủy/none/lạc đề. Có 12 fixture JSON và ảnh OCR tổng hợp `contracts/fixtures/images/transfer-details.png`; OCR chỉ mô phỏng cho đúng ảnh theo hash, ảnh tùy ý không tự sinh dữ liệu. Chat vẫn tự giải mã VietQR và tra tên chính thức.
+Ứng dụng chỉ gọi Azure AI qua HTTP; không còn server hoặc chế độ AI mock. Danh bạ, ngân hàng, lookup và dữ liệu nghiệp vụ vẫn dùng fixture SacomPay. Chat kiểm chứng dữ liệu AI, giải mã VietQR và tra tên chính thức.
 
 ## Chạy trên Windows, không cần Docker
 
 Cần JDK **21**, Maven 3.9+, Node **22**. `java -version` và `mvn -version` có thể dùng hai JDK khác nhau; script Maven tự đặt `JAVA_HOME` theo `java.exe` trên PATH.
 
 ```powershell
-cd E:\IT-project\sami\ai-mock
-npm.cmd ci
-cd ..\frontend
+cd E:\IT-project\sami\frontend
 npm.cmd ci
 cd ..
 powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
@@ -32,18 +30,7 @@ node scripts/remote-ai-smoke.mjs
 powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
 ```
 
-Chạy từng phần trong ba terminal nếu cần quan sát log trực tiếp:
-
-```powershell
-# Terminal 1 — thư mục ai-mock
-npm.cmd start
-
-# Terminal 2 — thư mục gốc
-powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 spring-boot:run '-Dspring-boot.run.profiles=local'
-
-# Terminal 3 — thư mục frontend
-npm.cmd run dev -- --host 127.0.0.1
-```
+AI_INTERNAL_KEY phải được cấu hình trong biến môi trường hoặc `.local/ai-remote.env` (không commit). Script chỉ khởi động Java Chat và React; mọi text/ảnh/QR gọi Azure AI.
 
 ## Kết nối Chat API Azure thật từ React
 
@@ -75,21 +62,21 @@ Flow xác thực đã được xác minh: `GET /demo/v1/access` trên Chat Servi
 # AI_BASE_URL=https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io
 # AI_INTERNAL_KEY=<key riêng>
 powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
-powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -SkipBuild -RemoteAi
+powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -SkipBuild
 # Sau khi Java khởi động xong:
 node scripts/remote-ai-smoke.mjs
 ```
 
-`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure. `-RemoteAi` không chạy mock AI; bỏ cờ này để trở về AI mock. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và lease trong một process; chưa kiểm Oracle/Redis với AI remote. `/openapi.json` của AI trả 404, nên kiểm chứng hiện tại dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
+`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure. Azure AI là đường chạy duy nhất; không có cờ chuyển về AI mock. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và lease trong một process; chưa kiểm Oracle/Redis với AI remote. `/openapi.json` của AI trả 404, nên kiểm chứng hiện tại dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
 
 ## Oracle và Redis
 
 ```powershell
-docker compose up --build -d
+docker compose --env-file .local/ai-remote.env up --build -d
 docker compose logs -f chat
 ```
 
-UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080 · AI health: http://127.0.0.1:8091/healthz. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
+UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
 
 Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **local** dùng H2. Cả hai dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
 
@@ -100,8 +87,8 @@ Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **
 | `ORACLE_URL` | `jdbc:oracle:thin:@localhost:1521/FREEPDB1` |
 | `ORACLE_USER` / `ORACLE_PASSWORD` | `sami` / `demo-sami-only` |
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` |
-| `AI_BASE_URL` | `http://localhost:8091` |
-| `AI_INTERNAL_KEY` | `demo-internal-key` |
+| `AI_BASE_URL` | `https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io` |
+| `AI_INTERNAL_KEY` | `bắt buộc cấu hình ngoài Git` |
 | `DEMO_FIXTURE_DATASET` | `sacompay`; `legacy` dành cho bộ regression cũ |
 | `AI_TIMEOUT_MS` / `TURN_TIMEOUT_MS` | `17000` / `25000` |
 | `IMAGE_LIMIT_BYTES` | `2097152` decoded bytes (2 MiB) |
@@ -112,7 +99,7 @@ Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **
 | `IMAGE_TEMP_DIR` | `./tmp-images` |
 | `IMAGE_ENCRYPTION_KEY` | khóa AES-256 giả lập 32 byte trong cấu hình demo |
 
-Để thử timeout nhanh: `scripts/start-local.ps1 -AiTimeoutMs 500`. AI mock có `MOCK_TIMEOUT_MS=20000`, `PORT=8091`, `HOST=0.0.0.0`; thông điệp chứa `mock:http-error` trả HTTP 503, `mock:timeout` chờ rồi trả 504. Mọi dữ liệu, token và khóa trong repo đều là giả lập dành cho demo.
+AI_TIMEOUT_MS mặc định 17000 ms. Key Azure phải đặt trong biến môi trường hoặc `.local/ai-remote.env`; không dùng key demo hoặc chuyển sang AI giả lập khi Azure lỗi. Test lỗi/timeout dùng HTTP stub trong Java tests.
 
 ## Hồ sơ và dữ liệu giả
 
@@ -129,7 +116,7 @@ Ví dụ: “Mẹ” → VietinBank `(970415, 107870001234)` / `NGUYEN THI MAI`;
 
 `BLOCKED` và `RISK_WARNING` trong snapshot đóng phiếu và trả `CHAT`; `SLOW_INQUIRY` chỉ dùng dữ liệu tĩnh, không mô phỏng độ trễ. `TRANSFER_FAILED` thuộc bước chuyển tiền sau phiếu nên không phát sinh giao dịch. Lượt chat không gọi trực tiếp ba API danh mục; JWT cấp khi refresh chỉ giữ trong bộ nhớ, không lưu trong fixture. Danh bạ và lịch sử chuyển tiền trong snapshot không gửi sang AI.
 
-Làm mới snapshot: `node scripts/refresh-demo-fixtures.mjs`, sau đó build lại Java và restart. Script kiểm tra phân trang đầy đủ trước khi ghi. Bộ `legacy` vẫn giữ các cặp cũ `NGUYEN THI LAN` / `TRAN THI MAI` và risk `0999999998` để chạy bộ smoke trước đây: khởi động bằng `scripts/start-local.ps1 -FixtureDataset legacy -AiTimeoutMs 500`, rồi chạy `node scripts/smoke.mjs`. Java test cũ chọn `legacy` tường minh; test bộ mới kiểm đúng snapshot `sacompay`.
+Làm mới snapshot: `node scripts/refresh-demo-fixtures.mjs`, sau đó build lại Java và restart. Script kiểm tra phân trang đầy đủ trước khi ghi. Bộ `legacy` chỉ phục vụ các kiểm thử Java cũ; test bộ mới kiểm đúng snapshot `sacompay`.
 
 Nguồn chính `source-demo` có số dư giả 20 triệu; nguồn dự phòng `source-reserve` có 200 triệu. `demo-bob` đã dùng giả 75 triệu trong ngày, các chủ khác 0. Thử 30 triệu trên nguồn chính → `NEED_EDIT`/TB-18; đổi nguồn dự phòng bằng form → đủ. Trên `demo-bob`, 30 triệu vượt phần hạn mức ngày còn lại → TB-17. Các giá trị này không đại diện chính sách Sacombank.
 
@@ -257,14 +244,14 @@ npm.cmd run format:check
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 test
-cd ai-mock; npm.cmd test; cd ..
+node --test scripts/runtime-config.test.mjs
 cd frontend; npm.cmd test; npm.cmd run build; cd ..
 # Hoặc chạy gộp:
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 # Sau khi start-local hoặc Compose dùng dataset sacompay đã sẵn sàng:
 node scripts/remote-ai-smoke.mjs
 # Bộ smoke cũ yêu cầu -FixtureDataset legacy và AI mock:
-# node scripts/smoke.mjs
+# node scripts/remote-ai-smoke.mjs
 ```
 
 Lệnh và kết quả đã thực sự chạy được ghi trong [docs/verification.md](docs/verification.md). Các kiểm tra H2 không thay cho SIT Oracle/Redis nhiều instance. Docker daemon hiện không hoạt động trên máy làm việc ban đầu; Compose và migrations cần được chạy lại trên hạ tầng đó trước khi kết luận tích hợp Oracle/Redis đạt yêu cầu.

@@ -60,6 +60,11 @@ Mọi lượt IMAGE được chấp nhận đều gọi `/understand`, bao gồm
 Chat kiểm chứng QR cục bộ, gửi ảnh và QR đã giải mã trong cùng request AI. Nếu AI
 lỗi, chỉ QR đã xác minh mới được dùng để fallback; không có nhánh bỏ qua AI cho QR.
 
+Từ 24/11/2026, runtime chỉ gọi Azure AI, không còn server/chế độ AI mock. Key là
+`AI_INTERNAL_KEY` bắt buộc, lấy từ môi trường hoặc file riêng không commit.
+`message.text` luôn là chuỗi: ảnh không kèm lời nhắn gửi `""`, vì Azure từ chối
+`null` với HTTP 400. Stub HTTP trong Java tests chỉ phục vụ kiểm thử độc lập.
+
 Chat vẫn kiểm evidence và chuẩn hóa ứng viên trước khi điền phiếu: `bank` đi tới
 `target_bank`, `account_no` tới `target_account`, `amount` tới `amount`, `reference`
 tới `transfer_content`. Tên người nhận lấy từ lookup. STK giữ dạng chuỗi; số tiền

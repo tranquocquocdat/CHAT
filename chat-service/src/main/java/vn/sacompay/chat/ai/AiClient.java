@@ -56,7 +56,7 @@ public class AiClient {
         body.put("language", input.getOrDefault("language", "vi"));
         body.put("intents_enabled", List.of("transfer.domestic", "unknown"));
         Map<String, Object> message = new LinkedHashMap<>();
-        message.put("text", input.get("text"));
+        message.put("text", Objects.toString(input.get("text"), ""));
         message.put("image", null);
         if (input.get("image") != null) {
             Map<String, Object> image = new LinkedHashMap<>(Json.map(input.get("image")));

@@ -94,4 +94,4 @@ Sinh lại JSON sau khi sửa nguồn:
 node scripts/generate-postman.mjs
 ```
 
-Đã chạy bằng Newman6.2.1: **28 requests, 101 assertions, 0 failure** trên local AI mock. Collection kiểm POST/retry có đúng sáu field cấp ngoài, nội dung và marker phiếu chỉ nằm trong assistant_message; POST/retry/lịch sử không kèm bank_options. Danh mục vẫn được lấy riêng ở request01. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md), [OpenAPI](../contracts/chat-service.openapi.json).
+Kiểm chứng ngày 24/11/2026 bằng Newman6.2.1 với Chat local gọi **Azure AI**: **28 requests, 101 assertions, 0 failure**. Collection kiểm response sáu field, retry, lịch sử, VietQR và lựa chọn người nhận. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md) và [OpenAPI](../contracts/chat-service.openapi.json).

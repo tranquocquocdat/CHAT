@@ -13,6 +13,13 @@ async function call(method, path, body) {
   });
   const data = response.status === 204 ? null : await response.json();
   assert.ok(response.ok, JSON.stringify({ status: response.status, data }));
+  if (method === 'POST' && body?.type && body.type !== 'ACTION') {
+    const blocks = data.assistant_message?.blocks ?? [];
+    assert.ok(
+      !blocks.some((block) => ['TB-07', 'TB-12', 'TB-94'].includes(block.tb_code)),
+      `Azure AI failed; a QR fallback must not count as remote AI success: ${JSON.stringify(blocks)}`,
+    );
+  }
   return data;
 }
 const opened = await call('POST', '/chats', {});
@@ -56,6 +63,22 @@ try {
   assert.equal(image.phase, 'ENOUGH_INFO');
   assert.equal(draft(image)?.amount, 500000);
   assert.equal(draft(image).beneficiary_name, 'NGUYEN VAN CUONG');
+  const caption = await call('POST', path, {
+    client_msg_id: randomUUID(),
+    type: 'IMAGE',
+    text: '500k',
+    language: 'vi',
+    image: {
+      media_type: 'image/png',
+      data_base64: (
+        await readFile(
+          new URL('../contracts/fixtures/vietqr/vietqr-no-amount.png', import.meta.url),
+        )
+      ).toString('base64'),
+    },
+  });
+  assert.equal(caption.phase, 'ENOUGH_INFO');
+  assert.equal(draft(caption).amount, 500000);
   assert.ok(!Object.hasOwn(draft(first), 'bank_options'));
   const catalog = await call('GET', '/demo/catalog');
   assert.equal(catalog.banks.filter((bank) => bank.supported).length, 22);
@@ -110,7 +133,7 @@ try {
   console.log(
     JSON.stringify({
       result: 'PASS',
-      flow: 'React proxy -> Java Spring AI -> configured AI',
+      flow: 'React proxy -> Java Spring AI -> Azure AI',
       same_draft: true,
       mother: 'VietinBank / NGUYEN THI MAI',
       amount: 500000,

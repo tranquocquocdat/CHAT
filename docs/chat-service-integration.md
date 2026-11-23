@@ -2,7 +2,7 @@
 
 ## Phạm vi và địa chỉ
 
-Luồng demo: React → Chat Service → HTTP AI mock → phiếu chuyển tiền đủ thông tin để kiểm tra. Dữ liệu ngân hàng/người hưởng/lookup là fixture. Xác nhận thực thi, Fund Transfer, MFA, FAQ và handoff chưa được bật.
+Luồng demo: React → Chat Service → Azure AI → phiếu chuyển tiền đủ thông tin để kiểm tra. Dữ liệu ngân hàng/người hưởng/lookup là fixture. Xác nhận thực thi, Fund Transfer, MFA, FAQ và handoff chưa được bật.
 
 Sau khi chạy từ thư mục gốc:
 
@@ -17,7 +17,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 | Swagger UI | http://127.0.0.1:8080/swagger-ui/index.html |
 | OpenAPI JSON | http://127.0.0.1:8080/v3/api-docs |
 | OpenAPI YAML | http://127.0.0.1:8080/v3/api-docs.yaml |
-| AI mock | http://127.0.0.1:8091/internal/ai/v1/understand |
+| Azure AI | https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io/internal/ai/v1/understand |
 
 Swagger được phục vụ từ Chat Java, không đi qua URL frontend. File nguồn là [contracts/chat-service.openapi.json](../contracts/chat-service.openapi.json), sinh bằng `node scripts/generate-contracts.mjs`. Maven đóng gói contract vào classpath; springdoc2.8.14 xuất đúng paths/schema/security từ contract qua OpenApiCustomizer. Việc này giữ mô tả chính xác cho các body Map và blocks đa hình. Swagger có thể sắp xếp tập required và bỏ required rỗng mà không đổi ý nghĩa schema.
 

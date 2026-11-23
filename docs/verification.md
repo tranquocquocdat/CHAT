@@ -278,3 +278,26 @@ During development, failure-first regressions exposed and fixed amount ambiguity
   default SacomPay fixture mode using the HTTP AI mock.
 - No schema migration or live Oracle/remote AI validation was needed for this
   change. Public v2 clients must use the documented /messages contract.
+## 2026-11-24 — Azure AI is the only runtime
+
+- Deleted ai-mock runtime server/package/Dockerfile and its standalone tests, and
+  removed the obsolete mock-control smoke script. No mock process, port 8091 or
+  RemoteAi selector remains in startup/Compose. Java HTTP stubs are test-only.
+- Java defaults to Azure AI and requires AI_INTERNAL_KEY. Startup loads the key
+  from process environment or ignored .local/ai-remote.env; Compose requires the
+  variable and can use that file with --env-file. No real key is committed.
+- Live investigation found Azure HTTP 400 for message.text=null on QR uploads.
+  Fixed AiClient to send an empty string when a caption is absent. Added an HTTP
+  regression test that failed before the fix and passed afterward.
+- Clean Maven package: BUILD SUCCESS, 105 tests, no failures/errors, recorded in
+  .local/azure-only-final-package.log. Runtime configuration tests: 2 passed;
+  frontend: 42 passed plus production build; Prettier check passed.
+- Live Azure smoke passed through React proxy -> Java Spring AI -> Azure, covering
+  text, same-draft fill, replay, history, QR-only, QR+caption, duplicate recipient,
+  account edits, unknown lookup and risk closure. Smoke rejects AI error notices
+  so a QR fallback cannot masquerade as remote success. Actual Azure response used
+  prompt_version understand.v5. Log: .local/azure-only-live-smoke.log.
+- Postman/Newman against the running Azure-backed app: 28 requests, 101 assertions,
+  zero failures. Report: .local/azure-only-postman.json.
+- The running local demo now has only chat and web processes. Business catalogs
+  and destination lookup remain SacomPay fixtures; AI inference is remote Azure.

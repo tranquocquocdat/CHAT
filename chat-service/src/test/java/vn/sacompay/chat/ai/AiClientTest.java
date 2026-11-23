@@ -4,15 +4,68 @@ import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.support.Json;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AiClientTest {
+    @Test
+    void imageWithoutCaptionSendsAnEmptyTextStringRequiredByAzure() throws Exception {
+        var mapper = new ObjectMapper();
+        var received = new AtomicReference<JsonNode>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/internal/ai/v1/understand",
+                exchange -> {
+                    var input = mapper.readTree(exchange.getRequestBody());
+                    received.set(input);
+                    boolean validText = input.path("message").path("text").isTextual();
+                    var output = mapper.createObjectNode();
+                    output.put("schema_version", 1);
+                    output.put("request_id", input.path("request_id").asText());
+                    output.put("intent", "transfer.domestic");
+                    output.put("relation", "new");
+                    output.put("change_type", "fill");
+                    output.put("language", "vi");
+                    output.putObject("fields");
+                    output.putObject("meta").put("prompt_version", "azure-contract");
+                    byte[] bytes = mapper.writeValueAsBytes(output);
+                    exchange.sendResponseHeaders(validText ? 200 : 400, bytes.length);
+                    exchange.getResponseBody().write(bytes);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            var client =
+                    new AiClient(
+                            new Json(mapper),
+                            new Fixtures("sacompay"),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "test-key",
+                            1000);
+            var answer =
+                    client.understand(
+                            "turn",
+                            Map.of(
+                                    "image",
+                                    Map.of("media_type", "image/png", "data_base64", "fixture")),
+                            null,
+                            null);
+            assertThat(answer.failed()).isFalse();
+            assertThat(received.get().path("message").path("text").asText()).isEmpty();
+            assertThat(received.get().path("message").path("image").path("data_base64").asText())
+                    .isEqualTo("fixture");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     @Test
     void validatesTypesAndRequiredFieldsAndClassifiesHttpErrors() throws Exception {
         var mode = new java.util.concurrent.atomic.AtomicReference<>("version");
