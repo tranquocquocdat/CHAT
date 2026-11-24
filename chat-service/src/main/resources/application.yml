@@ -29,7 +29,9 @@ chat:
   image-enabled: ${IMAGE_ENABLED:true}
   max-image-failures: ${MAX_IMAGE_FAILURES:3}
   ai-url: ${AI_BASE_URL:https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io}
-  ai-key: ${AI_INTERNAL_KEY}
+  ai-key: ${AI_INTERNAL_KEY:}
+  ai-provider: ${AI_PROVIDER:contract}
+  ai-model: ${OLLAMA_MODEL:qwen2.5:1.5b}
   ai-timeout-ms: ${AI_TIMEOUT_MS:17000}
   turn-timeout-ms: ${TURN_TIMEOUT_MS:25000}
   image-limit: ${IMAGE_LIMIT_BYTES:2097152}

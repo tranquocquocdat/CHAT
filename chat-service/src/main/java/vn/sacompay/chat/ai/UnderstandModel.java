@@ -80,28 +80,55 @@ public final class UnderstandModel
     private final HttpClient http;
     private final URI uri;
     private final String key;
+    private final String provider;
+    private final String model;
     private final Duration timeout;
     private final Json json;
 
     public UnderstandModel(Json json, String baseUrl, String key, long timeoutMs) {
+        this(json, baseUrl, key, timeoutMs, "contract", "qwen2.5:1.5b");
+    }
+
+    public UnderstandModel(
+            Json json,
+            String baseUrl,
+            String key,
+            long timeoutMs,
+            String provider,
+            String model) {
         this.json = json;
-        this.uri = URI.create(baseUrl + "/internal/ai/v1/understand");
         this.key = key;
+        this.provider = provider == null ? "contract" : provider.trim().toLowerCase();
+        this.model = model == null || model.isBlank() ? "qwen2.5:1.5b" : model.trim();
         this.timeout = Duration.ofMillis(timeoutMs);
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        this.uri =
+                URI.create(
+                        this.provider.equals("ollama")
+                                ? baseUrl.trim().replaceFirst("/+$", "") + "/api/chat"
+                                : baseUrl.trim().replaceFirst("/+$", "")
+                                        + "/internal/ai/v1/understand");
     }
 
     @Override
     public Response call(Request input) {
         Payload payload = input.input;
         try {
-            var request =
+            HttpRequest.Builder builder =
                     HttpRequest.newBuilder(uri)
                             .timeout(timeout)
-                            .header("Content-Type", "application/json")
-                            .header("X-Internal-Key", key)
-                            .header("X-Request-Id", payload.request_id)
-                            .POST(HttpRequest.BodyPublishers.ofString(json.write(payload)))
+                            .header("Content-Type", "application/json");
+            if (!provider.equals("ollama")) {
+                builder.header("X-Internal-Key", key)
+                        .header("X-Request-Id", payload.request_id);
+            }
+            String requestBody =
+                    provider.equals("ollama")
+                            ? ollamaRequest(payload)
+                            : json.write(payload);
+            var request =
+                    builder
+                            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                             .build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200)
@@ -117,7 +144,10 @@ public final class UnderstandModel
                         });
             JsonNode node;
             try {
-                node = json.node(response.body());
+                node =
+                        provider.equals("ollama")
+                                ? ollamaOutput(response.body(), payload)
+                                : json.node(response.body());
                 validate(node, payload);
             } catch (RuntimeException e) {
                 throw new Failure("AI_OUTPUT_INVALID");
@@ -152,6 +182,57 @@ public final class UnderstandModel
 
     private static void require(boolean condition) {
         if (!condition) throw new IllegalArgumentException("Invalid AI envelope");
+    }
+
+    private String ollamaRequest(Payload payload) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("stream", false);
+        body.put("format", "json");
+        body.put(
+                "messages",
+                List.of(
+                        Map.of(
+                                "role",
+                                "system",
+                                "content",
+                                "You are a Vietnamese transfer-understanding extractor. "
+                                        + "Return only valid JSON matching the supplied response contract. "
+                                        + "Use evidence exactly copied from the current text or image. "
+                                        + "Never infer bank, account number, recipient name, or amount. "
+                                        + "For an amount, evidence must contain the source amount token and value must be positive VND integer. "
+                                        + "Allowed intent: transfer.domestic or unknown. "
+                                        + "Allowed relation: new, continue, other. "
+                                        + "Allowed change_type: fill, correction, new_recipient, cancel, none."),
+                        Map.of(
+                                "role",
+                                "user",
+                                "content",
+                                json.write(payload))));
+        return json.write(body);
+    }
+
+    private JsonNode ollamaOutput(String responseBody, Payload payload) {
+        JsonNode envelope = json.node(responseBody);
+        JsonNode content = envelope.path("message").path("content");
+        if (!content.isTextual()) throw new IllegalArgumentException("Missing Ollama content");
+        String text = content.textValue().trim();
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        if (start < 0 || end <= start)
+            throw new IllegalArgumentException("Ollama returned no JSON object");
+        JsonNode node = json.node(text.substring(start, end + 1));
+        if (node.isObject()) {
+            ((com.fasterxml.jackson.databind.node.ObjectNode) node)
+                    .put("schema_version", 1)
+                    .put("request_id", payload.request_id)
+                    .put("language", payload.language);
+            if (!node.has("meta"))
+                ((com.fasterxml.jackson.databind.node.ObjectNode) node)
+                        .putObject("meta")
+                        .put("prompt_version", "ollama." + model);
+        }
+        return node;
     }
 
     private static boolean member(JsonNode n, String... choices) {

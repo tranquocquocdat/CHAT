@@ -1,0 +1,436 @@
+{
+  "tested_on": "2026-11-24",
+  "endpoint": "POST /internal/ai/v1/understand",
+  "host": "ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io",
+  "note": "Demo inputs only. No credentials. Observations from single calls; not a reliability benchmark.",
+  "cases": [
+    {
+      "id": "current-intents",
+      "text": "Nạp 50k cho số 0981234567",
+      "intents_enabled": [
+        "transfer.domestic",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 3392,
+      "response": {
+        "intent": "transfer.domestic",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 50000,
+              "evidence": "Nạp 50k cho số 0981234567",
+              "from": "text"
+            }
+          ],
+          "account_no": [
+            {
+              "value": "0981234567",
+              "evidence": "Nạp 50k cho số 0981234567",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "document-intent",
+      "text": "Nạp 50k cho số 0981234567",
+      "intents_enabled": [
+        "MOBILE_TOPUP",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 400,
+      "elapsed_ms": 106,
+      "response": {
+        "error": {
+          "code": "AI_BAD_REQUEST",
+          "message": "intents_enabled has ids not in intents.v7: MOBILE_TOPUP"
+        }
+      }
+    },
+    {
+      "id": "candidate-intent",
+      "text": "Nạp 50k cho số 0981234567",
+      "intents_enabled": [
+        "mobile.topup",
+        "transfer.domestic",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 1510,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 50000,
+              "evidence": "Nạp 50k cho số 0981234567",
+              "from": "text"
+            }
+          ],
+          "phone_number": [
+            {
+              "value": "0981234567",
+              "evidence": "Nạp 50k cho số 0981234567",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "empty-topup",
+      "text": "Nạp tiền điện thoại",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 2483,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {},
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "phone-only",
+      "text": "Nạp cho số 0981234567",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 2445,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "phone_number": [
+            {
+              "value": "0981234567",
+              "evidence": "Nạp cho số 0981234567",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "amount-only",
+      "text": "Nạp điện thoại 50k",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 2386,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 50000,
+              "evidence": "Nạp điện thoại 50k",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "fill-amount",
+      "text": "50k",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": {
+        "task_type": "mobile.topup",
+        "draft_version": 1,
+        "status": "PENDING_INPUT",
+        "phase": "NEED_INFORMATION",
+        "missing": [
+          "amount"
+        ],
+        "fields": {
+          "phone_number": {
+            "state": "filled"
+          },
+          "amount": {
+            "state": "missing"
+          }
+        },
+        "last_question": {
+          "asked_fields": [
+            "amount"
+          ],
+          "text": "Bạn muốn nạp mệnh giá nào?",
+          "options": []
+        }
+      },
+      "status": 200,
+      "elapsed_ms": 2394,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "continue",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 50000,
+              "evidence": "50k",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "fill-phone",
+      "text": "0981234567",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": {
+        "task_type": "mobile.topup",
+        "draft_version": 1,
+        "status": "PENDING_INPUT",
+        "phase": "NEED_INFORMATION",
+        "missing": [
+          "phone_number"
+        ],
+        "fields": {
+          "phone_number": {
+            "state": "missing"
+          },
+          "amount": {
+            "state": "filled"
+          }
+        },
+        "last_question": {
+          "asked_fields": [
+            "phone_number"
+          ],
+          "text": "Bạn muốn nạp cho số điện thoại nào?",
+          "options": []
+        }
+      },
+      "status": 200,
+      "elapsed_ms": 2432,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "continue",
+        "change_type": "fill",
+        "fields": {
+          "phone_number": [
+            {
+              "value": "0981234567",
+              "evidence": "0981234567",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "correct-phone",
+      "text": "Đổi số điện thoại thành 0912345678",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": {
+        "task_type": "mobile.topup",
+        "draft_version": 1,
+        "status": "PENDING_INPUT",
+        "phase": "NEED_INFORMATION",
+        "missing": [
+          "amount"
+        ],
+        "fields": {
+          "phone_number": {
+            "state": "filled"
+          },
+          "amount": {
+            "state": "missing"
+          }
+        },
+        "last_question": {
+          "asked_fields": [
+            "amount"
+          ],
+          "text": "Bạn muốn nạp mệnh giá nào?",
+          "options": []
+        }
+      },
+      "status": 200,
+      "elapsed_ms": 2879,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "continue",
+        "change_type": "correction",
+        "fields": {
+          "phone_number": [
+            {
+              "value": "0912345678",
+              "evidence": "Đổi số điện thoại thành 0912345678",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "cancel-topup",
+      "text": "Thôi hủy nạp tiền đi",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": {
+        "task_type": "mobile.topup",
+        "draft_version": 1,
+        "status": "PENDING_INPUT",
+        "phase": "NEED_INFORMATION",
+        "missing": [
+          "amount"
+        ],
+        "fields": {
+          "phone_number": {
+            "state": "filled"
+          },
+          "amount": {
+            "state": "missing"
+          }
+        },
+        "last_question": {
+          "asked_fields": [
+            "amount"
+          ],
+          "text": "Bạn muốn nạp mệnh giá nào?",
+          "options": []
+        }
+      },
+      "status": 200,
+      "elapsed_ms": 2454,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "continue",
+        "change_type": "cancel",
+        "fields": {},
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "transfer-control",
+      "text": "Chuyển mẹ 50k",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 2835,
+      "response": {
+        "intent": "transfer.domestic",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 50000,
+              "evidence": "Chuyển mẹ 50k",
+              "from": "text"
+            }
+          ],
+          "reference": [
+            {
+              "value": "Chuyển mẹ 50k",
+              "evidence": "Chuyển mẹ 50k",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    },
+    {
+      "id": "unsupported-denomination",
+      "text": "Nạp 70k cho số 0981234567",
+      "intents_enabled": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ],
+      "task_state": null,
+      "status": 200,
+      "elapsed_ms": 2926,
+      "response": {
+        "intent": "mobile.topup",
+        "relation": "new",
+        "change_type": "fill",
+        "fields": {
+          "amount": [
+            {
+              "value": 70000,
+              "evidence": "Nạp 70k cho số 0981234567",
+              "from": "text"
+            }
+          ],
+          "phone_number": [
+            {
+              "value": "0981234567",
+              "evidence": "Nạp 70k cho số 0981234567",
+              "from": "text"
+            }
+          ]
+        },
+        "needs": [],
+        "prompt_version": "understand.v5"
+      }
+    }
+  ]
+}

@@ -17,9 +17,16 @@ if (-not $env:AI_BASE_URL) {
     $env:AI_BASE_URL = if ($aiSettings['AI_BASE_URL']) { $aiSettings['AI_BASE_URL'] } else { 'https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io' }
 }
 if (-not $env:AI_INTERNAL_KEY) { $env:AI_INTERNAL_KEY = $aiSettings['AI_INTERNAL_KEY'] }
-if ([string]::IsNullOrWhiteSpace($env:AI_INTERNAL_KEY)) { throw 'Set AI_INTERNAL_KEY in the environment or .local/ai-remote.env before starting.' }
+if (-not $env:AI_PROVIDER) { $env:AI_PROVIDER = 'contract' }
+if ($env:AI_PROVIDER -eq 'ollama') {
+    if (-not $env:AI_BASE_URL) { $env:AI_BASE_URL = 'http://127.0.0.1:11434' }
+    $env:AI_INTERNAL_KEY = ''
+} elseif ([string]::IsNullOrWhiteSpace($env:AI_INTERNAL_KEY)) {
+    throw 'Set AI_INTERNAL_KEY in the environment or .local/ai-remote.env before starting.'
+}
 $remoteUri = [Uri]$env:AI_BASE_URL
-if (-not $remoteUri.IsAbsoluteUri -or $remoteUri.Scheme -ne 'https' -or $remoteUri.UserInfo) { throw 'AI_BASE_URL must be an absolute HTTPS URL without embedded credentials.' }
+if (-not $remoteUri.IsAbsoluteUri -or $remoteUri.UserInfo) { throw 'AI_BASE_URL must be an absolute URL without embedded credentials.' }
+if ($env:AI_PROVIDER -ne 'ollama' -and $remoteUri.Scheme -ne 'https') { throw 'Contract AI providers require an absolute HTTPS AI_BASE_URL.' }
 $env:AI_BASE_URL = $env:AI_BASE_URL.TrimEnd('/')
 $env:VITE_CHAT_MODE = 'local'
 $demoPorts = @(8080, 5173)

@@ -34,13 +34,20 @@ public class AiClient {
         this.model = model;
     }
 
+    /** Retains the existing contract-client constructor for callers and HTTP tests. */
+    public AiClient(Json json, Fixtures fixtures, String url, String key, long timeout) {
+        this(json, fixtures, url, key, "contract", "qwen2.5:7b", timeout);
+    }
+
     public AiClient(
             Json json,
             Fixtures fixtures,
             @Value("${chat.ai-url}") String url,
             @Value("${chat.ai-key}") String key,
+            @Value("${chat.ai-provider:contract}") String provider,
+            @Value("${chat.ai-model:qwen2.5:1.5b}") String model,
             @Value("${chat.ai-timeout-ms}") long timeout) {
-        this(json, fixtures, new UnderstandModel(json, url, key, timeout));
+        this(json, fixtures, new UnderstandModel(json, url, key, timeout, provider, model));
     }
 
     public Answer understand(
