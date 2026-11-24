@@ -11,11 +11,15 @@ test('runtime defaults to Azure without a mock process', async () => {
   );
   assert.doesNotMatch(start, /RemoteAi|ai-mock|8091|demo-internal-key/);
   assert.doesNotMatch(compose, /ai-mock|8091|demo-internal-key/);
-  assert.match(config, /ai-url:.*https:\/\/ai-service\./);
-  assert.match(config, /ai-key: \$\{AI_INTERNAL_KEY(?::)?\}/);
-  assert.match(config, /ai-provider: \$\{AI_PROVIDER:contract\}/);
-  assert.match(start, /IsNullOrWhiteSpace\(\$env:AI_INTERNAL_KEY\)/);
-  assert.match(compose, /AI_INTERNAL_KEY:.*\$\{AI_INTERNAL_KEY:\?/);
+  assert.match(config, /base-url:.*https:\/\/ai-service\./);
+  assert.match(config, /key: \$\{AI_INTERNAL_KEY:\}/);
+  assert.match(config, /provider: \$\{AI_PROVIDER:azure\}/);
+  assert.match(config, /base-url: \$\{OLLAMA_BASE_URL:http:\/\/127\.0\.0\.1:11434\}/);
+  assert.match(config, /model: \$\{OLLAMA_MODEL:qwen2\.5:3b\}/);
+  assert.doesNotMatch(start, /ai-service\.|localhost:11434|\$env:AI_PROVIDER\s*=/);
+  assert.match(start, /\$PSBoundParameters\.ContainsKey\('AiTimeoutMs'\)/);
+  assert.doesNotMatch(compose, /AI_INTERNAL_KEY:.*\$\{AI_INTERNAL_KEY:\?/);
+  assert.match(compose, /AI_PROVIDER:.*\$\{AI_PROVIDER:-azure\}/);
 });
 
 test('test fixtures cannot become the runtime AI default', async () => {

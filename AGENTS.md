@@ -2,7 +2,7 @@
 
 ## Nhiệm vụ
 
-Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **Azure AI qua HTTP**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
+Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **Azure AI qua HTTP mặc định, có thể chọn Ollama local**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
 
 Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển tiền. Người dùng mở Sami, gửi tin hoặc ảnh VietQR, bổ sung dữ liệu qua nhiều lượt, xem phiếu và cuộn lên đọc tin cũ của cùng phiên. Mốc demo kết thúc ở phiếu đủ thông tin để khách kiểm tra. Fund Transfer, MFA, chuyển tiền thật, FAQ, bàn giao nhân viên, quay lại phiên đã đóng, lấy lại ảnh từ lịch sử thuộc các mốc sau.
 
@@ -23,6 +23,14 @@ hiện có. `BANKING_BASE_URL` bật adapter `BankingClient` trong `Fixtures`; k
 fallback sang fixture khi upstream báo lỗi. AI credential không gửi sang banking
 mock. Xem docs/banking-mock.md và contracts/banking-mock.openapi.json.
 
+**Lựa chọn AI ngày 24/11/2026:** cấu hình tập trung ở `chat.ai` trong
+`chat-service/src/main/resources/application.yml`; `provider` mặc định `azure`,
+đổi trực tiếp trong YAML hoặc qua `AI_PROVIDER=ollama`. URL/key Azure và URL/model
+Ollama tách riêng. `start-local.ps1` không ép provider/URL; file riêng
+`.local/ai-remote.env` chỉ bổ sung `AI_BASE_URL`/`AI_INTERNAL_KEY` còn thiếu.
+Profile `local`/`demo` chọn DB và lease, độc lập với provider. Không có AI mock lúc
+chạy. Xem [cách chạy và giới hạn ảnh](docs/ai-providers.md).
+
 **Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.
 
 **Schema tối giản chốt ngày 20/11/2026:** bốn bảng nghiệp vụ là chat_session, chat_message, chat_turn, transfer_draft. Session chỉ giữ current_draft_id; transfer_draft giữ một dòng hiện tại cho mỗi draft_id, version tăng khi sửa. Snapshot lịch sử nằm trong tin Sami, kết quả retry ở replay_json. Không dùng draft_json/draft_version trên session hoặc transfer_draft_version sau V3. Lượt dùng PENDING/COMPLETE/FAILED; fencing kiểm cả base_draft_id, base_version và attempt token. Tiếp quản chỉ khi base vẫn khớp; lượt FAILED trả TURN_FAILED, đóng phiên chuyển lượt PENDING thành FAILED. Lời chào vẫn là seq1, không thay API response sáu field.
@@ -31,7 +39,7 @@ mock. Xem docs/banking-mock.md và contracts/banking-mock.openapi.json.
 |---|---|
 | React demo | Mở/đóng popup, sinh ID tin do client, gửi text hoặc ảnh, render phản hồi theo `blocks[]`, retry và cuộn lên tải lịch sử. |
 | Chat Service | Xác thực chủ phiên, giữ lịch sử và phiếu, giải mã VietQR, đối sánh danh bạ, kiểm chứng ứng viên AI, tra cứu tên người nhận, xác định phần còn thiếu, dựng response và lưu kết quả lượt. |
-| Azure AI | Nhận HTTP `POST /internal/ai/v1/understand`, trả intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. AI Azure phân tích mỗi request độc lập; không còn chế độ AI mock lúc chạy. |
+| AI provider | Azure mặc định nhận `POST /internal/ai/v1/understand`; Ollama local dùng native `POST /api/chat`. Adapter trả cùng intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. Mỗi request độc lập; không có AI mock lúc chạy. |
 | Oracle | Nguồn dữ liệu chính cho phiên, tin nhắn, lượt, kết quả để replay, phiếu và phiên bản phiếu. |
 | Redis | Khóa ngắn theo `chatId` khi chạy nhiều instance. Oracle vẫn bảo vệ tính duy nhất và kiểm tra phiên bản khi ghi. |
 | Kho ảnh tạm | Chat Service xử lý ảnh trong kho tạm có mã hóa theo SAS và xóa ảnh tạm khi lượt kết thúc. React hiển thị bản local trong phiên. |
@@ -90,11 +98,12 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 1. React chọn hoặc chụp ảnh rồi gửi lên Chat. Chat kiểm media type và kích thước, xử lý bằng bộ giải mã trong repo hoặc thư viện đã có, xác minh payload là VietQR chuyển tiền hợp lệ. Dùng ảnh fixture chứa mã thật cho kiểm thử. Tái sử dụng mã định danh ngân hàng và parser của dự án nếu có.
 2. VietQR có số tiền hợp lệ thì điền ngân hàng, STK và số tiền, tra tên người nhận rồi trả phiếu khi đủ điều kiện. VietQR thiếu số tiền thì dùng số tiền đã kiểm chứng từ text kèm theo, nếu vẫn thiếu thì hỏi ở lượt sau. VietQR động và text khác số tiền là ca xung đột cần bám contract chính thức. Với demo, trả trạng thái yêu cầu khách kiểm tra khi chưa có quy tắc thống nhất cho ca lệch.
 3. Theo Mapping và tài liệu luồng mới, VietQR hợp lệ vẫn dựng được phiếu từ dữ liệu QR nếu AI đọc ảnh lỗi hoặc timeout. Theo yêu cầu chủ dự án ngày 23/11/2026, mọi lượt IMAGE được chấp nhận, kể cả QR đủ dữ liệu và không có text, đều phải gọi AI trước khi dựng phiếu; không bỏ qua AI. Chat vẫn giải mã/kiểm chứng QR và chỉ fallback sau khi đã thử gọi AI. Với text kèm ảnh mà cần hiểu ý thêm, giữ deadline và chỉ dùng trường đã xác minh khi fallback. Ảnh không đọc được mà chẳng có QR hợp lệ thì trả thông báo theo contract.
-4. Với ảnh có chữ nhưng thiếu QR, gửi ảnh sang Azure AI để phân tích. Chat kiểm bằng chứng trước khi điền. Ảnh không liên quan được xử lý theo trạng thái ảnh trong contract. Giọng nói từ Mobile là text do app đã chuyển đổi. API AI nhận text hoặc ảnh.
+4. Với ảnh có chữ nhưng thiếu QR, gửi ảnh sang provider AI đã chọn để phân tích. Chat kiểm bằng chứng trước khi điền. Ollama gửi base64 qua `images[]`; model mặc định `qwen2.5:3b` chỉ xử lý text, cần model vision để đọc ảnh thường. VietQR hợp lệ vẫn có thể fallback sau khi đã thử gọi AI. Ảnh không liên quan được xử lý theo trạng thái ảnh trong contract. Giọng nói từ Mobile là text do app đã chuyển đổi. API AI nhận text hoặc ảnh.
 
-## 6. Azure AI qua HTTP (chốt ngày 24/11/2026)
+## 6. Azure AI mặc định và Ollama local (chốt ngày 24/11/2026)
 
-- Gọi `POST /internal/ai/v1/understand` tại Azure AI. Không triển khai hoặc khởi động server AI mock. AI_INTERNAL_KEY bắt buộc qua môi trường hoặc file riêng bị ignore; endpoint mặc định là Azure. Stub chỉ tồn tại trong kiểm thử Java.
+- Azure gọi `POST /internal/ai/v1/understand`, là API nghiệp vụ hiện có, không phải Azure OpenAI. `AI_INTERNAL_KEY` bắt buộc qua môi trường hoặc file riêng bị ignore; Java fail-fast nếu chọn Azure mà thiếu key. Endpoint/provider mặc định lấy từ YAML. Không triển khai hoặc khởi động server AI mock; stub chỉ tồn tại trong kiểm thử Java.
+- Ollama gọi native `POST /api/chat` tại `OLLAMA_BASE_URL` (mặc định `http://127.0.0.1:11434`), model `OLLAMA_MODEL` (mặc định `qwen2.5:3b`). Adapter chuyển kết quả sang contract nghiệp vụ, giữ bước kiểm schema/evidence tại Chat. Không yêu cầu hoặc gửi key Azure sang Ollama. Compose dùng `http://host.docker.internal:11434` để truy cập Ollama trên host; có thể override URL. Không tự đổi provider khi AI lỗi.
 - Request tối thiểu dùng `request_id`, `turn_id`, `intents_enabled`, `message`; dùng `schema_version`, `language`, `task_state`, `history` theo contract. Ảnh mới có thể chứa `image_id`, `media_type`, `data_base64` và QR do Chat giải mã theo schema. Chỉ gửi ngữ cảnh được phép. Danh bạ và lịch sử chuyển tiền giữ ở Chat. JWT, mã khách, STK nguồn và dữ liệu tài chính riêng giữ ngoài payload AI.
 - Response dùng `intent`, `relation`, `change_type`, `fields` và `meta` theo schema. Mỗi ứng viên có `value`, `evidence`, `from`. Thêm fixture cho lượt mới, lượt bổ sung 500k phụ thuộc `task_state`, unknown và timeout/lỗi HTTP.
 - Nếu có `contracts/ai-service.openapi.json` và `contracts/fixtures/understand/`, lấy chúng làm chuẩn. Đặc tả mô tả AI từ chối trường request lạ. Kiểm tra chính xác schema trước khi gửi `account_ref` hoặc `beneficiary_ref` ở phần phiếu.

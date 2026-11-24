@@ -15,6 +15,9 @@ spring:
     password: ""
 chat:
   banking-url: ""
-  ai-url: http://127.0.0.1:1
-  ai-key: test-only-key
+  ai:
+    provider: azure
+    azure:
+      base-url: http://127.0.0.1:1
+      key: test-only-key
   lease: local

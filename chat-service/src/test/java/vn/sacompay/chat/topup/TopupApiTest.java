@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @SpringBootTest(
         properties = {
             "spring.datasource.url=jdbc:h2:mem:topup-api;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-            "chat.ai-provider=contract"
+            "chat.ai.provider=azure"
         })
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
@@ -106,7 +106,7 @@ class TopupApiTest {
 
     @DynamicPropertySource
     static void aiProperties(DynamicPropertyRegistry props) {
-        props.add("chat.ai-url", () -> "http://127.0.0.1:" + ai.getAddress().getPort());
+        props.add("chat.ai.azure.base-url", () -> "http://127.0.0.1:" + ai.getAddress().getPort());
     }
 
     @AfterAll

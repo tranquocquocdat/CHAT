@@ -1,5 +1,33 @@
 # Verification record — 2026-11-15
 
+## 2026-11-24: Azure mặc định, Ollama local và merge main
+
+- Cấu hình tập trung tại `application.yml` dưới `chat.ai`: provider mặc định
+  `azure`, hai nhóm URL/key Azure và URL/model Ollama riêng biệt. `AiProperties`
+  kiểm cấu hình khi khởi động; Azure yêu cầu key, Ollama không nhận key Azure.
+  Startup không ghi đè provider/URL/timeout mặc định từ YAML.
+- Tiếp nhận phần Ollama trước đây chưa commit, sửa lỗi URL Azure bị dùng khi chọn
+  Ollama. Chuẩn hóa lại predicate `ChatConfiguration.isEnabled()` theo nghĩa dương.
+- Ollama gửi native `/api/chat` với JSON Schema/temperature0 và `images[]`.
+  Giữ toàn bộ candidates/evidence/from; không suy ra amount từ response rỗng,
+  không đổi ảnh thành nguồn text. Chuỗi tiền dùng AmountParser thay phép parse
+  làm mất dấu thập phân. Mọi dữ liệu vẫn qua kiểm chứng nghiệp vụ Chat.
+- Maven clean package: **152 tests**, 0 failures/errors. FE: **47 tests**, build
+  thành công. Node: **9 tests**. `docker compose config --quiet` qua; chưa chạy
+  Oracle/Redis trong đợt kiểm tra này.
+- Azure mặc định: smoke chuyển tiền/VietQR/replay/history và nạp Alice/Bob qua.
+  Newman: **45 requests / 175 assertions / 0 failure**.
+- Ollama thật `qwen2.5:3b`: Chat riêng trên18081, không có key Azure, URL Azure cố ý
+  không dùng. “Chuyển mẹ 500k” tạo phiếu500000 (~6,9s); tiếp theo “Nạp 50k cho số
+  0981234567” tạo phiếu nạp50000 với Viettel (~10,7s). Cả hai ENOUGH_INFO.
+- `qwen2.5:3b` không hỗ trợ vision; OCR ảnh thường cần model khác có vision.
+  Đây là hai ca smoke, không chứng minh mọi cách diễn đạt tiếng Việt. Azure vẫn
+  là mặc định. Xem [cấu hình và lệnh chạy](ai-providers.md).
+- Review độc lập không có lỗi Important/Critical. Minor còn lại: base URL chứa
+  query/fragment chưa bị từ chối, nên dùng URL gốc như ví dụ cấu hình.
+- Logs: `.local/ai-provider-final-build.log`, `ai-provider-fe.log`,
+  `ai-provider-node-final.log`, `ai-provider-postman.json`, `ollama-chat-final.log`.
+
 ## 2026-11-24: mobile topup review
 
 - Checkpoint source trước tính năng: `623ff50`; implementation trên `feat/mobile-topup`.

@@ -9,13 +9,13 @@
 Xem [Banking mock: Account, Beneficiary, Bank Directory, Name Inquiry](docs/banking-mock.md)
 và [collection Postman riêng](postman/SAMI-Banking-Mock.postman_collection.json).
 
-Demo SacomPay: React → Java 21 / Spring Boot Chat Service → Azure AI → phiếu chuyển tiền để khách kiểm tra. Chat giữ phiên, lịch sử, chống trùng, giải mã VietQR và kiểm chứng dữ liệu. Demo dừng ở phiếu, chưa có lệnh chuyển tiền hoặc MFA.
+Demo SacomPay: React → Java 21 / Spring Boot Chat Service → Azure AI (mặc định) hoặc Ollama local → phiếu để khách kiểm tra. Chat giữ phiên, lịch sử, chống trùng, giải mã VietQR và kiểm chứng dữ liệu. Demo dừng ở phiếu, chưa có lệnh chuyển tiền hoặc MFA.
 
 Repo ban đầu chỉ có `AGENTS.md`. Không có source, parent POM, migration, fixture hay OpenAPI để kế thừa; tab IDE `SAMI_CHATPAY_CODEX.md` chưa có trên đĩa. Các contract trong repo này được soạn cho demo, có đối chiếu tài liệu Confluence; xem [đối chiếu nguồn](docs/source-audit.md).
 
 Đã cập nhật theo SRS trong mốc phiếu: form bổ sung/sửa dùng `EDIT_DRAFT`, kiểm fixture số dư/hạn mức/rủi ro, hủy phiếu và theo dõi phiếu hiện hành qua `active_draft`. Contract AI đã được định nghĩa; HTTP AI được gọi qua Spring AI 1.1.5 Generic Model. Xem [thiết kế](docs/superpowers/specs/2026-11-16-srs-flow-spring-ai-design.md) và [ma trận response](docs/chat-response-matrix.md).
 
-Ứng dụng chỉ gọi Azure AI qua HTTP; không còn server hoặc chế độ AI mock. Danh bạ, ngân hàng, lookup và dữ liệu nghiệp vụ vẫn dùng fixture SacomPay. Chat kiểm chứng dữ liệu AI, giải mã VietQR và tra tên chính thức.
+Ứng dụng chọn AI bằng `chat.ai.provider` trong [application.yml](chat-service/src/main/resources/application.yml): mặc định `azure`, có thể đổi thành `ollama` hoặc đặt biến môi trường `AI_PROVIDER`. Không có server hoặc chế độ AI mock lúc chạy. Danh bạ, ngân hàng, lookup và dữ liệu nghiệp vụ vẫn dùng fixture SacomPay hoặc banking mock HTTP. Chat kiểm chứng dữ liệu AI, giải mã VietQR và tra tên chính thức. Xem [cấu hình hai provider](docs/ai-providers.md).
 
 ## Chạy trên Windows, không cần Docker
 
@@ -39,7 +39,28 @@ node scripts/remote-ai-smoke.mjs
 powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
 ```
 
-AI_INTERNAL_KEY phải được cấu hình trong biến môi trường hoặc `.local/ai-remote.env` (không commit). Script chỉ khởi động Java Chat và React; mọi text/ảnh/QR gọi Azure AI.
+Với provider mặc định Azure, `AI_INTERNAL_KEY` phải được cấu hình trong biến môi trường hoặc `.local/ai-remote.env` (không commit); Java từ chối khởi động nếu thiếu key. Ollama không yêu cầu hoặc nhận key Azure. Script khởi động Java Chat và React; `start-banking-demo.ps1` thêm banking mock và giữ nguyên lựa chọn AI.
+
+## Chọn Azure hoặc Ollama local
+
+`application.yml` giữ mặc định provider, URL, model và timeout. `start-local.ps1` chỉ đọc `AI_BASE_URL`/`AI_INTERNAL_KEY` từ `.local/ai-remote.env` khi môi trường chưa có; script không ép provider hoặc URL. Profile `local` (H2) và `demo` (Oracle/Redis) độc lập với provider AI.
+
+Để dùng Ollama đã chạy trên máy với model text `qwen2.5:3b`:
+
+```powershell
+ollama pull qwen2.5:3b
+$previousAiProvider = $env:AI_PROVIDER
+try {
+    $env:AI_PROVIDER = 'ollama'
+    powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
+    powershell -ExecutionPolicy Bypass -File scripts/start-banking-demo.ps1
+} finally {
+    if ($null -eq $previousAiProvider) { Remove-Item Env:AI_PROVIDER -ErrorAction SilentlyContinue }
+    else { $env:AI_PROVIDER = $previousAiProvider }
+}
+```
+
+Tiến trình Chat vừa chạy giữ provider được truyền lúc khởi động. Muốn trở về Azure, dừng demo và khởi động lại với `AI_PROVIDER=azure` hoặc bỏ override để dùng YAML mặc định. `qwen2.5:3b` chỉ xử lý text; OCR ảnh thường cần model có vision qua `OLLAMA_MODEL`. Với VietQR hợp lệ, Chat vẫn thử gọi AI trước rồi mới fallback từ QR đã kiểm chứng khi AI lỗi. Xem [lệnh Azure, Java trực tiếp và Docker](docs/ai-providers.md).
 
 ## Kết nối Chat API Azure thật từ React
 
@@ -76,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -SkipBuild
 node scripts/remote-ai-smoke.mjs
 ```
 
-`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure. Azure AI là đường chạy duy nhất; không có cờ chuyển về AI mock. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và lease trong một process; chưa kiểm Oracle/Redis với AI remote. `/openapi.json` của AI trả 404, nên kiểm chứng hiện tại dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
+`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure; Java chọn Azure hoặc Ollama theo `chat.ai`. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và lease trong một process; kiểm chứng Azure ngày 17/11 chưa bao gồm Oracle/Redis. Khi đó `/openapi.json` của AI trả 404, nên kết quả dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
 
 ## Oracle và Redis
 
@@ -87,7 +108,7 @@ docker compose logs -f chat
 
 UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
 
-Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **local** dùng H2. Cả hai dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
+Profile **demo** dùng Oracle và Redis lease; Compose nối banking mock HTTP. Profile **local** dùng H2. Cả hai có thể chọn Azure hoặc Ollama và dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
 
 | Cấu hình Chat | Mặc định demo |
 | --- | --- |
@@ -96,8 +117,11 @@ Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **
 | `ORACLE_URL` | `jdbc:oracle:thin:@localhost:1521/FREEPDB1` |
 | `ORACLE_USER` / `ORACLE_PASSWORD` | `sami` / `demo-sami-only` |
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` |
+| `AI_PROVIDER` | `azure`; tùy chọn `ollama` |
 | `AI_BASE_URL` | `https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io` |
-| `AI_INTERNAL_KEY` | `bắt buộc cấu hình ngoài Git` |
+| `AI_INTERNAL_KEY` | Bắt buộc khi chọn Azure, cấu hình ngoài Git |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434`; Compose dùng `http://host.docker.internal:11434` |
+| `OLLAMA_MODEL` | `qwen2.5:3b` (text) |
 | `DEMO_FIXTURE_DATASET` | `sacompay`; `legacy` dành cho bộ regression cũ |
 | `AI_TIMEOUT_MS` / `TURN_TIMEOUT_MS` | `17000` / `25000` |
 | `IMAGE_LIMIT_BYTES` | `2097152` decoded bytes (2 MiB) |
@@ -108,7 +132,7 @@ Profile **demo** dùng Oracle, Redis lease và fixture nghiệp vụ. Profile **
 | `IMAGE_TEMP_DIR` | `./tmp-images` |
 | `IMAGE_ENCRYPTION_KEY` | khóa AES-256 giả lập 32 byte trong cấu hình demo |
 
-AI_TIMEOUT_MS mặc định 17000 ms. Key Azure phải đặt trong biến môi trường hoặc `.local/ai-remote.env`; không dùng key demo hoặc chuyển sang AI giả lập khi Azure lỗi. Test lỗi/timeout dùng HTTP stub trong Java tests.
+AI_TIMEOUT_MS mặc định 17000 ms. Key Azure phải đặt trong biến môi trường hoặc `.local/ai-remote.env`; không dùng key demo. Chọn Ollama là cấu hình chủ động, không tự đổi provider khi Azure lỗi. Test lỗi/timeout dùng HTTP stub trong Java tests.
 
 ## Hồ sơ và dữ liệu giả
 
@@ -174,7 +198,7 @@ curl -i -X DELETE "http://localhost:8080/sami/v1/chats/$CHAT_ID" \
 
 Form gửi `{client_msg_id,type:"ACTION",action:{type:"EDIT_DRAFT",draft_id,version,changes:{amount:500000,reference:"tien cho"}}}`; changes chỉ nhận `bank_code`, `account_no`, `amount`, `reference`, `source_account_ref`. Chat kiểm lại toàn bộ, không gọi AI. Text “thôi không chuyển nữa” hủy phiếu và vẫn giữ phiên. Tin Sami (assistant_message trong POST hoặc item trong GET) lưu `active_draft:{draft_id,version}|null`; null làm vô hiệu mọi action trên phiếu cũ kể cả sau tải lịch sử. POST trả thêm `image_enabled`; sau 3 ảnh thất bại liên tiếp chỉ nhập text, ảnh thành công trước ngưỡng sẽ reset đếm.
 
-Spring AI dùng `Model<UnderstandModel.Request,UnderstandModel.Response>` có bean cấu hình, DTO và kiểm kiểu response, gọi đúng `/internal/ai/v1/understand` với X-Internal-Key/X-Request-Id. Không cần API key của nhà cung cấp model; chưa có ChatClient, RAG hoặc AI chat memory. Đổi AI_BASE_URL vẫn cần kiểm thử contract vì đây là API nghiệp vụ riêng. Không tự retry HTTP bên trong lượt; giữ deadline và replay bên Chat. Response cho phép extension, request strict theo OpenAPI. JWT, owner, danh bạ và STK nguồn không gửi sang AI.
+Spring AI dùng `Model<UnderstandModel.Request,UnderstandModel.Response>` có bean cấu hình, DTO và kiểm kiểu response. Azure gọi `/internal/ai/v1/understand` với X-Internal-Key/X-Request-Id; đây là API nghiệp vụ riêng, không phải Azure OpenAI. Ollama gọi native `/api/chat`, chuyển kết quả về cùng model nghiệp vụ và không gửi key Azure. Chưa có ChatClient, RAG hoặc AI chat memory. Đổi AI_BASE_URL vẫn cần kiểm thử contract. Không tự retry HTTP bên trong lượt; giữ deadline và replay bên Chat. Response cho phép extension, request Azure strict theo OpenAPI. JWT, owner, danh bạ và STK nguồn không gửi sang AI.
 
 Response AI đi trực tiếp bằng record `UnderstandResponse` qua `AiClient.Answer` đến `TransferProcessor`; ứng viên là `Candidate`, dữ liệu phản đối là `Objection`. Không chuyển response trở lại JSON tree để chạy nghiệp vụ. Các record dùng kiểu Java thông thường; `Candidate.value` là `Object` vì contract cho phép chuỗi hoặc số, được kiểm kiểu ở HTTP boundary và kiểm chứng bằng evidence trước khi điền. Số tiền được chuyển sang long chính xác, không làm tròn phần lẻ hoặc giá trị tràn. Bộ lọc phản đối tạo record mới, giữ response gốc.
 
@@ -190,7 +214,7 @@ Chat dùng transaction ngắn để nhận lượt và ghi tin khách, commit tr
 
 History dùng sequence tăng dần trong phiên thay vì timestamp; truy vấn keyset `limit+1`, response cũ → mới, cursor gắn với `chatId`, trang cuối `next_cursor=null`, `has_more=false`. React merge theo server ID và client ID, giữ vị trí cuộn khi prepend và bỏ response đến muộn sau đổi/đóng phiên.
 
-Mọi lượt IMAGE được chấp nhận, kể cả QR không kèm text, đều gọi AI phân tích. VietQR do Chat giải mã và kiểm CRC/TLV trước khi điền; tên chính thức từ lookup. Sau khi đã gọi AI, QR đã xác minh đủ dữ liệu vẫn dựng phiếu khi AI lỗi/timeout. QR động khác số tiền trong text yêu cầu khách kiểm tra và không chuyển sang trạng thái đủ thông tin. Ảnh thường/OCR chưa nằm trong phạm vi trích xuất của mock: trả thông báo phù hợp. File tạm được mã hóa AES-GCM và dọn trong `finally`; ảnh được đọc trong bộ nhớ, không qua ImageIO disk cache. File mồ côi sau process chết được dọn ở lần khởi động sau khi quá 24 giờ và instance cũ không còn giữ OS lock.
+Mọi lượt IMAGE được chấp nhận, kể cả QR không kèm text, đều gọi AI phân tích. VietQR do Chat giải mã và kiểm CRC/TLV trước khi điền; tên chính thức từ lookup. Sau khi đã gọi AI, QR đã xác minh đủ dữ liệu vẫn dựng phiếu khi AI lỗi/timeout. QR động khác số tiền trong text yêu cầu khách kiểm tra và không chuyển sang trạng thái đủ thông tin. Ảnh thường/OCR phụ thuộc khả năng provider/model; Ollama `qwen2.5:3b` chỉ hỗ trợ text, cần model vision để đọc ảnh. File tạm được mã hóa AES-GCM và dọn trong `finally`; ảnh được đọc trong bộ nhớ, không qua ImageIO disk cache. File mồ côi sau process chết được dọn ở lần khởi động sau khi quá 24 giờ và instance cũ không còn giữ OS lock.
 
 ## Cấu trúc Chat Service
 
@@ -259,8 +283,8 @@ cd frontend; npm.cmd test; npm.cmd run build; cd ..
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 # Sau khi start-local hoặc Compose dùng dataset sacompay đã sẵn sàng:
 node scripts/remote-ai-smoke.mjs
-# Bộ smoke cũ yêu cầu -FixtureDataset legacy và AI mock:
-# node scripts/remote-ai-smoke.mjs
+# Ghi chú lịch sử: bộ smoke từng dùng dataset legacy/AI mock;
+# hiện không còn đường chạy AI mock.
 ```
 
 Lệnh và kết quả đã thực sự chạy được ghi trong [docs/verification.md](docs/verification.md). Các kiểm tra H2 không thay cho SIT Oracle/Redis nhiều instance. Docker daemon hiện không hoạt động trên máy làm việc ban đầu; Compose và migrations cần được chạy lại trên hạ tầng đó trước khi kết luận tích hợp Oracle/Redis đạt yêu cầu.

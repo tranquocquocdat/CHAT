@@ -1,16 +1,21 @@
 package vn.sacompay.chat.ai;
 
-import vn.sacompay.chat.support.Json;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import org.springframework.ai.model.*;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import com.fasterxml.jackson.databind.JsonNode;
-import org.springframework.ai.model.*;
+import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.transfer.AmountParser;
+
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 
-/** Spring AI adapter for the documented business API; no provider chat protocol or chat memory. */
+/** Spring AI adapter for the business API or local Ollama; no provider chat memory. */
 public final class UnderstandModel
         implements Model<UnderstandModel.Request, UnderstandModel.Response> {
     public record Message(String text, Map<String, Object> image) {}
@@ -86,20 +91,17 @@ public final class UnderstandModel
     private final Json json;
 
     public UnderstandModel(Json json, String baseUrl, String key, long timeoutMs) {
-        this(json, baseUrl, key, timeoutMs, "contract", "qwen2.5:1.5b");
+        this(json, baseUrl, key, timeoutMs, "contract", "qwen2.5:3b");
     }
 
     public UnderstandModel(
-            Json json,
-            String baseUrl,
-            String key,
-            long timeoutMs,
-            String provider,
-            String model) {
+            Json json, String baseUrl, String key, long timeoutMs, String provider, String model) {
         this.json = json;
         this.key = key;
-        this.provider = provider == null ? "contract" : provider.trim().toLowerCase();
-        this.model = model == null || model.isBlank() ? "qwen2.5:1.5b" : model.trim();
+        this.provider = provider == null ? "contract" : provider.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("contract", "azure", "ollama").contains(this.provider))
+            throw new IllegalArgumentException("Unsupported AI provider: " + provider);
+        this.model = model == null || model.isBlank() ? "qwen2.5:3b" : model.trim();
         this.timeout = Duration.ofMillis(timeoutMs);
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
         this.uri =
@@ -119,17 +121,11 @@ public final class UnderstandModel
                             .timeout(timeout)
                             .header("Content-Type", "application/json");
             if (!provider.equals("ollama")) {
-                builder.header("X-Internal-Key", key)
-                        .header("X-Request-Id", payload.request_id);
+                builder.header("X-Internal-Key", key).header("X-Request-Id", payload.request_id);
             }
             String requestBody =
-                    provider.equals("ollama")
-                            ? ollamaRequest(payload)
-                            : json.write(payload);
-            var request =
-                    builder
-                            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                            .build();
+                    provider.equals("ollama") ? ollamaRequest(payload) : json.write(payload);
+            var request = builder.POST(HttpRequest.BodyPublishers.ofString(requestBody)).build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200)
                 throw new Failure(
@@ -183,7 +179,24 @@ public final class UnderstandModel
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("stream", false);
-        body.put("format", "json");
+        try (var schema =
+                UnderstandModel.class.getResourceAsStream("/ai/ollama-understand.schema.json")) {
+            if (schema == null) throw new IllegalStateException("Missing Ollama response schema");
+            body.put("format", json.mapper.readTree(schema));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read Ollama response schema", e);
+        }
+        body.put("options", Map.of("temperature", 0));
+        ObjectNode content = json.mapper.valueToTree(payload);
+        Map<String, Object> user = new LinkedHashMap<>();
+        user.put("role", "user");
+        if (payload.message != null && payload.message.image != null) {
+            Object encoded = payload.message.image.get("data_base64");
+            if (encoded instanceof String data && !data.isBlank())
+                user.put("images", List.of(data));
+            ((ObjectNode) content.path("message").path("image")).remove("data_base64");
+        }
+        user.put("content", json.write(content));
         body.put(
                 "messages",
                 List.of(
@@ -191,19 +204,34 @@ public final class UnderstandModel
                                 "role",
                                 "system",
                                 "content",
-                                "You are a Vietnamese transfer-understanding extractor. "
-                                        + "Return only valid JSON matching the supplied response contract. "
+                                "You are a Vietnamese transfer and mobile-topup understanding extractor. "
+                                        + "Return only valid JSON. "
+                                        + "The exact response shape is: "
+                                        + "{\"schema_version\":1,\"request_id\":\"same-request-id\","
+                                        + "\"intent\":\"transfer.domestic\",\"relation\":\"continue\","
+                                        + "\"change_type\":\"fill\",\"language\":\"vi\","
+                                        + "\"fields\":{\"amount\":[{\"value\":500000,\"evidence\":\"500k\",\"from\":\"text\"}]},"
+                                        + "\"secondary\":[],"
+                                        + "\"safety\":{\"prompt_attack\":false,\"location\":\"text\"},"
+                                        + "\"meta\":{\"prompt_version\":\"ollama.local\"},\"image\":null}. "
                                         + "Use evidence exactly copied from the current text or image. "
+                                        + "For text amount 500k, value must be integer 500000. "
+                                        + "For text amount 1tr2, value must be integer 1200000. "
                                         + "Never infer bank, account number, recipient name, or amount. "
-                                        + "For an amount, evidence must contain the source amount token and value must be positive VND integer. "
+                                        + "Never put a string inside fields.amount; it must be an array of candidate objects. "
                                         + "Allowed intent: transfer.domestic, mobile.topup or unknown. "
+                                        + "For Chuyển mẹ 500k use intent transfer.domestic, even without bank or account details. "
+                                        + "Chat resolves recipient aliases; absent recipient details do not make a transfer request unknown. "
+                                        + "mobile.topup extracts phone_number and amount, never account_no. "
+                                        + "For Nạp 50k cho số 0981234567 use intent mobile.topup and fields "
+                                        + "{\"phone_number\":[{\"value\":\"0981234567\",\"evidence\":\"0981234567\",\"from\":\"text\"}],"
+                                        + "\"amount\":[{\"value\":50000,\"evidence\":\"50k\",\"from\":\"text\"}]}. "
+                                        + "A request explicitly switching task_type uses relation new. "
+                                        + "Use task_state and last_question to distinguish a new request from continuing the current task. "
+                                        + "Use unknown when the current message expresses neither supported intent. "
                                         + "Allowed relation: new, continue, other. "
                                         + "Allowed change_type: fill, correction, new_recipient, cancel, none."),
-                        Map.of(
-                                "role",
-                                "user",
-                                "content",
-                                json.write(payload))));
+                        user));
         return json.write(body);
     }
 
@@ -218,16 +246,53 @@ public final class UnderstandModel
             throw new IllegalArgumentException("Ollama returned no JSON object");
         JsonNode node = json.node(text.substring(start, end + 1));
         if (node.isObject()) {
-            ((com.fasterxml.jackson.databind.node.ObjectNode) node)
-                    .put("schema_version", 1)
-                    .put("request_id", payload.request_id)
-                    .put("language", payload.language);
-            if (!node.has("meta"))
-                ((com.fasterxml.jackson.databind.node.ObjectNode) node)
-                        .putObject("meta")
-                        .put("prompt_version", "ollama." + model);
+            ObjectNode root = (ObjectNode) node;
+            root.put("schema_version", 1).put("request_id", payload.request_id);
+            root.put("language", payload.language);
+            normalizeOllamaFields(root, payload);
+            if (!root.has("safety")) root.putObject("safety").put("prompt_attack", false);
+            if (!root.has("secondary")) root.putArray("secondary");
+            if (!root.has("needs")) root.putArray("needs");
+            if (!root.has("meta")) root.putObject("meta").put("prompt_version", "ollama." + model);
         }
         return node;
+    }
+
+    private void normalizeOllamaFields(ObjectNode root, Payload payload) {
+        if (!root.has("fields")) root.putObject("fields");
+        if (!root.path("fields").isObject()) return;
+        ObjectNode fields = (ObjectNode) root.path("fields");
+        JsonNode amount = fields.get("amount");
+        // A candidate already carries its own evidence and origin. Preserve all candidates,
+        // including invalid ones, for the usual validation and verification to decide.
+        if (amount == null || amount.isArray()) return;
+        if (amount.isNull()) {
+            fields.remove("amount");
+            return;
+        }
+        if (!amount.isTextual() && !amount.isIntegralNumber()) return;
+        var parsed = AmountParser.parse(amount.asText());
+        if (parsed.isEmpty()) {
+            fields.remove("amount");
+            return;
+        }
+        String evidence =
+                payload.message != null ? Objects.toString(payload.message.text(), "").trim() : "";
+        JsonNode evidenceNode = root.get("evidence");
+        if (evidenceNode != null) {
+            if (evidenceNode.isObject() && evidenceNode.get("amount") != null)
+                evidence = evidenceNode.get("amount").asText(evidence);
+            else if (evidenceNode.isArray() && !evidenceNode.isEmpty())
+                evidence = evidenceNode.get(0).asText(evidence);
+            else if (evidenceNode.isTextual()) evidence = evidenceNode.textValue();
+        }
+        if (evidence.isBlank()) evidence = amount.asText();
+        fields.putArray("amount")
+                .addObject()
+                .put("value", parsed.getAsLong())
+                .put("evidence", evidence)
+                .put("from", "text");
+        root.remove("evidence");
     }
 
     private static boolean member(JsonNode n, String... choices) {
@@ -316,6 +381,7 @@ public final class UnderstandModel
                                 && s.path("query").isTextual());
         }
     }
+
     private static List<String> supportedFields(String intent) {
         return switch (intent) {
             case "mobile.topup" -> List.of("phone_number", "amount");

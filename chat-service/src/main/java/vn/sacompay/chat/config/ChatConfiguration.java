@@ -1,13 +1,15 @@
 package vn.sacompay.chat.config;
 
 import jakarta.validation.constraints.Positive;
+
 import lombok.Builder;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Type-safe configuration properties for Chat Service.
- * Replaces scattered @Value annotations with centralized configuration.
+ * Type-safe configuration properties for Chat Service. Replaces scattered @Value annotations with
+ * centralized configuration.
  */
 @ConfigurationProperties(prefix = "chat")
 @Validated

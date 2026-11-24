@@ -223,7 +223,7 @@ class ChatApiTest {
         r.add(
                 "spring.datasource.url",
                 () -> "jdbc:h2:mem:chat_test;MODE=Oracle;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE");
-        r.add("chat.ai-url", () -> "http://127.0.0.1:" + ai.getAddress().getPort());
+        r.add("chat.ai.azure.base-url", () -> "http://127.0.0.1:" + ai.getAddress().getPort());
         r.add("chat.image-dir", () -> "./target/test-images");
     }
 
