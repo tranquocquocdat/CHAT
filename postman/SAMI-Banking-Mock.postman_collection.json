@@ -234,6 +234,64 @@
           }
         }
       ]
+    },
+    {
+      "name": "08 - Topup denomination settings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/setting/data-items?groupCode=FEATURE_SETTING&parentGroupCode=GENERAL&dataKey=TOPUP_SETTING"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Includes 100k',()=>pm.expect(pm.response.json().data[0].additionalData.TOPUP_PHONE_PACKAGE.split('|')).to.include('100000'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Topup daily limits",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{bankingKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{bankingUrl}}/mock/banking/v1/limits?customer_id=demo-bob&service=mobile.topup"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Remaining 20k',()=>{const x=pm.response.json().data;pm.expect(x.daily_limit-x.daily_used).to.eql(20000);});"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

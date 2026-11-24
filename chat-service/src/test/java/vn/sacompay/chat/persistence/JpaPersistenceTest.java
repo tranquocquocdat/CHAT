@@ -2,14 +2,16 @@ package vn.sacompay.chat.persistence;
 
 import static org.assertj.core.api.Assertions.*;
 
-import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
 import vn.sacompay.chat.support.Json;
+
+import java.util.concurrent.*;
 
 @SpringBootTest(
         properties =
@@ -20,7 +22,7 @@ class JpaPersistenceTest {
     @Autowired ChatMessageJpaRepository messages;
     @Autowired ChatTurnJpaRepository turns;
     @Autowired PlatformTransactionManager manager;
-    @Autowired TransferDraftJpaRepository drafts;
+    @Autowired TaskDraftJpaRepository drafts;
     @Autowired ChatRepository repository;
     @Autowired Json json;
 
@@ -85,7 +87,7 @@ class JpaPersistenceTest {
         String chat = Json.id(), message = Json.id(), draft = Json.id();
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
         messages.saveAndFlush(new ChatMessageEntity(message, chat, 1, 123, "original"));
-        drafts.saveAndFlush(new TransferDraftEntity(draft, chat, 1, "original"));
+        drafts.saveAndFlush(new TaskDraftEntity(draft, chat, 1, "original", "transfer.domestic"));
         assertThatThrownBy(
                         () ->
                                 messages.saveAndFlush(
@@ -94,7 +96,8 @@ class JpaPersistenceTest {
         assertThatThrownBy(
                         () ->
                                 drafts.saveAndFlush(
-                                        new TransferDraftEntity(draft, chat, 1, "overwrite")))
+                                        new TaskDraftEntity(
+                                                draft, chat, 1, "overwrite", "transfer.domestic")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo("original");
         assertThat(drafts.findById(draft).orElseThrow().getBodyJson()).isEqualTo("original");
@@ -105,7 +108,7 @@ class JpaPersistenceTest {
         String chat = Json.id(), otherChat = Json.id(), draft = Json.id();
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
         sessions.saveAndFlush(new ChatSessionEntity(otherChat, "other-owner"));
-        drafts.saveAndFlush(new TransferDraftEntity(draft, chat, 1, "original"));
+        drafts.saveAndFlush(new TaskDraftEntity(draft, chat, 1, "original", "transfer.domestic"));
         assertThat(drafts.updateDraft(draft, otherChat, 1, 2, "foreign")).isZero();
         assertThat(drafts.updateDraft(draft, chat, 2, 3, "stale")).isZero();
         assertThat(drafts.updateDraft(draft, chat, 1, 2, "updated")).isEqualTo(1);

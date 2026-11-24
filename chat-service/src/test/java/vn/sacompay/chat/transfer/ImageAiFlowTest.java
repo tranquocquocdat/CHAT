@@ -3,14 +3,17 @@ package vn.sacompay.chat.transfer;
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.Json;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 class ImageAiFlowTest {
     final Json json = new Json(new ObjectMapper());
@@ -62,7 +65,11 @@ class ImageAiFlowTest {
                             }
                         };
                 var result =
-                        new TransferProcessor(fixtures, ai)
+                        new vn.sacompay.chat.application.ChatTurnProcessor(
+                                        fixtures,
+                                        ai,
+                                        new TransferProcessor(fixtures),
+                                        new vn.sacompay.chat.topup.MobileTopupProcessor(fixtures))
                                 .process("demo-alice", "t", input, null, qr);
                 assertThat(calls).as("hasQr=%s text=%s", hasQr, text).hasValue(1);
                 if (hasQr) assertThat(result.draft().get("target_account")).isEqualTo("0123456789");
@@ -86,7 +93,11 @@ class ImageAiFlowTest {
                     }
                 };
         var result =
-                new TransferProcessor(fixtures, ai)
+                new vn.sacompay.chat.application.ChatTurnProcessor(
+                                fixtures,
+                                ai,
+                                new TransferProcessor(fixtures),
+                                new vn.sacompay.chat.topup.MobileTopupProcessor(fixtures))
                         .process(
                                 "demo-alice",
                                 "t",

@@ -1,16 +1,21 @@
 package vn.sacompay.chat.demo;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.topup.TopupCatalog;
+import vn.sacompay.chat.topup.TopupLimits;
+
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
-import vn.sacompay.chat.support.Json;
 
 /** HTTP boundary for the four demo banking APIs. It never sends AI credentials. */
 @Component
@@ -115,10 +120,38 @@ public class BankingClient {
         return new Fixtures.Recipient(bank, account, text(result, "name"));
     }
 
+    public TopupCatalog topupCatalog() {
+        try {
+            return TopupCatalog.parse(
+                    requestAt(
+                            "/setting/data-items?groupCode=FEATURE_SETTING&parentGroupCode=GENERAL&dataKey=TOPUP_SETTING",
+                            null,
+                            false));
+        } catch (Failure e) {
+            return TopupCatalog.defaults();
+        }
+    }
+
+    public TopupLimits topupLimits(String owner) {
+        JsonNode data =
+                request(
+                        "/limits?customer_id=" + encode(owner) + "&service=mobile.topup",
+                        null,
+                        false);
+        long perTransaction = number(data, "per_transaction_limit");
+        long daily = number(data, "daily_limit");
+        long used = number(data, "daily_used");
+        return new TopupLimits(perTransaction, Math.max(0, daily - used));
+    }
+
     private JsonNode request(String path, Map<String, String> body, boolean notFoundAllowed) {
+        return requestAt("/mock/banking/v1" + path, body, notFoundAllowed);
+    }
+
+    private JsonNode requestAt(String path, Map<String, String> body, boolean notFoundAllowed) {
         try {
             var builder =
-                    HttpRequest.newBuilder(URI.create(baseUrl + "/mock/banking/v1" + path))
+                    HttpRequest.newBuilder(URI.create(baseUrl + path))
                             .timeout(timeout)
                             .header("X-Internal-Key", key)
                             .header("Accept", "application/json");
@@ -156,5 +189,12 @@ public class BankingClient {
 
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static long number(JsonNode data, String field) {
+        JsonNode value = data.path(field);
+        if (!value.isIntegralNumber() || !value.canConvertToLong() || value.longValue() < 0)
+            throw new Failure("Invalid banking limit " + field);
+        return value.longValue();
     }
 }

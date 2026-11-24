@@ -1,0 +1,51 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "mobile.topup",
+      "unknown"
+    ],
+    "message": {
+      "text": "Nạp 50k cho số 0981234567",
+      "image": null
+    }
+  },
+  "response": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "intent": "mobile.topup",
+    "relation": "new",
+    "change_type": "fill",
+    "language": "vi",
+    "fields": {
+      "phone_number": [
+        {
+          "value": "0981234567",
+          "evidence": "Nạp 50k cho số 0981234567",
+          "from": "text"
+        }
+      ],
+      "amount": [
+        {
+          "value": 50000,
+          "evidence": "Nạp 50k cho số 0981234567",
+          "from": "text"
+        }
+      ]
+    },
+    "secondary": [],
+    "needs": [],
+    "safety": {
+      "prompt_attack": false
+    },
+    "reason": "",
+    "meta": {
+      "prompt_version": "understand.demo.v2"
+    },
+    "image": null
+  }
+}

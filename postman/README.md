@@ -2,7 +2,7 @@
 
 Để gọi riêng Account, Beneficiary, Bank Directory và Name Inquiry, import thêm
 [SAMI-Banking-Mock.postman_collection.json](SAMI-Banking-Mock.postman_collection.json)
-và chạy 01 → 07. Khởi động bằng `scripts/start-banking-demo.ps1`; xem
+và chạy 01 → 09. Khởi động bằng `scripts/start-banking-demo.ps1`; xem
 [hướng dẫn banking mock](../docs/banking-mock.md).
 
 Luồng ảnh: QR-only, QR kèm text và ảnh thường đều gọi AI. Chat kiểm chứng QR và
@@ -12,7 +12,7 @@ Collection dùng contract `/messages` duy nhất, không dùng `/messages/v2`.
 ## Import và gọi thử
 
 1. Trong Postman chọn **Import**, chọn cả `SAMI-ChatPay.postman_collection.json` và `SAMI-Local.postman_environment.json`.
-2. Chọn environment **SAMI Local**. Giữ `baseUrl = http://127.0.0.1:8080` (không thêm `/sami/v1` hoặc dấu `/` cuối), `token = demo-alice`.
+2. Chọn environment **SAMI Local**. Giữ `samiBaseUrl = http://127.0.0.1:8080` (không thêm `/sami/v1` hoặc dấu `/` cuối), `samiToken = demo-alice`.
 3. Mở collection **SAMI ChatPay - Local demo (ordered)**, mở folder **01**, rồi bấm **Send** lần lượt từ request **01 → 10**.
 4. Muốn chạy tự động: chọn **Run collection**, chọn các folder cần chạy, **1 iteration**, không cần data file. Đợi mỗi response xong trước khi gọi request kế tiếp.
 5. Mỗi folder tự mở phiên riêng và đóng phiên ở request cuối. Muốn chạy lại, bắt đầu từ request mở phiên của folder đó; không gửi thêm tin vào phiên đã đóng.
@@ -21,12 +21,12 @@ Các request có tab **Scripts / Post-response** để kiểm status, phase và 
 
 ## Ngữ cảnh tự động
 
-- Request mở phiên tạo `runId` mới và lưu `chatId` vào **collection variables**.
-- Response xử lý tin lấy phiếu từ `assistant_message.blocks` để lưu `draftId` và `draftVersion` mới nhất; marker hiện hành ở `assistant_message.active_draft`. Body ACTION tự lấy các biến này; `version` là số JSON.
-- Response lựa chọn lưu `optionRef` đầu tiên. Đây là tham chiếu của phiếu, không phải ID từ danh mục người hưởng.
-- Trang lịch sử đầu lưu `cursor`; request kế tiếp gửi cursor đó để đọc tin cũ hơn.
-- Retry dùng cùng `runId`, cùng `client_msg_id` và cùng payload của request gốc; không tự sinh UUID mới cho retry.
-- **Không tự tạo** các biến `chatId`, `draftId`, `draftVersion`, `optionRef`, `cursor`, `runId` ở environment/global hoặc data file. Biến trùng tên ở scope ưu tiên cao hơn có thể che collection variables.
+- Request mở phiên tạo `samiRunId` mới và lưu `samiChatId` vào **collection variables**.
+- Response xử lý tin lấy phiếu từ `assistant_message.blocks` để lưu `samiDraftId` và `samiDraftVersion` mới nhất; marker hiện hành ở `assistant_message.active_draft`. Body ACTION tự lấy các biến này; `version` là số JSON.
+- Response lựa chọn lưu `samiOptionRef` đầu tiên. Đây là tham chiếu của phiếu, không phải ID từ danh mục người hưởng.
+- Trang lịch sử đầu lưu `samiCursor`; request kế tiếp gửi cursor đó để đọc tin cũ hơn.
+- Retry dùng cùng `samiRunId`, cùng `client_msg_id` và cùng payload của request gốc; không tự sinh UUID mới cho retry.
+- **Không tự tạo** các biến `samiChatId`, `samiDraftId`, `samiDraftVersion`, `samiOptionRef`, `samiCursor`, `samiRunId` ở environment/global hoặc data file. Biến trùng tên ở scope ưu tiên cao hơn có thể che collection variables.
 - Chạy thủ công theo từng folder, không chạy song song trên cùng collection variables. Nếu dừng giữa chừng, dùng request đóng phiên của folder hiện tại trước khi mở phiên khác.
 
 ## Thứ tự folder 01 — luồng chính
@@ -99,4 +99,10 @@ Sinh lại JSON sau khi sửa nguồn:
 node scripts/generate-postman.mjs
 ```
 
-Kiểm chứng ngày 24/11/2026 bằng Newman6.2.1 với Chat local gọi **Azure AI**: **28 requests, 101 assertions, 0 failure**. Collection kiểm response sáu field, retry, lịch sử, VietQR và lựa chọn người nhận. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md) và [OpenAPI](../contracts/chat-service.openapi.json).
+Kiểm chứng ngày 24/11/2026 bằng Newman6.2.1 với Chat local gọi **Azure AI**: **45 requests, 175 assertions, 0 failure**. Collection kiểm chuyển tiền, nạp điện thoại, hạn mức, retry, lịch sử và VietQR. Banking collection: **9 requests, 17 assertions, 0 failure**. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md) và [OpenAPI](../contracts/chat-service.openapi.json).
+
+## Folder 05–06: nạp điện thoại
+
+Collection có 45 request trong 6 folder. Folder 05 chạy từ mở phiên → nhập SĐT → 50k → retry → sửa amount/nguồn/SĐT → 70k không hỗ trợ → lịch sử → đổi sang chuyển tiền → chặn action phiếu cũ → nạp đủ một lượt → hủy → đóng. Folder 06 dùng demo-bob để kiểm hạn mức ngày còn 20k.
+
+Biến local dùng tiền tố `sami` để không bị `chatId` hoặc `baseUrl` của environment remote ghi đè. Khi import bản mới, chọn **SAMI Local** mới, bắt đầu từ mở phiên; không tái dùng ID phiên đã đóng.

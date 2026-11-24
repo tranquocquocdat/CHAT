@@ -74,7 +74,7 @@ SELECT COUNT(*) FROM chat_turn;
 SELECT COUNT(*) FROM transfer_draft;
 ```
 
-Fresh DB có 3 dòng EXECUTED. Legacy V2 tiếp nhận có 2 dòng MARK_RAN và V3 EXECUTED; legacy V1 có 1 MARK_RAN, V2 và V3 EXECUTED. Khởi động lại không thêm dòng hoặc chạy lại DDL. So sánh số hàng/nội dung nghiệp vụ trước/sau; chạy luồng hai lượt, replay và lịch sử.
+Fresh DB có 4 dòng EXECUTED. Legacy V2 tiếp nhận có 2 dòng MARK_RAN, V3 và V4 EXECUTED; legacy V1 có 1 MARK_RAN, V2–V4 EXECUTED. Khởi động lại không thêm dòng hoặc chạy lại DDL. So sánh số hàng/nội dung nghiệp vụ trước/sau; chạy luồng hai lượt, replay và lịch sử.
 
 ## H2 tương thích tên chữ thường
 
@@ -89,3 +89,7 @@ Không có rollback phá hủy dữ liệu cho baseline. SQL-file changeset khô
 Nếu precondition HALT: xem bảng/cột/constraint nào thiếu, kiểm profile, schema, marker legacy và flag adoption. Nếu checksum sai: kiểm xem SQL/changelog đã chạy có bị sửa không. Nếu lock còn giữ: xác minh process migration cũ thực sự đã kết thúc trước khi đội DB giải phóng lock. Lock migration của Liquibase độc lập với Redis lease theo chatId.
 
 Test tự động gồm fresh schema, repeat startup, tiếp nhận V1/V2 bảo toàn dữ liệu, từ chối partial/unrecognized schema và thiếu uniqueness. H2 test không chứng minh Liquibase/JPA CLOB/locking trên Oracle; live Oracle/Redis và Docker phải ghi nhận riêng trong [verification.md](verification.md).
+
+## V4: loại phiếu
+
+Changeset `004-draft-task-type` thêm `transfer_draft.task_type` (VARCHAR32, NOT NULL, default `transfer.domestic`). Check constraint nhận thêm `mobile.topup`. Body, replay và lịch sử cũ giữ nguyên. Entity `TaskDraftEntity` vẫn map bảng vật lý `transfer_draft`. Xem [nạp điện thoại](mobile-topup.md).

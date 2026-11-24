@@ -1,0 +1,14 @@
+{
+  "data": [{
+    "dataKey": "TOPUP_SETTING",
+    "groupCode": "FEATURE_SETTING",
+    "parentGroupCode": "GENERAL",
+    "status": "ACTIVE",
+    "isDeleted": false,
+    "additionalData": {
+      "TOPUP_PHONE_PACKAGE": "10000|20000|30000|50000|100000|200000|300000|500000",
+      "TOPUP_PHONE_PACKAGE_DEFAULT": "100000",
+      "TOPUP_PHONE_FEE": "0"
+    }
+  }]
+}

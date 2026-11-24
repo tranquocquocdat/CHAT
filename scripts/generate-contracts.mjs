@@ -62,13 +62,16 @@ const stateField = obj({
 });
 const task = obj(
   {
-    task_type: { const: 'transfer.domestic' },
+    task_type: en('transfer.domestic', 'mobile.topup'),
     draft_version: { type: 'integer', minimum: 1 },
     status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
     phase: en('NEED_BENEFICIARY', 'NEED_INFORMATION', 'NEED_SOURCE_ACCOUNT', 'NEED_CONFIRMATION'),
     fields: obj(
       Object.fromEntries(
-        ['bank', 'account_no', 'recipient_name', 'amount', 'reference'].map((k) => [k, stateField]),
+        ['bank', 'account_no', 'recipient_name', 'amount', 'reference', 'phone_number'].map((k) => [
+          k,
+          stateField,
+        ]),
       ),
     ),
     missing: list(str),
@@ -83,7 +86,7 @@ const task = obj(
   },
   ['task_type', 'draft_version', 'status', 'phase'],
 );
-const message = obj({ text: nullable(str), image: nullable(aiImage) });
+const message = obj({ text: str, image: nullable(aiImage) });
 const aiRequest = obj(
   {
     schema_version: { type: 'integer', const: 1 },
@@ -94,7 +97,7 @@ const aiRequest = obj(
       type: 'array',
       minItems: 1,
       uniqueItems: true,
-      items: en('transfer.domestic', 'unknown'),
+      items: en('transfer.domestic', 'mobile.topup', 'unknown'),
     },
     message,
     task_state: nullable(task),
@@ -116,13 +119,14 @@ const aiResponse = obj(
   {
     schema_version: { type: 'integer', const: 1 },
     request_id: text,
-    intent: en('transfer.domestic', 'unknown'),
+    intent: en('transfer.domestic', 'mobile.topup', 'unknown'),
     relation: en('new', 'continue', 'other'),
     change_type: en('fill', 'correction', 'new_recipient', 'cancel', 'none'),
     language: en('vi', 'en'),
     fields: obj({
       bank: list(candidate(str)),
       account_no: list(candidate(str)),
+      phone_number: list(candidate(str)),
       amount: list(candidate({ type: 'integer', minimum: 1 })),
       reference: list(candidate(str)),
       recipient_name_on_image: list(candidate(str)),
@@ -215,6 +219,7 @@ const changes = obj({
   amount: { type: 'integer', minimum: 1 },
   reference: { type: 'string', maxLength: 190 },
   source_account_ref: text,
+  phone_number: text,
 });
 changes.minProperties = 1;
 const edit = obj(
@@ -295,6 +300,36 @@ const draft = obj(
     'missing_fields',
   ],
 );
+const topupDraft = obj(
+  {
+    task_type: { const: 'mobile.topup' },
+    draft_id: text,
+    version: { type: 'integer', minimum: 1 },
+    status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
+    phone_number: nullable(str),
+    provider_code: nullable(str),
+    provider_name: nullable(str),
+    amount: nullable({ type: 'integer', minimum: 1 }),
+    fee: { type: 'integer', minimum: 0 },
+    total_amount: nullable({ type: 'integer', minimum: 1 }),
+    source_account: nullable(obj({ ref: str, display: str }, ['ref', 'display'])),
+    missing_fields: list(str),
+  },
+  [
+    'task_type',
+    'draft_id',
+    'version',
+    'status',
+    'phone_number',
+    'provider_code',
+    'provider_name',
+    'amount',
+    'fee',
+    'total_amount',
+    'source_account',
+    'missing_fields',
+  ],
+);
 const block = {
   oneOf: [
     obj({ type: { const: 'text' }, content: str, tb_code: str }, ['type', 'content']),
@@ -309,6 +344,7 @@ const block = {
       ['type', 'content'],
     ),
     obj({ type: { const: 'transfer_draft' }, draft }, ['type', 'draft']),
+    obj({ type: { const: 'topup_draft' }, draft: topupDraft }, ['type', 'draft']),
     obj(
       {
         type: { const: 'option_list' },
@@ -325,6 +361,7 @@ const block = {
         draft_id: text,
         version: integer,
         values: list({ type: 'integer', minimum: 1 }),
+        default_value: { type: 'integer', minimum: 1 },
       },
       ['type', 'draft_id', 'version', 'values'],
     ),
@@ -471,6 +508,7 @@ const chat = {
       Message: chatMessage,
       Block: block,
       Draft: draft,
+      TopupDraft: topupDraft,
       TurnResponse: turnResponse,
       Error: chatError,
     },
@@ -480,6 +518,13 @@ const chat = {
 const demoCatalog = obj(
   {
     dataset: en('sacompay', 'legacy'),
+    accounts: list(
+      obj({ ref: text, display: text, balance: { type: 'integer', minimum: 0 } }, [
+        'ref',
+        'display',
+        'balance',
+      ]),
+    ),
     banks: list(
       obj(
         {
@@ -572,6 +617,15 @@ chat.paths['/sami/v1/chats/{chatId}/messages'].post.requestBody.content[
       client_msg_id: 'swagger-transfer-1',
       type: 'TEXT',
       text: 'Chuyển mẹ tiền chợ',
+      language: 'vi',
+    },
+  },
+  topup: {
+    summary: 'Prepare a mobile topup review',
+    value: {
+      client_msg_id: 'swagger-topup-1',
+      type: 'TEXT',
+      text: 'Nạp 50k cho số 0981234567',
       language: 'vi',
     },
   },
@@ -724,4 +778,42 @@ await fixture(
   { ...req('thời tiết hôm nay thế nào'), task_state: active },
   res('unknown', 'other', 'none'),
 );
-console.log('Generated two demo OpenAPI contracts and twelve AI fixtures.');
+const topupRequest = (text, task_state) => ({
+  ...req(text),
+  intents_enabled: ['transfer.domestic', 'mobile.topup', 'unknown'],
+  ...(task_state ? { task_state } : {}),
+});
+const topupState = {
+  ...active,
+  task_type: 'mobile.topup',
+  fields: { phone_number: { state: 'filled' } },
+  last_question: { asked_fields: ['amount'], text: 'Bạn muốn nạp mệnh giá nào?', options: [] },
+};
+await fixture(
+  'topup-new',
+  topupRequest('Nạp 50k cho số 0981234567'),
+  res('mobile.topup', 'new', 'fill', {
+    phone_number: [{ value: '0981234567', evidence: 'Nạp 50k cho số 0981234567', from: 'text' }],
+    amount: [{ value: 50000, evidence: 'Nạp 50k cho số 0981234567', from: 'text' }],
+  }),
+);
+await fixture(
+  'topup-fill',
+  topupRequest('50k', topupState),
+  res('mobile.topup', 'continue', 'fill', {
+    amount: [{ value: 50000, evidence: '50k', from: 'text' }],
+  }),
+);
+await fixture(
+  'topup-correction',
+  topupRequest('Đổi sang 0912345678', topupState),
+  res('mobile.topup', 'continue', 'correction', {
+    phone_number: [{ value: '0912345678', evidence: '0912345678', from: 'text' }],
+  }),
+);
+await fixture(
+  'topup-cancel',
+  topupRequest('Hủy nạp tiền', topupState),
+  res('mobile.topup', 'continue', 'cancel'),
+);
+console.log('Generated Chat/AI OpenAPI contracts and sixteen AI fixtures.');

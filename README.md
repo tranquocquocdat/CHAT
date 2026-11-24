@@ -1,3 +1,7 @@
+# Nạp điện thoại
+
+Đã bổ sung luồng nạp điện thoại đến phiếu kiểm tra. Xem [thiết kế và cách chạy](docs/mobile-topup.md).
+
 # SAMI ChatPay UTI01
 
 Để demo với bốn API nghiệp vụ mock qua HTTP, dùng
@@ -230,7 +234,7 @@ Liquibase quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự t
 
 Swagger UI: **http://127.0.0.1:8080/swagger-ui/index.html**. OpenAPI: [JSON](http://127.0.0.1:8080/v3/api-docs) / [YAML](http://127.0.0.1:8080/v3/api-docs.yaml). Bấm Authorize và nhập `demo-alice` để Try it out. Xem [hướng dẫn tích hợp đầy đủ](docs/chat-service-integration.md), [migration Liquibase](docs/database-liquibase.md) và [contract nguồn](contracts/chat-service.openapi.json).
 
-Bộ [Postman collection + environment](postman/README.md) có 28 request đánh số theo thứ tự: text nhiều lượt, retry, sửa phiếu, lịch sử, chọn người nhận trùng tên, VietQR và các lỗi dự kiến. Tự lưu chatId, draftId/version, optionRef và cursor; import hai file JSON trong `postman/` rồi chọn environment **SAMI Local**.
+Bộ [Postman collection + environment](postman/README.md) có 45 request trong sáu folder: chuyển tiền, retry, sửa phiếu, lịch sử, chọn người nhận, VietQR, nạp điện thoại và hạn mức. Biến local dùng tiền tố `sami` để tránh trùng với environment remote; import hai file JSON trong `postman/` rồi chọn **SAMI Local**.
 
 Format source Java bằng Google Java Format (AOSP, thụt lề 4 khoảng trắng), React/TypeScript/CSS và Node bằng Prettier (2 khoảng trắng). Phiên bản formatter được ghim trong POM và lockfile; `.editorconfig` dùng cùng quy tắc. Các lệnh này giữ nguyên logic và contract:
 

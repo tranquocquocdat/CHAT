@@ -2,11 +2,27 @@ export type ActiveDraft = { draft_id: string; version: number };
 export type Bank = { code: string; name: string };
 export type ChatConfig = { image_enabled: boolean; image_limit_bytes: number; text_limit: number };
 export type DraftChanges = {
+  phone_number?: string;
   bank_code?: string;
   account_no?: string;
   amount?: number;
   reference?: string;
   source_account_ref?: string;
+};
+export type SourceAccountOption = { ref: string; display: string; balance: number };
+export type TopupDraft = {
+  task_type: 'mobile.topup';
+  draft_id: string;
+  version: number;
+  status: string;
+  phone_number: string | null;
+  provider_code: string | null;
+  provider_name: string | null;
+  amount: number | null;
+  fee: number;
+  total_amount: number | null;
+  source_account: { ref: string; display: string } | null;
+  missing_fields: string[];
 };
 export type Draft = {
   bank_entry?: 'input';
@@ -39,6 +55,7 @@ export type Block =
       level?: 'info' | 'warning' | 'danger';
     }
   | { type: 'transfer_draft'; draft: Draft }
+  | { type: 'topup_draft'; draft: TopupDraft }
   | { type: 'quick_replies'; options: { id: string; label: string; enabled?: boolean }[] }
   | {
       type: 'option_list';
@@ -47,7 +64,13 @@ export type Block =
       field?: string;
       options: { ref: string; label: string; detail: string }[];
     }
-  | { type: 'amount_suggestions'; draft_id: string; version: number; values: number[] };
+  | {
+      type: 'amount_suggestions';
+      draft_id: string;
+      version: number;
+      values: number[];
+      default_value?: number;
+    };
 
 export type ChatMessage = {
   message_id: string;

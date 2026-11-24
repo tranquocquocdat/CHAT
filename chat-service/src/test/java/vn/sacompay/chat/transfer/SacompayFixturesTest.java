@@ -1,21 +1,25 @@
 package vn.sacompay.chat.transfer;
 
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.Test;
+
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.assertj.core.api.Assertions.*;
 
 class SacompayFixturesTest {
     final Fixtures fixtures = new Fixtures();
     final Json json = new Json(new ObjectMapper());
 
-    TransferProcessor processor(Map<String, Object> fields) {
+    TestTransferProcessor processor(Map<String, Object> fields) {
         var ai =
                 new AiClient(json, fixtures, "http://127.0.0.1:1", "unused", 50) {
                     @Override
@@ -41,10 +45,10 @@ class SacompayFixturesTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai);
+        return new TestTransferProcessor(fixtures, ai);
     }
 
-    TransferProcessor.Result text(String owner, String message, Map<String, Object> fields) {
+    ProcessedTurn text(String owner, String message, Map<String, Object> fields) {
         return processor(fields)
                 .process(owner, "turn", Map.of("type", "TEXT", "text", message), null, null);
     }

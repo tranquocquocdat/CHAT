@@ -168,62 +168,62 @@ Phương án đặt topup vào bảng transfer_draft chỉ là lựa chọn gi�
 
 ### 1. Contract AI và kiểm thử chặn nhầm nghiệp vụ
 
-- [ ] Lưu các ca Azure đã xác minh làm regression fixtures không có key/token.
-- [ ] Mở intents_enabled và enum OpenAPI cho mobile.topup.
-- [ ] Sửa UnderstandModel: validate/retain fields theo intent, giữ phone_number;
+- [x] Lưu các ca Azure đã xác minh làm regression fixtures không có key/token.
+- [x] Mở intents_enabled và enum OpenAPI cho mobile.topup.
+- [x] Sửa UnderstandModel: validate/retain fields theo intent, giữ phone_number;
       không còn bộ retain năm trường transfer áp dụng cho mọi response.
-- [ ] Dùng tiếp UnderstandResponse chung, không thêm mapper AI. Nếu đọc secondary
+- [x] Dùng tiếp UnderstandResponse chung, không thêm mapper AI. Nếu đọc secondary
       để chặn hai nghiệp vụ tiền cùng lượt, thêm record tùy chọn tương ứng.
-- [ ] Test intent hoa bị từ chối, topup không tạo transfer, transfer không hồi quy.
+- [x] Test intent hoa bị từ chối, topup không tạo transfer, transfer không hồi quy.
 
 ### 2. Mock cấu hình và luật kiểm chứng topup
 
-- [ ] Mở rộng banking-mock/server.mjs, bộ test và generator OpenAPI/Postman.
-- [ ] Mở rộng BankingClient cho settings/limits; dùng chung transport/key banking,
+- [x] Mở rộng banking-mock/server.mjs, bộ test và generator OpenAPI/Postman.
+- [x] Mở rộng BankingClient cho settings/limits; dùng chung transport/key banking,
       không dùng credential AI và không thêm lời gọi AI để lấy mệnh giá.
-- [ ] Thêm TopupSettings parser, PhoneNumberParser, PhoneProviderResolver và bộ
+- [x] Thêm TopupSettings parser, PhoneNumberParser, PhoneProviderResolver và bộ
       kiểm chứng evidence theo ngữ cảnh topup.
-- [ ] Test config trùng/default thiếu/inactive/timeout, SĐT không hợp lệ/+84/nhiều
+- [x] Test config trùng/default thiếu/inactive/timeout, SĐT không hợp lệ/+84/nhiều
       SĐT, evidence cả câu, mệnh giá không hỗ trợ, thiếu số dư/vượt hạn mức.
 
 ### 3. Persistence chung cho hai loại phiếu
 
-- [ ] Thêm changeset Liquibase task_type; không sửa các changeset lịch sử.
-- [ ] Đổi model/repository ứng dụng sang TaskDraft, giữ bảng vật lý hiện tại.
-- [ ] Đảm bảo create/update/cancel/switch task đều fenced bằng id/version/attempt.
-- [ ] Test migration bản sao DB có dữ liệu cũ, startup lặp lại, snapshot/replay
+- [x] Thêm changeset Liquibase task_type; không sửa các changeset lịch sử.
+- [x] Đổi model/repository ứng dụng sang TaskDraft, giữ bảng vật lý hiện tại.
+- [x] Đảm bảo create/update/cancel/switch task đều fenced bằng id/version/attempt.
+- [x] Test migration bản sao DB có dữ liệu cũ, startup lặp lại, snapshot/replay
       không thay đổi, JPA Hibernate validate và khóa/cursor/owner isolation.
 
 ### 4. Router và processor topup
 
-- [ ] Tách lời gọi AI và điều phối lượt ra ChatTurnProcessor/IntentRouter nhỏ;
+- [x] Tách lời gọi AI và điều phối lượt ra ChatTurnProcessor/IntentRouter nhỏ;
       TransferProcessor nhận kết quả đã phân tích thay vì gọi AI lần thứ hai.
-- [ ] Chuẩn hóa kết quả xử lý dùng chung, ví dụ ProcessedTurn, để persistence
+- [x] Chuẩn hóa kết quả xử lý dùng chung, ví dụ ProcessedTurn, để persistence
       không phụ thuộc tên TransferProcessor.Result.
-- [ ] Thêm MobileTopupDraft và MobileTopupProcessor: new/fill/correction/cancel,
+- [x] Thêm MobileTopupDraft và MobileTopupProcessor: new/fill/correction/cancel,
       đọc nguồn tiền/cấu hình/hạn mức, dựng phiếu và câu hỏi do Chat chọn.
-- [ ] Kiểm action theo loại phiếu, stale refs, đổi nghiệp vụ và QR/domain isolation.
-- [ ] Giữ một lời gọi Azure mỗi lượt text/ảnh; action xác định xử lý cục bộ.
+- [x] Kiểm action theo loại phiếu, stale refs, đổi nghiệp vụ và QR/domain isolation.
+- [x] Giữ một lời gọi Azure mỗi lượt text/ảnh; action xác định xử lý cục bộ.
 
 ### 5. FE và payload
 
-- [ ] Sửa BasicChatPayload để không lọc mất trường topup, vẫn giữ projection cũ
+- [x] Sửa BasicChatPayload để không lọc mất trường topup, vẫn giữ projection cũ
       của phiếu chuyển tiền và bỏ metadata nội bộ.
-- [ ] Thêm topup_draft vào contracts/chat-service.openapi.json và frontend/types.ts;
+- [x] Thêm topup_draft vào contracts/chat-service.openapi.json và frontend/types.ts;
       cập nhật các generator tương ứng.
-- [ ] Thêm MobileTopupSlip và lựa chọn mệnh giá vào ChatPanel; giữ append/prepend,
+- [x] Thêm MobileTopupSlip và lựa chọn mệnh giá vào ChatPanel; giữ append/prepend,
       client_msg_id, active draft/version, retry và bỏ response muộn.
-- [ ] Test render phiếu nạp, sửa SĐT/amount, action cũ và lịch sử hai loại phiếu.
+- [x] Test render phiếu nạp, sửa SĐT/amount, action cũ và lịch sử hai loại phiếu.
 
 ### 6. Kiểm thử tích hợp và bàn giao
 
-- [ ] Java unit/integration + Node banking mock + frontend test/build.
-- [ ] Postman folder nạp: mở chat → nhập SĐT → chọn amount → sửa → retry → lịch sử
+- [x] Java unit/integration + Node banking mock + frontend test/build.
+- [x] Postman folder nạp: mở chat → nhập SĐT → chọn amount → sửa → retry → lịch sử
       → hủy; thêm ca đủ ngay lượt đầu, sai SĐT/mệnh giá, thiếu số dư và đổi nghiệp vụ.
-- [ ] Live smoke trên Azure: phân tích, bổ sung, sửa, hủy và transfer control.
+- [x] Live smoke trên Azure: phân tích, bổ sung, sửa, hủy và transfer control.
       Đây là kiểm thử thực tế bổ sung, không thay test quyết định chạy độc lập.
-- [ ] Chạy lại collection chuyển khoản hiện tại để chứng minh không hồi quy.
-- [ ] Cập nhật README/API/DB/fixture và lệnh demo; chỉ commit code được duyệt,
+- [x] Chạy lại collection chuyển khoản hiện tại để chứng minh không hồi quy.
+- [x] Cập nhật README/API/DB/fixture và lệnh demo; chỉ commit code được duyệt,
       không gom các thay đổi AI đang làm dở của người dùng.
 
 ## Tiêu chí hoàn tất

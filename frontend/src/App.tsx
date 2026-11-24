@@ -5,7 +5,7 @@ import { ChatPanel } from './ChatPanel';
 import { Icon, SamiMark } from './icons';
 import { DemoDirectory } from './DemoDirectory';
 import type { DemoCatalog } from './demo-directory';
-import type { Bank } from './types';
+import type { Bank, SourceAccountOption } from './types';
 
 const identities = [
   { value: 'alice', name: 'Minh Anh', description: 'Một người nhận “mẹ”', initials: 'MA' },
@@ -22,9 +22,17 @@ const identities = [
 export function App() {
   const remote = import.meta.env.VITE_CHAT_MODE === 'remote';
   const [identity, setIdentity] = useState('alice');
-  const [bankCatalog, setBankCatalog] = useState<{ identity: string; banks: Bank[] } | null>(null);
+  const [bankCatalog, setBankCatalog] = useState<{
+    identity: string;
+    banks: Bank[];
+    accounts: SourceAccountOption[];
+  } | null>(null);
   const onCatalog = useCallback((owner: string, catalog: DemoCatalog) => {
-    setBankCatalog({ identity: owner, banks: catalog.banks.filter((bank) => bank.supported) });
+    setBankCatalog({
+      identity: owner,
+      banks: catalog.banks.filter((bank) => bank.supported),
+      accounts: catalog.accounts || [],
+    });
   }, []);
   const banks = !remote && bankCatalog?.identity === identity ? bankCatalog.banks : [];
   const controller = useMemo(() => new ChatController(createApi(identity)), [identity]);
@@ -220,7 +228,7 @@ export function App() {
                 <div>
                   <span>01</span>
                   <strong>Bắt đầu bằng lời nhắn</strong>
-                  <p>Thử “Chuyển mẹ tiền chợ” hoặc gửi một ảnh VietQR.</p>
+                  <p>Thử “Chuyển mẹ tiền chợ”, “Nạp điện thoại 50k” hoặc gửi ảnh VietQR.</p>
                 </div>
                 <div>
                   <span>02</span>
@@ -301,6 +309,7 @@ export function App() {
           controller={controller}
           state={state}
           banks={banks}
+          sourceAccounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}
         />
       )}
     </div>

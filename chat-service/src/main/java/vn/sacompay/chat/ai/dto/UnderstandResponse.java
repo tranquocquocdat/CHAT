@@ -1,6 +1,7 @@
 package vn.sacompay.chat.ai.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.*;
 
 /** Shared AI response DTO, consumed directly by Chat before candidate verification. */
@@ -16,15 +17,64 @@ public record UnderstandResponse(
         Safety safety,
         Image image,
         Meta meta,
-        Objection objection) {
+        Objection objection,
+        List<Secondary> secondary) {
     public UnderstandResponse {
         var copy = new LinkedHashMap<String, List<Candidate>>();
         if (fields != null) fields.forEach((key, values) -> copy.put(key, List.copyOf(values)));
         fields = Map.copyOf(copy);
+        secondary = secondary == null ? List.of() : List.copyOf(secondary);
     }
+
+    public UnderstandResponse(
+            int schema_version,
+            String request_id,
+            String intent,
+            String relation,
+            String change_type,
+            String language,
+            Map<String, List<Candidate>> fields,
+            Safety safety,
+            Image image,
+            Meta meta,
+            Objection objection) {
+        this(
+                schema_version,
+                request_id,
+                intent,
+                relation,
+                change_type,
+                language,
+                fields,
+                safety,
+                image,
+                meta,
+                objection,
+                List.of());
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Secondary(String intent, String query) {}
 
     public List<Candidate> candidates(String field) {
         return fields.getOrDefault(field, List.of());
+    }
+
+    /** Relation is relative to the old task; an explicit switch starts a new task. */
+    public UnderstandResponse startingTask() {
+        return new UnderstandResponse(
+                schema_version,
+                request_id,
+                intent,
+                "new",
+                change_type,
+                language,
+                fields,
+                safety,
+                image,
+                meta,
+                objection,
+                secondary);
     }
 
     public boolean promptAttack() {
@@ -51,7 +101,8 @@ public record UnderstandResponse(
                 safety,
                 image,
                 meta,
-                objection);
+                objection,
+                secondary);
     }
 
     public UnderstandResponse withoutImage() {
@@ -66,7 +117,8 @@ public record UnderstandResponse(
                 safety,
                 null,
                 meta,
-                objection);
+                objection,
+                secondary);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

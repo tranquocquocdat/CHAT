@@ -1,5 +1,6 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.Json;
 
@@ -10,8 +11,8 @@ import java.util.*;
  * Chooses one main reply from verified draft state; keeps UI and history presentation identical.
  */
 final class DraftPresenter {
-    static TransferProcessor.Result present(TransferDraft d, List<Map<String, Object>> incoming) {
-        if (d == null) return new TransferProcessor.Result(null, "CHAT", incoming);
+    static ProcessedTurn present(TransferDraft d, List<Map<String, Object>> incoming) {
+        if (d == null) return new ProcessedTurn(null, "CHAT", incoming);
         // Existing persisted drafts may still contain the old inline catalog.
         d.metadata().remove("bank_options");
         String content = Objects.toString(d.reference(), "");
@@ -190,6 +191,6 @@ final class DraftPresenter {
                                     d.version(),
                                     "values",
                                     List.of(100000, 200000, 500000))));
-        return new TransferProcessor.Result(d.snapshot(), phase, blocks);
+        return new ProcessedTurn(d.snapshot(), phase, blocks);
     }
 }

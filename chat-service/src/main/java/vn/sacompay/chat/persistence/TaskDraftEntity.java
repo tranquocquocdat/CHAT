@@ -1,6 +1,7 @@
 package vn.sacompay.chat.persistence;
 
 import jakarta.persistence.*;
+
 import lombok.*;
 
 /** One mutable current row per draft; historical snapshots belong to messages. */
@@ -8,7 +9,7 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "transfer_draft")
-public class TransferDraftEntity extends AssignedIdEntity<String> {
+public class TaskDraftEntity extends AssignedIdEntity<String> {
     @Id
     @Column(name = "draft_id", length = 64, nullable = false)
     private String draftId;
@@ -23,16 +24,21 @@ public class TransferDraftEntity extends AssignedIdEntity<String> {
     @Column(name = "body_json", nullable = false)
     private String bodyJson;
 
+    @Column(name = "task_type", length = 32, nullable = false)
+    private String taskType;
+
     @Override
     public String getId() {
         return draftId;
     }
 
     @Builder
-    public TransferDraftEntity(String draftId, String chatId, int version, String bodyJson) {
+    public TaskDraftEntity(
+            String draftId, String chatId, int version, String bodyJson, String taskType) {
         this.draftId = draftId;
         this.chatId = chatId;
         this.version = version;
         this.bodyJson = bodyJson;
+        this.taskType = taskType;
     }
 }

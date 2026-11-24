@@ -1,3 +1,4 @@
+import type { SourceAccountOption } from './types';
 export type DemoBank = {
   code: string;
   provider_code: string;
@@ -14,6 +15,7 @@ export type DemoBeneficiary = {
   account_no: string;
 };
 export type DemoCatalog = {
+  accounts?: SourceAccountOption[];
   dataset: 'sacompay' | 'legacy';
   banks: DemoBank[];
   beneficiaries: DemoBeneficiary[];

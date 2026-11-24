@@ -1,17 +1,17 @@
 package vn.sacompay.chat.ai;
 
-import vn.sacompay.chat.demo.Fixtures;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.DraftStatus;
 import vn.sacompay.chat.support.Json;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import java.net.URI;
 import java.net.http.*;
-import java.time.Duration;
 import java.util.*;
 
 @Component
@@ -61,7 +61,7 @@ public class AiClient {
         body.put("request_id", requestId);
         body.put("turn_id", turn);
         body.put("language", input.getOrDefault("language", "vi"));
-        body.put("intents_enabled", List.of("transfer.domestic", "unknown"));
+        body.put("intents_enabled", List.of("transfer.domestic", "mobile.topup", "unknown"));
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("text", Objects.toString(input.get("text"), ""));
         message.put("image", null);
@@ -105,7 +105,7 @@ public class AiClient {
                                     ? "NEED_BENEFICIARY"
                                     : "NEED_INFORMATION";
             Map<String, Object> task = new LinkedHashMap<>();
-            task.put("task_type", "transfer.domestic");
+            task.put("task_type", draft.getOrDefault("_task_type", "transfer.domestic"));
             task.put("draft_version", draft.get("version"));
             task.put("status", draft.get("status"));
             task.put("phase", phase);
@@ -119,7 +119,8 @@ public class AiClient {
                                     ? List.of()
                                     : List.of(missing.getFirst());
             Map<String, Object> states = new LinkedHashMap<>();
-            for (String field : List.of("bank", "account_no", "amount", "reference")) {
+            for (String field :
+                    List.of("bank", "account_no", "amount", "reference", "phone_number")) {
                 Object state = Json.map(draft.get("field_states")).get(field);
                 if (state != null) states.put(field, Map.of("state", state));
             }

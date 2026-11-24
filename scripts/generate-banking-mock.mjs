@@ -90,6 +90,43 @@ const spec = {
     schemas,
   },
 };
+schemas.TopupLimits = object({
+  service: { const: 'mobile.topup' },
+  per_transaction_limit: { type: 'integer', minimum: 0 },
+  daily_limit: { type: 'integer', minimum: 0 },
+  daily_used: { type: 'integer', minimum: 0 },
+});
+schemas.TopupSetting = object({
+  dataKey: { const: 'TOPUP_SETTING' },
+  status: string,
+  isDeleted: { type: 'boolean' },
+  additionalData: object({
+    TOPUP_PHONE_PACKAGE: string,
+    TOPUP_PHONE_PACKAGE_DEFAULT: string,
+    TOPUP_PHONE_FEE: string,
+  }),
+});
+spec.paths['/setting/data-items'] = {
+  get: {
+    summary: 'Topup denomination configuration',
+    parameters: [
+      { name: 'groupCode', in: 'query', required: true, schema: { const: 'FEATURE_SETTING' } },
+      { name: 'parentGroupCode', in: 'query', required: true, schema: { const: 'GENERAL' } },
+      { name: 'dataKey', in: 'query', required: true, schema: { const: 'TOPUP_SETTING' } },
+    ],
+    responses: { 200: listResponse('TopupSetting'), 400: error, 401: error },
+  },
+};
+spec.paths[prefix + '/limits'] = {
+  get: {
+    summary: 'Read-only topup limits',
+    parameters: [
+      customer,
+      { name: 'service', in: 'query', required: true, schema: { const: 'mobile.topup' } },
+    ],
+    responses: { 200: response(object({ data: ref('TopupLimits') })), 400: error, 401: error },
+  },
+};
 await writeFile(
   new URL('../contracts/banking-mock.openapi.json', import.meta.url),
   JSON.stringify(spec, null, 2) + '\n',
@@ -192,6 +229,25 @@ const collection = {
     ),
   ],
 };
+collection.item.push(
+  item('08 - Topup denomination settings', 'GET', '/banks', null, 200, [
+    "pm.test('Includes 100k',()=>pm.expect(pm.response.json().data[0].additionalData.TOPUP_PHONE_PACKAGE.split('|')).to.include('100000'));",
+  ]),
+);
+collection.item.at(-1).request.url =
+  '{{bankingUrl}}/setting/data-items?groupCode=FEATURE_SETTING&parentGroupCode=GENERAL&dataKey=TOPUP_SETTING';
+collection.item.push(
+  item(
+    '09 - Topup daily limits',
+    'GET',
+    '/limits?customer_id=demo-bob&service=mobile.topup',
+    null,
+    200,
+    [
+      "pm.test('Remaining 20k',()=>{const x=pm.response.json().data;pm.expect(x.daily_limit-x.daily_used).to.eql(20000);});",
+    ],
+  ),
+);
 await writeFile(
   new URL('../postman/SAMI-Banking-Mock.postman_collection.json', import.meta.url),
   JSON.stringify(collection, null, 2) + '\n',

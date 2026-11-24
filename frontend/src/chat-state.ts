@@ -199,7 +199,7 @@ export class ChatController {
       text:
         input.type === 'ACTION'
           ? input.text ||
-            (input.action?.type === 'EDIT_DRAFT' ? 'Cập nhật phiếu chuyển tiền' : 'Chọn người nhận')
+            (input.action?.type === 'EDIT_DRAFT' ? 'Cập nhật phiếu' : 'Chọn người nhận')
           : input.text,
       attachment: input.image ? { media_type: input.image.media_type } : undefined,
       local_image: localImage,

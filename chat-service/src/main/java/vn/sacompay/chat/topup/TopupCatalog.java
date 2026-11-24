@@ -1,0 +1,60 @@
+package vn.sacompay.chat.topup;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.*;
+
+public record TopupCatalog(List<Long> amounts, Long defaultAmount, long fee, boolean fallback) {
+    public TopupCatalog {
+        amounts = List.copyOf(amounts);
+    }
+
+    public static TopupCatalog defaults() {
+        return new TopupCatalog(
+                List.of(30000L, 50000L, 100000L, 200000L, 500000L), 100000L, 0, true);
+    }
+
+    public static TopupCatalog parse(JsonNode records) {
+        try {
+            if (records == null || !records.isArray()) return defaults();
+            for (JsonNode record : records) {
+                if (!"TOPUP_SETTING".equals(record.path("dataKey").asText())
+                        || !"ACTIVE".equals(record.path("status").asText())
+                        || !record.path("isDeleted").isBoolean()
+                        || record.path("isDeleted").asBoolean()) continue;
+                JsonNode additional = record.path("additionalData");
+                var values = new TreeSet<Long>();
+                for (String token :
+                        additional.path("TOPUP_PHONE_PACKAGE").asText().split("\\|", -1)) {
+                    if (!token.strip().matches("[0-9]{1,12}")) return defaults();
+                    long amount = Long.parseLong(token.strip());
+                    if (amount <= 0) return defaults();
+                    values.add(amount);
+                }
+                if (values.isEmpty()) return defaults();
+                String configuredDefault = additional.path("TOPUP_PHONE_PACKAGE_DEFAULT").asText();
+                Long selected =
+                        configuredDefault.matches("[0-9]{1,12}")
+                                ? Long.valueOf(configuredDefault)
+                                : null;
+                if (selected != null && !values.contains(selected)) selected = null;
+                String configuredFee = additional.path("TOPUP_PHONE_FEE").asText("0");
+                if (!configuredFee.matches("[0-9]{1,12}")) return defaults();
+                return new TopupCatalog(
+                        List.copyOf(values), selected, Long.parseLong(configuredFee), false);
+            }
+        } catch (RuntimeException ignored) {
+            return defaults();
+        }
+        return defaults();
+    }
+
+    public static TopupCatalog demo() {
+        try (var stream = TopupCatalog.class.getResourceAsStream("/fixtures/topup-settings.json")) {
+            return parse(new ObjectMapper().readTree(stream).path("data"));
+        } catch (Exception e) {
+            throw new IllegalStateException("Missing topup demo settings", e);
+        }
+    }
+}

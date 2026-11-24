@@ -1,18 +1,19 @@
 package vn.sacompay.chat.persistence;
 
-import vn.sacompay.chat.config.ChatConfiguration;
-import vn.sacompay.chat.message.ChatCopy;
-import vn.sacompay.chat.message.BasicChatPayload;
-import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.transfer.DraftActions;
-import vn.sacompay.chat.transfer.TransferProcessor;
-
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import vn.sacompay.chat.application.ProcessedTurn;
+import vn.sacompay.chat.config.ChatConfiguration;
+import vn.sacompay.chat.message.BasicChatPayload;
+import vn.sacompay.chat.message.ChatCopy;
+import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.transfer.DraftActions;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -44,7 +45,7 @@ public class ChatRepository {
     private final ChatSessionJpaRepository sessions;
     private final ChatMessageJpaRepository messages;
     private final ChatTurnJpaRepository turns;
-    private final TransferDraftJpaRepository drafts;
+    private final TaskDraftJpaRepository drafts;
     private final Json json;
     private final TransactionTemplate tx;
     private final ChatConfiguration config;
@@ -54,7 +55,7 @@ public class ChatRepository {
             ChatSessionJpaRepository sessions,
             ChatMessageJpaRepository messages,
             ChatTurnJpaRepository turns,
-            TransferDraftJpaRepository drafts,
+            TaskDraftJpaRepository drafts,
             Json json,
             PlatformTransactionManager manager,
             ChatConfiguration config,
@@ -76,7 +77,7 @@ public class ChatRepository {
         if (!Objects.equals(row.getOwnerId(), owner) || !SessionState.isActive(row.getState())) {
             throw ApiException.missing();
         }
-        TransferDraftEntity draft =
+        TaskDraftEntity draft =
                 row.getCurrentDraftId() == null
                         ? null
                         : drafts.findByDraftIdAndChatId(row.getCurrentDraftId(), id)
@@ -84,6 +85,10 @@ public class ChatRepository {
                                         () ->
                                                 new IllegalStateException(
                                                         "Invalid current draft ownership"));
+        if (draft != null
+                && !draft.getTaskType()
+                        .equals(TaskType.fromDraft(json.read(draft.getBodyJson())).code()))
+            throw new IllegalStateException("Draft task type does not match stored document");
         return new Chat(
                 row.getChatId(),
                 row.getOwnerId(),
@@ -275,7 +280,7 @@ public class ChatRepository {
     }
 
     public Map<String, Object> finish(
-            String chat, String owner, Started start, TransferProcessor.Result processed) {
+            String chat, String owner, Started start, ProcessedTurn processed) {
         return tx.execute(
                 status -> {
                     Chat row = owned(chat, owner, true);
@@ -319,6 +324,10 @@ public class ChatRepository {
                                     row.draft == null ? null : json.read(row.draft), draft)) {
                         String id = (String) draft.get("draft_id");
                         boolean same = Objects.equals(id, row.draftId);
+                        if (same
+                                && TaskType.fromDraft(draft)
+                                        != TaskType.fromDraft(json.read(row.draft)))
+                            throw ApiException.stale();
                         int version = same ? row.version + 1 : 1;
                         draft.put("version", version);
                         if (same) {
@@ -327,13 +336,18 @@ public class ChatRepository {
                                     != 1) throw ApiException.pending();
                         } else {
                             drafts.saveAndFlush(
-                                    new TransferDraftEntity(id, chat, version, json.write(draft)));
+                                    new TaskDraftEntity(
+                                            id,
+                                            chat,
+                                            version,
+                                            json.write(draft),
+                                            TaskType.fromDraft(draft).code()));
                             sessions.pointToDraft(chat, id);
                         }
                     }
                     if (draft != null) {
                         for (Map<String, Object> block : processed.blocks()) {
-                            if ("transfer_draft".equals(block.get("type")))
+                            if (Set.of("transfer_draft", "topup_draft").contains(block.get("type")))
                                 Json.map(block.get("draft")).put("version", draft.get("version"));
                             if ("option_list".equals(block.get("type")))
                                 block.put("version", draft.get("version"));

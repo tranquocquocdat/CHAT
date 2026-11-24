@@ -2792,3 +2792,50 @@ h2 {
   color: #6d8276;
   font-size: 11px;
 }
+
+.topup-editor {
+  margin: 12px;
+}
+.topup-editor summary {
+  color: #21624b;
+  cursor: pointer;
+  font-weight: 600;
+}
+.topup-editor fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.topup-editor label {
+  display: grid;
+  gap: 4px;
+}
+.topup-editor input,
+.topup-editor select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #bcd9cc;
+  border-radius: 6px;
+  background: white;
+  color: #193f31;
+  font: inherit;
+}
+.topup-editor button {
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #21624b;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.topup-editor fieldset:disabled,
+.topup-editor button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

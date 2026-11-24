@@ -182,7 +182,7 @@ describe('ChatController session and delivery behavior', () => {
       action: { type: 'EDIT_DRAFT', draft_id: 'd1', version: 2, changes },
     });
     changes.amount = 1;
-    expect(controller.getSnapshot().messages.at(-1)?.text).toBe('Cập nhật phiếu chuyển tiền');
+    expect(controller.getSnapshot().messages.at(-1)?.text).toBe('Cập nhật phiếu');
     const action = controller.getSnapshot().pending?.payload.action;
     expect(action?.type).toBe('EDIT_DRAFT');
     if (action?.type === 'EDIT_DRAFT') expect(Object.isFrozen(action.changes)).toBe(true);

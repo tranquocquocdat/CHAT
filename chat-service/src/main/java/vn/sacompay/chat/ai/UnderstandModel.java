@@ -155,12 +155,7 @@ public final class UnderstandModel
             var cleaned = node.deepCopy();
             if (cleaned.path("fields").isObject())
                 ((com.fasterxml.jackson.databind.node.ObjectNode) cleaned.path("fields"))
-                        .retain(
-                                "bank",
-                                "account_no",
-                                "amount",
-                                "reference",
-                                "recipient_name_on_image");
+                        .retain(supportedFields(node.path("intent").asText()));
             UnderstandResponse output;
             try {
                 output = json.mapper.treeToValue(cleaned, UnderstandResponse.class);
@@ -201,7 +196,7 @@ public final class UnderstandModel
                                         + "Use evidence exactly copied from the current text or image. "
                                         + "Never infer bank, account number, recipient name, or amount. "
                                         + "For an amount, evidence must contain the source amount token and value must be positive VND integer. "
-                                        + "Allowed intent: transfer.domestic or unknown. "
+                                        + "Allowed intent: transfer.domestic, mobile.topup or unknown. "
                                         + "Allowed relation: new, continue, other. "
                                         + "Allowed change_type: fill, correction, new_recipient, cancel, none."),
                         Map.of(
@@ -267,8 +262,7 @@ public final class UnderstandModel
                         && !n.path("meta").path("prompt_version").textValue().isBlank());
         JsonNode fields = n.path("fields");
         require(fields.isMissingNode() || fields.isObject());
-        for (String field :
-                List.of("bank", "account_no", "amount", "reference", "recipient_name_on_image")) {
+        for (String field : supportedFields(n.path("intent").asText())) {
             JsonNode candidates = fields.path(field);
             if (candidates.isMissingNode()) continue;
             require(candidates.isArray());
@@ -321,5 +315,13 @@ public final class UnderstandModel
                                 && s.path("intent").isTextual()
                                 && s.path("query").isTextual());
         }
+    }
+    private static List<String> supportedFields(String intent) {
+        return switch (intent) {
+            case "mobile.topup" -> List.of("phone_number", "amount");
+            case "transfer.domestic" ->
+                    List.of("bank", "account_no", "amount", "reference", "recipient_name_on_image");
+            default -> List.of();
+        };
     }
 }

@@ -1,19 +1,18 @@
 package vn.sacompay.chat.application;
 
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.stereotype.Service;
+
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.coordination.SessionLease;
 import vn.sacompay.chat.media.EncryptedImages;
 import vn.sacompay.chat.media.VietQrDecoder;
-import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.persistence.ChatRepository;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.transfer.DraftActions;
-import vn.sacompay.chat.transfer.TransferProcessor;
 import vn.sacompay.chat.validation.*;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 import java.util.*;
 
 @Service
@@ -22,7 +21,7 @@ import java.util.*;
 public class ChatService {
     private final ChatRepository repository;
     private final SessionLease leases;
-    private final TransferProcessor processor;
+    private final ChatTurnProcessor processor;
     private final VietQrDecoder decoder;
     private final EncryptedImages images;
     private final Json json;
@@ -54,7 +53,7 @@ public class ChatService {
         try {
             ChatRepository.Started start = repository.start(chat, owner, payload, hash);
             if (start.replay() != null) return start.replay();
-            TransferProcessor.Result result;
+            ProcessedTurn result;
             try {
                 result =
                         image == null
@@ -62,17 +61,7 @@ public class ChatService {
                                         owner, start.turn(), payload, start.draft(), null)
                                 : processImage(owner, start, payload, image);
             } catch (RuntimeException e) {
-                var error =
-                        processor.render(
-                                start.draft(),
-                                new ArrayList<>(
-                                        List.of(
-                                                TransferProcessor.notice(
-                                                        "PROCESSING_ERROR",
-                                                        "Không thể xử lý lượt này. Các dữ liệu đã lưu được giữ lại; hãy gửi tin mới."))));
-                result =
-                        new TransferProcessor.Result(
-                                error.draft(), error.phase(), error.blocks(), false, image != null);
+                result = processor.failed(start.draft(), image != null);
             }
             return repository.finish(chat, owner, start, result);
         } finally {
@@ -81,7 +70,7 @@ public class ChatService {
     }
 
     /** Every accepted image reaches the processor and its AI call, including decoded VietQR. */
-    private TransferProcessor.Result processImage(
+    private ProcessedTurn processImage(
             String owner, ChatRepository.Started start, Map<String, Object> payload, byte[] image) {
         return images.withImage(
                 image,
@@ -90,12 +79,7 @@ public class ChatService {
                     var result = processor.process(owner, start.turn(), payload, start.draft(), qr);
                     boolean failed =
                             qr == null && result.blocks().stream().anyMatch(this::isImageFailure);
-                    return new TransferProcessor.Result(
-                            result.draft(),
-                            result.phase(),
-                            result.blocks(),
-                            result.closeDraft(),
-                            failed);
+                    return result.withImageFailure(failed);
                 });
     }
 

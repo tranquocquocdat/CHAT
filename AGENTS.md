@@ -131,3 +131,7 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 - [Danh sách API](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2122383966) và [Giải pháp tích hợp App–Chat–AI](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2494103553)
 - [BRD UTI01](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2122383930) và [UC-WOW-001](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2129788979)
 - [Bảng dữ liệu Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2487681027) và [Mã lỗi Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2484535456)
+
+## Mở rộng nạp điện thoại ngày 24/11/2026
+
+Phạm vi đã duyệt: text/ACTION tới phiếu kiểm tra, không thực thi nạp/MFA. Azure nhận cả `transfer.domestic` và `mobile.topup`; mỗi lượt một lời gọi. `ChatTurnProcessor` điều phối, hai processor trả `ProcessedTurn`. Banking mock cung cấp thêm cấu hình mệnh giá/phí và hạn mức. Bốn bảng giữ nguyên; Liquibase V4 thêm `transfer_draft.task_type` với default transfer. FE render block `topup_draft`; thay đổi đúng loại phiếu và version. Xem docs/mobile-topup.md và planning tương ứng.

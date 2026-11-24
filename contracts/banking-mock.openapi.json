@@ -278,6 +278,149 @@
           }
         }
       }
+    },
+    "/setting/data-items": {
+      "get": {
+        "summary": "Topup denomination configuration",
+        "parameters": [
+          {
+            "name": "groupCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "FEATURE_SETTING"
+            }
+          },
+          {
+            "name": "parentGroupCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "GENERAL"
+            }
+          },
+          {
+            "name": "dataKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "TOPUP_SETTING"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TopupSetting"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mock/banking/v1/limits": {
+      "get": {
+        "summary": "Read-only topup limits",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "demo-alice",
+                "demo-bob",
+                "demo-empty",
+                "demo-duplicate"
+              ]
+            }
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "mobile.topup"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TopupLimits"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Mock response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -429,6 +572,71 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "TopupLimits": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "const": "mobile.topup"
+          },
+          "per_transaction_limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "daily_limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "daily_used": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "service",
+          "per_transaction_limit",
+          "daily_limit",
+          "daily_used"
+        ]
+      },
+      "TopupSetting": {
+        "type": "object",
+        "properties": {
+          "dataKey": {
+            "const": "TOPUP_SETTING"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "additionalData": {
+            "type": "object",
+            "properties": {
+              "TOPUP_PHONE_PACKAGE": {
+                "type": "string"
+              },
+              "TOPUP_PHONE_PACKAGE_DEFAULT": {
+                "type": "string"
+              },
+              "TOPUP_PHONE_FEE": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "TOPUP_PHONE_PACKAGE",
+              "TOPUP_PHONE_PACKAGE_DEFAULT",
+              "TOPUP_PHONE_FEE"
+            ]
+          }
+        },
+        "required": [
+          "dataKey",
+          "status",
+          "isDeleted",
+          "additionalData"
         ]
       }
     }

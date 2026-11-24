@@ -1,25 +1,28 @@
 package vn.sacompay.chat.transfer;
 
-import vn.sacompay.chat.persistence.ChatRepository;
-import vn.sacompay.chat.support.ApiException;
-import vn.sacompay.chat.support.Json;
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.sun.net.httpserver.HttpServer;
+
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
+
+import vn.sacompay.chat.application.ProcessedTurn;
+import vn.sacompay.chat.persistence.ChatRepository;
+import vn.sacompay.chat.support.ApiException;
+import vn.sacompay.chat.support.Json;
+
 import java.net.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
-import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(
         properties = {
@@ -521,7 +524,10 @@ class ChatApiTest {
                                 String.class,
                                 chat))
                 .isNull();
-        JsonNode next = send(chat, "next", "500k");
+        JsonNode ambiguous = send(chat, "bare-amount", "500k");
+        assertThat(ambiguous.path("phase").asText()).isEqualTo("CHAT");
+        assertThat(ambiguous.path("assistant_message").path("active_draft").isNull()).isTrue();
+        JsonNode next = send(chat, "next", "Chuyển 500k");
         assertThat(draft(next).path("draft_id")).isNotEqualTo(draft(first).path("draft_id"));
         assertThat(draft(next).path("version").asInt()).isEqualTo(1);
         assertThat(draft(next).path("target_account").isNull()).isTrue();
@@ -782,7 +788,7 @@ class ChatApiTest {
         ChatRepository.Started old = repository.start(c, "demo-alice", payload, hash);
         jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turn());
         ChatRepository.Started reclaimed = repository.start(c, "demo-alice", payload, hash);
-        TransferProcessor.Result result = processor.render(processor.newDraft(), new ArrayList<>());
+        ProcessedTurn result = processor.render(processor.newDraft(), new ArrayList<>());
         assertThatThrownBy(() -> repository.finish(c, "demo-alice", old, result))
                 .isInstanceOf(ApiException.class);
         Map<String, Object> complete = repository.finish(c, "demo-alice", reclaimed, result);

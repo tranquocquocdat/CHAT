@@ -154,6 +154,7 @@
               "type": "string",
               "enum": [
                 "transfer.domestic",
+                "mobile.topup",
                 "unknown"
               ]
             }
@@ -162,14 +163,7 @@
             "type": "object",
             "properties": {
               "text": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "string"
               },
               "image": {
                 "anyOf": [
@@ -279,7 +273,11 @@
                 "type": "object",
                 "properties": {
                   "task_type": {
-                    "const": "transfer.domestic"
+                    "type": "string",
+                    "enum": [
+                      "transfer.domestic",
+                      "mobile.topup"
+                    ]
                   },
                   "draft_version": {
                     "type": "integer",
@@ -449,6 +447,42 @@
                         "additionalProperties": false
                       },
                       "reference": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": [
+                                  "string",
+                                  "integer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bank_code": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      },
+                      "phone_number": {
                         "type": "object",
                         "properties": {
                           "state": {
@@ -655,6 +689,7 @@
             "type": "string",
             "enum": [
               "transfer.domestic",
+              "mobile.topup",
               "unknown"
             ]
           },
@@ -715,6 +750,34 @@
                 }
               },
               "account_no": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "from": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "image"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "evidence",
+                    "from"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "phone_number": {
                 "type": "array",
                 "items": {
                   "type": "object",

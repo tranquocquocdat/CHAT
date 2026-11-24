@@ -64,3 +64,21 @@ test('rejects numeric account identifiers and unknown customers', async () => {
   );
   assert.equal((await call('/accounts?customer_id=someone-else')).status, 400);
 });
+
+test('serves centralized topup settings and service-specific daily limits', async () => {
+  const settings = await fetch(
+    base +
+      '/setting/data-items?groupCode=FEATURE_SETTING&parentGroupCode=GENERAL&dataKey=TOPUP_SETTING',
+    { headers: { 'X-Internal-Key': 'test-key' } },
+  );
+  assert.equal(settings.status, 200);
+  const record = (await settings.json()).data[0];
+  assert.equal(record.status, 'ACTIVE');
+  assert.ok(record.additionalData.TOPUP_PHONE_PACKAGE.split('|').includes('100000'));
+  const normal = await call('/limits?customer_id=demo-alice&service=mobile.topup');
+  assert.equal(normal.status, 200);
+  assert.equal((await normal.json()).data.daily_limit, 1000000);
+  const limited = (await (await call('/limits?customer_id=demo-bob&service=mobile.topup')).json())
+    .data;
+  assert.equal(limited.daily_limit - limited.daily_used, 20000);
+});

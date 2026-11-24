@@ -1,14 +1,17 @@
 package vn.sacompay.chat.transfer;
 
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.Test;
+
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.assertj.core.api.Assertions.*;
 
 class SrsFlowTest {
     final Json json = new Json(new ObjectMapper());
@@ -18,7 +21,7 @@ class SrsFlowTest {
         return Map.of("value", value, "evidence", evidence, "from", from);
     }
 
-    TransferProcessor processor(
+    TestTransferProcessor processor(
             String relation, String change, Map<String, Object> fields, Map<String, Object> extra) {
         var ai =
                 new AiClient(json, fixtures, "http://127.0.0.1:1", "fixture", 50) {
@@ -47,7 +50,7 @@ class SrsFlowTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai);
+        return new TestTransferProcessor(fixtures, ai);
     }
 
     Map<String, Object> ready(TransferProcessor p) {
@@ -360,7 +363,7 @@ class SrsFlowTest {
 
     @Test
     void editDraftRevalidatesBalanceAndLimitsWithoutCallingAi() {
-        var p = new TransferProcessor(fixtures, null);
+        var p = new TestTransferProcessor(fixtures, null);
         var old = ready(p);
         var edit =
                 Map.of(
@@ -418,7 +421,7 @@ class SrsFlowTest {
 
     @Test
     void policyCoversSingleDailyMinimumAndRiskFixtures() {
-        var p = new TransferProcessor(fixtures, null);
+        var p = new TestTransferProcessor(fixtures, null);
         for (var row :
                 List.of(
                         List.of("demo-alice", 1000L, "DEMO-MIN-AMOUNT"),

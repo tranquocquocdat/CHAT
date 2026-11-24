@@ -2,17 +2,52 @@ package vn.sacompay.chat.persistence;
 
 import static org.assertj.core.api.Assertions.*;
 
-import java.util.Map;
-import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+
 import vn.sacompay.chat.support.Json;
 
+import java.util.Map;
+
+import javax.sql.DataSource;
+
 class LiquibaseMigrationTest {
+    @Test
+    void taskTypeDefaultsToTransferAndAllowsTopupWithoutChangingTheDocument() throws Exception {
+        var db = database();
+        apply(db, false);
+        var jdbc = new JdbcTemplate(db);
+        jdbc.update(
+                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('tasks','owner','ACTIVE',2)");
+        String original = "{\"draft_id\":\"legacy-task\",\"version\":1,\"amount\":500000}";
+        jdbc.update(
+                "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json) VALUES('legacy-task','tasks',1,?)",
+                original);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT task_type FROM transfer_draft WHERE draft_id='legacy-task'",
+                                String.class))
+                .isEqualTo("transfer.domestic");
+        jdbc.update(
+                "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json,task_type) VALUES('topup-task','tasks',1,'{}','mobile.topup')");
+        apply(db, false);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT body_json FROM transfer_draft WHERE draft_id='legacy-task'",
+                                String.class))
+                .isEqualTo(original);
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "UPDATE transfer_draft SET task_type='unexpected' WHERE draft_id='topup-task'"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
     @Test
     void standardUppercaseH2AlsoSupportsRepeatStartup() throws Exception {
         var db =
@@ -26,7 +61,7 @@ class LiquibaseMigrationTest {
                         new JdbcTemplate(db)
                                 .queryForObject(
                                         "SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(3);
+                .isEqualTo(4);
     }
 
     DataSource database() {
@@ -75,7 +110,7 @@ class LiquibaseMigrationTest {
                 "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('new','owner','ACTIVE',2)");
         apply(db, false);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(3);
+                .isEqualTo(4);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT image_failures FROM chat_session WHERE chat_id='new'",
@@ -266,7 +301,7 @@ class LiquibaseMigrationTest {
                     "UPDATE chat_session SET next_seq=0 WHERE chat_id='c'",
                     "UPDATE chat_session SET image_failures=-1 WHERE chat_id='c'",
                     "UPDATE chat_session SET current_draft_id='missing' WHERE chat_id='c'",
-                    "INSERT INTO transfer_draft VALUES('d','c',0,'{}')",
+                    "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json) VALUES('d','c',0,'{}')",
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','COMPLETE','a',1,0,'m')",
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PENDING','a',1,1,'m')",
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PROCESSING','a',1,0,'m')"
@@ -290,7 +325,7 @@ class LiquibaseMigrationTest {
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED'",
                                 Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(3);
     }
 
     @Test

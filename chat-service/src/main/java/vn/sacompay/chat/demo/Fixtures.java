@@ -2,8 +2,12 @@ package vn.sacompay.chat.demo;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
-import java.util.*;
+
+import vn.sacompay.chat.topup.TopupCatalog;
+import vn.sacompay.chat.topup.TopupLimits;
+
 import java.text.Normalizer;
+import java.util.*;
 import java.util.regex.Pattern;
 
 @Component
@@ -140,7 +144,16 @@ public class Fixtures {
                             Objects.toString(bankName(recipient.bank()), recipient.bank()),
                             recipient.account()));
         }
-        return new DemoCatalog(dataset, banks, List.copyOf(beneficiaries));
+        var accounts =
+                sources(owner).stream()
+                        .map(
+                                account ->
+                                        new DemoCatalog.SourceAccount(
+                                                (String) account.get("ref"),
+                                                (String) account.get("display"),
+                                                ((Number) account.get("balance")).longValue()))
+                        .toList();
+        return new DemoCatalog(dataset, banks, List.copyOf(beneficiaries), accounts);
     }
 
     public List<Recipient> matchingRecipients(String owner, String text) {
@@ -218,6 +231,16 @@ public class Fixtures {
 
     public long dailyUsed(String owner) {
         return "demo-bob".equals(owner) ? 75000000L : 0L;
+    }
+
+    public TopupCatalog topupCatalog() {
+        return usesHttp() ? banking.topupCatalog() : TopupCatalog.demo();
+    }
+
+    public TopupLimits topupLimits(String owner) {
+        return usesHttp()
+                ? banking.topupLimits(owner)
+                : new TopupLimits(500000, "demo-bob".equals(owner) ? 20000 : 1000000);
     }
 
     public String bankName(String code) {

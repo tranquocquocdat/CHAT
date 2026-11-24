@@ -33,6 +33,7 @@ export async function createBankingMock({
     load('beneficiaries'),
     load('name-inquiry'),
   ]);
+  const topupSettings = JSON.parse(await readFile(new URL('../topup-settings.json', root), 'utf8'));
   const banks = rawBanks.map((bank) => ({
     code: bank.bankNapasCode,
     provider_code: bank.bankCode,
@@ -73,11 +74,33 @@ export async function createBankingMock({
         return send(response, 200, { status: 'UP' });
       if (request.headers['x-internal-key'] !== key)
         return fail(response, 401, 'UNAUTHORIZED', 'Invalid internal key');
+      if (request.method === 'GET' && url.pathname === '/setting/data-items') {
+        if (
+          url.searchParams.get('groupCode') !== 'FEATURE_SETTING' ||
+          url.searchParams.get('parentGroupCode') !== 'GENERAL' ||
+          url.searchParams.get('dataKey') !== 'TOPUP_SETTING'
+        )
+          return fail(response, 400, 'INVALID_SETTING', 'Unknown setting');
+        return send(response, 200, topupSettings);
+      }
       const path = url.pathname.slice(prefix.length);
       if (!url.pathname.startsWith(prefix + '/'))
         return fail(response, 404, 'NOT_FOUND', 'Route not found');
       if (request.method === 'GET' && path === '/banks')
         return send(response, 200, { data: banks });
+      if (request.method === 'GET' && path === '/limits') {
+        const owner = url.searchParams.get('customer_id');
+        if (!owners.has(owner) || url.searchParams.get('service') !== 'mobile.topup')
+          return fail(response, 400, 'INVALID_SERVICE', 'Unknown customer or service');
+        return send(response, 200, {
+          data: {
+            service: 'mobile.topup',
+            per_transaction_limit: 500000,
+            daily_limit: 1000000,
+            daily_used: owner === 'demo-bob' ? 980000 : 0,
+          },
+        });
+      }
       if (request.method === 'GET' && ['/accounts', '/beneficiaries'].includes(path)) {
         const owner = url.searchParams.get('customer_id');
         if (!owners.has(owner))

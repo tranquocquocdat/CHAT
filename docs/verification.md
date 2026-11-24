@@ -1,5 +1,35 @@
 # Verification record — 2026-11-15
 
+## 2026-11-24: mobile topup review
+
+- Checkpoint source trước tính năng: `623ff50`; implementation trên `feat/mobile-topup`.
+- Maven clean package: 128 tests, zero failures/errors. Frontend: 47 tests và
+  production build qua. Node: 9 tests (7 banking + 2 cấu hình) qua.
+- Newman gọi Chat local → Spring AI → Azure và banking HTTP mock: 45 requests,
+  175 assertions, zero failures. Banking collection: 9 requests, 17 assertions,
+  zero failures. Logs JSON trong `.local/topup-postman-final.json` và
+  `.local/topup-banking-postman.json`.
+- Azure live smoke Alice/Bob qua: bổ sung cùng phiếu, sửa SĐT, chặn 70k, hạn mức,
+  replay và lịch sử. Luồng chuyển tiền/VietQR/danh bạ và risk closure vẫn qua
+  `scripts/remote-ai-smoke.mjs`.
+- Chrome headless 1440×1000 và 390×844 qua: nhập SĐT, chọn mệnh giá, sửa SĐT,
+  đổi nguồn, render và đóng phiên; không lỗi JavaScript/overflow ngang.
+- V4 đã thử trên bản sao DB local V3: 645 session, 3355 message, 1355 turn,
+  589 draft. Hash SHA-256 và số dòng của bốn bảng giữ nguyên; Hibernate validate
+  và startup qua. Backup local `.local/chat-before-topup.mv.db`.
+- Whole-change review đã sửa form step mismatch, quick amount thiếu fencing,
+  QR fallback khi đang có topup, đổi intent relation=other, evidence SĐT bị cắt,
+  sửa số tiền/SĐT sai nhưng giữ phiếu cũ ready. Test tái hiện đã chạy đỏ rồi xanh.
+- Quyết định: giữ tên bảng vật lý `transfer_draft` để tránh đổi FK/lịch sử;
+  Java dùng TaskDraft. Tên bảng vẫn thiên về transfer, có thể đổi bằng migration
+  riêng. Làm trong feature branch tại workspace hiện có để giữ IDE/demo; không
+  merge/push. Dùng ledger PowerShell tại `.local` thay helper shell.
+- Minor còn lại: phép so sánh map số Integer/Long có thể tăng version khi gửi một
+  edit giống dữ liệu cũ. Dữ liệu vẫn đúng, action đã render có thể cần tải lại.
+- Các chỉnh sửa Ollama/config enable đang diễn ra của người dùng được giữ riêng.
+  Kiểm tra Oracle/Redis thật, tra nhà mạng/chuyển mạng thực tế và độ chính xác mọi
+  cách diễn đạt tiếng Việt chưa được chứng minh bởi các phép thử local này.
+
 ## Update — 2026-11-16: native remote quick replies
 
 The user supplied quick_reply qr:transfer_text request. Exact request returned200 with stable user/assistant IDs, a guide asking bank/account/amount and drafts=[]. React now normalizes greeting quick_replies into buttons and sends the verified lowercase envelope, preserving client ID/label across retry. Only transfer_text and transfer_image are enabled; handoff remains outside scope. Local API rejects the remote-only type before HTTP.

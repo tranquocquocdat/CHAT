@@ -169,4 +169,12 @@
     <changeSet author="sami" id="003-minimal-draft-schema" dbms="h2,oracle">
         <customChange class="vn.sacompay.chat.persistence.migration.MinimalDraftSchemaMigration" />
     </changeSet>
+    <changeSet author="sami" id="004-draft-task-type" dbms="h2,oracle">
+        <addColumn tableName="transfer_draft">
+            <column name="task_type" type="VARCHAR(32)" defaultValue="transfer.domestic">
+                <constraints nullable="false" />
+            </column>
+        </addColumn>
+        <sql>ALTER TABLE transfer_draft ADD CONSTRAINT ck_draft_task CHECK (task_type IN ('transfer.domestic','mobile.topup'))</sql>
+    </changeSet>
 </databaseChangeLog>

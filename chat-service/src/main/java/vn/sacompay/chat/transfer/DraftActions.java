@@ -3,6 +3,8 @@ package vn.sacompay.chat.transfer;
 import vn.sacompay.chat.support.AccountIdentifier;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.TaskType;
+import vn.sacompay.chat.topup.PhoneNumbers;
 
 import java.util.*;
 
@@ -15,7 +17,7 @@ public final class DraftActions {
                 || n.intValue() != ((Number) draft.get("version")).intValue())
             throw ApiException.stale();
         if ("EDIT_DRAFT".equals(action.get("type"))) {
-            validateChanges(Json.map(action.get("changes")));
+            validateChanges(Json.map(action.get("changes")), TaskType.fromDraft(draft));
             return;
         }
         Object options = draft.get("_options");
@@ -30,7 +32,13 @@ public final class DraftActions {
 
     public static void validateChanges(Map<String, Object> changes) {
         if (changes.isEmpty()
-                || !Set.of("bank_code", "account_no", "amount", "reference", "source_account_ref")
+                || !Set.of(
+                                "bank_code",
+                                "account_no",
+                                "amount",
+                                "reference",
+                                "source_account_ref",
+                                "phone_number")
                         .containsAll(changes.keySet()))
             throw ApiException.bad("Thay đổi phiếu không hợp lệ.");
         for (var entry : changes.entrySet()) {
@@ -46,6 +54,23 @@ public final class DraftActions {
                     || (!field.equals("reference") && s.isBlank())
                     || (field.equals("account_no") && !AccountIdentifier.valid(s)))
                 throw ApiException.bad("Thông tin sửa phiếu không hợp lệ.");
+            else if (field.equals("phone_number") && PhoneNumbers.normalize((String) value) == null)
+                throw ApiException.bad("Số điện thoại không hợp lệ.");
         }
+    }
+
+    private static void validateChanges(Map<String, Object> changes, TaskType task) {
+        validateChanges(changes);
+        Set<String> allowed =
+                task == TaskType.TOPUP
+                        ? Set.of("phone_number", "amount", "source_account_ref")
+                        : Set.of(
+                                "bank_code",
+                                "account_no",
+                                "amount",
+                                "reference",
+                                "source_account_ref");
+        if (!allowed.containsAll(changes.keySet()))
+            throw ApiException.bad("Trường sửa không thuộc loại phiếu hiện tại.");
     }
 }

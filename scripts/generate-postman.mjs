@@ -14,7 +14,7 @@ const phase = (value) =>
   `pm.test('Phase ${value}', () => pm.expect(data.phase).to.eql('${value}'));`;
 const parsed = 'const data = pm.response.json();';
 const saveDraft = `
-const draft = (data.assistant_message.blocks || []).find(block => block.type === 'transfer_draft')?.draft;
+const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;
 pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));
 if (draft) {
   pm.collectionVariables.set('draftId', draft.draft_id);
@@ -90,15 +90,18 @@ const sessionKeys = [
   'firstVersion',
   'replayResponse',
   'fillVersion',
+  'topupReplay',
+  'topupDraftId',
 ];
 const reset = `${json(sessionKeys)}.forEach(key => pm.collectionVariables.unset(key));`;
-function open(name = '01 - Mở phiên mới') {
+function open(name = '01 - Mở phiên mới', token) {
   return request(
     name,
     'POST',
     `${api}/chats`,
     'Chạy đầu tiên trong mỗi folder. Tạo runId mới và tự lưu chatId; không mở lại phiên đã đóng.',
     {
+      token,
       before: `${reset}\npm.collectionVariables.set('runId', pm.variables.replaceIn('{{$guid}}'));`,
       tests: `${status(201)}\n${parsed}
 pm.test('Có chat_id và lời chào', () => {
@@ -109,13 +112,14 @@ if (pm.response.code === 201 && data.chat_id) pm.collectionVariables.set('chatId
     },
   );
 }
-function close(name) {
+function close(name, token) {
   return request(
     name,
     'DELETE',
     `${api}/chats/{{chatId}}`,
     'Đóng phiên của folder này; HTTP 204. Bắt đầu lại từ mở phiên nếu muốn chạy lại.',
     {
+      token,
       tests: `${status(204)}\nif (pm.response.code === 204) { ${reset} }`,
     },
   );
@@ -449,6 +453,161 @@ const negative = {
   ],
 };
 
+const topup = {
+  name: '05 - Nạp điện thoại: bổ sung → retry → sửa → lịch sử → đổi nghiệp vụ',
+  item: [
+    open(),
+    request(
+      '02 - Nhập số điện thoại, thiếu mệnh giá',
+      'POST',
+      messages,
+      'Tạo phiếu nạp, không tạo phiếu chuyển khoản.',
+      {
+        body: text('topup-start', 'Nạp cho số 0981234567'),
+        tests: successDraft(
+          'NEED_INFO',
+          "pm.test('SĐT và loại phiếu',()=>{pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.task_type).to.eql('mobile.topup');});pm.collectionVariables.set('topupDraftId',draft.draft_id);",
+        ),
+      },
+    ),
+    request(
+      '03 - Bổ sung 50k',
+      'POST',
+      messages,
+      'Cùng phiếu, kiểm mệnh giá, nguồn tiền và hạn mức.',
+      {
+        body: text('topup-fill', '50k'),
+        tests: successDraft(
+          'ENOUGH_INFO',
+          "pm.test('Cùng phiếu, đúng tiền',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('topupDraftId'));pm.expect(draft.amount).to.eql(50000);pm.expect(draft.total_amount).to.eql(50000);});pm.collectionVariables.set('topupReplay',JSON.stringify(data));",
+        ),
+      },
+    ),
+    request(
+      '04 - Retry cùng lượt 50k',
+      'POST',
+      messages,
+      'Không gọi AI hoặc cập nhật phiếu lần nữa.',
+      {
+        body: text('topup-fill', '50k'),
+        tests: successDraft(
+          'ENOUGH_INFO',
+          "pm.test('Replay giữ nguyên',()=>pm.expect(data).to.deep.eql(JSON.parse(pm.collectionVariables.get('topupReplay'))));",
+        ),
+      },
+    ),
+    request('05 - Sửa 100k và đổi nguồn', 'POST', messages, 'Action xử lý cục bộ, không gọi AI.', {
+      body: edit('topup-edit', { amount: 100000, source_account_ref: 'source-reserve' }),
+      tests: successDraft(
+        'ENOUGH_INFO',
+        "pm.test('Đổi nguồn và tiền',()=>{pm.expect(draft.amount).to.eql(100000);pm.expect(draft.source_account.ref).to.eql('source-reserve');});",
+      ),
+    }),
+    request('06 - Sửa số điện thoại', 'POST', messages, 'Nhà mạng được xác định lại từ fixture.', {
+      body: edit('topup-phone', { phone_number: '0912345678' }),
+      tests: successDraft(
+        'ENOUGH_INFO',
+        "pm.test('SĐT mới',()=>pm.expect(draft.phone_number).to.eql('0912345678'));",
+      ),
+    }),
+    request('07 - Mệnh giá 70k không hỗ trợ', 'POST', messages, 'Không tự làm tròn mệnh giá.', {
+      body: edit('topup-unsupported', { amount: 70000 }),
+      tests: successDraft(
+        'NEED_INFO',
+        "pm.test('Giữ SĐT, để trống tiền',()=>{pm.expect(draft.phone_number).to.eql('0912345678');pm.expect(draft.amount).to.eql(null);});",
+      ),
+    }),
+    request('08 - Chọn lại 50k', 'POST', messages, 'Điền lại từ danh mục hợp lệ.', {
+      body: edit('topup-valid', { amount: 50000 }),
+      tests: successDraft('ENOUGH_INFO'),
+    }),
+    request(
+      '09 - Đọc lịch sử nạp',
+      'GET',
+      messages + '?limit=2',
+      'Snapshot topup còn đủ dữ liệu.',
+      {
+        tests:
+          status(200) +
+          '\n' +
+          parsed +
+          "\npm.test('Có phiếu nạp trong lịch sử',()=>pm.expect(JSON.stringify(data.items)).to.include('topup_draft'));",
+      },
+    ),
+    request(
+      '10 - Chuyển sang chuyển khoản',
+      'POST',
+      messages,
+      'Đóng phiếu nạp cũ và tạo phiếu chuyển tiền.',
+      {
+        body: text('topup-to-transfer', 'Chuyển mẹ 500k'),
+        tests: successDraft(
+          'ENOUGH_INFO',
+          "pm.test('Phiếu khác, không lẫn SĐT',()=>{pm.expect(draft.draft_id).not.to.eql(pm.collectionVariables.get('topupDraftId'));pm.expect(draft).not.to.have.property('phone_number');});",
+        ),
+      },
+    ),
+    request('11 - Action trên phiếu nạp cũ', 'POST', messages, 'ID đã đóng phải bị từ chối.', {
+      body: {
+        client_msg_id: turn('topup-stale'),
+        type: 'ACTION',
+        action: {
+          type: 'EDIT_DRAFT',
+          draft_id: '{{topupDraftId}}',
+          version: 1,
+          changes: { amount: 50000 },
+        },
+      },
+      tests: status(409),
+    }),
+    request('12 - Nạp đủ thông tin một lượt', 'POST', messages, 'Tạo phiếu nạp mới.', {
+      body: text('topup-one-shot', 'Nạp 50k cho số 0981234567'),
+      tests: successDraft(
+        'ENOUGH_INFO',
+        "pm.test('Một lượt đủ thông tin',()=>{pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.amount).to.eql(50000);});",
+      ),
+    }),
+    request(
+      '13 - Hủy phiếu nạp',
+      'POST',
+      messages,
+      'Giữ phiên và lịch sử; không có giao dịch thật.',
+      {
+        body: text('topup-cancel', 'Hủy nạp tiền'),
+        tests:
+          status(200) +
+          '\n' +
+          parsed +
+          '\n' +
+          phase('CHAT') +
+          "\npm.test('Không còn phiếu hiện hành',()=>pm.expect(data.assistant_message.active_draft).to.eql(null));",
+      },
+    ),
+    close('14 - Đóng phiên'),
+  ],
+};
+const topupLimit = {
+  name: '06 - Nạp điện thoại vượt hạn mức demo',
+  item: [
+    open('01 - Mở phiên demo-bob', 'demo-bob'),
+    request(
+      '02 - 50k vượt hạn mức nạp còn lại 20k',
+      'POST',
+      messages,
+      'Không được đánh dấu đủ điều kiện.',
+      {
+        token: 'demo-bob',
+        body: text('topup-limit', 'Nạp 50k cho số 0981234567'),
+        tests: successDraft(
+          'NEED_EDIT',
+          "pm.test('Phiếu chưa sẵn sàng',()=>pm.expect(draft.status).to.eql('PENDING_INPUT'));",
+        ),
+      },
+    ),
+    close('03 - Đóng phiên demo-bob', 'demo-bob'),
+  ],
+};
+
 const collection = {
   event: [
     event(
@@ -502,7 +661,7 @@ if (pm.response.code === 200 && pm.request.url.toString().includes('/messages'))
       type: 'string',
     },
   ],
-  item: [main, selection, qr, negative],
+  item: [main, selection, qr, negative, topup, topupLimit],
 };
 const environment = {
   id: '3e359dd3-e4ac-4572-a2bf-5ed959835f68',
@@ -513,9 +672,50 @@ const environment = {
   ],
   _postman_variable_scope: 'environment',
 };
+
+const localKeys = new Set([
+  ...sessionKeys,
+  'runId',
+  'baseUrl',
+  'token',
+  ...collection.variable.map((v) => v.key),
+]);
+const localName = (key) => 'sami' + key[0].toUpperCase() + key.slice(1);
+function namespace(value, script = false) {
+  if (typeof value === 'string') {
+    let text = value.replace(/{{([^{}]+)}}/g, (all, key) =>
+      localKeys.has(key) ? '{{' + localName(key) + '}}' : all,
+    );
+    if (script)
+      for (const key of localKeys)
+        text = text
+          .replaceAll("'" + key + "'", "'" + localName(key) + "'")
+          .replaceAll('"' + key + '"', '"' + localName(key) + '"');
+    return text;
+  }
+  if (Array.isArray(value)) return value.map((item) => namespace(item, script));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, namespace(item, script || key === 'exec')]),
+    );
+  return value;
+}
+const localCollection = namespace(collection);
+localCollection.variable.forEach((v) => (v.key = localName(v.key)));
+const localEnvironment = {
+  ...environment,
+  values: environment.values.map((v) => ({ ...v, key: localName(v.key) })),
+};
+
 await mkdir(output, { recursive: true });
-await writeFile(new URL('SAMI-ChatPay.postman_collection.json', output), json(collection) + '\n');
-await writeFile(new URL('SAMI-Local.postman_environment.json', output), json(environment) + '\n');
+await writeFile(
+  new URL('SAMI-ChatPay.postman_collection.json', output),
+  json(localCollection) + '\n',
+);
+await writeFile(
+  new URL('SAMI-Local.postman_environment.json', output),
+  json(localEnvironment) + '\n',
+);
 console.log(
   `Generated ${collection.item.length} folders / ${collection.item.reduce((total, folder) => total + folder.item.length, 0)} requests.`,
 );

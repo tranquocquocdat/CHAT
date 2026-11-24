@@ -1,54 +1,35 @@
 package vn.sacompay.chat.transfer;
 
-import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
-
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-import java.util.*;
 import vn.sacompay.chat.transfer.CandidateVerifier.Verified;
+
+import java.util.*;
 
 @Component
 @Slf4j
 public class TransferProcessor {
-    public record Result(
-            Map<String, Object> draft,
-            String phase,
-            List<Map<String, Object>> blocks,
-            boolean closeDraft,
-            boolean imageFailure) {
-        Result(Map<String, Object> draft, String phase, List<Map<String, Object>> blocks) {
-            this(draft, phase, blocks, false, false);
-        }
-
-        Result(
-                Map<String, Object> draft,
-                String phase,
-                List<Map<String, Object>> blocks,
-                boolean closeDraft) {
-            this(draft, phase, blocks, closeDraft, false);
-        }
-    }
-
     private final Fixtures fixtures;
-    private final AiClient ai;
     private final MessageService messageService;
 
-    public TransferProcessor(Fixtures fixtures, AiClient ai) {
-        this(fixtures, ai, null);
+    public TransferProcessor(Fixtures fixtures) {
+        this(fixtures, null);
     }
 
     @Autowired
-    public TransferProcessor(Fixtures fixtures, AiClient ai, MessageService messageService) {
+    public TransferProcessor(Fixtures fixtures, MessageService messageService) {
         this.fixtures = fixtures;
-        this.ai = ai;
         this.messageService = messageService;
     }
 
@@ -57,20 +38,18 @@ public class TransferProcessor {
         return messageService.getMessage(code, fallback);
     }
 
-    public Result process(
+    public ProcessedTurn process(
             String owner,
-            String turn,
             Map<String, Object> input,
             Map<String, Object> previous,
-            VietQrDecoder.Decoded qr) {
+            VietQrDecoder.Decoded qr,
+            AiClient.Answer answer) {
         TransferDraft draft = TransferDraft.copyOf(previous);
         List<Map<String, Object>> notices = new ArrayList<>();
         if (draft != null) draft.metadata().remove("_was_corrected");
         if (MessageType.ACTION.name().equals(input.get("type")))
             return processAction(owner, input, draft, notices);
         String text = Objects.toString(input.get("text"), "");
-        AiClient.Answer answer =
-                ai.understand(turn, input, draft == null ? null : draft.view(), qr);
         if (answer != null && answer.failed()) {
             String errorCode =
                     input.get("image") == null
@@ -154,7 +133,7 @@ public class TransferProcessor {
                 notices.add(ChatCopy.text(input.get("image") != null ? "TB-10" : "TB-91"));
             }
             var shown = renderDraft(draft, notices);
-            return new Result(shown.draft(), ChatPhase.CHAT.name(), shown.blocks());
+            return new ProcessedTurn(shown.draft(), ChatPhase.CHAT.name(), shown.blocks());
         }
         if (rejected.isEmpty()
                 && qr == null
@@ -164,7 +143,7 @@ public class TransferProcessor {
             return renderDraft(draft, notices);
         if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
             if (CancellationIntent.matches(text)) {
-                return new Result(
+                return new ProcessedTurn(
                         null,
                         ChatPhase.CHAT.name(),
                         new ArrayList<>(List.of(ChatCopy.text("TB-34"))),
@@ -358,7 +337,7 @@ public class TransferProcessor {
         return finish(owner, draft, notices);
     }
 
-    private Result processAction(
+    private ProcessedTurn processAction(
             String owner,
             Map<String, Object> input,
             TransferDraft draft,
@@ -452,30 +431,16 @@ public class TransferProcessor {
         return finish(owner, draft, notices);
     }
 
-    Result finish(String owner, TransferDraft draft, List<Map<String, Object>> notices) {
+    ProcessedTurn finish(String owner, TransferDraft draft, List<Map<String, Object>> notices) {
         if (draft != null
                 && DraftStatus.RISK.name().equals(DraftPolicy.evaluate(owner, draft, fixtures))) {
-            return new Result(
+            return new ProcessedTurn(
                     null,
                     ChatPhase.CHAT.name(),
                     new ArrayList<>(List.of(ChatCopy.notice("TB-NEW-SAFE", "danger"))),
                     true);
         }
         return renderDraft(draft, notices);
-    }
-
-    public void validateEdit(String owner, Map<String, Object> changes) {
-        DraftActions.validateChanges(changes);
-        if (changes.containsKey("bank_code")
-                && fixtures.bankCode((String) changes.get("bank_code")) == null) {
-            throw ApiException.bad(
-                    message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
-        }
-        if (changes.containsKey("source_account_ref")
-                && fixtures.source(owner, (String) changes.get("source_account_ref")) == null) {
-            throw ApiException.bad(
-                    message("error.source_account_invalid", "Tài khoản nguồn không hợp lệ"));
-        }
     }
 
     void resolveRecipient(String owner, TransferDraft draft, List<Map<String, Object>> notices) {
@@ -523,15 +488,15 @@ public class TransferProcessor {
         return Map.of("type", "notice", "code", code, "content", text);
     }
 
-    private Result renderDraft(TransferDraft d, List<Map<String, Object>> blocks) {
+    private ProcessedTurn renderDraft(TransferDraft d, List<Map<String, Object>> blocks) {
         if (d != null) DraftChoices.prepare(d, fixtures);
-        Result result = DraftPresenter.present(d, blocks);
+        ProcessedTurn result = DraftPresenter.present(d, blocks);
         if (d != null) d.metadata().remove("_was_corrected");
         if (result.draft() != null) result.draft().remove("_was_corrected");
         return result;
     }
 
-    public Result render(Map<String, Object> document, List<Map<String, Object>> blocks) {
+    public ProcessedTurn render(Map<String, Object> document, List<Map<String, Object>> blocks) {
         return renderDraft(TransferDraft.wrap(document), blocks);
     }
 

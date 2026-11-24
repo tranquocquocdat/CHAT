@@ -1,0 +1,57 @@
+{
+  "request": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "turn_id": "turn-fixture",
+    "language": "vi",
+    "intents_enabled": [
+      "transfer.domestic",
+      "mobile.topup",
+      "unknown"
+    ],
+    "message": {
+      "text": "Hủy nạp tiền",
+      "image": null
+    },
+    "task_state": {
+      "task_type": "mobile.topup",
+      "draft_version": 1,
+      "status": "PENDING_INPUT",
+      "phase": "NEED_INFORMATION",
+      "missing": [
+        "amount"
+      ],
+      "last_question": {
+        "asked_fields": [
+          "amount"
+        ],
+        "text": "Bạn muốn nạp mệnh giá nào?",
+        "options": []
+      },
+      "fields": {
+        "phone_number": {
+          "state": "filled"
+        }
+      }
+    }
+  },
+  "response": {
+    "schema_version": 1,
+    "request_id": "req-fixture",
+    "intent": "mobile.topup",
+    "relation": "continue",
+    "change_type": "cancel",
+    "language": "vi",
+    "fields": {},
+    "secondary": [],
+    "needs": [],
+    "safety": {
+      "prompt_attack": false
+    },
+    "reason": "",
+    "meta": {
+      "prompt_version": "understand.demo.v2"
+    },
+    "image": null
+  }
+}

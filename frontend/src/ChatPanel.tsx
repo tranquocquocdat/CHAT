@@ -1,7 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
-import type { ActiveDraft, Bank, Block, ChatMessage, Draft, SendInput } from './types';
+import { MobileTopupSlip } from './MobileTopupSlip';
+import type {
+  ActiveDraft,
+  Bank,
+  Block,
+  ChatMessage,
+  Draft,
+  SendInput,
+  SourceAccountOption,
+} from './types';
 import { activeDraft, reviewReady, supplementInput, type DraftFormValues } from './response-model';
 
 const money = (value: number) =>
@@ -10,6 +19,24 @@ const money = (value: number) =>
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(value);
+
+export function amountSuggestionInput(
+  block: Extract<Block, { type: 'amount_suggestions' }>,
+  value: number,
+  topup: boolean,
+): SendInput {
+  return topup
+    ? {
+        type: 'ACTION',
+        action: {
+          type: 'EDIT_DRAFT',
+          draft_id: block.draft_id,
+          version: block.version,
+          changes: { amount: value },
+        },
+      }
+    : { type: 'TEXT', text: `${value} VND` };
+}
 const time = (date: string) =>
   new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 const fieldLabels: Record<string, string> = {
@@ -257,12 +284,14 @@ export function TransferSlip({
 export function MessageBlocks({
   blocks,
   banks,
+  sourceAccounts,
   latestDraft,
   disabled,
   onAction,
 }: {
   blocks: Block[];
   banks?: Bank[];
+  sourceAccounts?: SourceAccountOption[];
   latestDraft?: ActiveDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
@@ -302,6 +331,20 @@ export function MessageBlocks({
                 onSupplement={onAction}
               />
             );
+          case 'topup_draft':
+            return (
+              <MobileTopupSlip
+                key={`${block.draft.draft_id}-${block.draft.version}`}
+                draft={block.draft}
+                accounts={sourceAccounts}
+                disabled={
+                  disabled ||
+                  latestDraft?.draft_id !== block.draft.draft_id ||
+                  latestDraft?.version !== block.draft.version
+                }
+                onSupplement={onAction}
+              />
+            );
           case 'quick_replies':
             return (
               <div className="amount-suggestions" key={index}>
@@ -332,7 +375,15 @@ export function MessageBlocks({
                   <button
                     key={value}
                     disabled={disabled || stale}
-                    onClick={() => onAction({ type: 'TEXT', text: `${value} VND` })}
+                    onClick={() =>
+                      onAction(
+                        amountSuggestionInput(
+                          block,
+                          value,
+                          blocks.some((b) => b.type === 'topup_draft'),
+                        ),
+                      )
+                    }
                   >
                     {money(value)}
                   </button>
@@ -386,12 +437,14 @@ export function MessageBlocks({
 function Message({
   item,
   banks,
+  sourceAccounts,
   latestDraft,
   disabled,
   onAction,
 }: {
   item: ChatMessage;
   banks?: Bank[];
+  sourceAccounts?: SourceAccountOption[];
   latestDraft?: ActiveDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
@@ -428,6 +481,7 @@ function Message({
             <MessageBlocks
               blocks={item.blocks || []}
               banks={banks}
+              sourceAccounts={sourceAccounts}
               latestDraft={latestDraft}
               disabled={disabled}
               onAction={onAction}
@@ -459,10 +513,12 @@ export function ChatPanel({
   controller,
   state,
   banks,
+  sourceAccounts,
 }: {
   controller: ChatController;
   state: ChatState;
   banks?: Bank[];
+  sourceAccounts?: SourceAccountOption[];
 }) {
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<{
@@ -696,6 +752,7 @@ export function ChatPanel({
               key={item.message_id}
               item={item}
               banks={banks}
+              sourceAccounts={sourceAccounts}
               latestDraft={latestDraft}
               disabled={!available}
               onAction={action}
@@ -756,6 +813,12 @@ export function ChatPanel({
               onClick={() => action({ type: 'TEXT', text: 'Chuyển mẹ tiền chợ' })}
             >
               Chuyển mẹ tiền chợ <Icon name="arrow" size={14} />
+            </button>
+            <button
+              disabled={!available}
+              onClick={() => action({ type: 'TEXT', text: 'Nạp tiền điện thoại' })}
+            >
+              Nạp điện thoại <Icon name="arrow" size={14} />
             </button>
           </div>
         )}
@@ -868,7 +931,7 @@ export function ChatPanel({
         </form>
         <p className="composer-footnote">
           <Icon name="shield" size={11} />
-          Sami hỗ trợ chuẩn bị phiếu. Chưa chuyển tiền thật.
+          Sami hỗ trợ chuẩn bị phiếu. Chưa thực hiện giao dịch thật.
         </p>
       </div>
     </section>

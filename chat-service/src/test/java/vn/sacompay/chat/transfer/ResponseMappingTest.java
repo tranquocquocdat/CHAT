@@ -1,14 +1,18 @@
 package vn.sacompay.chat.transfer;
 
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.Test;
+
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.Json;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.assertj.core.api.Assertions.*;
 
 class ResponseMappingTest {
     final Json json = new Json(new ObjectMapper());
@@ -19,7 +23,7 @@ class ResponseMappingTest {
         return processor.newDraft();
     }
 
-    Map<String, Object> text(TransferProcessor.Result result) {
+    Map<String, Object> text(ProcessedTurn result) {
         return result.blocks().stream()
                 .filter(b -> "text".equals(b.get("type")))
                 .findFirst()
@@ -111,7 +115,7 @@ class ResponseMappingTest {
         }
     }
 
-    TransferProcessor stub(Map<String, Object> fields) {
+    TestTransferProcessor stub(Map<String, Object> fields) {
         AiClient ai =
                 new AiClient(json, fixtures, "http://127.0.0.1:1", "demo", 100) {
                     @Override
@@ -139,7 +143,7 @@ class ResponseMappingTest {
                                 null);
                     }
                 };
-        return new TransferProcessor(fixtures, ai);
+        return new TestTransferProcessor(fixtures, ai);
     }
 
     Map<String, Object> candidate(Object value, String evidence) {
