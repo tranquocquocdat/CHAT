@@ -2,11 +2,14 @@ package vn.sacompay.chat.validation;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.ErrorCode;
 import vn.sacompay.chat.transfer.DraftActions;
 
 import java.io.*;
@@ -19,17 +22,20 @@ import javax.imageio.stream.ImageInputStream;
 @Component
 @RequiredArgsConstructor
 public class MessageValidator {
+    private static final String CLIENT_MESSAGE_ID_PATTERN = "[A-Za-z0-9._:-]{1,128}";
+
     private final MessageService messageService;
     private final ChatConfiguration config;
 
     public byte[] validate(MessageRequest payload) {
         if (payload.clientMsgId() == null
-                || !payload.clientMsgId().matches("[A-Za-z0-9._:-]{1,128}"))
+                || !payload.clientMsgId().matches(CLIENT_MESSAGE_ID_PATTERN))
             bad("error.invalid_client_msg_id");
         if (payload.type() == null) bad("error.invalid_message_type");
-        if (payload.language() != null && !Set.of("vi", "en").contains(payload.language()))
+        if (payload.language() != null && !ChatProtocol.LANGUAGES.contains(payload.language()))
             bad("error.invalid_language");
-        if (payload.text() != null && payload.text().length() > 500) bad("error.text_too_long");
+        if (payload.text() != null && payload.text().length() > ChatProtocol.TEXT_LIMIT)
+            bad("error.text_too_long");
         return switch (payload.type()) {
             case TEXT -> {
                 if (payload.text() == null
@@ -65,14 +71,24 @@ public class MessageValidator {
 
     private byte[] decodeImage(ImageInput image) {
         if (!config.isImageEnabled())
-            throw error(415, ErrorCode.IMAGE_DISABLED, "error.image_disabled");
+            throw error(
+                    ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                    ErrorCode.IMAGE_DISABLED,
+                    "error.image_disabled");
         if (image.mediaType() == null
-                || !Set.of("image/png", "image/jpeg").contains(image.mediaType())
+                || !Set.of(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)
+                        .contains(image.mediaType())
                 || image.dataBase64() == null)
-            throw error(415, ErrorCode.UNSUPPORTED_IMAGE, "error.unsupported_image");
+            throw error(
+                    ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                    ErrorCode.UNSUPPORTED_IMAGE,
+                    "error.unsupported_image");
         String encoded = image.dataBase64();
         if (encoded.length() > ((long) config.imageLimit() + 2) / 3 * 4)
-            throw error(413, ErrorCode.IMAGE_TOO_LARGE, "error.image_too_large");
+            throw error(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    ErrorCode.IMAGE_TOO_LARGE,
+                    "error.image_too_large");
         byte[] bytes;
         try {
             bytes = Base64.getDecoder().decode(encoded);
@@ -80,7 +96,10 @@ public class MessageValidator {
             throw ApiException.bad(messageService.getMessage("error.image_base64_invalid"));
         }
         if (bytes.length == 0 || bytes.length > config.imageLimit())
-            throw error(413, ErrorCode.IMAGE_TOO_LARGE, "error.image_empty_or_large");
+            throw error(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    ErrorCode.IMAGE_TOO_LARGE,
+                    "error.image_empty_or_large");
         try (ImageInputStream stream =
                 new javax.imageio.stream.MemoryCacheImageInputStream(
                         new ByteArrayInputStream(bytes))) {
@@ -92,13 +111,13 @@ public class MessageValidator {
                 String format = reader.getFormatName();
                 String media =
                         "png".equalsIgnoreCase(format)
-                                ? "image/png"
-                                : "JPEG".equalsIgnoreCase(format) ? "image/jpeg" : "";
+                                ? MediaType.IMAGE_PNG_VALUE
+                                : "JPEG".equalsIgnoreCase(format) ? MediaType.IMAGE_JPEG_VALUE : "";
                 int width = reader.getWidth(0), height = reader.getHeight(0);
                 if (!media.equals(image.mediaType())
-                        || width > 4096
-                        || height > 4096
-                        || (long) width * height > 16_000_000L)
+                        || width > ChatProtocol.IMAGE_MAX_DIMENSION
+                        || height > ChatProtocol.IMAGE_MAX_DIMENSION
+                        || (long) width * height > ChatProtocol.IMAGE_MAX_PIXELS)
                     bad("error.image_dimension_invalid");
             } finally {
                 reader.dispose();

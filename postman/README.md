@@ -1,5 +1,11 @@
 # SAMI ChatPay — bộ Postman local
 
+Để debug riêng nạp điện thoại, import
+[SAMI-Mobile-Topup.postman_collection.json](SAMI-Mobile-Topup.postman_collection.json)
+và [SAMI-Local.postman_environment.json](SAMI-Local.postman_environment.json).
+Collection riêng có **28 request**, dùng chung nguồn sinh với collection tổng;
+chạy lần lượt folder **05 → 06 → 07**, hoặc chọn một folder và chạy từ bước mở phiên.
+
 Để gọi riêng Account, Beneficiary, Bank Directory và Name Inquiry, import thêm
 [SAMI-Banking-Mock.postman_collection.json](SAMI-Banking-Mock.postman_collection.json)
 và chạy 01 → 09. Khởi động bằng `scripts/start-banking-demo.ps1`; xem
@@ -89,7 +95,7 @@ Từ thư mục gốc repo:
 powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 ```
 
-Collection dùng **Chat Java local + AI mock + fixture SacomPay**, bao phủ cả 5 operation của Chat OpenAPI. Không dùng `-FixtureDataset legacy` cho các kỳ vọng dữ liệu trong collection này. Không dùng bộ này cho Chat Azure vì wire contract/xác thực khác. Token trong environment là token demo giả.
+Collection dùng **Chat Java local + Azure AI + fixture SacomPay**, bao phủ cả 5 operation của Chat OpenAPI. Không dùng `-FixtureDataset legacy` cho các kỳ vọng dữ liệu trong collection này. Không dùng bộ này cho Chat Azure vì wire contract/xác thực khác. Token trong environment là token demo giả.
 
 Demo kết thúc ở phiếu để kiểm tra; không có request thực thi chuyển tiền/MFA. Collection không chứa khóa AI nội bộ và không gọi trực tiếp AI `/answer` hay `/summarize`.
 
@@ -101,8 +107,44 @@ node scripts/generate-postman.mjs
 
 Kiểm chứng ngày 24/11/2026 bằng Newman6.2.1 với Chat local gọi **Azure AI**: **45 requests, 175 assertions, 0 failure**. Collection kiểm chuyển tiền, nạp điện thoại, hạn mức, retry, lịch sử và VietQR. Banking collection: **9 requests, 17 assertions, 0 failure**. Xem [kiểm chứng](../docs/verification.md), [hướng dẫn tích hợp](../docs/chat-service-integration.md) và [OpenAPI](../contracts/chat-service.openapi.json).
 
-## Folder 05–06: nạp điện thoại
+## Folder 05–07: nạp điện thoại
 
-Collection có 45 request trong 6 folder. Folder 05 chạy từ mở phiên → nhập SĐT → 50k → retry → sửa amount/nguồn/SĐT → 70k không hỗ trợ → lịch sử → đổi sang chuyển tiền → chặn action phiếu cũ → nạp đủ một lượt → hủy → đóng. Folder 06 dùng demo-bob để kiểm hạn mức ngày còn 20k.
+Collection tổng có **56 request trong 7 folder**. Folder 05 chạy từ mở phiên → nhập SĐT → 50k → retry → sửa amount/nguồn/SĐT → 70k không hỗ trợ → lịch sử → đổi sang chuyển tiền → chặn action phiếu cũ → nạp đủ một lượt → hủy → đóng. Folder 06 dùng demo-bob để kiểm hạn mức ngày còn 20k.
+
+Folder 07 bổ sung các ca debug:
+
+| Bước | Request / ngữ cảnh | Kết quả mong đợi |
+| --- | --- | --- |
+| 01 | Mở phiên | 201 |
+| 02 | “Nạp điện thoại 50k” | NEED_INFO; giữ 50000, thiếu SĐT |
+| 03 | “0981234567” | ENOUGH_INFO; cùng phiếu |
+| 04 | EDIT_DRAFT SĐT `123` | 400 / INVALID_REQUEST |
+| 05 | EDIT_DRAFT ngân hàng trên phiếu nạp | 400 / INVALID_REQUEST |
+| 06 | EDIT_DRAFT mệnh giá 100000 | ENOUGH_INFO; version tăng |
+| 07 | Retry nguyên action bước 06 | Response và version giữ nguyên |
+| 08 | Cùng ID bước 06 nhưng tiền 200000 | 409 / IDEMPOTENCY_CONFLICT |
+| 09 | Action mới dùng version 1 | 409 / STALE_OPTION |
+| 10 | GET lịch sử limit=2 | Phiếu vẫn 100000; ca âm/retry không thêm tin |
+| 11 | Đóng phiên | 204 |
+
+## Debug BE bằng IntelliJ
+
+Giữ frontend `5173` và banking mock `8092` chạy; tắt Java cổng `8080` trước khi Debug.
+Chạy main class `vn.sacompay.chat.ChatApplication`, JDK 21, working directory là
+thư mục gốc repo, active profile **local**. Trong Run Configuration, thêm các biến
+môi trường bằng bảng Environment variables:
+
+| Biến | Giá trị |
+| --- | --- |
+| `AI_INTERNAL_KEY` | Lấy từ `.local/ai-remote.env` riêng trên máy; không commit |
+| `BANKING_BASE_URL` | `http://127.0.0.1:8092` |
+| `LOCAL_DB_URL` | `jdbc:h2:file:E:/IT-project/sami/.local/chat;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE` |
+
+IntelliJ không tự đọc `.local/ai-remote.env` khi chạy main trực tiếp. Provider mặc
+định Azure nằm trong YAML. Khi BE lên, Postman dùng `samiBaseUrl` cổng `8080` và
+token demo trong environment như thường lệ. Breakpoint hữu ích: `ChatController.send`,
+`ChatService.send`, `AiClient.understand`, `MobileTopupProcessor.process`,
+`ChatRepository.start` và `finish`. Nếu dừng lâu tại breakpoint sau bước start,
+deadline lượt vẫn chạy; có thể tăng `TURN_TIMEOUT_MS` trong Run Configuration khi debug.
 
 Biến local dùng tiền tố `sami` để không bị `chatId` hoặc `baseUrl` của environment remote ghi đè. Khi import bản mới, chọn **SAMI Local** mới, bắt đầu từ mở phiên; không tái dùng ID phiên đã đóng.

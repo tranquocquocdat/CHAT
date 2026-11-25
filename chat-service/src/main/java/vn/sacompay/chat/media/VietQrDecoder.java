@@ -1,32 +1,34 @@
 package vn.sacompay.chat.media;
 
-import vn.sacompay.chat.demo.Fixtures;
-
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
 import com.google.zxing.Result;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.multi.qrcode.QRCodeMultiReader;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.MemoryCacheImageInputStream;
+import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.support.ChatProtocol;
+
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+
 @Component
 @Slf4j
 public class VietQrDecoder {
-    private static final int MAX_DIMENSION = 4096;
-    private static final long MAX_PIXELS = 16_000_000L;
+    private static final int MAX_DIMENSION = ChatProtocol.IMAGE_MAX_DIMENSION;
+    private static final long MAX_PIXELS = ChatProtocol.IMAGE_MAX_PIXELS;
     private final Fixtures fixtures;
 
     @Value("${chat.amount-limit:999999999999}")

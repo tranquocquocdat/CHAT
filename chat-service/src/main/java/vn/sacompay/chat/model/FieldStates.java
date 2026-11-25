@@ -3,8 +3,9 @@ package vn.sacompay.chat.model;
 import com.fasterxml.jackson.annotation.*;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
-
 import lombok.With;
+
+import vn.sacompay.chat.support.DraftField;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -24,13 +25,13 @@ public record FieldStates(
 
     public FieldStates with(String field, String value) {
         return switch (field) {
-            case "bank" -> withBank(value);
-            case "account_no" -> withAccountNo(value);
-            case "beneficiary_name" -> withBeneficiaryName(value);
-            case "amount" -> withAmount(value);
-            case "source_account" -> withSourceAccount(value);
-            case "reference" -> withReference(value);
-            case "phone_number" -> withPhoneNumber(value);
+            case DraftField.BANK -> withBank(value);
+            case DraftField.ACCOUNT_NO -> withAccountNo(value);
+            case DraftField.BENEFICIARY_NAME -> withBeneficiaryName(value);
+            case DraftField.AMOUNT -> withAmount(value);
+            case DraftField.SOURCE_ACCOUNT -> withSourceAccount(value);
+            case DraftField.REFERENCE -> withReference(value);
+            case DraftField.PHONE_NUMBER -> withPhoneNumber(value);
             default -> this;
         };
     }

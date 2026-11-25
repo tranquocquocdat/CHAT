@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
 import vn.sacompay.chat.api.dto.*;
@@ -13,6 +14,10 @@ import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.model.Bank;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.ErrorCode;
+import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.transfer.CandidateVerifier.Verified;
 
 import java.util.*;
@@ -51,14 +56,17 @@ public class TransferProcessor {
         if (answer != null && answer.failed()) {
             String errorCode =
                     input.image() == null
-                            ? "TB-94"
-                            : Set.of("AI_BAD_REQUEST", "AI_UNAUTHORIZED", "AI_OUTPUT_INVALID")
+                            ? NoticeCode.TB_94
+                            : Set.of(
+                                                    ErrorCode.AI_BAD_REQUEST,
+                                                    ErrorCode.AI_UNAUTHORIZED,
+                                                    ErrorCode.AI_OUTPUT_INVALID)
                                             .contains(answer.error())
-                                    ? "TB-94"
-                                    : "AI_IMAGE_TOO_LARGE".equals(answer.error())
-                                            ? "TB-07"
-                                            : "TB-12";
-            var copy = ChatCopy.notice(errorCode, "warning");
+                                    ? NoticeCode.TB_94
+                                    : ErrorCode.AI_IMAGE_TOO_LARGE.equals(answer.error())
+                                            ? NoticeCode.TB_07
+                                            : NoticeCode.TB_12;
+            var copy = ChatCopy.notice(errorCode, ChatProtocol.LEVEL_WARNING);
             ChatBlock warning =
                     new ChatBlock.Notice(
                             copy.content(), copy.tbCode(), answer.error(), copy.level());
@@ -69,7 +77,8 @@ public class TransferProcessor {
         boolean imageAttack =
                 output != null
                         && output.promptAttack()
-                        && (output.safety() != null && "image".equals(output.safety().location()));
+                        && (output.safety() != null
+                                && AiContract.SOURCE_IMAGE.equals(output.safety().location()));
         if (output != null && output.promptAttack() && !imageAttack) {
             notices.add(
                     notice(
@@ -80,8 +89,9 @@ public class TransferProcessor {
         if (output != null
                 && input.image() != null
                 && qr == null
-                && Set.of("TIMEOUT", "ERROR").contains(output.imageStatus())) {
-            notices.add(ChatCopy.notice("TB-12", "warning"));
+                && Set.of(AiContract.IMAGE_TIMEOUT, AiContract.IMAGE_ERROR)
+                        .contains(output.imageStatus())) {
+            notices.add(ChatCopy.notice(NoticeCode.TB_12, ChatProtocol.LEVEL_WARNING));
             return renderDraft(draft, notices);
         }
         Set<String> rejected =
@@ -93,10 +103,10 @@ public class TransferProcessor {
             for (String field : rejected) {
                 String oldValue =
                         switch (field) {
-                            case "bank" -> Objects.toString(draft.bankCode(), "");
-                            case "account_no" -> Objects.toString(draft.account(), "");
-                            case "reference" -> Objects.toString(draft.reference(), "");
-                            case "amount" -> Objects.toString(draft.amount(), "");
+                            case DraftField.BANK -> Objects.toString(draft.bankCode(), "");
+                            case DraftField.ACCOUNT_NO -> Objects.toString(draft.account(), "");
+                            case DraftField.REFERENCE -> Objects.toString(draft.reference(), "");
+                            case DraftField.AMOUNT -> Objects.toString(draft.amount(), "");
                             default -> "";
                         };
                 var candidates = output.candidates(field);
@@ -104,7 +114,7 @@ public class TransferProcessor {
                     List<Candidate<?>> kept = new ArrayList<>();
                     for (Candidate<?> c : candidates) {
                         String value =
-                                field.equals("bank")
+                                field.equals(DraftField.BANK)
                                         ? Objects.toString(fixtures.bankCode(c.textValue()), "")
                                         : c.textValue();
                         if (!oldValue.equals(value)
@@ -123,10 +133,11 @@ public class TransferProcessor {
                         || qr != null
                         || (output != null
                                 && Objects.toString(output.intent(), "")
-                                        .equals("transfer.domestic"));
+                                        .equals(AiContract.INTENT_TRANSFER));
         if (!transfer) {
             if (notices.isEmpty()) {
-                notices.add(ChatCopy.text(input.image() != null ? "TB-10" : "TB-91"));
+                notices.add(
+                        ChatCopy.text(input.image() != null ? NoticeCode.TB_10 : NoticeCode.TB_91));
             }
             var shown = renderDraft(draft, notices);
             return new ProcessedTurn(shown.draft(), ChatPhase.CHAT, shown.blocks());
@@ -134,15 +145,17 @@ public class TransferProcessor {
         if (rejected.isEmpty()
                 && qr == null
                 && output != null
-                && (Objects.toString(output.relation(), "").equals("other")
-                        || Objects.toString(output.change_type(), "").equals("none")))
+                && (Objects.toString(output.relation(), "").equals(AiContract.RELATION_OTHER)
+                        || Objects.toString(output.change_type(), "")
+                                .equals(AiContract.CHANGE_NONE)))
             return renderDraft(draft, notices);
-        if (output != null && Objects.toString(output.change_type(), "").equals("cancel")) {
+        if (output != null
+                && Objects.toString(output.change_type(), "").equals(AiContract.CHANGE_CANCEL)) {
             if (CancellationIntent.matches(text)) {
                 return new ProcessedTurn(
                         null,
                         ChatPhase.CHAT,
-                        new ArrayList<>(List.of(ChatCopy.text("TB-34"))),
+                        new ArrayList<>(List.of(ChatCopy.text(NoticeCode.TB_34))),
                         true);
             }
             return renderDraft(draft, notices);
@@ -150,9 +163,9 @@ public class TransferProcessor {
         if (draft == null
                 || rejected.isEmpty()
                         && output != null
-                        && (Objects.toString(output.relation(), "").equals("new")
+                        && (Objects.toString(output.relation(), "").equals(AiContract.RELATION_NEW)
                                 || Objects.toString(output.change_type(), "")
-                                        .equals("new_recipient"))
+                                        .equals(AiContract.CHANGE_NEW_RECIPIENT))
                 || qr != null && DraftStatus.PENDING_CONFIRM.name().equals(draft.status())) {
             draft = TransferDraft.create();
         }
@@ -179,34 +192,34 @@ public class TransferProcessor {
                     bankField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    output.candidates("bank"),
+                                    output.candidates(DraftField.BANK),
                                     text,
                                     evidenceOutput,
-                                    "bank",
+                                    DraftField.BANK,
                                     notices),
                     accountField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    output.candidates("account_no"),
+                                    output.candidates(DraftField.ACCOUNT_NO),
                                     text,
                                     evidenceOutput,
-                                    "account_no",
+                                    DraftField.ACCOUNT_NO,
                                     notices),
                     referenceField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    output.candidates("reference"),
+                                    output.candidates(DraftField.REFERENCE),
                                     text,
                                     evidenceOutput,
-                                    "reference",
+                                    DraftField.REFERENCE,
                                     notices),
                     amountField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    output.candidates("amount"),
+                                    output.candidates(DraftField.AMOUNT),
                                     text,
                                     evidenceOutput,
-                                    "amount",
+                                    DraftField.AMOUNT,
                                     notices);
             String bank = bankField.value(),
                     account = accountField.value(),
@@ -214,17 +227,18 @@ public class TransferProcessor {
                     amount = amountField.value();
             if (bank != null || account != null || reference != null || amount != null) {
                 draft.clarifyCorrection(false);
-                if (Objects.toString(output.change_type(), "").equals("correction"))
+                if (Objects.toString(output.change_type(), "").equals(AiContract.CHANGE_CORRECTION))
                     corrected = true;
             }
-            for (String field : List.of("bank", "account_no", "amount")) {
+            for (String field :
+                    List.of(DraftField.BANK, DraftField.ACCOUNT_NO, DraftField.AMOUNT)) {
                 Verified candidate =
                         switch (field) {
-                            case "bank" -> bankField;
-                            case "account_no" -> accountField;
+                            case DraftField.BANK -> bankField;
+                            case DraftField.ACCOUNT_NO -> accountField;
                             default -> amountField;
                         };
-                if ((qr == null || field.equals("amount"))
+                if ((qr == null || field.equals(DraftField.AMOUNT))
                         && (candidate.ambiguous() || candidate.value() != null))
                     DraftChoices.update(draft, field, candidate.choices());
             }
@@ -240,8 +254,8 @@ public class TransferProcessor {
                         && notices.stream()
                                 .anyMatch(
                                         n ->
-                                                "DEMO-UNSUPPORTED-BANK"
-                                                        .equals(DraftPresenter.code(n)))) {
+                                                NoticeCode.DEMO_UNSUPPORTED_BANK.equals(
+                                                        DraftPresenter.code(n)))) {
                     draft.bank(null);
                     draft.beneficiaryName(null);
                 }
@@ -256,12 +270,12 @@ public class TransferProcessor {
                 if (bank != null) {
                     draft.bank(bank(bank));
                     draft.beneficiaryName(null);
-                    draft.origin("text");
+                    draft.origin(AiContract.SOURCE_TEXT);
                 }
                 if (account != null) {
                     draft.account(account);
                     draft.beneficiaryName(null);
-                    draft.origin("text");
+                    draft.origin(AiContract.SOURCE_TEXT);
                 }
             }
             if (reference != null) {
@@ -284,15 +298,17 @@ public class TransferProcessor {
             }
             if (rejected.isEmpty()
                     && qr == null
-                    && output.candidates("bank").size() == 0
-                    && output.candidates("account_no").size() == 0
+                    && output.candidates(DraftField.BANK).size() == 0
+                    && output.candidates(DraftField.ACCOUNT_NO).size() == 0
                     && fixtures.mentionsSavedAlias(text)) {
                 List<Fixtures.Recipient> choices = fixtures.matchingRecipients(owner, text);
                 if (choices.size() == 1) {
                     setRecipient(draft, choices.getFirst());
-                    draft.origin("beneficiary");
+                    draft.origin(DraftField.BENEFICIARY);
                 } else if (choices.isEmpty())
-                    notices.add(ChatCopy.notice("DEMO-CONTACT-NOT-FOUND", "info"));
+                    notices.add(
+                            ChatCopy.notice(
+                                    NoticeCode.DEMO_CONTACT_NOT_FOUND, ChatProtocol.LEVEL_INFO));
                 else if (choices.size() > 1) {
                     List<DraftOption> options = new ArrayList<>();
                     for (Fixtures.Recipient r : choices) {
@@ -316,10 +332,10 @@ public class TransferProcessor {
             }
             if (input.image() != null && qr == null) {
                 String status = output.imageStatus();
-                if (!status.equals("OK"))
+                if (!status.equals(AiContract.IMAGE_OK))
                     notices.add(
                             notice(
-                                    "IMAGE_UNREADABLE",
+                                    ErrorCode.IMAGE_UNREADABLE,
                                     "Ảnh chưa cung cấp thông tin chuyển tiền đã kiểm chứng. Bạn có thể gửi VietQR rõ nét."));
             }
         }
@@ -361,11 +377,12 @@ public class TransferProcessor {
                                     "Tài khoản nguồn không hợp lệ"));
                 draft.sourceAccount(account.summary());
             }
-            if (changes.bankCode() != null) DraftChoices.update(draft, "bank", List.of());
-            if (changes.accountNo() != null) DraftChoices.update(draft, "account_no", List.of());
-            if (changes.amount() != null) DraftChoices.update(draft, "amount", List.of());
+            if (changes.bankCode() != null) DraftChoices.update(draft, DraftField.BANK, List.of());
+            if (changes.accountNo() != null)
+                DraftChoices.update(draft, DraftField.ACCOUNT_NO, List.of());
+            if (changes.amount() != null) DraftChoices.update(draft, DraftField.AMOUNT, List.of());
             if (changes.bankCode() != null || changes.accountNo() != null) {
-                draft.origin("text");
+                draft.origin(AiContract.SOURCE_TEXT);
                 draft.clearOptions();
             }
             resolveRecipient(owner, draft, notices);
@@ -380,18 +397,18 @@ public class TransferProcessor {
         if (field == null) {
             setRecipient(
                     draft, new Fixtures.Recipient(option.bank(), option.account(), option.name()));
-            draft.origin("beneficiary");
+            draft.origin(DraftField.BENEFICIARY);
         } else {
             switch (field) {
-                case "bank" -> {
+                case DraftField.BANK -> {
                     draft.bank(bank(option.value()));
                     draft.beneficiaryName(null);
                 }
-                case "account_no" -> {
+                case DraftField.ACCOUNT_NO -> {
                     draft.account(option.value());
                     draft.beneficiaryName(null);
                 }
-                case "amount" -> {
+                case DraftField.AMOUNT -> {
                     draft.amount(Long.parseLong(option.value()));
                     draft.amountConflict(false);
                 }
@@ -413,7 +430,10 @@ public class TransferProcessor {
         if (draft != null
                 && DraftStatus.RISK.name().equals(DraftPolicy.evaluate(owner, draft, fixtures)))
             return new ProcessedTurn(
-                    null, ChatPhase.CHAT, List.of(ChatCopy.notice("TB-NEW-SAFE", "danger")), true);
+                    null,
+                    ChatPhase.CHAT,
+                    List.of(ChatCopy.notice(NoticeCode.TB_NEW_SAFE, ChatProtocol.LEVEL_DANGER)),
+                    true);
         return renderDraft(draft, notices, corrected);
     }
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.model.SourceAccount;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 
@@ -30,7 +31,7 @@ public record TopupDraftView(
                 value.draftId(),
                 value.version(),
                 value.status(),
-                "mobile.topup",
+                AiContract.INTENT_TOPUP,
                 value.phoneNumber(),
                 value.providerCode(),
                 value.providerName(),

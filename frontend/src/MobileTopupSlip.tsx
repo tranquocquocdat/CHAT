@@ -1,3 +1,4 @@
+import { ACTION_TYPE, DRAFT_STATUS, MESSAGE_TYPE } from './constants';
 import { useState, type FormEvent } from 'react';
 import type { DraftChanges, SendInput, SourceAccountOption, TopupDraft } from './types';
 
@@ -15,15 +16,20 @@ export function topupEditInput(draft: TopupDraft, values: TopupForm): SendInput 
     changes.source_account_ref = values.source_account_ref;
   if (
     Object.keys(changes).length === 0 &&
-    draft.status !== 'PENDING_CONFIRM' &&
+    draft.status !== DRAFT_STATUS.CONFIRM &&
     draft.missing_fields.length === 0 &&
     draft.amount !== null
   )
     changes.amount = draft.amount;
   return Object.keys(changes).length
     ? {
-        type: 'ACTION',
-        action: { type: 'EDIT_DRAFT', draft_id: draft.draft_id, version: draft.version, changes },
+        type: MESSAGE_TYPE.ACTION,
+        action: {
+          type: ACTION_TYPE.EDIT,
+          draft_id: draft.draft_id,
+          version: draft.version,
+          changes,
+        },
       }
     : null;
 }
@@ -39,7 +45,7 @@ export function MobileTopupSlip({
   disabled?: boolean;
   onSupplement?: (input: SendInput) => void;
 }) {
-  const ready = draft.status === 'PENDING_CONFIRM' && draft.missing_fields.length === 0;
+  const ready = draft.status === DRAFT_STATUS.CONFIRM && draft.missing_fields.length === 0;
   const [values, setValues] = useState<TopupForm>({
     phone_number: draft.phone_number || '',
     amount: draft.amount === null ? '' : String(draft.amount),

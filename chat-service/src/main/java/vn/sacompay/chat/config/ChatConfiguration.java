@@ -1,11 +1,12 @@
 package vn.sacompay.chat.config;
 
 import jakarta.validation.constraints.Positive;
-
 import lombok.Builder;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
+
+import vn.sacompay.chat.support.ChatProtocol;
 
 /**
  * Type-safe configuration properties for Chat Service. Replaces scattered @Value annotations with
@@ -24,9 +25,10 @@ public record ChatConfiguration(
     public ChatConfiguration {
         if (enabled == null) enabled = true;
         if (imageEnabled == null) imageEnabled = true;
-        if (imageLimit == null) imageLimit = 2097152; // 2MB default
-        if (turnTimeoutMs == null) turnTimeoutMs = 17000L; // 17s default
-        if (maxImageFailures == null) maxImageFailures = 3;
+        if (imageLimit == null) imageLimit = ChatProtocol.DEFAULT_IMAGE_LIMIT; // 2MB default
+        if (turnTimeoutMs == null)
+            turnTimeoutMs = ChatProtocol.DEFAULT_TURN_TIMEOUT_MS; // 17s default
+        if (maxImageFailures == null) maxImageFailures = ChatProtocol.DEFAULT_MAX_IMAGE_FAILURES;
     }
 
     public boolean isEnabled() {

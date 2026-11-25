@@ -1,5 +1,28 @@
 # Verification record — 2026-11-15
 
+## 2026-11-25: Postman nạp điện thoại cho debug IntelliJ
+
+- Collection tổng có 56 request / 7 folder. Thêm collection nạp riêng 28 request,
+  cùng sinh từ `scripts/generate-postman.mjs`; không duy trì các bản request thủ công.
+- Bổ sung thiếu SĐT, bổ sung cùng phiếu, SĐT sai, sửa field khác nghiệp vụ,
+  retry action với đúng version gốc, ID khác payload, stale version và lịch sử.
+- Newman chạy collection nạp với Java local + Azure AI + banking mock:
+  **28 requests, 112 assertions, 0 failures**. Mỗi folder đóng phiên sau khi chạy.
+- Hướng dẫn import/thứ tự và cấu hình IntelliJ trong `postman/README.md`.
+
+## 2026-11-25: gom constants, giữ nguyên hành vi
+
+- Gom mã AI/TB/lỗi, tên field phiếu, loại block, giới hạn validation và route/header
+  tích hợp vào các lớp constants theo trách nhiệm; React dùng constants tương ứng.
+- Tái sử dụng enum trạng thái, giữ tên bảng/cột và migration. Prompt Ollama chuyển
+  sang resource; đối chiếu với chuỗi runtime trước refactor cho kết quả giống hệt.
+- Maven clean verify: 161 tests qua, không failure/error, kiểm tra format qua.
+  FE: 47 tests và production build qua. Node: 10 tests cấu hình/banking qua.
+- Review độc lập không phát hiện hồi quy hành vi; sửa hai điểm ghép sai trách nhiệm
+  giữa tên bảng và block UI, giữa trạng thái đóng phiếu và trạng thái phiên.
+- Không đổi request/response hoặc schema DB. Các kiểm thử dùng dữ liệu/stub hiện có;
+  lần refactor này không gọi lại Azure/Oracle thực tế.
+
 ## 2026-11-25: bỏ distributed/local lease, điều phối bằng DB
 
 - Xóa SessionLease, dependency/config Redis và service Redis trong Compose.

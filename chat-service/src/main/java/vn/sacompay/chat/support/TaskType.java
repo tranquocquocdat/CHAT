@@ -2,11 +2,12 @@ package vn.sacompay.chat.support;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.model.TaskDraft;
 
 public enum TaskType {
-    TRANSFER("transfer.domestic"),
-    TOPUP("mobile.topup");
+    TRANSFER(AiContract.INTENT_TRANSFER),
+    TOPUP(AiContract.INTENT_TOPUP);
     private final String code;
 
     TaskType(String code) {

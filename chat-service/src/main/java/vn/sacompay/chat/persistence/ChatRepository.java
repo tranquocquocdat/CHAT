@@ -13,6 +13,10 @@ import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.ErrorCode;
+import vn.sacompay.chat.support.NoticeCode;
+import vn.sacompay.chat.support.SessionState;
 import vn.sacompay.chat.transfer.DraftActions;
 
 import java.nio.charset.StandardCharsets;
@@ -115,7 +119,9 @@ public class ChatRepository {
                             ChatPhase.CHAT,
                             List.of(greeting),
                             new OpenChatResponse.Config(
-                                    config.isImageEnabled(), config.imageLimit(), 500));
+                                    config.isImageEnabled(),
+                                    config.imageLimit(),
+                                    ChatProtocol.TEXT_LIMIT));
                 });
     }
 
@@ -163,8 +169,8 @@ public class ChatRepository {
                         if (!Objects.equals(old.getBaseDraftId(), row.draftId)
                                 || old.getBaseVersion() != row.version)
                             throw new ApiException(
-                                    409,
-                                    "TURN_OBSOLETE",
+                                    ErrorCode.CONFLICT,
+                                    ErrorCode.TURN_OBSOLETE,
                                     messageService.getMessage("turn.obsolete"),
                                     false);
                         if (turns.takeOver(
@@ -256,10 +262,15 @@ public class ChatRepository {
                     List<ChatBlock> blocks = new ArrayList<>(processed.blocks());
                     if (imageFailures >= config.maxImageFailures()
                             && row.imageFailures < config.maxImageFailures())
-                        blocks.add(ChatCopy.notice("DEMO-IMAGE-DISABLED", "warning"));
+                        blocks.add(
+                                ChatCopy.notice(
+                                        NoticeCode.DEMO_IMAGE_DISABLED,
+                                        ChatProtocol.LEVEL_WARNING));
                     if (processed.closeDraft() && row.draft != null) {
                         TaskDraft closed =
-                                row.draft.withVersion(row.version + 1).withStatus("CLOSED");
+                                row.draft
+                                        .withVersion(row.version + 1)
+                                        .withStatus(DraftStatus.CLOSED.name());
                         if (drafts.updateDraft(
                                         row.draftId,
                                         chat,
@@ -426,8 +437,8 @@ public class ChatRepository {
 
     private static ApiException failedTurn() {
         return new ApiException(
-                409,
-                "TURN_FAILED",
+                ErrorCode.CONFLICT,
+                ErrorCode.TURN_FAILED,
                 ChatCopy.local(
                         "Lượt đã kết thúc lỗi. Hãy gửi yêu cầu mới với ID mới.",
                         "This turn failed. Send a new request with a new client ID."),

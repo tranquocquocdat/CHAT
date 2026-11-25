@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatProtocol;
 
 import java.util.List;
 
@@ -13,12 +14,12 @@ import java.util.List;
         include = JsonTypeInfo.As.EXISTING_PROPERTY,
         property = "type")
 @JsonSubTypes({
-    @JsonSubTypes.Type(value = ChatBlock.Text.class, name = "text"),
-    @JsonSubTypes.Type(value = ChatBlock.Notice.class, name = "notice"),
-    @JsonSubTypes.Type(value = ChatBlock.TransferSlip.class, name = "transfer_draft"),
-    @JsonSubTypes.Type(value = ChatBlock.TopupSlip.class, name = "topup_draft"),
-    @JsonSubTypes.Type(value = ChatBlock.Options.class, name = "option_list"),
-    @JsonSubTypes.Type(value = ChatBlock.AmountSuggestions.class, name = "amount_suggestions")
+    @JsonSubTypes.Type(value = ChatBlock.Text.class, name = ChatProtocol.BLOCK_TEXT),
+    @JsonSubTypes.Type(value = ChatBlock.Notice.class, name = ChatProtocol.BLOCK_NOTICE),
+    @JsonSubTypes.Type(value = ChatBlock.TransferSlip.class, name = ChatProtocol.BLOCK_TRANSFER),
+    @JsonSubTypes.Type(value = ChatBlock.TopupSlip.class, name = ChatProtocol.BLOCK_TOPUP),
+    @JsonSubTypes.Type(value = ChatBlock.Options.class, name = ChatProtocol.BLOCK_OPTIONS),
+    @JsonSubTypes.Type(value = ChatBlock.AmountSuggestions.class, name = ChatProtocol.BLOCK_AMOUNTS)
 })
 public sealed interface ChatBlock {
     @JsonProperty("type")
@@ -47,7 +48,7 @@ public sealed interface ChatBlock {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Text(String content, String tbCode) implements ChatBlock {
         public String type() {
-            return "text";
+            return ChatProtocol.BLOCK_TEXT;
         }
 
         public Text(String content) {
@@ -60,21 +61,21 @@ public sealed interface ChatBlock {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Notice(String content, String tbCode, String code, String level) implements ChatBlock {
         public String type() {
-            return "notice";
+            return ChatProtocol.BLOCK_NOTICE;
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record TransferSlip(TransferDraftView draft) implements ChatBlock {
         public String type() {
-            return "transfer_draft";
+            return ChatProtocol.BLOCK_TRANSFER;
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record TopupSlip(TopupDraftView draft) implements ChatBlock {
         public String type() {
-            return "topup_draft";
+            return ChatProtocol.BLOCK_TOPUP;
         }
     }
 
@@ -87,7 +88,7 @@ public sealed interface ChatBlock {
     record Options(String draftId, int version, String field, List<Option> options)
             implements ChatBlock {
         public String type() {
-            return "option_list";
+            return ChatProtocol.BLOCK_OPTIONS;
         }
     }
 
@@ -97,7 +98,7 @@ public sealed interface ChatBlock {
     record AmountSuggestions(String draftId, int version, List<Long> values, Long defaultValue)
             implements ChatBlock {
         public String type() {
-            return "amount_suggestions";
+            return ChatProtocol.BLOCK_AMOUNTS;
         }
     }
 }

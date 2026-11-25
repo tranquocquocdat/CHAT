@@ -3,6 +3,7 @@ package vn.sacompay.chat.transfer;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
 import vn.sacompay.chat.topup.PhoneNumbers;
 
 import java.util.Objects;
@@ -34,7 +35,7 @@ public final class DraftActions {
             throw ApiException.bad("Số tiền không hợp lệ.");
         validateText(changes.bankCode(), 128, false);
         validateText(changes.accountNo(), 128, false);
-        validateText(changes.reference(), 190, true);
+        validateText(changes.reference(), ChatProtocol.REFERENCE_LIMIT, true);
         validateText(changes.sourceAccountRef(), 128, false);
         validateText(changes.phoneNumber(), 128, false);
         if (changes.accountNo() != null && !AccountIdentifier.valid(changes.accountNo()))

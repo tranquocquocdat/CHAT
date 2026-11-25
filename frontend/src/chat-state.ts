@@ -1,3 +1,4 @@
+import { ACTION_TYPE, CHAT_LIMITS, CHAT_PHASE, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import type {
   ChatConfig,
   ChatMessage,
@@ -51,13 +52,17 @@ function initialState(): ChatState {
     status: 'closed',
     chatId: null,
     messages: [],
-    phase: 'NEED_INFO',
+    phase: CHAT_PHASE.INFO,
     pending: null,
     nextCursor: null,
     hasMore: true,
     loadingHistory: false,
     error: null,
-    config: { image_enabled: true, image_limit_bytes: 2 * 1024 * 1024, text_limit: 500 },
+    config: {
+      image_enabled: true,
+      image_limit_bytes: CHAT_LIMITS.IMAGE_BYTES,
+      text_limit: CHAT_LIMITS.TEXT,
+    },
   };
 }
 
@@ -67,9 +72,9 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
     const index = merged.findIndex(
       (existing) =>
         existing.message_id === item.message_id ||
-        (item.role === 'USER' &&
+        (item.role === MESSAGE_ROLE.USER &&
           item.client_msg_id &&
-          existing.role === 'USER' &&
+          existing.role === MESSAGE_ROLE.USER &&
           existing.client_msg_id === item.client_msg_id),
     );
     const prior = index >= 0 ? merged[index] : undefined;
@@ -166,40 +171,42 @@ export class ChatController {
   async send(input: SendInput, localImage?: string): Promise<void> {
     if (!this.state.chatId || this.state.status !== 'ready' || this.state.pending) return;
     if (
-      input.type !== 'ACTION' &&
-      (input.text?.length || 0) > Math.min(500, this.state.config.text_limit)
+      input.type !== MESSAGE_TYPE.ACTION &&
+      (input.text?.length || 0) > Math.min(CHAT_LIMITS.TEXT, this.state.config.text_limit)
     ) {
       this.update({
-        error: `Tin nhắn tối đa ${Math.min(500, this.state.config.text_limit)} ký tự.`,
+        error: `Tin nhắn tối đa ${Math.min(CHAT_LIMITS.TEXT, this.state.config.text_limit)} ký tự.`,
       });
       return;
     }
-    if (input.type === 'IMAGE' && !this.state.config.image_enabled) {
+    if (input.type === MESSAGE_TYPE.IMAGE && !this.state.config.image_enabled) {
       this.update({ error: 'Phiên này chưa hỗ trợ gửi ảnh.' });
       return;
     }
     // Option labels are presentation only; the ACTION wire schema has no text.
     const wireInput: SendInput =
-      input.type === 'ACTION' ? { type: 'ACTION', action: input.action } : input;
+      input.type === MESSAGE_TYPE.ACTION
+        ? { type: MESSAGE_TYPE.ACTION, action: input.action }
+        : input;
     const payload = structuredClone({
       ...wireInput,
       client_msg_id: crypto.randomUUID(),
       language: 'vi' as const,
     });
     if (payload.image) Object.freeze(payload.image);
-    if (payload.action?.type === 'EDIT_DRAFT') Object.freeze(payload.action.changes);
+    if (payload.action?.type === ACTION_TYPE.EDIT) Object.freeze(payload.action.changes);
     if (payload.action) Object.freeze(payload.action);
     Object.freeze(payload);
     const optimistic: ChatMessage = {
       message_id: `local-${payload.client_msg_id}`,
       client_msg_id: payload.client_msg_id,
       sequence: Number.MAX_SAFE_INTEGER,
-      role: 'USER',
+      role: MESSAGE_ROLE.USER,
       created_at: new Date().toISOString(),
       text:
-        input.type === 'ACTION'
+        input.type === MESSAGE_TYPE.ACTION
           ? input.text ||
-            (input.action?.type === 'EDIT_DRAFT' ? 'Cập nhật phiếu' : 'Chọn người nhận')
+            (input.action?.type === ACTION_TYPE.EDIT ? 'Cập nhật phiếu' : 'Chọn người nhận')
           : input.text,
       attachment: input.image ? { media_type: input.image.media_type } : undefined,
       local_image: localImage,

@@ -5,6 +5,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
+import vn.sacompay.chat.ai.AiContract;
+import vn.sacompay.chat.support.DraftField;
+
 import java.util.*;
 
 /** Shared AI response DTO, consumed directly by Chat before candidate verification. */
@@ -67,7 +70,7 @@ public record UnderstandResponse(
                 schema_version,
                 request_id,
                 intent,
-                "new",
+                AiContract.RELATION_NEW,
                 change_type,
                 language,
                 fields,
@@ -167,24 +170,26 @@ public record UnderstandResponse(
 
         public List<? extends Candidate<?>> candidates(String field) {
             return switch (field) {
-                case "bank" -> bank;
-                case "account_no" -> accountNo;
-                case "phone_number" -> phoneNumber;
-                case "amount" -> amount;
-                case "reference" -> reference;
-                case "recipient_name_on_image" -> recipientNameOnImage;
+                case DraftField.BANK -> bank;
+                case DraftField.ACCOUNT_NO -> accountNo;
+                case DraftField.PHONE_NUMBER -> phoneNumber;
+                case DraftField.AMOUNT -> amount;
+                case DraftField.REFERENCE -> reference;
+                case DraftField.RECIPIENT_NAME_ON_IMAGE -> recipientNameOnImage;
                 default -> List.of();
             };
         }
 
         public CandidateFields with(String field, List<? extends Candidate<?>> values) {
             return new CandidateFields(
-                    "bank".equals(field) ? texts(values) : bank,
-                    "account_no".equals(field) ? texts(values) : accountNo,
-                    "phone_number".equals(field) ? texts(values) : phoneNumber,
-                    "amount".equals(field) ? amounts(values) : amount,
-                    "reference".equals(field) ? texts(values) : reference,
-                    "recipient_name_on_image".equals(field) ? texts(values) : recipientNameOnImage);
+                    DraftField.BANK.equals(field) ? texts(values) : bank,
+                    DraftField.ACCOUNT_NO.equals(field) ? texts(values) : accountNo,
+                    DraftField.PHONE_NUMBER.equals(field) ? texts(values) : phoneNumber,
+                    DraftField.AMOUNT.equals(field) ? amounts(values) : amount,
+                    DraftField.REFERENCE.equals(field) ? texts(values) : reference,
+                    DraftField.RECIPIENT_NAME_ON_IMAGE.equals(field)
+                            ? texts(values)
+                            : recipientNameOnImage);
         }
 
         public CandidateFields withoutImageCandidates() {
@@ -198,7 +203,7 @@ public record UnderstandResponse(
         }
 
         private static <T> List<Candidate<T>> textOnly(List<Candidate<T>> values) {
-            return values.stream().filter(c -> !"image".equals(c.from())).toList();
+            return values.stream().filter(c -> !AiContract.SOURCE_IMAGE.equals(c.from())).toList();
         }
 
         private static List<Candidate<String>> texts(List<? extends Candidate<?>> values) {

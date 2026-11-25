@@ -60,3 +60,26 @@ kiểm attempt token, deadline, draft ID/version trước khi lưu phiếu/tin/r
 Retry COMPLETE trả kết quả đã lưu; PENDING còn hạn trả409; cùng client ID/payload
 được tiếp quản sau deadline nếu base vẫn khớp. ID mới không vượt qua lượt PENDING.
 Không giữ transaction hoặc row lock trong suốt thời gian chờ AI.
+
+## Constants và cấu hình
+
+- `ai/AiContract`: intent, relation, change type, trạng thái ảnh, phiên bản schema,
+  provider và đường dẫn API AI. `AiJsonField` giữ tên property của envelope AI.
+- `support/DraftField`: tên field dùng chung khi kiểm chứng, bổ sung và sửa phiếu.
+- `support/ChatProtocol`: loại block, ngôn ngữ, trạng thái field, mức thông báo,
+  đường dẫn Chat và giới hạn đầu vào. Các trạng thái phiên/lượt/phiếu tiếp tục
+  dùng enum sẵn có.
+- `support/NoticeCode` và `ErrorCode`: mã thông báo và mã lỗi; không so sánh mã
+  bằng chuỗi tự nhập trong processor.
+- `support/IntegrationContract`: header nội bộ, route banking và mã setting.
+  Header/media type chuẩn HTTP dùng constants của Spring.
+- `demo/DemoDefaults`: mệnh giá gợi ý và giá trị mặc định của catalog demo.
+- `frontend/src/constants.ts`: giá trị giao thức và giới hạn chung của React;
+  kiểu dữ liệu và test vẫn có giá trị wire độc lập để phát hiện thay đổi contract.
+
+Prompt Ollama nằm tại `resources/ai/ollama-understand-prompt.txt`; nội dung không
+đổi so với prompt trước refactor. URL, credential, provider, model và timeout vận
+hành vẫn cấu hình trong `application.yml`. Các default trong constructor phục vụ
+khởi tạo trực tiếp được đặt tên rõ ràng. Fixture, migration lịch sử, thông báo
+hiển thị và metadata schema không phải là mã điều khiển luồng để gom chung vào
+một lớp constants.

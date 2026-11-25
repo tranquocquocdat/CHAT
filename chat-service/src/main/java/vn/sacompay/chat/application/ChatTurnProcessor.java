@@ -5,12 +5,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.DraftStatus;
+import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 import vn.sacompay.chat.topup.MobileTopupProcessor;
 import vn.sacompay.chat.transfer.*;
@@ -49,7 +53,10 @@ public class ChatTurnProcessor {
                 return transfer.process(owner, input, transferDraft, qr, answer);
             return render(
                     previous,
-                    List.of(ChatCopy.notice(input.image() == null ? "TB-94" : "TB-12", "warning")));
+                    List.of(
+                            ChatCopy.notice(
+                                    input.image() == null ? NoticeCode.TB_94 : NoticeCode.TB_12,
+                                    ChatProtocol.LEVEL_WARNING)));
         }
 
         var output = answer.body();
@@ -89,7 +96,7 @@ public class ChatTurnProcessor {
         TaskType next = topupIntent ? TaskType.TOPUP : TaskType.TRANSFER;
         boolean switching = previous != null && current != next;
         if (switching) {
-            if ("cancel".equals(output.change_type()))
+            if (AiContract.CHANGE_CANCEL.equals(output.change_type()))
                 return clarification(
                         previous,
                         "Yêu cầu hủy không khớp loại phiếu hiện tại. Bạn muốn hủy phiếu nào?");
@@ -146,13 +153,13 @@ public class ChatTurnProcessor {
                                 "Không thể xử lý lượt này. Các dữ liệu đã lưu được giữ lại; hãy gửi tin mới.",
                                 "This turn could not be processed. Saved details are unchanged; please send a new message."),
                         null,
-                        "PROCESSING_ERROR",
+                        NoticeCode.PROCESSING_ERROR,
                         null));
         if (previous != null) blocks.add(ChatBlock.draft(previous));
         ChatPhase phase =
                 previous == null
                         ? ChatPhase.CHAT
-                        : "PENDING_CONFIRM".equals(previous.status())
+                        : DraftStatus.PENDING_CONFIRM.name().equals(previous.status())
                                 ? ChatPhase.ENOUGH_INFO
                                 : previous.progress().phase();
         return new ProcessedTurn(previous, phase, blocks, false, image);

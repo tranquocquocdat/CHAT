@@ -1,3 +1,12 @@
+import {
+  ACTION_TYPE,
+  CHAT_BLOCK,
+  CHAT_LIMITS,
+  CHAT_PHASE,
+  DRAFT_STATUS,
+  MESSAGE_ROLE,
+  MESSAGE_TYPE,
+} from './constants';
 import { ApiError, type ChatApi } from './chat-state';
 import type {
   ActiveDraft,
@@ -17,13 +26,13 @@ const string = (value: unknown): string => (typeof value === 'string' ? value : 
 const nullableString = (value: unknown): string | null => string(value) || null;
 const phase = (value: string) =>
   ({
-    NEED_BENEFICIARY: 'NEED_INFO',
-    NEED_INFORMATION: 'NEED_INFO',
-    NEED_SOURCE_ACCOUNT: 'NEED_INFO',
-    NEED_CONFIRMATION: 'ENOUGH_INFO',
+    NEED_BENEFICIARY: CHAT_PHASE.INFO,
+    NEED_INFORMATION: CHAT_PHASE.INFO,
+    NEED_SOURCE_ACCOUNT: CHAT_PHASE.INFO,
+    NEED_CONFIRMATION: CHAT_PHASE.READY,
   })[value] ||
   value ||
-  'CHAT';
+  CHAT_PHASE.CHAT;
 const state = (value: unknown): 'missing' | 'filled' | 'verified' | 'warning' | 'error' =>
   value === 'user_entered'
     ? 'filled'
@@ -31,7 +40,7 @@ const state = (value: unknown): 'missing' | 'filled' | 'verified' | 'warning' | 
       ? (value as 'filled' | 'verified' | 'warning' | 'error')
       : 'missing';
 const marker = (draft: Draft | null): ActiveDraft | null =>
-  draft && ['PENDING_INPUT', 'PENDING_CONFIRM'].includes(draft.status)
+  draft && ([DRAFT_STATUS.INPUT, DRAFT_STATUS.CONFIRM] as readonly string[]).includes(draft.status)
     ? { draft_id: draft.draft_id, version: draft.version }
     : null;
 const quickReplyIds = new Set(['qr:transfer_text', 'qr:transfer_image']);
@@ -41,9 +50,9 @@ function blocks(raw: unknown): Block[] {
   for (const item of array(raw)) {
     const b = object(item),
       type = string(b.type);
-    if (type === 'text' || type === 'info_answer')
-      result.push({ type: 'text', content: string(b.text) || string(b.fallback_text) });
-    else if (type === 'quick_replies') {
+    if (type === CHAT_BLOCK.TEXT || type === 'info_answer')
+      result.push({ type: CHAT_BLOCK.TEXT, content: string(b.text) || string(b.fallback_text) });
+    else if (type === CHAT_BLOCK.QUICK_REPLIES) {
       const options = array(b.options)
         .map((v) => {
           const o = object(v);
@@ -54,12 +63,12 @@ function blocks(raw: unknown): Block[] {
           };
         })
         .filter((o) => o.id && o.label);
-      if (options.length) result.push({ type: 'quick_replies', options });
+      if (options.length) result.push({ type: CHAT_BLOCK.QUICK_REPLIES, options });
       else if (string(b.fallback_text))
-        result.push({ type: 'text', content: string(b.fallback_text) });
-    } else if (type === 'notice')
+        result.push({ type: CHAT_BLOCK.TEXT, content: string(b.fallback_text) });
+    } else if (type === CHAT_BLOCK.NOTICE)
       result.push({
-        type: 'notice',
+        type: CHAT_BLOCK.NOTICE,
         content: string(b.text) || string(b.fallback_text),
         code: string(b.code),
         level: ['warning', 'danger'].includes(string(b.level))
@@ -68,7 +77,7 @@ function blocks(raw: unknown): Block[] {
       });
     else if (type === 'bank_picker')
       result.push({
-        type: 'option_list',
+        type: CHAT_BLOCK.OPTIONS,
         draft_id: string(b.draft_id),
         version: Number(b.draft_version),
         field: 'bank',
@@ -77,7 +86,7 @@ function blocks(raw: unknown): Block[] {
           return { ref: string(option.option_id), label: string(option.label), detail: '' };
         }),
       });
-    else if (type === 'transfer_draft') {
+    else if (type === CHAT_BLOCK.TRANSFER) {
       const fields = object(b.fields),
         bank = object(fields.bank),
         source = object(fields.source_account);
@@ -110,13 +119,13 @@ function blocks(raw: unknown): Block[] {
       if (risk === 'warning' || risk === 'blocked')
         states.beneficiary_name = risk === 'blocked' ? 'error' : 'warning';
       const ready =
-        string(b.status) === 'PENDING_CONFIRM' &&
+        string(b.status) === DRAFT_STATUS.CONFIRM &&
         missing.length === 0 &&
         risk !== 'warning' &&
         risk !== 'blocked' &&
         !Object.values(states).some((s) => s === 'error' || s === 'warning');
       result.push({
-        type: 'transfer_draft',
+        type: CHAT_BLOCK.TRANSFER,
         draft: {
           draft_id: string(b.draft_id),
           version: Number(b.version),
@@ -145,10 +154,15 @@ function blocks(raw: unknown): Block[] {
       ] as const)
         for (const notice of array(b[key])) {
           const n = object(notice);
-          result.push({ type: 'notice', code: string(n.code), content: string(n.text), level });
+          result.push({
+            type: CHAT_BLOCK.NOTICE,
+            code: string(n.code),
+            content: string(n.text),
+            level,
+          });
         }
     } else if (string(b.fallback_text))
-      result.push({ type: 'text', content: string(b.fallback_text) });
+      result.push({ type: CHAT_BLOCK.TEXT, content: string(b.fallback_text) });
   }
   return result;
 }
@@ -163,7 +177,7 @@ function activeDraft(states: unknown, fallback: ActiveDraft | null): ActiveDraft
   }
   if (!latest.size) return fallback;
   const pending = [...latest.values()].filter((d) =>
-    ['PENDING_INPUT', 'PENDING_CONFIRM'].includes(string(d.status)),
+    ([DRAFT_STATUS.INPUT, DRAFT_STATUS.CONFIRM] as readonly string[]).includes(string(d.status)),
   );
   const current = fallback
     ? pending.find(
@@ -192,7 +206,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
     const response = await fetch(basePath + path, {
       ...init,
       headers: init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(CHAT_LIMITS.REQUEST_TIMEOUT_MS),
     });
     const data: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -230,12 +244,12 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
       ...prior,
       message_id: id,
       sequence: prior?.sequence ?? map.size + 1,
-      role: user ? 'USER' : 'SAMI',
+      role: user ? MESSAGE_ROLE.USER : MESSAGE_ROLE.SAMI,
       created_at: string(m.created_at),
       ...(user
         ? {
             text: mapped
-              .filter((b) => b.type === 'text')
+              .filter((b) => b.type === CHAT_BLOCK.TEXT)
               .map((b) => b.content)
               .join('\n'),
             client_msg_id: client || prior?.client_msg_id,
@@ -256,7 +270,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
   }
   function wire(payload: SendPayload): ObjectValue {
     const base = { client_message_id: payload.client_msg_id, language: payload.language };
-    if (payload.type === 'QUICK_REPLY') {
+    if (payload.type === MESSAGE_TYPE.QUICK_REPLY) {
       if (!payload.quick_reply_id || !quickReplyIds.has(payload.quick_reply_id))
         throw new ApiError(
           400,
@@ -271,10 +285,10 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         ...(payload.text ? { text: payload.text } : {}),
       };
     }
-    if (payload.type === 'ACTION') {
+    if (payload.type === MESSAGE_TYPE.ACTION) {
       const action = payload.action;
       if (!action) throw new ApiError(400, 'UNSUPPORTED_ACTION', 'Action không hợp lệ.', false);
-      if (action.type === 'EDIT_DRAFT') {
+      if (action.type === ACTION_TYPE.EDIT) {
         const fields = { ...action.changes } as ObjectValue;
         if ('source_account_ref' in fields) {
           fields.source_account_no = fields.source_account_ref;
@@ -289,7 +303,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
           fields,
         };
       }
-      if ((!action.type || action.type === 'SELECT_OPTION') && 'option_ref' in action)
+      if ((!action.type || action.type === ACTION_TYPE.SELECT) && 'option_ref' in action)
         return {
           ...base,
           type: 'action',
@@ -305,7 +319,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         false,
       );
     }
-    return { ...base, type: 'text', ...(payload.text ? { text: payload.text } : {}) };
+    return { ...base, type: CHAT_BLOCK.TEXT, ...(payload.text ? { text: payload.text } : {}) };
   }
   return {
     async create() {
@@ -319,15 +333,19 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
       if (!chat) throw new ApiError(502, 'REMOTE_SCHEMA_ERROR', 'Response thiếu chat_id.', false);
       return {
         chat_id: chat,
-        phase: 'CHAT',
+        phase: CHAT_PHASE.CHAT,
         messages: data.greeting_message ? [message(chat, data.greeting_message)] : [],
-        config: { image_enabled: true, image_limit_bytes: 2 * 1024 * 1024, text_limit: 500 },
+        config: {
+          image_enabled: true,
+          image_limit_bytes: CHAT_LIMITS.IMAGE_BYTES,
+          text_limit: CHAT_LIMITS.TEXT,
+        },
       };
     },
     async post(chat, payload): Promise<PostResponse> {
       const value = wire(payload);
       let body: BodyInit = JSON.stringify(value);
-      if (payload.type === 'IMAGE' && payload.image) {
+      if (payload.type === MESSAGE_TYPE.IMAGE && payload.image) {
         const form = new FormData();
         form.append('message', JSON.stringify(value));
         form.append(
@@ -358,8 +376,9 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
               created_at: echoTime,
               blocks: [
                 {
-                  type: 'text',
-                  text: payload.type === 'ACTION' ? 'Cập nhật phiếu' : payload.text || '',
+                  type: CHAT_BLOCK.TEXT,
+                  text:
+                    payload.type === MESSAGE_TYPE.ACTION ? 'Cập nhật phiếu' : payload.text || '',
                 },
               ],
             },
@@ -377,14 +396,14 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         if (!echoes.has(chat)) echoes.set(chat, new Map());
         echoes.get(chat)!.set(user.message_id, assistant.message_id);
       }
-      const slip = assistant.blocks?.find((b) => b.type === 'transfer_draft');
-      const draft = slip?.type === 'transfer_draft' ? slip.draft : null;
+      const slip = assistant.blocks?.find((b) => b.type === CHAT_BLOCK.TRANSFER);
+      const draft = slip?.type === CHAT_BLOCK.TRANSFER ? slip.draft : null;
       const active = activeDraft(data.drafts, marker(draft));
       assistant.active_draft = active;
       cache(chat).set(assistant.message_id, assistant);
       const rawDraft = array(object(data.message).blocks)
         .map(object)
-        .find((b) => b.type === 'transfer_draft');
+        .find((b) => b.type === CHAT_BLOCK.TRANSFER);
       return {
         chat_id: chat,
         turn_id: string(data.turn_id) || `turn-${payload.client_msg_id}`,
@@ -415,18 +434,18 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         m.sequence = i + 1;
         cache(chat).set(m.message_id, m);
       });
-      const lastAssistant = server.filter((m) => m.role === 'SAMI').at(-1);
+      const lastAssistant = server.filter((m) => m.role === MESSAGE_ROLE.SAMI).at(-1);
       if (lastAssistant) {
-        const slip = lastAssistant.blocks?.find((b) => b.type === 'transfer_draft');
+        const slip = lastAssistant.blocks?.find((b) => b.type === CHAT_BLOCK.TRANSFER);
         lastAssistant.active_draft = activeDraft(
           data.drafts,
-          marker(slip?.type === 'transfer_draft' ? slip.draft : null),
+          marker(slip?.type === CHAT_BLOCK.TRANSFER ? slip.draft : null),
         );
       }
       const end = before === null ? list.length : list.findIndex((m) => m.message_id === before);
       if (end < 0) throw new ApiError(400, 'INVALID_CURSOR', 'Cursor lịch sử không hợp lệ.', false);
-      const items = list.slice(Math.max(0, end - 2), end);
-      const more = end > 2;
+      const items = list.slice(Math.max(0, end - CHAT_LIMITS.HISTORY_PAGE_SIZE), end);
+      const more = end > CHAT_LIMITS.HISTORY_PAGE_SIZE;
       return { items, next_cursor: more ? items[0].message_id : null, has_more: more };
     },
     async close(chat) {

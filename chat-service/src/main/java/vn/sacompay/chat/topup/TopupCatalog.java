@@ -3,6 +3,9 @@ package vn.sacompay.chat.topup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import vn.sacompay.chat.demo.DemoDefaults;
+import vn.sacompay.chat.support.IntegrationContract;
+
 import java.util.*;
 
 public record TopupCatalog(List<Long> amounts, Long defaultAmount, long fee, boolean fallback) {
@@ -12,34 +15,40 @@ public record TopupCatalog(List<Long> amounts, Long defaultAmount, long fee, boo
 
     public static TopupCatalog defaults() {
         return new TopupCatalog(
-                List.of(30000L, 50000L, 100000L, 200000L, 500000L), 100000L, 0, true);
+                DemoDefaults.TOPUP_AMOUNTS, DemoDefaults.TOPUP_DEFAULT_AMOUNT, 0, true);
     }
 
     public static TopupCatalog parse(JsonNode records) {
         try {
             if (records == null || !records.isArray()) return defaults();
             for (JsonNode record : records) {
-                if (!"TOPUP_SETTING".equals(record.path("dataKey").asText())
-                        || !"ACTIVE".equals(record.path("status").asText())
+                if (!IntegrationContract.TOPUP_SETTING.equals(record.path("dataKey").asText())
+                        || !IntegrationContract.SETTING_ACTIVE.equals(
+                                record.path("status").asText())
                         || !record.path("isDeleted").isBoolean()
                         || record.path("isDeleted").asBoolean()) continue;
                 JsonNode additional = record.path("additionalData");
                 var values = new TreeSet<Long>();
                 for (String token :
-                        additional.path("TOPUP_PHONE_PACKAGE").asText().split("\\|", -1)) {
+                        additional
+                                .path(IntegrationContract.TOPUP_PHONE_PACKAGE)
+                                .asText()
+                                .split("\\|", -1)) {
                     if (!token.strip().matches("[0-9]{1,12}")) return defaults();
                     long amount = Long.parseLong(token.strip());
                     if (amount <= 0) return defaults();
                     values.add(amount);
                 }
                 if (values.isEmpty()) return defaults();
-                String configuredDefault = additional.path("TOPUP_PHONE_PACKAGE_DEFAULT").asText();
+                String configuredDefault =
+                        additional.path(IntegrationContract.TOPUP_PHONE_PACKAGE_DEFAULT).asText();
                 Long selected =
                         configuredDefault.matches("[0-9]{1,12}")
                                 ? Long.valueOf(configuredDefault)
                                 : null;
                 if (selected != null && !values.contains(selected)) selected = null;
-                String configuredFee = additional.path("TOPUP_PHONE_FEE").asText("0");
+                String configuredFee =
+                        additional.path(IntegrationContract.TOPUP_PHONE_FEE).asText("0");
                 if (!configuredFee.matches("[0-9]{1,12}")) return defaults();
                 return new TopupCatalog(
                         List.copyOf(values), selected, Long.parseLong(configuredFee), false);

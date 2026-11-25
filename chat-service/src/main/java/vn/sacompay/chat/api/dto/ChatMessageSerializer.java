@@ -3,6 +3,7 @@ package vn.sacompay.chat.api.dto;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.*;
 
+import vn.sacompay.chat.support.ChatProtocol;
 import vn.sacompay.chat.support.MessageRole;
 
 import java.io.IOException;
@@ -19,7 +20,7 @@ public final class ChatMessageSerializer extends JsonSerializer<ChatMessage> {
         if (value.createdAt() != null) output.writeStringField("created_at", value.createdAt());
         if (value.clientMsgId() != null)
             output.writeStringField("client_msg_id", value.clientMsgId());
-        if (value.text() != null) output.writeStringField("text", value.text());
+        if (value.text() != null) output.writeStringField(ChatProtocol.TEXT_PROPERTY, value.text());
         if (value.attachment() != null) output.writeObjectField("attachment", value.attachment());
         if (value.blocks() != null) output.writeObjectField("blocks", value.blocks());
         if (value.role() == MessageRole.SAMI || value.activeDraft() != null)

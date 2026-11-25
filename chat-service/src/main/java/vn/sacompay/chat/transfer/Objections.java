@@ -1,7 +1,9 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.support.DraftField;
 
 import java.util.*;
 
@@ -10,10 +12,10 @@ final class Objections {
     static boolean rejectedMention(String text, String field, String evidence) {
         String label =
                 switch (field) {
-                    case "amount" -> "so tien|tien";
-                    case "bank" -> "ngan hang|nguoi nhan|nguoi thu huong";
-                    case "account_no" -> "so tai khoan|stk|nguoi nhan|nguoi thu huong";
-                    case "reference" -> "noi dung";
+                    case DraftField.AMOUNT -> "so tien|tien";
+                    case DraftField.BANK -> "ngan hang|nguoi nhan|nguoi thu huong";
+                    case DraftField.ACCOUNT_NO -> "so tai khoan|stk|nguoi nhan|nguoi thu huong";
+                    case DraftField.REFERENCE -> "noi dung";
                     default -> "nguoi nhan|nguoi thu huong";
                 };
         String folded = Fixtures.normalize(text), needle = Fixtures.normalize(evidence);
@@ -43,13 +45,13 @@ final class Objections {
         Set<String> denied = new HashSet<>();
         var labels =
                 Map.of(
-                        "amount",
+                        DraftField.AMOUNT,
                         "so tien|tien",
-                        "bank",
+                        DraftField.BANK,
                         "ngan hang",
-                        "account_no",
+                        DraftField.ACCOUNT_NO,
                         "so tai khoan|stk",
-                        "reference",
+                        DraftField.REFERENCE,
                         "noi dung");
         boolean whollyNegated =
                 folded.matches("(?s).*\\b(khong sai|khong phai sai|dung sua|giu nguyen)\\b.*")
@@ -73,46 +75,50 @@ final class Objections {
             if (!negative
                     && clause.matches(
                             "(?s).*\\b(?:sai (?:nguoi nhan|nguoi thu huong)|(?:nguoi nhan|nguoi thu huong) (?:bi )?sai)\\b.*"))
-                fields.addAll(List.of("bank", "account_no"));
+                fields.addAll(List.of(DraftField.BANK, DraftField.ACCOUNT_NO));
         }
         var objection = output.objection();
         String evidence = objection == null ? "" : Objects.toString(objection.evidence(), "");
         if (!whollyNegated
                 && !denied.contains(
                         (objection == null ? "" : Objects.toString(objection.field(), "")))
-                && Set.of("amount", "bank", "account_no", "reference")
+                && Set.of(
+                                DraftField.AMOUNT,
+                                DraftField.BANK,
+                                DraftField.ACCOUNT_NO,
+                                DraftField.REFERENCE)
                         .contains(
                                 (objection == null ? "" : Objects.toString(objection.field(), "")))
                 && !evidence.isBlank()
                 && text.contains(evidence))
             fields.add((objection == null ? "" : Objects.toString(objection.field(), "")));
         if (fields.isEmpty() && folded.matches("(?:sai roi|sai|khong dung)(?:[.!?\\s]*)"))
-            fields.add("unknown");
+            fields.add(AiContract.INTENT_UNKNOWN);
         return fields;
     }
 
     static void clear(TransferDraft draft, Set<String> fields) {
         draft.clarifyCorrection(false);
-        if (fields.contains("unknown")) {
+        if (fields.contains(AiContract.INTENT_UNKNOWN)) {
             draft.clarifyCorrection(true);
             return;
         }
         for (String field : fields) {
             switch (field) {
-                case "bank" -> draft.bank(null);
-                case "account_no" -> draft.account(null);
-                case "amount" -> draft.amount(null);
-                case "reference" -> draft.reference(null);
+                case DraftField.BANK -> draft.bank(null);
+                case DraftField.ACCOUNT_NO -> draft.account(null);
+                case DraftField.AMOUNT -> draft.amount(null);
+                case DraftField.REFERENCE -> draft.reference(null);
                 default -> throw new IllegalArgumentException("Unsupported draft field: " + field);
             }
         }
-        if (fields.contains("bank") || fields.contains("account_no")) {
+        if (fields.contains(DraftField.BANK) || fields.contains(DraftField.ACCOUNT_NO)) {
             draft.beneficiaryName(null);
             draft.recipientInContacts(null);
-            draft.origin("text");
+            draft.origin(AiContract.SOURCE_TEXT);
         }
-        if (fields.contains("amount")) draft.amountConflict(false);
-        if (fields.contains("reference")) draft.askReference(true);
+        if (fields.contains(DraftField.AMOUNT)) draft.amountConflict(false);
+        if (fields.contains(DraftField.REFERENCE)) draft.askReference(true);
         draft.clearOptions();
         draft.candidateChoices(CandidateChoices.empty());
     }

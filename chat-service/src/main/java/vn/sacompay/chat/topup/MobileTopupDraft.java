@@ -1,11 +1,12 @@
 package vn.sacompay.chat.topup;
 
 import com.fasterxml.jackson.annotation.*;
-
 import lombok.*;
 import lombok.experimental.Accessors;
 
 import vn.sacompay.chat.model.*;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.DraftStatus;
 import vn.sacompay.chat.support.TaskType;
 
 /** Verified topup inputs; eligibility and presentation are recalculated each turn. */
@@ -24,17 +25,17 @@ public final class MobileTopupDraft implements TaskDraft {
     private String draftId;
 
     @Builder.Default private int version = 1;
-    @Builder.Default private String status = "PENDING_INPUT";
+    @Builder.Default private String status = DraftStatus.PENDING_INPUT.name();
 
-    @JsonProperty("phone_number")
+    @JsonProperty(DraftField.PHONE_NUMBER)
     private String phoneNumber;
 
     private Long amount;
 
-    @JsonProperty("source_account")
+    @JsonProperty(DraftField.SOURCE_ACCOUNT)
     private SourceAccount sourceAccount;
 
-    @JsonProperty("provider_code")
+    @JsonProperty(DraftField.PROVIDER_CODE)
     private String providerCode;
 
     @JsonProperty("provider_name")

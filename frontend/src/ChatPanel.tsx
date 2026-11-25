@@ -1,3 +1,11 @@
+import {
+  ACTION_TYPE,
+  CHAT_BLOCK,
+  CHAT_LIMITS,
+  DRAFT_STATUS,
+  MESSAGE_ROLE,
+  MESSAGE_TYPE,
+} from './constants';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
@@ -27,15 +35,15 @@ export function amountSuggestionInput(
 ): SendInput {
   return topup
     ? {
-        type: 'ACTION',
+        type: MESSAGE_TYPE.ACTION,
         action: {
-          type: 'EDIT_DRAFT',
+          type: ACTION_TYPE.EDIT,
           draft_id: block.draft_id,
           version: block.version,
           changes: { amount: value },
         },
       }
-    : { type: 'TEXT', text: `${value} VND` };
+    : { type: MESSAGE_TYPE.TEXT, text: `${value} VND` };
 }
 const time = (date: string) =>
   new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
@@ -74,7 +82,7 @@ export function TransferSlip({
   });
   const states = draft.field_states || {};
   const amountOnly =
-    draft.status === 'PENDING_INPUT' &&
+    draft.status === DRAFT_STATUS.INPUT &&
     draft.missing_fields.length === 1 &&
     draft.missing_fields[0] === 'amount' &&
     !Object.values(states).some((state) => state === 'error' || state === 'warning');
@@ -249,7 +257,7 @@ export function TransferSlip({
           <label>
             Nội dung chuyển tiền
             <input
-              maxLength={190}
+              maxLength={CHAT_LIMITS.REFERENCE}
               value={values.reference}
               onChange={(event) => change('reference', event.target.value)}
               disabled={disabled}
@@ -301,13 +309,13 @@ export function MessageBlocks({
     <>
       {blocks.map((block, index) => {
         switch (block.type) {
-          case 'text':
+          case CHAT_BLOCK.TEXT:
             return (
               <p className="message-text" key={index}>
                 {block.content}
               </p>
             );
-          case 'notice':
+          case CHAT_BLOCK.NOTICE:
             return (
               <div
                 className={`message-notice notice-${block.level || 'info'}`}
@@ -318,7 +326,7 @@ export function MessageBlocks({
                 <span>{block.content}</span>
               </div>
             );
-          case 'transfer_draft':
+          case CHAT_BLOCK.TRANSFER:
             return (
               <TransferSlip
                 key={`${block.draft.draft_id}-${block.draft.version}`}
@@ -333,7 +341,7 @@ export function MessageBlocks({
                 onSupplement={onAction}
               />
             );
-          case 'topup_draft':
+          case CHAT_BLOCK.TOPUP:
             return (
               <MobileTopupSlip
                 key={`${block.draft.draft_id}-${block.draft.version}`}
@@ -347,7 +355,7 @@ export function MessageBlocks({
                 onSupplement={onAction}
               />
             );
-          case 'quick_replies':
+          case CHAT_BLOCK.QUICK_REPLIES:
             return (
               <div className="amount-suggestions" key={index}>
                 {block.options.map((option) => (
@@ -356,7 +364,7 @@ export function MessageBlocks({
                     disabled={disabled || option.enabled === false}
                     onClick={() =>
                       onAction({
-                        type: 'QUICK_REPLY',
+                        type: MESSAGE_TYPE.QUICK_REPLY,
                         quick_reply_id: option.id,
                         text: option.label,
                       })
@@ -367,7 +375,7 @@ export function MessageBlocks({
                 ))}
               </div>
             );
-          case 'amount_suggestions': {
+          case CHAT_BLOCK.AMOUNTS: {
             const stale =
               latestDraft?.draft_id !== block.draft_id || latestDraft?.version !== block.version;
             return (
@@ -382,7 +390,7 @@ export function MessageBlocks({
                         amountSuggestionInput(
                           block,
                           value,
-                          blocks.some((b) => b.type === 'topup_draft'),
+                          blocks.some((b) => b.type === CHAT_BLOCK.TOPUP),
                         ),
                       )
                     }
@@ -393,7 +401,7 @@ export function MessageBlocks({
               </div>
             );
           }
-          case 'option_list': {
+          case CHAT_BLOCK.OPTIONS: {
             const stale =
               latestDraft?.draft_id !== block.draft_id || latestDraft.version !== block.version;
             return (
@@ -404,7 +412,7 @@ export function MessageBlocks({
                     key={option.ref}
                     onClick={() =>
                       onAction({
-                        type: 'ACTION',
+                        type: MESSAGE_TYPE.ACTION,
                         text: `Chọn ${option.label}`,
                         action: {
                           draft_id: block.draft_id,
@@ -451,7 +459,7 @@ function Message({
   disabled: boolean;
   onAction: (input: SendInput) => void;
 }) {
-  const user = item.role === 'USER';
+  const user = item.role === MESSAGE_ROLE.USER;
   return (
     <div className={`message-row ${user ? 'user-row' : 'sami-row'}`}>
       {!user && <SamiMark small />}
@@ -539,7 +547,7 @@ export function ChatPanel({
   const lastMessage = useRef<string | null>(null);
   const available = state.status === 'ready' && !state.pending;
   const latestDraft = activeDraft(state.messages);
-  const textLimit = Math.min(500, state.config.text_limit);
+  const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.text_limit);
   const imageLimit = state.config.image_limit_bytes;
   const imageAvailable = available && state.config.image_enabled;
   const imageLimitLabel = `${Number((imageLimit / (1024 * 1024)).toFixed(2))} MiB`;
@@ -568,7 +576,7 @@ export function ChatPanel({
     } else if (atBottom.current && state.messages.at(-1)?.message_id !== lastMessage.current) {
       const newest = state.messages.at(-1);
       const row = element.querySelector('.messages-flow')?.lastElementChild;
-      if (newest?.role === 'SAMI' && row) {
+      if (newest?.role === MESSAGE_ROLE.SAMI && row) {
         // A draft/form can be taller than the viewport. Keep Sami's opening question visible.
         const start =
           element.scrollTop + row.getBoundingClientRect().top - element.getBoundingClientRect().top;
@@ -665,14 +673,14 @@ export function ChatPanel({
       return;
     const payload: SendInput = attachment
       ? {
-          type: 'IMAGE',
+          type: MESSAGE_TYPE.IMAGE,
           ...(text.trim() ? { text: text.trim() } : {}),
           image: {
             media_type: attachment.mediaType,
             data_base64: attachment.dataUrl.substring(attachment.dataUrl.indexOf(',') + 1),
           },
         }
-      : { type: 'TEXT', text: text.trim() };
+      : { type: MESSAGE_TYPE.TEXT, text: text.trim() };
     atBottom.current = true;
     void controller.send(payload, attachment?.dataUrl);
     setText('');
@@ -812,13 +820,13 @@ export function ChatPanel({
             <span>Bạn có thể thử</span>
             <button
               disabled={!available}
-              onClick={() => action({ type: 'TEXT', text: 'Chuyển mẹ tiền chợ' })}
+              onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Chuyển mẹ tiền chợ' })}
             >
               Chuyển mẹ tiền chợ <Icon name="arrow" size={14} />
             </button>
             <button
               disabled={!available}
-              onClick={() => action({ type: 'TEXT', text: 'Nạp tiền điện thoại' })}
+              onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Nạp tiền điện thoại' })}
             >
               Nạp điện thoại <Icon name="arrow" size={14} />
             </button>

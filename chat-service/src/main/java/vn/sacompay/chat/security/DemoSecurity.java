@@ -2,11 +2,15 @@ package vn.sacompay.chat.security;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
-import java.io.IOException;
-import java.util.*;
+
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+
+import vn.sacompay.chat.support.ChatProtocol;
+
+import java.io.IOException;
+import java.util.*;
 
 /** Fake identities are available only in explicitly selected fixture profiles. */
 @Component
@@ -34,13 +38,13 @@ public class DemoSecurity extends OncePerRequestFilter {
                                 "Bearer demo-duplicate")
                         .contains(auth)) {
             res.setStatus(401);
-            res.setContentType("application/json;charset=UTF-8");
+            res.setContentType(ChatProtocol.JSON_UTF8);
             res.getWriter()
                     .write(
                             "{\"code\":\"UNAUTHORIZED\",\"message\":\"Demo token required.\",\"retryable\":false}");
             return;
         }
-        req.setAttribute("owner", auth.substring(7));
+        req.setAttribute(ChatProtocol.OWNER_ATTRIBUTE, auth.substring(7));
         chain.doFilter(req, res);
     }
 }

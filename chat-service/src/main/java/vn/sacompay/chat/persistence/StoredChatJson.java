@@ -3,14 +3,16 @@ package vn.sacompay.chat.persistence;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.*;
-
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 import vn.sacompay.chat.transfer.TransferDraft;
 
@@ -28,10 +30,10 @@ public class StoredChatJson {
         JsonNode value = json.node(stored);
         String task =
                 value.path("_task_type")
-                        .asText(value.path("task_type").asText("transfer.domestic"));
+                        .asText(value.path("task_type").asText(AiContract.INTENT_TRANSFER));
         return switch (task) {
-            case "transfer.domestic" -> bind(value, TransferDraft.class);
-            case "mobile.topup" -> bind(value, MobileTopupDraft.class);
+            case AiContract.INTENT_TRANSFER -> bind(value, TransferDraft.class);
+            case AiContract.INTENT_TOPUP -> bind(value, MobileTopupDraft.class);
             default -> throw new IllegalStateException("Unknown stored draft task type");
         };
     }
@@ -96,9 +98,10 @@ public class StoredChatJson {
         } else if (value instanceof ArrayNode array) {
             for (Iterator<JsonNode> items = array.elements(); items.hasNext(); ) {
                 JsonNode item = items.next();
-                if ("notice".equals(item.path("type").asText())
-                        && ("TB-30".equals(item.path("tb_code").asText())
-                                || "TB-30".equals(item.path("code").asText()))) items.remove();
+                if (ChatProtocol.BLOCK_NOTICE.equals(item.path("type").asText())
+                        && (NoticeCode.TB_30.equals(item.path("tb_code").asText())
+                                || NoticeCode.TB_30.equals(item.path("code").asText())))
+                    items.remove();
                 else normalize(item);
             }
         }

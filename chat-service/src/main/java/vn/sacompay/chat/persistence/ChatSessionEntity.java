@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import vn.sacompay.chat.support.SessionState;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -39,7 +41,7 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     public ChatSessionEntity(String chatId, String ownerId) {
         this.chatId = chatId;
         this.ownerId = ownerId;
-        this.state = "ACTIVE";
+        this.state = SessionState.ACTIVE.name();
         this.nextSeq = 2;
     }
 }

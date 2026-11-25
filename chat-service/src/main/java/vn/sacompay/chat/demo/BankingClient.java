@@ -4,9 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.model.SourceAccountOption;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.IntegrationContract;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.topup.TopupCatalog;
 import vn.sacompay.chat.topup.TopupLimits;
@@ -54,7 +58,8 @@ public class BankingClient {
 
     synchronized List<SacompayCatalog.Bank> banks() {
         if (directory != null) return directory;
-        List<SacompayCatalog.Bank> banks = request("/banks", null, false, BankingClient::readBanks);
+        List<SacompayCatalog.Bank> banks =
+                request(IntegrationContract.BANKS_PATH, null, false, BankingClient::readBanks);
         if (banks.isEmpty()) throw new Failure("Empty banking directory");
         directory = List.copyOf(banks);
         return directory;
@@ -71,7 +76,7 @@ public class BankingClient {
 
     List<SacompayCatalog.Saved> beneficiaries(String owner) {
         return request(
-                "/beneficiaries?customer_id=" + encode(owner),
+                IntegrationContract.BENEFICIARIES_QUERY + encode(owner),
                 null,
                 false,
                 BankingClient::readBeneficiaries);
@@ -79,19 +84,22 @@ public class BankingClient {
 
     List<SourceAccountOption> accounts(String owner) {
         return request(
-                "/accounts?customer_id=" + encode(owner), null, false, BankingClient::readAccounts);
+                IntegrationContract.ACCOUNTS_QUERY + encode(owner),
+                null,
+                false,
+                BankingClient::readAccounts);
     }
 
     Fixtures.Recipient lookup(String bank, String account) {
         Fixtures.Recipient result =
                 request(
-                        "/name-inquiry",
+                        IntegrationContract.NAME_INQUIRY_PATH,
                         new NameInquiryRequest(bank, account),
                         true,
                         node ->
                                 new Fixtures.Recipient(
-                                        text(node, "bank_code"),
-                                        text(node, "account_no"),
+                                        text(node, DraftField.BANK_CODE),
+                                        text(node, DraftField.ACCOUNT_NO),
                                         text(node, "name")));
         if (result == null) return null;
         if (!bank.equals(result.bank()) || !account.equals(result.account()))
@@ -102,10 +110,7 @@ public class BankingClient {
     public TopupCatalog topupCatalog() {
         try {
             return requestAt(
-                    "/setting/data-items?groupCode=FEATURE_SETTING&parentGroupCode=GENERAL&dataKey=TOPUP_SETTING",
-                    null,
-                    false,
-                    TopupCatalog::parse);
+                    IntegrationContract.TOPUP_SETTINGS_PATH, null, false, TopupCatalog::parse);
         } catch (Failure e) {
             return TopupCatalog.defaults();
         }
@@ -113,7 +118,9 @@ public class BankingClient {
 
     public TopupLimits topupLimits(String owner) {
         return request(
-                "/limits?customer_id=" + encode(owner) + "&service=mobile.topup",
+                IntegrationContract.LIMITS_QUERY
+                        + encode(owner)
+                        + IntegrationContract.TOPUP_SERVICE_QUERY,
                 null,
                 false,
                 data ->
@@ -131,7 +138,7 @@ public class BankingClient {
             NameInquiryRequest body,
             boolean notFoundAllowed,
             Function<JsonNode, T> decode) {
-        return requestAt("/mock/banking/v1" + path, body, notFoundAllowed, decode);
+        return requestAt(IntegrationContract.BANKING_PREFIX + path, body, notFoundAllowed, decode);
     }
 
     private <T> T requestAt(
@@ -143,11 +150,11 @@ public class BankingClient {
             var builder =
                     HttpRequest.newBuilder(URI.create(baseUrl + path))
                             .timeout(timeout)
-                            .header("X-Internal-Key", key)
-                            .header("Accept", "application/json");
+                            .header(IntegrationContract.INTERNAL_KEY_HEADER, key)
+                            .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
             if (body == null) builder.GET();
             else
-                builder.header("Content-Type", "application/json")
+                builder.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                         .POST(HttpRequest.BodyPublishers.ofString(json.write(body)));
             var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 404 && notFoundAllowed) return null;
@@ -184,7 +191,7 @@ public class BankingClient {
             banks.add(
                     new SacompayCatalog.Bank(
                             text(item, "code"),
-                            text(item, "provider_code"),
+                            text(item, DraftField.PROVIDER_CODE),
                             text(item, "name"),
                             item.path("description").asText(),
                             Set.copyOf(aliases),
@@ -200,8 +207,8 @@ public class BankingClient {
                     new SacompayCatalog.Saved(
                             text(item, "display_name"),
                             new Fixtures.Recipient(
-                                    text(item, "bank_code"),
-                                    text(item, "account_no"),
+                                    text(item, DraftField.BANK_CODE),
+                                    text(item, DraftField.ACCOUNT_NO),
                                     text(item, "name"))));
         return List.copyOf(saved);
     }

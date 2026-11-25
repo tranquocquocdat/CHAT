@@ -3,6 +3,7 @@ package vn.sacompay.chat.config;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.ai.UnderstandModel;
 import vn.sacompay.chat.support.Json;
 
@@ -36,7 +37,7 @@ public class AiModelConfiguration {
                 baseUrl,
                 key,
                 settings.timeoutMs(),
-                local ? "ollama" : "azure",
+                local ? AiContract.PROVIDER_OLLAMA : AiContract.PROVIDER_AZURE,
                 settings.ollama().model());
     }
 }

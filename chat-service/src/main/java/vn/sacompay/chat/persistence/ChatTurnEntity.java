@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import vn.sacompay.chat.support.TurnState;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -93,7 +95,7 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
         this.chatId = chatId;
         this.clientMessageId = clientMessageId;
         this.payloadHash = payloadHash;
-        this.state = "PENDING";
+        this.state = TurnState.PENDING.name();
         this.attemptToken = attemptToken;
         this.deadline = deadline;
         this.baseDraftId = baseDraftId;

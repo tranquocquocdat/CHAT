@@ -13,19 +13,27 @@ public class ApiException extends RuntimeException {
     }
 
     public static ApiException bad(String message) {
-        return new ApiException(400, "INVALID_REQUEST", message, false);
+        return new ApiException(ErrorCode.BAD_REQUEST, ErrorCode.INVALID_REQUEST, message, false);
     }
 
     public static ApiException missing() {
-        return new ApiException(404, "CHAT_NOT_FOUND", "Không tìm thấy phiên đang mở.", false);
+        return new ApiException(
+                ErrorCode.NOT_FOUND,
+                ErrorCode.CHAT_NOT_FOUND,
+                "Không tìm thấy phiên đang mở.",
+                false);
     }
 
     public static ApiException pending() {
         return new ApiException(
-                409, "TURN_IN_PROGRESS", "Lượt đang xử lý. Hãy thử lại cùng mã tin nhắn.", true);
+                ErrorCode.CONFLICT,
+                ErrorCode.TURN_IN_PROGRESS,
+                "Lượt đang xử lý. Hãy thử lại cùng mã tin nhắn.",
+                true);
     }
 
     public static ApiException stale() {
-        return new ApiException(409, "STALE_OPTION", "Lựa chọn đã hết hiệu lực.", false);
+        return new ApiException(
+                ErrorCode.CONFLICT, ErrorCode.STALE_OPTION, "Lựa chọn đã hết hiệu lực.", false);
     }
 }

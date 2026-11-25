@@ -1,6 +1,7 @@
 package vn.sacompay.chat.transfer;
 
 import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.support.DraftField;
 import vn.sacompay.chat.support.Json;
 
 import java.util.*;
@@ -15,7 +16,7 @@ final class DraftChoices {
     static void prepare(TransferDraft draft, Fixtures fixtures) {
         if (!draft.options().isEmpty()) return;
         String field =
-                List.of("bank", "account_no", "amount").stream()
+                List.of(DraftField.BANK, DraftField.ACCOUNT_NO, DraftField.AMOUNT).stream()
                         .filter(f -> !draft.candidateChoices().values(f).isEmpty())
                         .findFirst()
                         .orElse(null);
@@ -24,8 +25,8 @@ final class DraftChoices {
         for (String value : draft.candidateChoices().values(field)) {
             String label =
                     switch (field) {
-                        case "bank" -> fixtures.bankName(value);
-                        case "amount" ->
+                        case DraftField.BANK -> fixtures.bankName(value);
+                        case DraftField.AMOUNT ->
                                 String.format(
                                         Locale.forLanguageTag("vi-VN"),
                                         "%,d VND",
@@ -34,8 +35,8 @@ final class DraftChoices {
                     };
             String detail =
                     switch (field) {
-                        case "amount" -> "Số tiền đã kiểm chứng";
-                        case "bank" -> "Ngân hàng đã nhận diện";
+                        case DraftField.AMOUNT -> "Số tiền đã kiểm chứng";
+                        case DraftField.BANK -> "Ngân hàng đã nhận diện";
                         default -> "Số tài khoản đã kiểm chứng";
                     };
             options.add(new DraftOption(Json.id(), label, detail, value, null, null, null));

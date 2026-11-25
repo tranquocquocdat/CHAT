@@ -1,3 +1,4 @@
+import { CHAT_API, CHAT_LIMITS, MESSAGE_TYPE } from './constants';
 import { ApiError, type ChatApi } from './chat-state';
 import type { HistoryPage, OpenResponse, PostResponse } from './types';
 import { createRemoteApi } from './remote-api';
@@ -5,10 +6,10 @@ import { createRemoteApi } from './remote-api';
 export function createApi(identity: string): ChatApi {
   if (import.meta.env.VITE_CHAT_MODE === 'remote') return createRemoteApi();
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const result = await fetch(`/sami/v1${path}`, {
+    const result = await fetch(`${CHAT_API.PREFIX}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer demo-${identity}` },
-      signal: AbortSignal.timeout(25_000),
+      headers: { 'Content-Type': CHAT_API.JSON, Authorization: `Bearer demo-${identity}` },
+      signal: AbortSignal.timeout(CHAT_LIMITS.REQUEST_TIMEOUT_MS),
     });
     if (!result.ok) {
       const error = (await result.json().catch(() => ({}))) as {
@@ -26,9 +27,9 @@ export function createApi(identity: string): ChatApi {
     return result.status === 204 ? (undefined as T) : (result.json() as Promise<T>);
   }
   return {
-    create: () => request<OpenResponse>('/chats', { method: 'POST', body: '{}' }),
+    create: () => request<OpenResponse>(CHAT_API.CHATS, { method: 'POST', body: '{}' }),
     post: (chatId, payload) =>
-      payload.type === 'QUICK_REPLY'
+      payload.type === MESSAGE_TYPE.QUICK_REPLY
         ? Promise.reject(
             new ApiError(
               400,
@@ -43,7 +44,7 @@ export function createApi(identity: string): ChatApi {
           }),
     history: (chatId, cursor) =>
       request<HistoryPage>(
-        `/chats/${encodeURIComponent(chatId)}/messages?${new URLSearchParams({ limit: '2', ...(cursor ? { before: cursor } : {}) })}`,
+        `/chats/${encodeURIComponent(chatId)}/messages?${new URLSearchParams({ limit: String(CHAT_LIMITS.HISTORY_PAGE_SIZE), ...(cursor ? { before: cursor } : {}) })}`,
       ),
     close: (chatId) => request<void>(`/chats/${encodeURIComponent(chatId)}`, { method: 'DELETE' }),
   };

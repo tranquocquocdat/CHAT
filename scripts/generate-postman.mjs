@@ -56,7 +56,10 @@ function request(name, method, path, description, { body, tests = '', before = '
   if (body) {
     item.request.body = { mode: 'raw', raw: json(body), options: { raw: { language: 'json' } } };
     // Postman's substitution produces a JSON number, not a quoted string.
-    item.request.body.raw = item.request.body.raw.replace('"{{draftVersion}}"', '{{draftVersion}}');
+    item.request.body.raw = item.request.body.raw.replace(
+      /"({{(?:draftVersion|topupEditBaseVersion)}})"/g,
+      '$1',
+    );
   }
   if (before) item.event.push(event('prerequest', before));
   if (tests) item.event.push(event('test', tests));
@@ -92,6 +95,8 @@ const sessionKeys = [
   'fillVersion',
   'topupReplay',
   'topupDraftId',
+  'topupEditBaseVersion',
+  'topupEditReplay',
 ];
 const reset = `${json(sessionKeys)}.forEach(key => pm.collectionVariables.unset(key));`;
 function open(name = '01 - Mở phiên mới', token) {
@@ -608,6 +613,109 @@ const topupLimit = {
   ],
 };
 
+const topupCorrection = edit('topup-checked-edit', { amount: 100000 });
+topupCorrection.action.version = '{{topupEditBaseVersion}}';
+const topupValidation = {
+  name: '07 - Nạp điện thoại: thiếu SĐT → validation → retry → conflict',
+  description:
+    'Chạy tuần tự. HTTP 400/409 ở ca âm là kết quả mong đợi. Không thực hiện giao dịch nạp.',
+  item: [
+    open(),
+    request('02 - Nạp 50k, thiếu SĐT', 'POST', messages, 'Giữ mệnh giá và hỏi số điện thoại.', {
+      body: text('topup-no-phone', 'Nạp điện thoại 50k'),
+      tests: successDraft(
+        'NEED_INFO',
+        "pm.test('Thiếu SĐT, giữ 50k',()=>{pm.expect(draft.task_type).to.eql('mobile.topup');pm.expect(draft.phone_number).to.eql(null);pm.expect(draft.amount).to.eql(50000);pm.expect(draft.missing_fields).to.include('phone_number');});pm.collectionVariables.set('topupDraftId',draft.draft_id);",
+      ),
+    }),
+    request('03 - Bổ sung SĐT', 'POST', messages, 'Cập nhật cùng phiếu nạp.', {
+      body: text('topup-fill-phone', '0981234567'),
+      tests: successDraft(
+        'ENOUGH_INFO',
+        "pm.test('Cùng phiếu, đủ dữ liệu',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('topupDraftId'));pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.amount).to.eql(50000);});",
+      ),
+    }),
+    request('04 - SĐT không hợp lệ → 400', 'POST', messages, 'Từ chối đầu vào; phiếu không đổi.', {
+      body: edit('topup-invalid-phone', { phone_number: '123' }),
+      tests: `${status(400)}\n${parsed}\npm.test('INVALID_REQUEST',()=>pm.expect(data.code).to.eql('INVALID_REQUEST'));`,
+    }),
+    request(
+      '05 - Sửa ngân hàng trên phiếu nạp → 400',
+      'POST',
+      messages,
+      'Field chuyển tiền không thuộc phiếu nạp.',
+      {
+        body: edit('topup-wrong-field', { bank_code: '970436' }),
+        tests: `${status(400)}\n${parsed}\npm.test('INVALID_REQUEST',()=>pm.expect(data.code).to.eql('INVALID_REQUEST'));`,
+      },
+    ),
+    request(
+      '06 - Sửa mệnh giá 100k',
+      'POST',
+      messages,
+      'Lưu version gốc để retry đúng cả payload.',
+      {
+        body: topupCorrection,
+        before:
+          "pm.collectionVariables.set('topupEditBaseVersion',pm.collectionVariables.get('draftVersion'));",
+        tests: successDraft(
+          'ENOUGH_INFO',
+          "pm.test('Cùng phiếu, tăng version, đúng tổng tiền',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('topupDraftId'));pm.expect(draft.version).to.be.above(Number(pm.collectionVariables.get('topupEditBaseVersion')));pm.expect(draft.amount).to.eql(100000);pm.expect(draft.total_amount).to.eql(100000);});pm.collectionVariables.set('topupEditReplay',JSON.stringify(data));",
+        ),
+      },
+    ),
+    request(
+      '07 - Retry nguyên action 100k',
+      'POST',
+      messages,
+      'Giữ ID, version gốc và payload của bước 06.',
+      {
+        body: topupCorrection,
+        tests: successDraft(
+          'ENOUGH_INFO',
+          "pm.test('Replay không đổi message/version',()=>pm.expect(data).to.deep.eql(JSON.parse(pm.collectionVariables.get('topupEditReplay'))));",
+        ),
+      },
+    ),
+    request(
+      '08 - Cùng ID nhưng đổi mệnh giá → 409',
+      'POST',
+      messages,
+      'Không ghi đè lượt đã hoàn tất.',
+      {
+        body: {
+          ...topupCorrection,
+          action: { ...topupCorrection.action, changes: { amount: 200000 } },
+        },
+        tests: `${status(409)}\n${parsed}\npm.test('IDEMPOTENCY_CONFLICT',()=>pm.expect(data.code).to.eql('IDEMPOTENCY_CONFLICT'));`,
+      },
+    ),
+    request('09 - Version cũ → 409', 'POST', messages, 'ID mới nhưng version 1 đã hết hiệu lực.', {
+      body: {
+        client_msg_id: turn('topup-old-version'),
+        type: 'ACTION',
+        action: {
+          type: 'EDIT_DRAFT',
+          draft_id: '{{draftId}}',
+          version: 1,
+          changes: { amount: 50000 },
+        },
+      },
+      tests: `${status(409)}\n${parsed}\npm.test('STALE_OPTION',()=>pm.expect(data.code).to.eql('STALE_OPTION'));`,
+    }),
+    request(
+      '10 - Lịch sử giữ phiếu 100k',
+      'GET',
+      messages + '?limit=2',
+      'Các ca âm và retry không tạo tin/phiếu mới.',
+      {
+        tests: `${status(200)}\n${parsed}\nconst draft=data.items.flatMap(m=>m.blocks||[]).find(b=>b.type==='topup_draft')?.draft;\npm.test('Phiếu không bị các ca âm sửa đổi',()=>{pm.expect(data.items).to.have.length(2);pm.expect(draft.amount).to.eql(100000);pm.expect(draft.version).to.eql(Number(pm.collectionVariables.get('draftVersion')));});`,
+      },
+    ),
+    close('11 - Đóng phiên'),
+  ],
+};
+
 const collection = {
   event: [
     event(
@@ -661,7 +769,7 @@ if (pm.response.code === 200 && pm.request.url.toString().includes('/messages'))
       type: 'string',
     },
   ],
-  item: [main, selection, qr, negative, topup, topupLimit],
+  item: [main, selection, qr, negative, topup, topupLimit, topupValidation],
 };
 const environment = {
   id: '3e359dd3-e4ac-4572-a2bf-5ed959835f68',
@@ -715,6 +823,22 @@ await writeFile(
 await writeFile(
   new URL('SAMI-Local.postman_environment.json', output),
   json(localEnvironment) + '\n',
+);
+const topupCollection = {
+  ...localCollection,
+  info: {
+    ...localCollection.info,
+    _postman_id: '7277624d-93fc-4dda-991c-bb0e5eb80c03',
+    name: 'SAMI Mobile Topup - Local demo (ordered)',
+    description:
+      'Import kèm SAMI-Local.postman_environment.json. Chạy từng folder từ trên xuống: 05 luồng nạp cơ bản, 06 hạn mức demo-bob, 07 thiếu SĐT/validation/retry/conflict. Mỗi folder tự mở và đóng phiên. Azure AI được gọi qua Chat Service local; chỉ tạo phiếu kiểm tra, không nạp thật.',
+  },
+  variable: localCollection.variable.filter((v) => !v.key.startsWith('samiVietqr')),
+  item: localCollection.item.slice(4),
+};
+await writeFile(
+  new URL('SAMI-Mobile-Topup.postman_collection.json', output),
+  json(topupCollection) + '\n',
 );
 console.log(
   `Generated ${collection.item.length} folders / ${collection.item.reduce((total, folder) => total + folder.item.length, 0)} requests.`,

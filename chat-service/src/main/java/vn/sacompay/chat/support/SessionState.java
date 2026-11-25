@@ -1,8 +1,6 @@
 package vn.sacompay.chat.support;
 
-/**
- * Enum for chat session states.
- */
+/** Enum for chat session states. */
 public enum SessionState {
     ACTIVE,
     CLOSED;

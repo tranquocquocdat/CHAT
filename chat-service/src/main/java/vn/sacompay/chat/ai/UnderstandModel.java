@@ -5,9 +5,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.springframework.ai.model.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 
 import vn.sacompay.chat.ai.dto.UnderstandRequest;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.ErrorCode;
+import vn.sacompay.chat.support.IntegrationContract;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.transfer.AmountParser;
 
@@ -43,7 +49,7 @@ public final class UnderstandModel
     public static final class Metadata extends AbstractResponseMetadata
             implements ResponseMetadata {
         Metadata(String promptVersion) {
-            map.put("prompt_version", promptVersion);
+            map.put(AiJsonField.PROMPT_VERSION, promptVersion);
         }
     }
 
@@ -79,25 +85,43 @@ public final class UnderstandModel
     private final Json json;
 
     public UnderstandModel(Json json, String baseUrl, String key, long timeoutMs) {
-        this(json, baseUrl, key, timeoutMs, "contract", "qwen2.5:3b");
+        this(
+                json,
+                baseUrl,
+                key,
+                timeoutMs,
+                AiContract.PROVIDER_CONTRACT,
+                AiContract.DEFAULT_OLLAMA_MODEL);
     }
 
     public UnderstandModel(
             Json json, String baseUrl, String key, long timeoutMs, String provider, String model) {
         this.json = json;
         this.key = key;
-        this.provider = provider == null ? "contract" : provider.trim().toLowerCase(Locale.ROOT);
-        if (!Set.of("contract", "azure", "ollama").contains(this.provider))
+        this.provider =
+                provider == null
+                        ? AiContract.PROVIDER_CONTRACT
+                        : provider.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of(
+                        AiContract.PROVIDER_CONTRACT,
+                        AiContract.PROVIDER_AZURE,
+                        AiContract.PROVIDER_OLLAMA)
+                .contains(this.provider))
             throw new IllegalArgumentException("Unsupported AI provider: " + provider);
-        this.model = model == null || model.isBlank() ? "qwen2.5:3b" : model.trim();
+        this.model =
+                model == null || model.isBlank() ? AiContract.DEFAULT_OLLAMA_MODEL : model.trim();
         this.timeout = Duration.ofMillis(timeoutMs);
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        this.http =
+                HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(AiContract.CONNECT_TIMEOUT_SECONDS))
+                        .build();
         this.uri =
                 URI.create(
-                        this.provider.equals("ollama")
-                                ? baseUrl.trim().replaceFirst("/+$", "") + "/api/chat"
+                        this.provider.equals(AiContract.PROVIDER_OLLAMA)
+                                ? baseUrl.trim().replaceFirst("/+$", "")
+                                        + AiContract.OLLAMA_CHAT_PATH
                                 : baseUrl.trim().replaceFirst("/+$", "")
-                                        + "/internal/ai/v1/understand");
+                                        + AiContract.UNDERSTAND_PATH);
     }
 
     @Override
@@ -107,55 +131,58 @@ public final class UnderstandModel
             HttpRequest.Builder builder =
                     HttpRequest.newBuilder(uri)
                             .timeout(timeout)
-                            .header("Content-Type", "application/json");
-            if (!provider.equals("ollama")) {
-                builder.header("X-Internal-Key", key).header("X-Request-Id", payload.requestId());
+                            .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
+            if (!provider.equals(AiContract.PROVIDER_OLLAMA)) {
+                builder.header(IntegrationContract.INTERNAL_KEY_HEADER, key)
+                        .header(IntegrationContract.REQUEST_ID_HEADER, payload.requestId());
             }
             String requestBody =
-                    provider.equals("ollama") ? ollamaRequest(payload) : json.write(payload);
+                    provider.equals(AiContract.PROVIDER_OLLAMA)
+                            ? ollamaRequest(payload)
+                            : json.write(payload);
             var request = builder.POST(HttpRequest.BodyPublishers.ofString(requestBody)).build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200)
+            if (response.statusCode() != ErrorCode.OK)
                 throw new Failure(
                         switch (response.statusCode()) {
-                            case 400 -> "AI_BAD_REQUEST";
-                            case 401 -> "AI_UNAUTHORIZED";
-                            case 413 -> "AI_IMAGE_TOO_LARGE";
-                            case 422 -> "AI_OUTPUT_INVALID";
-                            case 429 -> "AI_RATE_LIMITED";
-                            case 504 -> "AI_TIMEOUT";
-                            default -> "AI_UNAVAILABLE";
+                            case ErrorCode.BAD_REQUEST -> ErrorCode.AI_BAD_REQUEST;
+                            case ErrorCode.UNAUTHORIZED -> ErrorCode.AI_UNAUTHORIZED;
+                            case ErrorCode.PAYLOAD_TOO_LARGE -> ErrorCode.AI_IMAGE_TOO_LARGE;
+                            case ErrorCode.UNPROCESSABLE_ENTITY -> ErrorCode.AI_OUTPUT_INVALID;
+                            case ErrorCode.TOO_MANY_REQUESTS -> ErrorCode.AI_RATE_LIMITED;
+                            case ErrorCode.GATEWAY_TIMEOUT -> ErrorCode.AI_TIMEOUT;
+                            default -> ErrorCode.AI_UNAVAILABLE;
                         });
             JsonNode node;
             try {
                 node =
-                        provider.equals("ollama")
+                        provider.equals(AiContract.PROVIDER_OLLAMA)
                                 ? ollamaOutput(response.body(), payload)
                                 : json.node(response.body());
                 validate(node, payload);
             } catch (RuntimeException e) {
-                throw new Failure("AI_OUTPUT_INVALID");
+                throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
             }
             var cleaned = node.deepCopy();
-            if (cleaned.path("fields").isObject())
-                ((com.fasterxml.jackson.databind.node.ObjectNode) cleaned.path("fields"))
-                        .retain(supportedFields(node.path("intent").asText()));
+            if (cleaned.path(AiJsonField.FIELDS).isObject())
+                ((com.fasterxml.jackson.databind.node.ObjectNode) cleaned.path(AiJsonField.FIELDS))
+                        .retain(supportedFields(node.path(AiJsonField.INTENT).asText()));
             UnderstandResponse output;
             try {
                 output = json.mapper.treeToValue(cleaned, UnderstandResponse.class);
             } catch (Exception e) {
-                throw new Failure("AI_OUTPUT_INVALID");
+                throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
             }
             return new Response(new Result(output));
         } catch (Failure e) {
             throw e;
         } catch (HttpTimeoutException e) {
-            throw new Failure("AI_TIMEOUT");
+            throw new Failure(ErrorCode.AI_TIMEOUT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new Failure("AI_UNAVAILABLE");
+            throw new Failure(ErrorCode.AI_UNAVAILABLE);
         } catch (Exception e) {
-            throw new Failure("AI_UNAVAILABLE");
+            throw new Failure(ErrorCode.AI_UNAVAILABLE);
         }
     }
 
@@ -163,10 +190,20 @@ public final class UnderstandModel
         if (!condition) throw new IllegalArgumentException("Invalid AI envelope");
     }
 
+    private static String ollamaPrompt() {
+        try (var stream =
+                UnderstandModel.class.getResourceAsStream(AiContract.OLLAMA_PROMPT_RESOURCE)) {
+            if (stream == null) throw new IllegalStateException("Missing Ollama prompt");
+            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read Ollama prompt", e);
+        }
+    }
+
     private String ollamaRequest(UnderstandRequest payload) {
         JsonNode format;
         try (var schema =
-                UnderstandModel.class.getResourceAsStream("/ai/ollama-understand.schema.json")) {
+                UnderstandModel.class.getResourceAsStream(AiContract.OLLAMA_SCHEMA_RESOURCE)) {
             if (schema == null) throw new IllegalStateException("Missing Ollama response schema");
             format = json.mapper.readTree(schema);
         } catch (IOException e) {
@@ -190,41 +227,15 @@ public final class UnderstandModel
                             payload.taskState(),
                             payload.history());
         }
-        var user = new OllamaMessage("user", json.write(content), images);
-        var system =
-                new OllamaMessage(
-                        "system",
-                        "You are a Vietnamese transfer and mobile-topup understanding extractor. "
-                                + "Return only valid JSON. "
-                                + "The exact response shape is: "
-                                + "{\"schema_version\":1,\"request_id\":\"same-request-id\","
-                                + "\"intent\":\"transfer.domestic\",\"relation\":\"continue\","
-                                + "\"change_type\":\"fill\",\"language\":\"vi\","
-                                + "\"fields\":{\"amount\":[{\"value\":500000,\"evidence\":\"500k\",\"from\":\"text\"}]},"
-                                + "\"secondary\":[],"
-                                + "\"safety\":{\"prompt_attack\":false,\"location\":\"text\"},"
-                                + "\"meta\":{\"prompt_version\":\"ollama.local\"},\"image\":null}. "
-                                + "Use evidence exactly copied from the current text or image. "
-                                + "For text amount 500k, value must be integer 500000. "
-                                + "For text amount 1tr2, value must be integer 1200000. "
-                                + "Never infer bank, account number, recipient name, or amount. "
-                                + "Never put a string inside fields.amount; it must be an array of candidate objects. "
-                                + "Allowed intent: transfer.domestic, mobile.topup or unknown. "
-                                + "For Chuyển mẹ 500k use intent transfer.domestic, even without bank or account details. "
-                                + "Chat resolves recipient aliases; absent recipient details do not make a transfer request unknown. "
-                                + "mobile.topup extracts phone_number and amount, never account_no. "
-                                + "For Nạp 50k cho số 0981234567 use intent mobile.topup and fields "
-                                + "{\"phone_number\":[{\"value\":\"0981234567\",\"evidence\":\"0981234567\",\"from\":\"text\"}],"
-                                + "\"amount\":[{\"value\":50000,\"evidence\":\"50k\",\"from\":\"text\"}]}. "
-                                + "A request explicitly switching task_type uses relation new. "
-                                + "Use task_state and last_question to distinguish a new request from continuing the current task. "
-                                + "Use unknown when the current message expresses neither supported intent. "
-                                + "Allowed relation: new, continue, other. "
-                                + "Allowed change_type: fill, correction, new_recipient, cancel, none.",
-                        null);
+        var user = new OllamaMessage(AiContract.ROLE_USER, json.write(content), images);
+        var system = new OllamaMessage(AiContract.ROLE_SYSTEM, ollamaPrompt(), null);
         return json.write(
                 new OllamaRequest(
-                        model, false, format, new OllamaOptions(0), List.of(system, user)));
+                        model,
+                        false,
+                        format,
+                        new OllamaOptions(AiContract.OLLAMA_TEMPERATURE),
+                        List.of(system, user)));
     }
 
     private record OllamaRequest(
@@ -241,7 +252,7 @@ public final class UnderstandModel
 
     private JsonNode ollamaOutput(String responseBody, UnderstandRequest payload) {
         JsonNode envelope = json.node(responseBody);
-        JsonNode content = envelope.path("message").path("content");
+        JsonNode content = envelope.path(AiJsonField.MESSAGE).path(AiJsonField.CONTENT);
         if (!content.isTextual()) throw new IllegalArgumentException("Missing Ollama content");
         String text = content.textValue().trim();
         int start = text.indexOf('{');
@@ -251,54 +262,60 @@ public final class UnderstandModel
         JsonNode node = json.node(text.substring(start, end + 1));
         if (node.isObject()) {
             ObjectNode root = (ObjectNode) node;
-            root.put("schema_version", 1).put("request_id", payload.requestId());
-            root.put("language", payload.language());
+            root.put(AiJsonField.SCHEMA_VERSION, AiContract.SCHEMA_VERSION)
+                    .put(AiJsonField.REQUEST_ID, payload.requestId());
+            root.put(AiJsonField.LANGUAGE, payload.language());
             normalizeOllamaFields(root, payload);
-            if (!root.has("safety")) root.putObject("safety").put("prompt_attack", false);
-            if (!root.has("secondary")) root.putArray("secondary");
-            if (!root.has("needs")) root.putArray("needs");
-            if (!root.has("meta")) root.putObject("meta").put("prompt_version", "ollama." + model);
+            if (!root.has(AiJsonField.SAFETY))
+                root.putObject(AiJsonField.SAFETY).put(AiJsonField.PROMPT_ATTACK, false);
+            if (!root.has(AiJsonField.SECONDARY)) root.putArray(AiJsonField.SECONDARY);
+            if (!root.has(AiJsonField.NEEDS)) root.putArray(AiJsonField.NEEDS);
+            if (!root.has(AiJsonField.META))
+                root.putObject(AiJsonField.META)
+                        .put(
+                                AiJsonField.PROMPT_VERSION,
+                                AiContract.OLLAMA_PROMPT_VERSION_PREFIX + model);
         }
         return node;
     }
 
     private void normalizeOllamaFields(ObjectNode root, UnderstandRequest payload) {
-        if (!root.has("fields")) root.putObject("fields");
-        if (!root.path("fields").isObject()) return;
-        ObjectNode fields = (ObjectNode) root.path("fields");
-        JsonNode amount = fields.get("amount");
+        if (!root.has(AiJsonField.FIELDS)) root.putObject(AiJsonField.FIELDS);
+        if (!root.path(AiJsonField.FIELDS).isObject()) return;
+        ObjectNode fields = (ObjectNode) root.path(AiJsonField.FIELDS);
+        JsonNode amount = fields.get(DraftField.AMOUNT);
         // A candidate already carries its own evidence and origin. Preserve all candidates,
         // including invalid ones, for the usual validation and verification to decide.
         if (amount == null || amount.isArray()) return;
         if (amount.isNull()) {
-            fields.remove("amount");
+            fields.remove(DraftField.AMOUNT);
             return;
         }
         if (!amount.isTextual() && !amount.isIntegralNumber()) return;
         var parsed = AmountParser.parse(amount.asText());
         if (parsed.isEmpty()) {
-            fields.remove("amount");
+            fields.remove(DraftField.AMOUNT);
             return;
         }
         String evidence =
                 payload.message() != null
                         ? Objects.toString(payload.message().text(), "").trim()
                         : "";
-        JsonNode evidenceNode = root.get("evidence");
+        JsonNode evidenceNode = root.get(AiJsonField.EVIDENCE);
         if (evidenceNode != null) {
-            if (evidenceNode.isObject() && evidenceNode.get("amount") != null)
-                evidence = evidenceNode.get("amount").asText(evidence);
+            if (evidenceNode.isObject() && evidenceNode.get(DraftField.AMOUNT) != null)
+                evidence = evidenceNode.get(DraftField.AMOUNT).asText(evidence);
             else if (evidenceNode.isArray() && !evidenceNode.isEmpty())
                 evidence = evidenceNode.get(0).asText(evidence);
             else if (evidenceNode.isTextual()) evidence = evidenceNode.textValue();
         }
         if (evidence.isBlank()) evidence = amount.asText();
-        fields.putArray("amount")
+        fields.putArray(DraftField.AMOUNT)
                 .addObject()
-                .put("value", parsed.getAsLong())
-                .put("evidence", evidence)
-                .put("from", "text");
-        root.remove("evidence");
+                .put(AiJsonField.VALUE, parsed.getAsLong())
+                .put(AiJsonField.EVIDENCE, evidence)
+                .put(AiJsonField.FROM, AiContract.SOURCE_TEXT);
+        root.remove(AiJsonField.EVIDENCE);
     }
 
     private static boolean member(JsonNode n, String... choices) {
@@ -309,90 +326,114 @@ public final class UnderstandModel
         require(
                 n != null
                         && n.isObject()
-                        && n.path("schema_version").isIntegralNumber()
-                        && n.path("schema_version").intValue() == 1);
+                        && n.path(AiJsonField.SCHEMA_VERSION).isIntegralNumber()
+                        && n.path(AiJsonField.SCHEMA_VERSION).intValue()
+                                == AiContract.SCHEMA_VERSION);
         require(
-                n.path("request_id").isTextual()
-                        && p.requestId().equals(n.path("request_id").textValue()));
+                n.path(AiJsonField.REQUEST_ID).isTextual()
+                        && p.requestId().equals(n.path(AiJsonField.REQUEST_ID).textValue()));
         require(
-                n.path("intent").isTextual()
-                        && p.intentsEnabled().contains(n.path("intent").textValue()));
+                n.path(AiJsonField.INTENT).isTextual()
+                        && p.intentsEnabled().contains(n.path(AiJsonField.INTENT).textValue()));
         require(
-                member(n.path("relation"), "new", "continue", "other")
+                member(
+                                n.path(AiJsonField.RELATION),
+                                AiContract.RELATION_NEW,
+                                AiContract.RELATION_CONTINUE,
+                                AiContract.RELATION_OTHER)
                         && member(
-                                n.path("change_type"),
-                                "fill",
-                                "correction",
-                                "new_recipient",
-                                "cancel",
-                                "none"));
+                                n.path(AiJsonField.CHANGE_TYPE),
+                                AiContract.CHANGE_FILL,
+                                AiContract.CHANGE_CORRECTION,
+                                AiContract.CHANGE_NEW_RECIPIENT,
+                                AiContract.CHANGE_CANCEL,
+                                AiContract.CHANGE_NONE));
         require(
-                member(n.path("language"), "vi", "en")
-                        && n.path("meta").isObject()
-                        && n.path("meta").path("prompt_version").isTextual()
-                        && !n.path("meta").path("prompt_version").textValue().isBlank());
-        JsonNode fields = n.path("fields");
+                member(
+                                n.path(AiJsonField.LANGUAGE),
+                                ChatProtocol.LANGUAGE_VI,
+                                ChatProtocol.LANGUAGE_EN)
+                        && n.path(AiJsonField.META).isObject()
+                        && n.path(AiJsonField.META).path(AiJsonField.PROMPT_VERSION).isTextual()
+                        && !n.path(AiJsonField.META)
+                                .path(AiJsonField.PROMPT_VERSION)
+                                .textValue()
+                                .isBlank());
+        JsonNode fields = n.path(AiJsonField.FIELDS);
         require(fields.isMissingNode() || fields.isObject());
-        for (String field : supportedFields(n.path("intent").asText())) {
+        for (String field : supportedFields(n.path(AiJsonField.INTENT).asText())) {
             JsonNode candidates = fields.path(field);
             if (candidates.isMissingNode()) continue;
             require(candidates.isArray());
             for (JsonNode c : candidates) {
                 require(
                         c.isObject()
-                                && c.path("evidence").isTextual()
-                                && !c.path("evidence").textValue().isBlank()
-                                && member(c.path("from"), "text", "image"));
+                                && c.path(AiJsonField.EVIDENCE).isTextual()
+                                && !c.path(AiJsonField.EVIDENCE).textValue().isBlank()
+                                && member(
+                                        c.path(AiJsonField.FROM),
+                                        AiContract.SOURCE_TEXT,
+                                        AiJsonField.IMAGE));
                 require(
-                        field.equals("amount")
-                                ? c.path("value").isIntegralNumber()
-                                        && c.path("value").canConvertToLong()
-                                        && c.path("value").longValue() > 0
-                                : c.path("value").isTextual());
+                        field.equals(DraftField.AMOUNT)
+                                ? c.path(AiJsonField.VALUE).isIntegralNumber()
+                                        && c.path(AiJsonField.VALUE).canConvertToLong()
+                                        && c.path(AiJsonField.VALUE).longValue() > 0
+                                : c.path(AiJsonField.VALUE).isTextual());
             }
         }
-        JsonNode safety = n.path("safety");
+        JsonNode safety = n.path(AiJsonField.SAFETY);
         if (!safety.isMissingNode()) {
-            require(safety.isObject() && safety.path("prompt_attack").isBoolean());
+            require(safety.isObject() && safety.path(AiJsonField.PROMPT_ATTACK).isBoolean());
             require(
-                    !safety.hasNonNull("location")
-                            || member(safety.path("location"), "text", "image"));
+                    !safety.hasNonNull(AiJsonField.LOCATION)
+                            || member(
+                                    safety.path(AiJsonField.LOCATION),
+                                    AiContract.SOURCE_TEXT,
+                                    AiJsonField.IMAGE));
         }
-        JsonNode objection = n.path("objection");
+        JsonNode objection = n.path(AiJsonField.OBJECTION);
         if (!objection.isMissingNode() && !objection.isNull())
             require(
                     objection.isObject()
-                            && objection.path("field").isTextual()
-                            && objection.path("claim").isTextual()
-                            && objection.path("evidence").isTextual());
-        JsonNode image = n.path("image");
+                            && objection.path(AiJsonField.FIELD).isTextual()
+                            && objection.path(AiJsonField.CLAIM).isTextual()
+                            && objection.path(AiJsonField.EVIDENCE).isTextual());
+        JsonNode image = n.path(AiJsonField.IMAGE);
         if (!image.isMissingNode() && !image.isNull()) {
             require(
                     p.message().image() != null
                             && image.isObject()
                             && member(
-                                    image.path("status"),
-                                    "OK",
-                                    "TIMEOUT",
-                                    "ERROR",
-                                    "NOT_A_DOCUMENT"));
-            require(!image.hasNonNull("description") || image.path("description").isTextual());
+                                    image.path(AiJsonField.STATUS),
+                                    AiContract.IMAGE_OK,
+                                    AiContract.IMAGE_TIMEOUT,
+                                    AiContract.IMAGE_ERROR,
+                                    AiContract.IMAGE_NOT_DOCUMENT));
+            require(
+                    !image.hasNonNull(AiJsonField.DESCRIPTION)
+                            || image.path(AiJsonField.DESCRIPTION).isTextual());
         }
-        if (n.has("secondary")) {
-            require(n.path("secondary").isArray());
-            for (JsonNode s : n.path("secondary"))
+        if (n.has(AiJsonField.SECONDARY)) {
+            require(n.path(AiJsonField.SECONDARY).isArray());
+            for (JsonNode s : n.path(AiJsonField.SECONDARY))
                 require(
                         s.isObject()
-                                && s.path("intent").isTextual()
-                                && s.path("query").isTextual());
+                                && s.path(AiJsonField.INTENT).isTextual()
+                                && s.path(AiJsonField.QUERY).isTextual());
         }
     }
 
     private static List<String> supportedFields(String intent) {
         return switch (intent) {
-            case "mobile.topup" -> List.of("phone_number", "amount");
-            case "transfer.domestic" ->
-                    List.of("bank", "account_no", "amount", "reference", "recipient_name_on_image");
+            case AiContract.INTENT_TOPUP -> List.of(DraftField.PHONE_NUMBER, DraftField.AMOUNT);
+            case AiContract.INTENT_TRANSFER ->
+                    List.of(
+                            DraftField.BANK,
+                            DraftField.ACCOUNT_NO,
+                            DraftField.AMOUNT,
+                            DraftField.REFERENCE,
+                            DraftField.RECIPIENT_NAME_ON_IMAGE);
             default -> List.of();
         };
     }

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
+import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
 import vn.sacompay.chat.api.dto.*;
@@ -12,6 +13,10 @@ import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.DraftStatus;
+import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.transfer.AmountParser;
 import vn.sacompay.chat.transfer.DraftActions;
 
@@ -31,14 +36,14 @@ public class MobileTopupProcessor {
         boolean action = input.type() == MessageType.ACTION;
         String text = Objects.toString(input.text(), "");
         if (action) DraftActions.validateAction(previous, input.action());
-        if (!action && output != null && "cancel".equals(output.change_type())) {
+        if (!action && output != null && AiContract.CHANGE_CANCEL.equals(output.change_type())) {
             if (cancels(text))
                 return new ProcessedTurn(
                         null,
                         ChatPhase.CHAT,
                         List.of(
                                 copy(
-                                        "TOPUP_CANCELLED",
+                                        NoticeCode.TOPUP_CANCELLED,
                                         "Đã hủy phiếu nạp tiền. Bạn cần hỗ trợ gì thêm?",
                                         "The topup draft was cancelled.")),
                         previous != null);
@@ -50,8 +55,8 @@ public class MobileTopupProcessor {
                 previous == null
                         || (!action
                                 && output != null
-                                && "new".equals(output.relation())
-                                && !"correction".equals(output.change_type()));
+                                && AiContract.RELATION_NEW.equals(output.relation())
+                                && !AiContract.CHANGE_CORRECTION.equals(output.change_type()));
         var draft =
                 fresh
                         ? MobileTopupDraft.builder()
@@ -78,12 +83,13 @@ public class MobileTopupProcessor {
                 edit.sourceAccount(selected.summary());
             }
         } else if (output != null
-                && !"other".equals(output.relation())
-                && !"none".equals(output.change_type())) {
+                && !AiContract.RELATION_OTHER.equals(output.relation())
+                && !AiContract.CHANGE_NONE.equals(output.change_type())) {
             String folded = Fixtures.normalize(text);
-            boolean correction = "correction".equals(output.change_type());
-            if (correction && !output.candidates("phone_number").isEmpty()) edit.phoneNumber(null);
-            if (correction && !output.candidates("amount").isEmpty()) edit.amount(null);
+            boolean correction = AiContract.CHANGE_CORRECTION.equals(output.change_type());
+            if (correction && !output.candidates(DraftField.PHONE_NUMBER).isEmpty())
+                edit.phoneNumber(null);
+            if (correction && !output.candidates(DraftField.AMOUNT).isEmpty()) edit.amount(null);
             boolean rejectedAmount =
                     folded.matches("(?s).*(?:sai (?:so tien|menh gia)|(?:so tien|menh gia) sai).*")
                             && !folded.matches(
@@ -92,23 +98,23 @@ public class MobileTopupProcessor {
                 edit.phoneNumber(null);
             if (folded.matches("(?s).*(?:sai (?:so tien|menh gia)|(?:so tien|menh gia) sai).*"))
                 edit.amount(null);
-            var phones = verifiedPhones(output.candidates("phone_number"), text);
+            var phones = verifiedPhones(output.candidates(DraftField.PHONE_NUMBER), text);
             if (PhoneNumbers.matching(text).size() > 1 || phones.size() > 1) {
                 edit.phoneNumber(null);
                 notices.add(
                         copy(
-                                "TOPUP_CHOOSE_PHONE",
+                                NoticeCode.TOPUP_CHOOSE_PHONE,
                                 "Có nhiều số điện thoại. Bạn hãy nhập một số cần nạp.",
                                 "Please enter one phone number."));
             } else if (phones.size() == 1) edit.phoneNumber(phones.iterator().next());
-            else if (!output.candidates("phone_number").isEmpty()
+            else if (!output.candidates(DraftField.PHONE_NUMBER).isEmpty()
                     && folded.matches("(?s).*(?:so dien thoai|sdt|cho so).*"))
                 edit.phoneNumber(null);
 
-            var amounts = verifiedAmounts(output.candidates("amount"), text);
+            var amounts = verifiedAmounts(output.candidates(DraftField.AMOUNT), text);
             if (amounts.size() == 1 && !rejectedAmount) edit.amount(amounts.iterator().next());
             else if (amounts.size() > 1
-                    || (!output.candidates("amount").isEmpty()
+                    || (!output.candidates(DraftField.AMOUNT).isEmpty()
                             && AmountParser.evidenceAmount(PhoneNumbers.withoutPhones(text))
                                     .isPresent())) edit.amount(null);
         }
@@ -116,7 +122,7 @@ public class MobileTopupProcessor {
         if (draft.amount() != null && !catalog.amounts().contains(draft.amount())) {
             notices.add(
                     copy(
-                            "TOPUP_UNSUPPORTED_AMOUNT",
+                            NoticeCode.TOPUP_UNSUPPORTED_AMOUNT,
                             "Mệnh giá này không được hỗ trợ. Bạn hãy chọn một mệnh giá bên dưới.",
                             "This denomination is not supported. Please select an available amount."));
             draft = draft.toBuilder().amount(null).build();
@@ -142,21 +148,21 @@ public class MobileTopupProcessor {
                                 .findFirst()
                                 .orElse(null);
         List<String> missing = new ArrayList<>();
-        if (draft.phoneNumber() == null) missing.add("phone_number");
-        else if (provider == null) missing.add("provider_code");
-        if (draft.amount() == null) missing.add("amount");
-        if (source == null) missing.add("source_account");
+        if (draft.phoneNumber() == null) missing.add(DraftField.PHONE_NUMBER);
+        else if (provider == null) missing.add(DraftField.PROVIDER_CODE);
+        if (draft.amount() == null) missing.add(DraftField.AMOUNT);
+        if (source == null) missing.add(DraftField.SOURCE_ACCOUNT);
         Long total = draft.amount() == null ? null : Math.addExact(draft.amount(), catalog.fee());
         String policy = null;
         if (missing.isEmpty()) {
-            if (source.balance() < total) policy = "TOPUP_BALANCE";
+            if (source.balance() < total) policy = NoticeCode.TOPUP_BALANCE;
             else {
                 try {
                     var limits = fixtures.topupLimits(owner);
                     if (draft.amount() > limits.perTransaction() || total > limits.remainingDaily())
-                        policy = "TOPUP_LIMIT";
+                        policy = NoticeCode.TOPUP_LIMIT;
                 } catch (RuntimeException e) {
-                    policy = "TOPUP_LIMIT_UNAVAILABLE";
+                    policy = NoticeCode.TOPUP_LIMIT_UNAVAILABLE;
                 }
             }
         }
@@ -168,48 +174,48 @@ public class MobileTopupProcessor {
         String code =
                 policy != null
                         ? policy
-                        : missing.contains("phone_number")
-                                ? "TOPUP_ASK_PHONE"
-                                : missing.contains("provider_code")
-                                        ? "TOPUP_PROVIDER"
-                                        : missing.contains("amount")
-                                                ? "TOPUP_ASK_AMOUNT"
-                                                : missing.contains("source_account")
-                                                        ? "TOPUP_SOURCE_UNAVAILABLE"
-                                                        : "TOPUP_READY";
+                        : missing.contains(DraftField.PHONE_NUMBER)
+                                ? NoticeCode.TOPUP_ASK_PHONE
+                                : missing.contains(DraftField.PROVIDER_CODE)
+                                        ? NoticeCode.TOPUP_PROVIDER
+                                        : missing.contains(DraftField.AMOUNT)
+                                                ? NoticeCode.TOPUP_ASK_AMOUNT
+                                                : missing.contains(DraftField.SOURCE_ACCOUNT)
+                                                        ? NoticeCode.TOPUP_SOURCE_UNAVAILABLE
+                                                        : NoticeCode.TOPUP_READY;
         ChatBlock.Text main =
                 switch (code) {
-                    case "TOPUP_ASK_PHONE" ->
+                    case NoticeCode.TOPUP_ASK_PHONE ->
                             copy(
                                     code,
                                     "Bạn muốn nạp cho số điện thoại nào?",
                                     "Which phone number would you like to top up?");
-                    case "TOPUP_ASK_AMOUNT" ->
+                    case NoticeCode.TOPUP_ASK_AMOUNT ->
                             copy(
                                     code,
                                     "Bạn muốn nạp mệnh giá nào?",
                                     "Which topup amount would you like?");
-                    case "TOPUP_PROVIDER" ->
+                    case NoticeCode.TOPUP_PROVIDER ->
                             copy(
                                     code,
                                     "Đầu số này chưa có trong danh mục demo. Bạn hãy nhập số khác.",
                                     "This phone prefix is not supported by the demo.");
-                    case "TOPUP_BALANCE" ->
+                    case NoticeCode.TOPUP_BALANCE ->
                             copy(
                                     code,
                                     "Tài khoản không đủ số dư. Bạn hãy chọn nguồn tiền hoặc mệnh giá khác.",
                                     "Insufficient balance. Select another account or amount.");
-                    case "TOPUP_LIMIT" ->
+                    case NoticeCode.TOPUP_LIMIT ->
                             copy(
                                     code,
                                     "Mệnh giá vượt hạn mức nạp còn lại. Bạn hãy chọn mệnh giá nhỏ hơn.",
                                     "The amount exceeds the remaining topup limit.");
-                    case "TOPUP_LIMIT_UNAVAILABLE" ->
+                    case NoticeCode.TOPUP_LIMIT_UNAVAILABLE ->
                             copy(
                                     code,
                                     "Chưa kiểm tra được hạn mức nạp. Bạn vui lòng thử lại.",
                                     "The topup limit could not be checked. Please try again.");
-                    case "TOPUP_SOURCE_UNAVAILABLE" ->
+                    case NoticeCode.TOPUP_SOURCE_UNAVAILABLE ->
                             copy(
                                     code,
                                     "Chưa xác định được tài khoản nguồn khả dụng.",
@@ -220,7 +226,7 @@ public class MobileTopupProcessor {
                                     "Vui lòng kiểm tra thông tin trên phiếu nạp tiền.",
                                     "Please review the topup details.");
                 };
-        draft.status(ready ? "PENDING_CONFIRM" : "PENDING_INPUT");
+        draft.status(ready ? DraftStatus.PENDING_CONFIRM.name() : DraftStatus.PENDING_INPUT.name());
         draft.providerCode(provider == null ? null : provider.code());
         draft.providerName(provider == null ? null : provider.name());
         draft.fee(catalog.fee());
@@ -234,22 +240,30 @@ public class MobileTopupProcessor {
                 .policyField(
                         policy == null
                                 ? null
-                                : policy.equals("TOPUP_BALANCE") ? "source_account" : "amount")
+                                : policy.equals(NoticeCode.TOPUP_BALANCE)
+                                        ? DraftField.SOURCE_ACCOUNT
+                                        : DraftField.AMOUNT)
                 .fieldStates(
                         FieldStates.empty()
                                 .with(
-                                        "phone_number",
+                                        DraftField.PHONE_NUMBER,
                                         draft.phoneNumber() == null
-                                                ? "missing"
-                                                : provider == null ? "error" : "filled")
-                                .with("amount", draft.amount() == null ? "missing" : "filled"));
+                                                ? ChatProtocol.STATE_MISSING
+                                                : provider == null
+                                                        ? ChatProtocol.STATE_ERROR
+                                                        : ChatProtocol.STATE_FILLED)
+                                .with(
+                                        DraftField.AMOUNT,
+                                        draft.amount() == null
+                                                ? ChatProtocol.STATE_MISSING
+                                                : ChatProtocol.STATE_FILLED));
         List<ChatBlock> blocks = new ArrayList<>();
         blocks.add(main);
         blocks.addAll(notices);
         blocks.add(ChatBlock.draft(draft));
         if (draft.amount() == null
-                || "TOPUP_LIMIT".equals(policy)
-                || "TOPUP_BALANCE".equals(policy)) {
+                || NoticeCode.TOPUP_LIMIT.equals(policy)
+                || NoticeCode.TOPUP_BALANCE.equals(policy)) {
             blocks.add(
                     new ChatBlock.AmountSuggestions(
                             draft.draftId(),
@@ -292,7 +306,7 @@ public class MobileTopupProcessor {
 
     private static boolean evidenced(Candidate<?> candidate, String text) {
         return candidate != null
-                && "text".equals(candidate.from())
+                && AiContract.SOURCE_TEXT.equals(candidate.from())
                 && candidate.evidence() != null
                 && !candidate.evidence().isBlank()
                 && text.contains(candidate.evidence());
@@ -314,7 +328,7 @@ public class MobileTopupProcessor {
                 draft == null ? ChatPhase.CHAT : draft.progress().phase(),
                 List.of(
                         copy(
-                                "TOPUP_UNCHANGED",
+                                NoticeCode.TOPUP_UNCHANGED,
                                 "Phiếu nạp tiền được giữ nguyên.",
                                 "The topup draft is unchanged.")));
     }

@@ -10,7 +10,9 @@ import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.model.DraftProgress;
 import vn.sacompay.chat.model.FieldStates;
 import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatProtocol;
 import vn.sacompay.chat.support.DraftStatus;
+import vn.sacompay.chat.support.ErrorCode;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.transfer.TransferDraft;
 
@@ -58,11 +60,11 @@ public class AiClient {
                             ? List.of()
                             : List.of(
                                     new UnderstandRequest.Qr(
-                                            "VIETQR_TRANSFER",
+                                            AiContract.QR_TRANSFER,
                                             true,
-                                            1,
+                                            AiContract.QR_VERSION,
                                             !qr.dynamic(),
-                                            "account",
+                                            AiContract.QR_ACCOUNT,
                                             new UnderstandRequest.ParsedQr(
                                                     qr.bank(),
                                                     fixtures.bankName(qr.bank()),
@@ -78,11 +80,14 @@ public class AiClient {
         }
         var request =
                 new UnderstandRequest(
-                        1,
+                        AiContract.SCHEMA_VERSION,
                         Json.id(),
                         turn,
-                        input.language() == null ? "vi" : input.language(),
-                        List.of("transfer.domestic", "mobile.topup", "unknown"),
+                        input.language() == null ? ChatProtocol.LANGUAGE_VI : input.language(),
+                        List.of(
+                                AiContract.INTENT_TRANSFER,
+                                AiContract.INTENT_TOPUP,
+                                AiContract.INTENT_UNKNOWN),
                         new UnderstandRequest.Message(Objects.toString(input.text(), ""), image),
                         taskState(draft),
                         new UnderstandRequest.History("", List.of()));
@@ -92,7 +97,7 @@ public class AiClient {
         } catch (UnderstandModel.Failure e) {
             return new Answer(null, e.code);
         } catch (Exception e) {
-            return new Answer(null, "AI_UNAVAILABLE");
+            return new Answer(null, ErrorCode.AI_UNAVAILABLE);
         }
     }
 
@@ -100,19 +105,19 @@ public class AiClient {
         if (draft == null) return null;
         String phase =
                 DraftStatus.PENDING_CONFIRM.name().equals(draft.status())
-                        ? "NEED_CONFIRMATION"
+                        ? AiContract.PHASE_CONFIRMATION
                         : draft instanceof TransferDraft transfer
                                         && transfer.options() != null
                                         && !transfer.options().isEmpty()
-                                ? "NEED_BENEFICIARY"
-                                : "NEED_INFORMATION";
+                                ? AiContract.PHASE_BENEFICIARY
+                                : AiContract.PHASE_INFORMATION;
         var progress = draft.progress() == null ? new DraftProgress() : draft.progress();
         List<String> missing =
                 progress.missingFields() == null ? List.of() : progress.missingFields();
         List<String> asked =
                 progress.policyField() != null
                         ? List.of(progress.policyField())
-                        : phase.equals("NEED_BENEFICIARY") || missing.isEmpty()
+                        : phase.equals(AiContract.PHASE_BENEFICIARY) || missing.isEmpty()
                                 ? List.of()
                                 : List.of(missing.getFirst());
         var states = progress.fieldStates() == null ? FieldStates.empty() : progress.fieldStates();

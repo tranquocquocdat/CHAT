@@ -1,11 +1,12 @@
 package vn.sacompay.chat.transfer;
 
 import com.fasterxml.jackson.annotation.*;
-
 import lombok.*;
 import lombok.experimental.Accessors;
 
 import vn.sacompay.chat.model.*;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.DraftStatus;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.support.TaskType;
 
@@ -27,9 +28,9 @@ public final class TransferDraft implements TaskDraft {
     private String draftId;
 
     @Builder.Default private int version = 1;
-    @Builder.Default private String status = "PENDING_INPUT";
+    @Builder.Default private String status = DraftStatus.PENDING_INPUT.name();
 
-    @JsonProperty("source_account")
+    @JsonProperty(DraftField.SOURCE_ACCOUNT)
     private SourceAccount sourceAccount;
 
     @JsonProperty("target_bank")
@@ -38,7 +39,7 @@ public final class TransferDraft implements TaskDraft {
     @JsonProperty("target_account")
     private String account;
 
-    @JsonProperty("beneficiary_name")
+    @JsonProperty(DraftField.BENEFICIARY_NAME)
     private String beneficiaryName;
 
     private Long amount;

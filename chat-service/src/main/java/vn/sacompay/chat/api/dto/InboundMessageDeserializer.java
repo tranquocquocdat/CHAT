@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.*;
 
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ChatProtocol;
+import vn.sacompay.chat.support.DraftField;
+import vn.sacompay.chat.support.ErrorCode;
 
 import java.io.IOException;
 import java.util.Set;
@@ -14,7 +17,15 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
     public InboundMessage deserialize(JsonParser parser, DeserializationContext context)
             throws IOException {
         JsonNode root = parser.getCodec().readTree(parser);
-        fields(root, Set.of("client_msg_id", "type", "text", "language", "image", "action"));
+        fields(
+                root,
+                Set.of(
+                        "client_msg_id",
+                        "type",
+                        ChatProtocol.TEXT_PROPERTY,
+                        "language",
+                        ChatProtocol.IMAGE_PROPERTY,
+                        "action"));
         String type = string(root, "type", true);
         MessageType messageType;
         try {
@@ -26,9 +37,9 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
                 new MessageRequest(
                         string(root, "client_msg_id", true),
                         messageType,
-                        string(root, "text", false),
+                        string(root, ChatProtocol.TEXT_PROPERTY, false),
                         string(root, "language", false),
-                        image(root.get("image")),
+                        image(root.get(ChatProtocol.IMAGE_PROPERTY)),
                         action(root.get("action")));
         return new InboundMessage(
                 request, CanonicalPayload.hash(root, (ObjectMapper) parser.getCodec()));
@@ -40,7 +51,11 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
         if (!exactFields(value, Set.of("media_type", "data_base64"))
                 || !value.path("media_type").isTextual()
                 || !value.path("data_base64").isTextual())
-            throw new ApiException(415, "UNSUPPORTED_IMAGE", "Ảnh không được hỗ trợ.", false);
+            throw new ApiException(
+                    ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                    ErrorCode.UNSUPPORTED_IMAGE,
+                    "Ảnh không được hỗ trợ.",
+                    false);
         return new ImageInput(
                 value.get("media_type").textValue(), value.get("data_base64").textValue());
     }
@@ -77,12 +92,12 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
         fields(
                 value,
                 Set.of(
-                        "bank_code",
-                        "account_no",
-                        "amount",
-                        "reference",
-                        "source_account_ref",
-                        "phone_number"));
+                        DraftField.BANK_CODE,
+                        DraftField.ACCOUNT_NO,
+                        DraftField.AMOUNT,
+                        DraftField.REFERENCE,
+                        DraftField.SOURCE_ACCOUNT_REF,
+                        DraftField.PHONE_NUMBER));
         value.fields()
                 .forEachRemaining(
                         entry -> {
@@ -90,19 +105,19 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
                                 throw ApiException.bad("Thông tin sửa phiếu không hợp lệ.");
                         });
         Long amount = null;
-        if (value.has("amount")) {
-            JsonNode number = value.get("amount");
+        if (value.has(DraftField.AMOUNT)) {
+            JsonNode number = value.get(DraftField.AMOUNT);
             if (!number.isIntegralNumber() || !number.canConvertToLong())
                 throw ApiException.bad("Số tiền không hợp lệ.");
             amount = number.longValue();
         }
         return new DraftChanges(
-                string(value, "bank_code", false),
-                string(value, "account_no", false),
+                string(value, DraftField.BANK_CODE, false),
+                string(value, DraftField.ACCOUNT_NO, false),
                 amount,
-                string(value, "reference", false),
-                string(value, "source_account_ref", false),
-                string(value, "phone_number", false));
+                string(value, DraftField.REFERENCE, false),
+                string(value, DraftField.SOURCE_ACCOUNT_REF, false),
+                string(value, DraftField.PHONE_NUMBER, false));
     }
 
     private static String string(JsonNode value, String field, boolean required) {

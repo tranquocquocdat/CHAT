@@ -10,6 +10,8 @@ import vn.sacompay.chat.media.EncryptedImages;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.persistence.ChatRepository;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.support.ErrorCode;
+import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.validation.MessageValidator;
 
 import java.util.Set;
@@ -45,9 +47,11 @@ public class ChatService {
         if (started.replay() != null) return started.replay();
         ProcessedTurn result;
         try {
-            result = image == null
-                    ? processor.process(owner, started.turn(), request, started.draft(), null)
-                    : processImage(owner, started, request, image);
+            result =
+                    image == null
+                            ? processor.process(
+                                    owner, started.turn(), request, started.draft(), null)
+                            : processImage(owner, started, request, image);
         } catch (RuntimeException e) {
             result = processor.failed(started.draft(), image != null);
         }
@@ -75,6 +79,12 @@ public class ChatService {
                                 ? notice.tbCode() != null ? notice.tbCode() : notice.code()
                                 : null;
         return code != null
-                && Set.of("TB-07", "TB-10", "TB-12", "TB-94", "IMAGE_UNREADABLE").contains(code);
+                && Set.of(
+                                NoticeCode.TB_07,
+                                NoticeCode.TB_10,
+                                NoticeCode.TB_12,
+                                NoticeCode.TB_94,
+                                ErrorCode.IMAGE_UNREADABLE)
+                        .contains(code);
     }
 }

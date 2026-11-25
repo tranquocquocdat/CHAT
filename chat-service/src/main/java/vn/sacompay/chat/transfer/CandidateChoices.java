@@ -2,13 +2,15 @@ package vn.sacompay.chat.transfer;
 
 import com.fasterxml.jackson.annotation.*;
 
+import vn.sacompay.chat.support.DraftField;
+
 import java.util.List;
 
 /** Verified alternatives survive when another field temporarily needs selection. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CandidateChoices(
-        @JsonProperty("bank") List<String> banks,
-        @JsonProperty("account_no") List<String> accounts,
+        @JsonProperty(DraftField.BANK) List<String> banks,
+        @JsonProperty(DraftField.ACCOUNT_NO) List<String> accounts,
         List<String> amount) {
     public CandidateChoices {
         banks = banks == null ? List.of() : List.copyOf(banks);
@@ -22,9 +24,9 @@ public record CandidateChoices(
 
     public List<String> values(String field) {
         return switch (field) {
-            case "bank" -> banks;
-            case "account_no" -> accounts;
-            case "amount" -> amount;
+            case DraftField.BANK -> banks;
+            case DraftField.ACCOUNT_NO -> accounts;
+            case DraftField.AMOUNT -> amount;
             default -> List.of();
         };
     }
@@ -32,8 +34,8 @@ public record CandidateChoices(
     public CandidateChoices with(String field, List<String> values) {
         var choices = values.size() > 1 ? values : List.<String>of();
         return new CandidateChoices(
-                "bank".equals(field) ? choices : banks,
-                "account_no".equals(field) ? choices : accounts,
-                "amount".equals(field) ? choices : amount);
+                DraftField.BANK.equals(field) ? choices : banks,
+                DraftField.ACCOUNT_NO.equals(field) ? choices : accounts,
+                DraftField.AMOUNT.equals(field) ? choices : amount);
     }
 }

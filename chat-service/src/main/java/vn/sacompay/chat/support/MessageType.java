@@ -1,8 +1,6 @@
 package vn.sacompay.chat.support;
 
-/**
- * Enum for message types supported by the chat service.
- */
+/** Enum for message types supported by the chat service. */
 public enum MessageType {
     TEXT,
     IMAGE,

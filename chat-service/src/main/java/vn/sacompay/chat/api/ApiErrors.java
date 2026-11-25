@@ -5,6 +5,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 
 import vn.sacompay.chat.support.ApiException;
+import vn.sacompay.chat.support.ErrorCode;
 
 @RestControllerAdvice
 public class ApiErrors {
@@ -28,8 +29,8 @@ public class ApiErrors {
     ResponseEntity<ErrorResponse> persistence(Exception e) {
         return error(
                 new ApiException(
-                        503,
-                        "PERSISTENCE_UNAVAILABLE",
+                        ErrorCode.SERVICE_UNAVAILABLE,
+                        ErrorCode.PERSISTENCE_UNAVAILABLE,
                         "Dữ liệu tạm thời không khả dụng. Hãy thử lại cùng mã tin nhắn.",
                         true));
     }
