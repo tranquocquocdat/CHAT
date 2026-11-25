@@ -54,7 +54,7 @@ try {
     $web = Start-Process -FilePath $nodeExecutable -ArgumentList @(('"' + "$projectRoot/frontend/node_modules/vite/bin/vite.js" + '"'), '--host', '127.0.0.1', '--port', '5173', '--strictPort') -WorkingDirectory "$projectRoot/frontend" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/web.log" -RedirectStandardError "$stateDirectory/web.err.log"
     $startedProcesses += @{ id = $web.Id; name = 'web'; executable = $nodeExecutable }
     @{ root = $projectRoot; processes = $startedProcesses } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$stateDirectory/processes.json" -Encoding UTF8
-    Write-Output 'Local demo starting: http://127.0.0.1:5173 (H2 + local lease).'
+    Write-Output 'Local demo starting: http://127.0.0.1:5173 (H2 + DB turn coordination).'
     Write-Output "Business fixture dataset: $FixtureDataset"
     Write-Output 'AI configuration: chat.ai in application.yml (Azure by default; Ollama is optional).'
     Write-Output 'Logs: .local/chat.log, .local/web.log'

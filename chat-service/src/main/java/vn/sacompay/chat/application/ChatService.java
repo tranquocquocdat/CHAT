@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.config.ChatConfiguration;
-import vn.sacompay.chat.coordination.SessionLease;
 import vn.sacompay.chat.media.EncryptedImages;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.persistence.ChatRepository;
@@ -20,7 +19,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ChatService {
     private final ChatRepository repository;
-    private final SessionLease leases;
     private final ChatTurnProcessor processor;
     private final VietQrDecoder decoder;
     private final EncryptedImages images;
@@ -43,24 +41,17 @@ public class ChatService {
         if (request.type() == MessageType.ACTION
                 && request.action().effectiveType() == ActionType.EDIT_DRAFT)
             processor.validateEdit(owner, request.action().changes());
-        String lease = leases.acquire(chat);
+        var started = repository.start(chat, owner, request, incoming.payloadHash());
+        if (started.replay() != null) return started.replay();
+        ProcessedTurn result;
         try {
-            var started = repository.start(chat, owner, request, incoming.payloadHash());
-            if (started.replay() != null) return started.replay();
-            ProcessedTurn result;
-            try {
-                result =
-                        image == null
-                                ? processor.process(
-                                        owner, started.turn(), request, started.draft(), null)
-                                : processImage(owner, started, request, image);
-            } catch (RuntimeException e) {
-                result = processor.failed(started.draft(), image != null);
-            }
-            return repository.finish(chat, owner, started, result);
-        } finally {
-            leases.release(chat, lease);
+            result = image == null
+                    ? processor.process(owner, started.turn(), request, started.draft(), null)
+                    : processImage(owner, started, request, image);
+        } catch (RuntimeException e) {
+            result = processor.failed(started.draft(), image != null);
         }
+        return repository.finish(chat, owner, started, result);
     }
 
     private ProcessedTurn processImage(

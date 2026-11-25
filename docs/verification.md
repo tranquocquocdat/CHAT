@@ -1,5 +1,17 @@
 # Verification record — 2026-11-15
 
+## 2026-11-25: bỏ distributed/local lease, điều phối bằng DB
+
+- Xóa SessionLease, dependency/config Redis và service Redis trong Compose.
+  ChatService gọi trực tiếp start → AI → finish; không còn khóa ở application.
+- Giữ khóa dòng session trong hai transaction ngắn, chat_turn PENDING,
+  unique client message ID, payload hash, attempt/deadline và base draft/version.
+  Không giữ transaction DB trong thời gian gọi AI.
+- Bộ Java 161 tests qua sau khi bỏ lease, gồm request đồng thời, replay,
+  tiếp quản lượt hết hạn, hoàn tất đến muộn và khóa session giữa các transaction.
+  Node 10 tests qua, trong đó có kiểm tra runtime không phụ thuộc Redis.
+- Không sửa bảng hoặc migration. H2 test không thay cho kiểm thử Oracle thực tế.
+
 ## 2026-11-25: refactor luồng chat sang DTO/record
 
 - Thay payload map bằng request/response/block DTO, typed AI candidates, typed

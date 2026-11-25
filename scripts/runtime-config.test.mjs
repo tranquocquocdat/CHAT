@@ -2,6 +2,22 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+test('chat runtime has no Redis dependency or application lease layer', async () => {
+  const root = new URL('../', import.meta.url);
+  const files = await Promise.all(
+    [
+      'chat-service/pom.xml',
+      'chat-service/src/main/resources/application.yml',
+      'chat-service/src/main/java/vn/sacompay/chat/application/ChatService.java',
+      'compose.yaml',
+    ].map((path) => readFile(new URL(path, root), 'utf8')),
+  );
+  assert.doesNotMatch(
+    files.join('\n'),
+    /spring-boot-starter-data-redis|SessionLease|chat\.lease|lease:|REDIS_HOST|REDIS_PORT|^  redis:/m,
+  );
+});
+
 test('runtime defaults to Azure without a mock process', async () => {
   const start = await readFile(new URL('start-local.ps1', import.meta.url), 'utf8');
   const compose = await readFile(new URL('../compose.yaml', import.meta.url), 'utf8');

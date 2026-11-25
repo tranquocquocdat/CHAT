@@ -35,7 +35,7 @@ Mở **http://127.0.0.1:5173**. Chọn hồ sơ demo rồi mở Sami, gửi **�
 
 Mục **Dữ liệu demo** trên trang chính hiển thị người thụ hưởng và ngân hàng từ cùng fixture Chat Service đang dùng. Tìm không dấu theo tên gợi nhớ/tên người nhận, STK, tên/mã ngân hàng hoặc BIN; dùng **Sao chép STK** / **Sao chép mã** để dán vào chat. Hồ sơ mặc định có 8 người thụ hưởng và 23 ngân hàng (22 hỗ trợ chuyển khoản); tên trùng được đánh dấu. Đổi sang hồ sơ danh bạ trống/trùng biệt danh sẽ tải đúng danh sách tương ứng. API `GET /sami/v1/demo/catalog` cần demo bearer và trả `Cache-Control: no-store`; chỉ có trong profile local/demo, không mở phiên hoặc gọi AI. Danh mục này không hiển thị khi frontend đang chọn Chat Azure để tránh dùng nhầm dữ liệu khác dịch vụ.
 
-Script chạy các tiến trình ẩn, ghi log dưới `.local/` và lưu PID để dừng đúng tiến trình của workspace. Local dùng **H2 chế độ tương thích Oracle và khóa trong process**, không chứng minh Oracle/Redis hoạt động. Dữ liệu local bền qua lần restart; UI luôn mở phiên mới và không mở lại phiên đã đóng.
+Script chạy các tiến trình ẩn, ghi log dưới `.local/` và lưu PID để dừng đúng tiến trình của workspace. Local dùng **H2 chế độ tương thích Oracle và điều phối lượt bằng DB**, không chứng minh Oracle hoạt động. Dữ liệu local bền qua lần restart; UI luôn mở phiên mới và không mở lại phiên đã đóng.
 
 ```powershell
 node scripts/remote-ai-smoke.mjs
@@ -46,7 +46,7 @@ Với provider mặc định Azure, `AI_INTERNAL_KEY` phải được cấu hìn
 
 ## Chọn Azure hoặc Ollama local
 
-`application.yml` giữ mặc định provider, URL, model và timeout. `start-local.ps1` chỉ đọc `AI_BASE_URL`/`AI_INTERNAL_KEY` từ `.local/ai-remote.env` khi môi trường chưa có; script không ép provider hoặc URL. Profile `local` (H2) và `demo` (Oracle/Redis) độc lập với provider AI.
+`application.yml` giữ mặc định provider, URL, model và timeout. `start-local.ps1` chỉ đọc `AI_BASE_URL`/`AI_INTERNAL_KEY` từ `.local/ai-remote.env` khi môi trường chưa có; script không ép provider hoặc URL. Profile `local` (H2) và `demo` (Oracle) độc lập với provider AI.
 
 Để dùng Ollama đã chạy trên máy với model text `qwen2.5:3b`:
 
@@ -100,9 +100,9 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -SkipBuild
 node scripts/remote-ai-smoke.mjs
 ```
 
-`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure; Java chọn Azure hoặc Ollama theo `chat.ai`. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và lease trong một process; kiểm chứng Azure ngày 17/11 chưa bao gồm Oracle/Redis. Khi đó `/openapi.json` của AI trả 404, nên kết quả dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
+`start-local.ps1` luôn chọn Chat Java local, kể cả khi file frontend đang chọn Chat Azure; Java chọn Azure hoặc Ollama theo `chat.ai`. Muốn chạy React → Chat Azure thì khởi động Vite riêng theo cấu hình remote Chat ở trên. Local vẫn dùng H2 và điều phối bằng chat_turn; kiểm chứng Azure ngày 17/11 chưa bao gồm Oracle. Khi đó `/openapi.json` của AI trả 404, nên kết quả dựa trên contract demo và response thực tế `understand.v3`, chưa có OpenAPI remote. `/answer` và `/summarize` chưa cần cho mốc phiếu.
 
-## Oracle và Redis
+## Oracle
 
 ```powershell
 docker compose --env-file .local/ai-remote.env up --build -d
@@ -111,7 +111,7 @@ docker compose logs -f chat
 
 UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
 
-Profile **demo** dùng Oracle và Redis lease; Compose nối banking mock HTTP. Profile **local** dùng H2. Cả hai có thể chọn Azure hoặc Ollama và dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
+Profile **demo** dùng Oracle và điều phối lượt bằng DB; Compose nối banking mock HTTP. Profile **local** dùng H2. Cả hai có thể chọn Azure hoặc Ollama và dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
 
 | Cấu hình Chat | Mặc định demo |
 | --- | --- |
@@ -119,7 +119,7 @@ Profile **demo** dùng Oracle và Redis lease; Compose nối banking mock HTTP. 
 | `CHAT_PORT` | `8080` |
 | `ORACLE_URL` | `jdbc:oracle:thin:@localhost:1521/FREEPDB1` |
 | `ORACLE_USER` / `ORACLE_PASSWORD` | `sami` / `demo-sami-only` |
-| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` |
+
 | `AI_PROVIDER` | `azure`; tùy chọn `ollama` |
 | `AI_BASE_URL` | `https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io` |
 | `AI_INTERNAL_KEY` | Bắt buộc khi chọn Azure, cấu hình ngoài Git |
@@ -213,7 +213,7 @@ Hiện HTTP codec và kiểm schema vẫn dùng Jackson. Gson từ2.10 hỗ tr�
 
 Unique `(chat_id, client_msg_id)` và hash payload bảo vệ chống trùng. Lượt hoàn tất replay response đã commit với nguyên ID server; cùng ID khác payload trả 409 `IDEMPOTENCY_CONFLICT`. Lượt đang xử lý trả 409 `TURN_IN_PROGRESS` (`retryable=true`); UI giữ payload và cho retry. Đổi ID khi retry sẽ tạo lượt mới.
 
-Chat dùng transaction ngắn để nhận lượt và ghi tin khách, commit trước HTTP AI, rồi transaction ngắn để lưu tin Sami, phiên bản phiếu và replay. Row lock, attempt token/deadline và phiên bản phiếu trong DB chặn worker đến muộn. Redis là lease ngắn với token ownership và release có điều kiện, không giữ lịch sử hoặc phiếu. Lượt treo được nhận lại sau deadline **bằng chính client ID và payload cũ**; ID khác vẫn nhận 409 cho đến khi lượt cũ được retry. Chỉ attempt hiện hành được hoàn tất. Đóng phiên khiến completion cũ không được ghi. Phiên bản phiếu tăng đơn điệu trong chat, kể cả khi tạo draft ID mới; lịch sử phiên bản được lưu bất biến.
+Chat dùng transaction ngắn để nhận lượt và ghi tin khách, commit trước HTTP AI, rồi transaction ngắn để lưu tin Sami, phiên bản phiếu và replay. Row lock, attempt token/deadline và phiên bản phiếu trong DB chặn worker đến muộn. Không dùng distributed/local lease; chat_turn PENDING chặn lượt mới trong cùng phiên. Lượt treo được nhận lại sau deadline **bằng chính client ID và payload cũ**; ID khác vẫn nhận 409 cho đến khi lượt cũ được retry. Chỉ attempt hiện hành được hoàn tất. Đóng phiên khiến completion cũ không được ghi. Phiên bản phiếu tăng đơn điệu trong chat, kể cả khi tạo draft ID mới; lịch sử phiên bản được lưu bất biến.
 
 History dùng sequence tăng dần trong phiên thay vì timestamp; truy vấn keyset `limit+1`, response cũ → mới, cursor gắn với `chatId`, trang cuối `next_cursor=null`, `has_more=false`. React merge theo server ID và client ID, giữ vị trí cuộn khi prepend và bỏ response đến muộn sau đổi/đóng phiên.
 
@@ -229,7 +229,7 @@ Source Java nằm dưới `chat-service/src/main/java/vn/sacompay/chat`. `ChatAp
 | `application` | `ChatService` điều phối một lượt chat |
 | `transfer` | Xử lý phiếu, kiểm action/dữ liệu, policy, lựa chọn và nội dung phiếu |
 | `persistence` | JPA entity/repository cho phiên, lượt, tin và phiên bản phiếu; `ChatRepository` điều phối lưu trữ/replay |
-| `coordination` | Lease theo phiên bằng local lock hoặc Redis |
+
 | `ai` | HTTP AI adapter và Spring AI model |
 | `config` | Bean cấu hình AI và locale |
 | `demo` | Fixture, danh mục ngân hàng và người thụ hưởng |
@@ -255,7 +255,7 @@ ID vẫn do ứng dụng sinh. `AssignedIdEntity` dùng `Persistable` để enti
 
 Entity dùng Lombok `@Getter`, `@NoArgsConstructor(access = PROTECTED)` và `@Builder` trên constructor khởi tạo. Builder giữ mặc định `ACTIVE`/`PENDING` và lifecycle ID; `nextSeq = 2` sau lời chào seq1. Session chỉ trỏ `current_draft_id`; phiếu hiện tại ở `transfer_draft`, lịch sử phiên bản nằm trong snapshot tin Sami. Record AI tách khỏi entity. Lombok được Spring Boot BOM quản lý, Maven cấu hình annotation processor và loại thư viện này khỏi JAR runtime.
 
-Liquibase quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. SQL legacy được giữ nguyên làm payload Liquibase; Flyway không còn chạy. Kiểm tra local dùng H2 chế độ Oracle; live Oracle/Redis vẫn cần kiểm tra trên hạ tầng tương ứng.
+Liquibase quản lý schema; Hibernate chỉ `ddl-auto: validate`, không tự tạo/sửa bảng. `open-in-view: false` giữ persistence context trong phạm vi transaction. SQL legacy được giữ nguyên làm payload Liquibase; Flyway không còn chạy. Kiểm tra local dùng H2 chế độ Oracle; live Oracle vẫn cần kiểm tra trên hạ tầng tương ứng.
 
 ## Kiểm tra
 
@@ -290,7 +290,7 @@ node scripts/remote-ai-smoke.mjs
 # hiện không còn đường chạy AI mock.
 ```
 
-Lệnh và kết quả đã thực sự chạy được ghi trong [docs/verification.md](docs/verification.md). Các kiểm tra H2 không thay cho SIT Oracle/Redis nhiều instance. Docker daemon hiện không hoạt động trên máy làm việc ban đầu; Compose và migrations cần được chạy lại trên hạ tầng đó trước khi kết luận tích hợp Oracle/Redis đạt yêu cầu.
+Lệnh và kết quả đã thực sự chạy được ghi trong [docs/verification.md](docs/verification.md). Các kiểm tra H2 không thay cho SIT Oracle nhiều instance. Docker daemon hiện không hoạt động trên máy làm việc ban đầu; Compose và migrations cần được chạy lại trên hạ tầng đó trước khi kết luận tích hợp Oracle đạt yêu cầu.
 
 Kiểm tra hiển thị chat bằng Chrome headless (profile tạm, không dùng phiên Chrome cá nhân), sau khi demo local với dataset `sacompay` đã sẵn sàng:
 

@@ -20,6 +20,5 @@ public final class ErrorCode {
     public static final String IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE";
     public static final String IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
     public static final String TURN_OBSOLETE = "TURN_OBSOLETE";
-    public static final String COORDINATION_UNAVAILABLE = "COORDINATION_UNAVAILABLE";
     public static final String INVALID_CURSOR = "INVALID_CURSOR";
 }

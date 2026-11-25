@@ -2,7 +2,7 @@
 
 ## Nhiệm vụ
 
-Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **Redis** để điều phối lượt theo phiên khi chạy nhiều instance và **Azure AI qua HTTP mặc định, có thể chọn Ollama local**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
+Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **chat_turn và khóa dòng session trong DB** để điều phối lượt theo phiên và **Azure AI qua HTTP mặc định, có thể chọn Ollama local**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.
 
 Mục tiêu demo là một luồng chạy thật từ UI đến phiếu chuyển tiền. Người dùng mở Sami, gửi tin hoặc ảnh VietQR, bổ sung dữ liệu qua nhiều lượt, xem phiếu và cuộn lên đọc tin cũ của cùng phiên. Mốc demo kết thúc ở phiếu đủ thông tin để khách kiểm tra. Fund Transfer, MFA, chuyển tiền thật, FAQ, bàn giao nhân viên, quay lại phiên đã đóng, lấy lại ảnh từ lịch sử thuộc các mốc sau.
 
@@ -28,7 +28,7 @@ mock. Xem docs/banking-mock.md và contracts/banking-mock.openapi.json.
 đổi trực tiếp trong YAML hoặc qua `AI_PROVIDER=ollama`. URL/key Azure và URL/model
 Ollama tách riêng. `start-local.ps1` không ép provider/URL; file riêng
 `.local/ai-remote.env` chỉ bổ sung `AI_BASE_URL`/`AI_INTERNAL_KEY` còn thiếu.
-Profile `local`/`demo` chọn DB và lease, độc lập với provider. Không có AI mock lúc
+Profile `local`/`demo` chọn DB, độc lập với provider. Không có AI mock lúc
 chạy. Xem [cách chạy và giới hạn ảnh](docs/ai-providers.md).
 
 **Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.
@@ -41,7 +41,7 @@ chạy. Xem [cách chạy và giới hạn ảnh](docs/ai-providers.md).
 | Chat Service | Xác thực chủ phiên, giữ lịch sử và phiếu, giải mã VietQR, đối sánh danh bạ, kiểm chứng ứng viên AI, tra cứu tên người nhận, xác định phần còn thiếu, dựng response và lưu kết quả lượt. |
 | AI provider | Azure mặc định nhận `POST /internal/ai/v1/understand`; Ollama local dùng native `POST /api/chat`. Adapter trả cùng intent, quan hệ với phiếu và dữ liệu trích xuất có bằng chứng. Mỗi request độc lập; không có AI mock lúc chạy. |
 | Oracle | Nguồn dữ liệu chính cho phiên, tin nhắn, lượt, kết quả để replay, phiếu và phiên bản phiếu. |
-| Redis | Khóa ngắn theo `chatId` khi chạy nhiều instance. Oracle vẫn bảo vệ tính duy nhất và kiểm tra phiên bản khi ghi. |
+| Điều phối lượt | Khóa dòng session trong transaction ngắn; chat_turn PENDING/attempt/deadline và version DB bảo vệ xử lý đồng thời, không dùng Redis hoặc local lease. |
 | Kho ảnh tạm | Chat Service xử lý ảnh trong kho tạm có mã hóa theo SAS và xóa ảnh tạm khi lượt kết thúc. React hiển thị bản local trong phiên. |
 
 Cho demo dùng adapter fixture riêng cho Account, Beneficiary, Bank Info và tra cứu tài khoản đích. Dùng tài khoản nguồn giả, một người nhận biệt danh “mẹ”, ca danh bạ trống, ca trùng biệt danh và lookup theo cặp `(bank_code, account_number)`. Tạo các fixture VietQR khớp với dữ liệu tra cứu. Cặp ngoài fixture trả kết quả không tìm thấy. Tách cấu hình mock vào profile demo để dễ đổi sang tích hợp thật. Dùng toàn bộ dữ liệu và thông tin xác thực giả lập.
@@ -76,7 +76,7 @@ GET đọc Oracle, dùng keyset pagination. Chọn thứ tự ổn định trong
 ## 4. Luồng gửi tin, chống trùng và khôi phục
 
 1. Xác thực phiên và đầu vào. Dùng cặp `(chat_id, client_message_id)` làm khóa duy nhất của lượt, giữ namespace đúng chủ phiên. Nếu cùng ID với nội dung khác, xử lý theo policy idempotency của repo hoặc trả lỗi xung đột cho demo. Lượt hoàn tất thì trả lại response đã lưu.
-2. Tuần tự hóa xử lý theo phiên. Một lượt đang chạy nhận conflict khi app gửi lại hoặc gửi thêm theo contract. Dùng khóa Redis có quyền sở hữu và thời hạn phù hợp nếu chạy nhiều instance. Dùng cơ chế sẵn có trong repo.
+2. Tuần tự hóa bằng khóa dòng session trong transaction nhận lượt. Một lượt PENDING chặn lượt mới trong cùng phiên; retry cùng ID đọc lại kết quả hoặc tiếp quản sau deadline có kiểm attempt/base/version. Không giữ khóa DB khi gọi AI, không dùng Redis/local lease.
 3. Transaction ngắn đầu ghi tin khách và bản ghi lượt đang xử lý. Commit trước khi gọi AI hoặc tra cứu từ xa. Tải phiếu đang mở, dữ liệu mẫu và ngữ cảnh tối thiểu cho bước phân tích.
 4. Chat xử lý action cục bộ hoặc phân tích text/ảnh theo phần dưới. Kiểm chứng dữ liệu, tra tên chính thức và xác định phần thiếu của phiếu. AI lỗi kỹ thuật thì lưu kết quả lỗi thích hợp và giữ phiếu nhất quán theo nhánh VietQR.
 5. Transaction ngắn thứ hai lưu phản hồi Sami, phiên bản phiếu khi có thay đổi và kết quả dùng để replay. Kiểm ownership của lượt xử lý và phiên bản phiếu trước khi ghi. Commit xong mới phản hồi. Nếu AI chậm quá thời hạn khóa, lượt cũ vẫn phải qua kiểm tra phiên bản/ownership trước khi cập nhật.

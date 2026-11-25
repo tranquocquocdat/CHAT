@@ -5,10 +5,6 @@ logging:
 spring:
   main:
     banner-mode: "off"
-  data:
-    redis:
-      repositories:
-        enabled: false
   datasource:
     driver-class-name: org.h2.Driver
     username: sa
@@ -20,4 +16,3 @@ chat:
     azure:
       base-url: http://127.0.0.1:1
       key: test-only-key
-  lease: local

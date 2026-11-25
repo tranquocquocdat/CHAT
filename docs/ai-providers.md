@@ -15,7 +15,7 @@ chat:
       model: ${OLLAMA_MODEL:qwen2.5:3b}
 ```
 
-Đổi giá trị mặc định trong YAML thành `provider: ${AI_PROVIDER:ollama}` nếu muốn mặc định riêng; bỏ `AI_PROVIDER` đang có để giá trị đó có hiệu lực. Profile `local` dùng H2/lease trong process; `demo` dùng Oracle/Redis. Lựa chọn DB/lease độc lập với AI provider.
+Đổi giá trị mặc định trong YAML thành `provider: ${AI_PROVIDER:ollama}` nếu muốn mặc định riêng; bỏ `AI_PROVIDER` đang có để giá trị đó có hiệu lực. Profile `local` dùng H2; `demo` dùng Oracle. Lựa chọn DB độc lập với AI provider.
 
 | Provider | HTTP và xác thực | Cấu hình riêng |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Remove-Item Env:AI_PROVIDER -ErrorAction SilentlyContinue
 java -jar chat-service/target/chat-service-0.1.0.jar --spring.profiles.active=local
 ```
 
-Lệnh Java trực tiếp không tự nạp `.local/ai-remote.env`; đó là chức năng của script startup. Để chạy Ollama trực tiếp, dùng cùng JAR với `--chat.ai.provider=ollama`. `--spring.profiles.active=demo` chọn Oracle/Redis khi hạ tầng và biến môi trường DB đã sẵn sàng. Frontend chạy trong terminal riêng:
+Lệnh Java trực tiếp không tự nạp `.local/ai-remote.env`; đó là chức năng của script startup. Để chạy Ollama trực tiếp, dùng cùng JAR với `--chat.ai.provider=ollama`. `--spring.profiles.active=demo` chọn Oracle khi hạ tầng và biến môi trường DB đã sẵn sàng. Frontend chạy trong terminal riêng:
 
 ```powershell
 $env:VITE_CHAT_MODE = 'local'

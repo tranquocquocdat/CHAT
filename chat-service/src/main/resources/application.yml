@@ -63,8 +63,6 @@ spring:
     database-change-log-lock-table: databasechangeloglock
     parameters:
       allowLegacySchema: ${LIQUIBASE_ADOPT_LEGACY:true}
-chat:
-  lease: local
 ---
 spring:
   config:
@@ -75,9 +73,3 @@ spring:
     username: ${ORACLE_USER:sami}
     password: ${ORACLE_PASSWORD:demo-sami-only}
     driver-class-name: oracle.jdbc.OracleDriver
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-chat:
-  lease: redis

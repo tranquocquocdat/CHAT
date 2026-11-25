@@ -51,3 +51,12 @@ thể (mã ngân hàng, tài khoản fixture, thông báo, khóa phiên), không
 nghiệp vụ. Migration lịch sử V3 giữ nguyên code xử lý schema cũ.
 
 Xem [kết quả kiểm chứng](verification.md) và [model AI](ai-api-models.md).
+
+## Điều phối lượt bằng DB
+
+Không còn SessionLease hoặc Redis. Transaction nhận lượt khóa dòng chat_session,
+kiểm tra chat_turn, ghi PENDING rồi commit trước lời gọi AI. Transaction hoàn tất
+kiểm attempt token, deadline, draft ID/version trước khi lưu phiếu/tin/replay.
+Retry COMPLETE trả kết quả đã lưu; PENDING còn hạn trả409; cùng client ID/payload
+được tiếp quản sau deadline nếu base vẫn khớp. ID mới không vượt qua lượt PENDING.
+Không giữ transaction hoặc row lock trong suốt thời gian chờ AI.
