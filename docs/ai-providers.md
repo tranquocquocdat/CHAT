@@ -15,7 +15,7 @@ chat:
       model: ${OLLAMA_MODEL:qwen2.5:3b}
 ```
 
-Đổi giá trị mặc định trong YAML thành `provider: ${AI_PROVIDER:ollama}` nếu muốn mặc định riêng; bỏ `AI_PROVIDER` đang có để giá trị đó có hiệu lực. Profile `local` dùng H2; `demo` dùng Oracle. Lựa chọn DB độc lập với AI provider.
+Đổi giá trị mặc định trong YAML thành `provider: ${AI_PROVIDER:ollama}` nếu muốn mặc định riêng; bỏ `AI_PROVIDER` đang có để giá trị đó có hiệu lực. Profile `local` dùng H2 và là mặc định khi không chọn profile; `demo` dùng Oracle. Cấu hình môi trường nằm trong `application-local.yml` / `application-demo.yml`. Lựa chọn DB độc lập với AI provider.
 
 | Provider | HTTP và xác thực | Cấu hình riêng |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Ollama dùng [structured outputs](https://ollama.com/blog/structured-outputs) qu
 
 ## Chạy Azure mặc định trên Windows
 
-Các lệnh dưới chạy từ thư mục gốc repo, cần JDK 21, Maven 3.9+ và Node 22. Cấp `AI_INTERNAL_KEY` bằng biến môi trường hoặc file `.local/ai-remote.env` bị ignore; file này chỉ chứa `AI_BASE_URL` và `AI_INTERNAL_KEY`. URL có mặc định trong YAML, chỉ cần cấu hình khi muốn override. Không đưa key vào frontend hoặc Git.
+Các lệnh dưới chạy từ thư mục gốc repo, cần JDK 21, Maven 3.9+ và Node 22. Cấp `AI_INTERNAL_KEY` bằng biến môi trường hoặc file `.local/ai-remote.env` bị ignore; file này chỉ chứa `AI_BASE_URL` và `AI_INTERNAL_KEY`. Profile local tự import file này theo định dạng properties, bao gồm khi chạy main trực tiếp trong IntelliJ; không cần nhập profile/arguments. Xóa giá trị Active profiles sai nếu đã nhập nguyên `--spring.profiles.active=local` vào ô đó. URL có mặc định trong YAML, chỉ cần cấu hình khi muốn override. Không đưa key vào frontend hoặc Git.
 
 ```powershell
 # AI_INTERNAL_KEY đã được cấp trong môi trường hoặc .local/ai-remote.env.

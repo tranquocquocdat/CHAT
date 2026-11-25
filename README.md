@@ -111,11 +111,11 @@ docker compose logs -f chat
 
 UI: http://127.0.0.1:5173 · Chat: http://127.0.0.1:8080. Oracle khởi động lần đầu có thể mất vài phút. Tất cả cổng host trong Compose chỉ bind loopback. `oracle-data` giữ dữ liệu; `docker compose down` dừng dịch vụ và giữ volume.
 
-Profile **demo** dùng Oracle và điều phối lượt bằng DB; Compose nối banking mock HTTP. Profile **local** dùng H2. Cả hai có thể chọn Azure hoặc Ollama và dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Không chọn profile thì ứng dụng không mở demo authentication. Chưa có adapter/auth production. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
+Profile **demo** dùng Oracle và điều phối lượt bằng DB; Compose nối banking mock HTTP. Profile **local** dùng H2 và là mặc định khi chạy main mà không chọn profile. Cấu hình chung ở `application.yml`; cấu hình DB tách vào `application-local.yml` và `application-demo.yml`. Local tự đọc key trong file riêng `.local/ai-remote.env` khi working directory là gốc repo hoặc module `chat-service`. Cả hai có thể chọn Azure hoặc Ollama và dùng [changelog Liquibase](chat-service/src/main/resources/db/changelog/db.changelog-master.xml) chọn SQL theo dbms; Hibernate chỉ validate. Chưa có adapter/auth production; profile khác local/demo vẫn bị từ chối. Xem [hướng dẫn migration và tiếp nhận DB Flyway cũ](docs/database-liquibase.md); Oracle adoption mặc định tắt, local mặc định bật cho file demo đã có.
 
 | Cấu hình Chat | Mặc định demo |
 | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | chọn `demo` hoặc `local` tường minh |
+| `SPRING_PROFILES_ACTIVE` | Bỏ trống để dùng `local`; đặt `demo` khi chạy Oracle |
 | `CHAT_PORT` | `8080` |
 | `ORACLE_URL` | `jdbc:oracle:thin:@localhost:1521/FREEPDB1` |
 | `ORACLE_USER` / `ORACLE_PASSWORD` | `sami` / `demo-sami-only` |

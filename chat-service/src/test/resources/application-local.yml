@@ -9,6 +9,13 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
+  liquibase:
+    default-schema: public
+    liquibase-schema: public
+    database-change-log-table: databasechangelog
+    database-change-log-lock-table: databasechangeloglock
+    parameters:
+      allowLegacySchema: true
 chat:
   banking-url: ""
   ai:

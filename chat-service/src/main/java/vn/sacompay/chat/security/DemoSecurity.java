@@ -18,7 +18,7 @@ public class DemoSecurity extends OncePerRequestFilter {
     public DemoSecurity(Environment env) {
         if (!env.acceptsProfiles(org.springframework.core.env.Profiles.of("local", "demo")))
             throw new IllegalStateException(
-                    "Choose explicit local/demo profile. Production authentication and adapters are not implemented.");
+                    "Use the local (default) or demo profile. Production authentication and adapters are not implemented.");
     }
 
     @Override

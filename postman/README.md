@@ -131,17 +131,20 @@ Folder 07 bổ sung các ca debug:
 
 Giữ frontend `5173` và banking mock `8092` chạy; tắt Java cổng `8080` trước khi Debug.
 Chạy main class `vn.sacompay.chat.ChatApplication`, JDK 21, working directory là
-thư mục gốc repo, active profile **local**. Trong Run Configuration, thêm các biến
-môi trường bằng bảng Environment variables:
+thư mục gốc repo. **Để trống Active profiles và Program arguments**; ứng dụng mặc
+định dùng `local`. Xóa giá trị `--spring.profiles.active=local` đã nhập sai trong
+Active profiles. `application-local.yml` tự đọc key trong `.local/ai-remote.env`.
+Các biến sau chỉ cần khi muốn override cấu hình mặc định:
 
 | Biến | Giá trị |
 | --- | --- |
-| `AI_INTERNAL_KEY` | Lấy từ `.local/ai-remote.env` riêng trên máy; không commit |
+| `AI_INTERNAL_KEY` | Chỉ cần nếu không có key trong `.local/ai-remote.env`; không commit |
 | `BANKING_BASE_URL` | `http://127.0.0.1:8092` |
 | `LOCAL_DB_URL` | `jdbc:h2:file:E:/IT-project/sami/.local/chat;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE` |
 
-IntelliJ không tự đọc `.local/ai-remote.env` khi chạy main trực tiếp. Provider mặc
-định Azure nằm trong YAML. Khi BE lên, Postman dùng `samiBaseUrl` cổng `8080` và
+Spring tự đọc `.local/ai-remote.env` khi dùng profile local, kể cả chạy main trực
+tiếp. File này được ignore; không đưa key vào YAML có commit. Provider mặc định
+Azure nằm trong YAML. Khi BE lên, Postman dùng `samiBaseUrl` cổng `8080` và
 token demo trong environment như thường lệ. Breakpoint hữu ích: `ChatController.send`,
 `ChatService.send`, `AiClient.understand`, `MobileTopupProcessor.process`,
 `ChatRepository.start` và `finish`. Nếu dừng lâu tại breakpoint sau bước start,

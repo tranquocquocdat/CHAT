@@ -28,7 +28,10 @@ mock. Xem docs/banking-mock.md và contracts/banking-mock.openapi.json.
 đổi trực tiếp trong YAML hoặc qua `AI_PROVIDER=ollama`. URL/key Azure và URL/model
 Ollama tách riêng. `start-local.ps1` không ép provider/URL; file riêng
 `.local/ai-remote.env` chỉ bổ sung `AI_BASE_URL`/`AI_INTERNAL_KEY` còn thiếu.
-Profile `local`/`demo` chọn DB, độc lập với provider. Không có AI mock lúc
+Profile `local`/`demo` chọn DB, độc lập với provider. `local` là mặc định khi
+không chọn profile; cấu hình môi trường tách ở `application-local.yml` và
+`application-demo.yml`. Local tự import key từ `.local/ai-remote.env` riêng khi
+chạy main trong IDE. Không có AI mock lúc
 chạy. Xem [cách chạy và giới hạn ảnh](docs/ai-providers.md).
 
 **Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.

@@ -1,5 +1,20 @@
 # Verification record — 2026-11-15
 
+## 2026-11-25: tách YAML, mặc định local cho IntelliJ
+
+- `application.yml` giữ cấu hình chung và `spring.profiles.default=local`.
+  `application-local.yml` giữ H2/Liquibase, tự import file key riêng bị ignore;
+  `application-demo.yml` giữ Oracle. Azure vẫn là provider mặc định.
+- Test trước sửa tái hiện lỗi không chọn profile; sau sửa kiểm mặc định local,
+  override demo/Oracle và chặn profile không được hỗ trợ. Test profile riêng vẫn
+  dùng key giả, không import file credential của máy.
+- Maven verify: **164 tests, 0 failures/errors**, format qua. Node: **10 tests qua**.
+- JAR khởi động thật từ gốc repo và module `chat-service`, không truyền profile/key
+  trong môi trường: private key tự nạp, mở/đóng chat thành công. Chỉ các tiến trình
+  probe được tắt; không thay đổi tiến trình IntelliJ của người dùng.
+- Cần xóa một lần giá trị `--spring.profiles.active=local` nhập nhầm trong ô
+  Active profiles; cấu hình mặc định không ghi đè được giá trị profile sai từ IDE.
+
 ## 2026-11-25: Postman nạp điện thoại cho debug IntelliJ
 
 - Collection tổng có 56 request / 7 folder. Thêm collection nạp riêng 28 request,

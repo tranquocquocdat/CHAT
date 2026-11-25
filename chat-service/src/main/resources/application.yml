@@ -1,6 +1,8 @@
 server:
   port: ${CHAT_PORT:8080}
 spring:
+  profiles:
+    default: local
   application:
     name: sami-chat-service
   liquibase:
@@ -46,30 +48,3 @@ chat:
     daily-limit: ${DEMO_DAILY_LIMIT:100000000}
   image-dir: ${IMAGE_TEMP_DIR:./tmp-images}
   image-key: ${IMAGE_ENCRYPTION_KEY:ZGVtby1rZXktMzItYnl0ZXMtb25seS1mb3ItdGVzdHM=}
----
-spring:
-  config:
-    activate:
-      on-profile: local
-  datasource:
-    url: ${LOCAL_DB_URL:jdbc:h2:file:./data/chat;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE}
-    username: sa
-    password: ""
-    driver-class-name: org.h2.Driver
-  liquibase:
-    default-schema: public
-    liquibase-schema: public
-    database-change-log-table: databasechangelog
-    database-change-log-lock-table: databasechangeloglock
-    parameters:
-      allowLegacySchema: ${LIQUIBASE_ADOPT_LEGACY:true}
----
-spring:
-  config:
-    activate:
-      on-profile: demo
-  datasource:
-    url: ${ORACLE_URL:jdbc:oracle:thin:@localhost:1521/FREEPDB1}
-    username: ${ORACLE_USER:sami}
-    password: ${ORACLE_PASSWORD:demo-sami-only}
-    driver-class-name: oracle.jdbc.OracleDriver

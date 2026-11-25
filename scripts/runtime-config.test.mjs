@@ -8,6 +8,8 @@ test('chat runtime has no Redis dependency or application lease layer', async ()
     [
       'chat-service/pom.xml',
       'chat-service/src/main/resources/application.yml',
+      'chat-service/src/main/resources/application-local.yml',
+      'chat-service/src/main/resources/application-demo.yml',
       'chat-service/src/main/java/vn/sacompay/chat/application/ChatService.java',
       'compose.yaml',
     ].map((path) => readFile(new URL(path, root), 'utf8')),
