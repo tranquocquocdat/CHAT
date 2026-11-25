@@ -7,9 +7,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.AiClient;
-import vn.sacompay.chat.application.ProcessedTurn;
+import vn.sacompay.chat.api.dto.DraftChanges;
+import vn.sacompay.chat.api.dto.MessageRequest;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
 
@@ -25,8 +27,8 @@ class SacompayFixturesTest {
                     @Override
                     public Answer understand(
                             String turn,
-                            Map<String, Object> input,
-                            Map<String, Object> draft,
+                            MessageRequest input,
+                            TaskDraft draft,
                             VietQrDecoder.Decoded qr) {
                         return new Answer(
                                 json.mapper.convertValue(
@@ -48,7 +50,7 @@ class SacompayFixturesTest {
         return new TestTransferProcessor(fixtures, ai);
     }
 
-    ProcessedTurn text(String owner, String message, Map<String, Object> fields) {
+    TestTransferProcessor.Result text(String owner, String message, Map<String, Object> fields) {
         return processor(fields)
                 .process(owner, "turn", Map.of("type", "TEXT", "text", message), null, null);
     }
@@ -60,11 +62,11 @@ class SacompayFixturesTest {
     @Test
     void motherUsesSavedBankButOfficialNameFromInquiry() {
         var result = text("demo-alice", "Chuyển mẹ tiền chợ", Map.of());
-        assertThat(Json.map(result.draft().get("target_bank")).get("code")).isEqualTo("970415");
-        assertThat(result.draft())
-                .containsEntry("target_account", "107870001234")
-                .containsEntry("beneficiary_name", "NGUYEN THI MAI");
-        assertThat(result.phase()).isEqualTo("NEED_INFO");
+        var draft = (TransferDraft) result.draft();
+        assertThat(draft.bankCode()).isEqualTo("970415");
+        assertThat(draft.account()).isEqualTo("107870001234");
+        assertThat(draft.beneficiaryName()).isEqualTo("NGUYEN THI MAI");
+        assertThat(result.phase().name()).isEqualTo("NEED_INFO");
     }
 
     @Test
@@ -73,7 +75,10 @@ class SacompayFixturesTest {
         assertThat(fixtures.bankCode("MBB")).isEqualTo("970422");
         assertThat(fixtures.bankCode("Ngân hàng VietinBank")).isEqualTo("970415");
         assertThat(fixtures.bankCode("546034")).isEqualTo("546034");
-        assertThat(fixtures.supportedBanks()).hasSize(22);
+        assertThat(
+                        fixtures.demoCatalog("demo-alice").banks().stream()
+                                .filter(vn.sacompay.chat.demo.DemoCatalog.Bank::supported))
+                .hasSize(22);
         assertThat(fixtures.bankCode("EWDEMO")).isNull();
         assertThat(fixtures.verifiedUnsupportedBank("EWDEMO", "Ví điện tử Demo")).isTrue();
         assertThat(fixtures.verifiedUnsupportedBank("EWDEMO", "500k")).isFalse();
@@ -112,19 +117,19 @@ class SacompayFixturesTest {
                             "demo-alice",
                             message,
                             Map.of("amount", List.of(candidate(500000, "500k"))));
-            assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-            assertThat(result.draft())
-                    .containsEntry("beneficiary_name", "NGUYEN VAN CUONG")
-                    .containsEntry("is_new_recipient", false);
+            assertThat(result.phase().name()).isEqualTo("ENOUGH_INFO");
+            assertThat(((TransferDraft) result.draft()).beneficiaryName())
+                    .isEqualTo("NGUYEN VAN CUONG");
+            assertThat(((TransferDraft) result.draft()).recipientInContacts()).isTrue();
         }
         var duplicate =
                 text(
                         "demo-alice",
                         "Chuyển Anh Nam 500k",
                         Map.of("amount", List.of(candidate(500000, "500k"))));
-        assertThat(duplicate.phase()).isEqualTo("NEED_SELECTION");
-        assertThat((List<?>) duplicate.draft().get("_options")).hasSize(2);
-        assertThat(duplicate.draft().get("target_account")).isNull();
+        assertThat(duplicate.phase().name()).isEqualTo("NEED_SELECTION");
+        assertThat(((TransferDraft) duplicate.draft()).options()).hasSize(2);
+        assertThat(((TransferDraft) duplicate.draft()).account()).isNull();
     }
 
     @Test
@@ -140,8 +145,8 @@ class SacompayFixturesTest {
                             input.get(0),
                             input.get(1),
                             Map.of("amount", List.of(candidate(500000, "500k"))));
-            assertThat(result.draft().get("target_account")).as(input.toString()).isNull();
-            assertThat(result.phase()).isEqualTo("NEED_INFO");
+            assertThat(((TransferDraft) result.draft()).account()).as(input.toString()).isNull();
+            assertThat(result.phase().name()).isEqualTo("NEED_INFO");
         }
     }
 
@@ -158,13 +163,20 @@ class SacompayFixturesTest {
                                 List.of(candidate("V0888309634187", "V0888309634187")),
                                 "amount",
                                 List.of(candidate(500000, "500k"))));
-        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(result.draft())
-                .containsEntry("target_account", "V0888309634187")
-                .containsEntry("beneficiary_name", "CHO TOT - 3096341");
-        assertThatCode(() -> DraftActions.validateChanges(Map.of("account_no", "BDSVNA00542071")))
+        assertThat(result.phase().name()).isEqualTo("ENOUGH_INFO");
+        assertThat(((TransferDraft) result.draft()).account()).isEqualTo("V0888309634187");
+        assertThat(((TransferDraft) result.draft()).beneficiaryName())
+                .isEqualTo("CHO TOT - 3096341");
+        assertThatCode(
+                        () ->
+                                DraftActions.validateChanges(
+                                        new DraftChanges(
+                                                null, "BDSVNA00542071", null, null, null, null)))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> DraftActions.validateChanges(Map.of("account_no", "INVALID!")))
+        assertThatThrownBy(
+                        () ->
+                                DraftActions.validateChanges(
+                                        new DraftChanges(null, "INVALID!", null, null, null, null)))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -175,7 +187,7 @@ class SacompayFixturesTest {
                         "demo-alice",
                         "Chuyển Anh Nam 500k",
                         Map.of("amount", List.of(candidate(500000, "Chuyển Anh Nam 500k"))));
-        assertThat(result.draft().get("amount")).isEqualTo(500000L);
+        assertThat(result.draft().amount()).isEqualTo(500000L);
         for (String evidence :
                 List.of(
                         "Chuyển mẹ 500k hoặc 600k",
@@ -193,7 +205,7 @@ class SacompayFixturesTest {
                             "demo-alice",
                             evidence,
                             Map.of("amount", List.of(candidate(500000, evidence))));
-            assertThat(rejected.draft().get("amount")).as(evidence).isNull();
+            assertThat(rejected.draft().amount()).as(evidence).isNull();
         }
         String withAccount = "Chuyển Cường 500k tới VCB STK 0123456789";
         assertThat(
@@ -202,7 +214,7 @@ class SacompayFixturesTest {
                                         withAccount,
                                         Map.of("amount", List.of(candidate(500000, withAccount))))
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isEqualTo(500000L);
     }
 }

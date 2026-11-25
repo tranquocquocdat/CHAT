@@ -54,11 +54,13 @@ const fieldLabels: Record<string, string> = {
 export function TransferSlip({
   draft,
   banks = [],
+  accounts = [],
   disabled = false,
   onSupplement,
 }: {
   draft: Draft;
   banks?: Bank[];
+  accounts?: SourceAccountOption[];
   disabled?: boolean;
   onSupplement?: (input: SendInput) => void;
 }) {
@@ -94,7 +96,7 @@ export function TransferSlip({
   const supplement = supplementInput(draft, values);
   const change = (field: keyof DraftFormValues, value: string) =>
     setValues((previous) => ({ ...previous, [field]: value }));
-  const sources = draft.source_options || [];
+  const sources = accounts;
   return (
     <article
       className={`transfer-slip ${ready ? 'ready' : ''}`}
@@ -113,7 +115,6 @@ export function TransferSlip({
           {ready ? 'Đủ thông tin' : 'Chờ bổ sung'}
         </span>
       </div>
-      {draft.is_new_recipient && <span className="new-recipient-badge">Người nhận mới</span>}
       <div className={`slip-amount ${stateClass('amount')}`}>
         <span>Số tiền chuyển</span>
         <strong className={draft.amount === null ? 'missing-value' : ''}>
@@ -323,6 +324,7 @@ export function MessageBlocks({
                 key={`${block.draft.draft_id}-${block.draft.version}`}
                 draft={block.draft}
                 banks={banks}
+                accounts={sourceAccounts}
                 disabled={
                   disabled ||
                   latestDraft?.draft_id !== block.draft.draft_id ||

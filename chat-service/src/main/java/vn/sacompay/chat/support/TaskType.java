@@ -1,6 +1,8 @@
 package vn.sacompay.chat.support;
 
-import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import vn.sacompay.chat.model.TaskDraft;
 
 public enum TaskType {
     TRANSFER("transfer.domestic"),
@@ -11,16 +13,12 @@ public enum TaskType {
         this.code = code;
     }
 
+    @JsonValue
     public String code() {
         return code;
     }
 
-    public static TaskType fromDraft(Map<String, Object> draft) {
-        String code =
-                draft == null
-                        ? TRANSFER.code
-                        : String.valueOf(draft.getOrDefault("_task_type", TRANSFER.code));
-        for (TaskType type : values()) if (type.code.equals(code)) return type;
-        throw new IllegalArgumentException("Unknown draft task type");
+    public static TaskType fromDraft(TaskDraft draft) {
+        return draft == null ? TRANSFER : draft.taskType();
     }
 }

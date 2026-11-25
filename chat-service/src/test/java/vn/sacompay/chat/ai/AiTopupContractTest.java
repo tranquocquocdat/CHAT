@@ -7,8 +7,14 @@ import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
 
+import vn.sacompay.chat.api.dto.MessageRequest;
 import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.model.DraftProgress;
+import vn.sacompay.chat.model.FieldStates;
+import vn.sacompay.chat.model.SourceAccount;
 import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.MessageType;
+import vn.sacompay.chat.topup.MobileTopupDraft;
 
 import java.net.InetSocketAddress;
 import java.util.*;
@@ -50,17 +56,27 @@ class AiTopupContractTest {
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "demo",
                             1000);
-            var draft = new LinkedHashMap<String, Object>();
-            draft.put("draft_id", "d");
-            draft.put("version", 2);
-            draft.put("status", "PENDING_INPUT");
-            draft.put("_task_type", "mobile.topup");
-            draft.put("missing_fields", List.of("phone_number"));
-            draft.put("field_states", Map.of("phone_number", "missing", "amount", "filled"));
-            draft.put("source_account", Map.of("ref", "private-source"));
+            var draft =
+                    MobileTopupDraft.builder()
+                            .draftId("d")
+                            .version(2)
+                            .sourceAccount(new SourceAccount("private-source", "Private source"))
+                            .progress(
+                                    DraftProgress.builder()
+                                            .missingFields(List.of("phone_number"))
+                                            .fieldStates(
+                                                    FieldStates.empty()
+                                                            .with("phone_number", "missing")
+                                                            .with("amount", "filled"))
+                                            .build())
+                            .build();
             var answer =
                     client.understand(
-                            "t", Map.of("text", "0981234567", "type", "TEXT"), draft, null);
+                            "t",
+                            new MessageRequest(
+                                    "client", MessageType.TEXT, "0981234567", null, null, null),
+                            draft,
+                            null);
             assertThat(answer.failed()).isFalse();
             assertThat(answer.body().candidates("phone_number")).hasSize(1);
             assertThat(sent.get().path("intents_enabled").toString()).contains("mobile.topup");

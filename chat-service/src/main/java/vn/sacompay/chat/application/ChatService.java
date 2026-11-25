@@ -1,117 +1,89 @@
 package vn.sacompay.chat.application;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.coordination.SessionLease;
 import vn.sacompay.chat.media.EncryptedImages;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.persistence.ChatRepository;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.validation.*;
+import vn.sacompay.chat.validation.MessageValidator;
 
-import java.util.*;
+import java.util.Set;
 
+/** One typed request, one processor outcome and two short persistence transactions. */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class ChatService {
     private final ChatRepository repository;
     private final SessionLease leases;
     private final ChatTurnProcessor processor;
     private final VietQrDecoder decoder;
     private final EncryptedImages images;
-    private final Json json;
     private final ChatConfiguration config;
     private final MessageService messageService;
-    private final MessageValidator messageValidator;
-    private final TextMessageValidator textMessageValidator;
-    private final ActionMessageValidator actionMessageValidator;
-    private final ImageMessageValidator imageMessageValidator;
+    private final MessageValidator validator;
 
-    public Map<String, Object> send(String chat, String owner, Map<String, Object> payload) {
-        byte[] image = validate(payload);
-        String hash = ChatRepository.hash(payload, json);
-        String client = (String) payload.get("client_msg_id");
-        Map<String, Object> replay = repository.replay(chat, owner, client, hash);
+    public SendResponse send(String chat, String owner, InboundMessage incoming) {
+        MessageRequest request = incoming.message();
+        byte[] image = validator.validate(request);
+        SendResponse replay =
+                repository.replay(chat, owner, request.clientMsgId(), incoming.payloadHash());
         if (replay != null) return replay;
-
-        if (!config.isEnabled()) {
+        if (!config.isEnabled())
             throw new ApiException(
                     ErrorCode.SERVICE_UNAVAILABLE,
                     ErrorCode.SAMI_UNAVAILABLE,
                     messageService.getBilingual("service.unavailable"),
                     true);
-        }
-        if ("ACTION".equals(payload.get("type"))
-                && "EDIT_DRAFT".equals(Json.map(payload.get("action")).get("type")))
-            processor.validateEdit(owner, Json.map(Json.map(payload.get("action")).get("changes")));
+        if (request.type() == MessageType.ACTION
+                && request.action().effectiveType() == ActionType.EDIT_DRAFT)
+            processor.validateEdit(owner, request.action().changes());
         String lease = leases.acquire(chat);
         try {
-            ChatRepository.Started start = repository.start(chat, owner, payload, hash);
-            if (start.replay() != null) return start.replay();
+            var started = repository.start(chat, owner, request, incoming.payloadHash());
+            if (started.replay() != null) return started.replay();
             ProcessedTurn result;
             try {
                 result =
                         image == null
                                 ? processor.process(
-                                        owner, start.turn(), payload, start.draft(), null)
-                                : processImage(owner, start, payload, image);
+                                        owner, started.turn(), request, started.draft(), null)
+                                : processImage(owner, started, request, image);
             } catch (RuntimeException e) {
-                result = processor.failed(start.draft(), image != null);
+                result = processor.failed(started.draft(), image != null);
             }
-            return repository.finish(chat, owner, start, result);
+            return repository.finish(chat, owner, started, result);
         } finally {
             leases.release(chat, lease);
         }
     }
 
-    /** Every accepted image reaches the processor and its AI call, including decoded VietQR. */
     private ProcessedTurn processImage(
-            String owner, ChatRepository.Started start, Map<String, Object> payload, byte[] image) {
+            String owner, ChatRepository.Started started, MessageRequest request, byte[] image) {
         return images.withImage(
                 image,
                 path -> {
                     var qr = decoder.decode(images.read(path)).orElse(null);
-                    var result = processor.process(owner, start.turn(), payload, start.draft(), qr);
-                    boolean failed =
-                            qr == null && result.blocks().stream().anyMatch(this::isImageFailure);
-                    return result.withImageFailure(failed);
+                    var result =
+                            processor.process(owner, started.turn(), request, started.draft(), qr);
+                    return result.withImageFailure(
+                            qr == null && result.blocks().stream().anyMatch(this::isImageFailure));
                 });
     }
 
-    private boolean isImageFailure(Map<String, Object> block) {
-        String code = Objects.toString(block.getOrDefault("tb_code", block.get("code")), "");
-        return Set.of("TB-07", "TB-10", "TB-12", "TB-94", "IMAGE_UNREADABLE").contains(code);
-    }
-
-    /**
-     * Validates incoming message and returns image bytes if present. Delegates to specific
-     * validators based on message type.
-     */
-    byte[] validate(Map<String, Object> payload) {
-        // Basic validation
-        messageValidator.validateBasicStructure(payload);
-        messageValidator.validateClientMessageId(payload);
-        String type = messageValidator.validateAndGetType(payload);
-        messageValidator.validateLanguage(payload);
-        messageValidator.validateText(payload);
-
-        // Type-specific validation
-        if (type.equals(MessageType.TEXT.name())) {
-            textMessageValidator.validate(payload);
-            return null;
-        }
-
-        if (type.equals(MessageType.ACTION.name())) {
-            actionMessageValidator.validate(payload);
-            return null;
-        }
-
-        // IMAGE type
-        return imageMessageValidator.validateAndDecode(payload);
+    private boolean isImageFailure(ChatBlock block) {
+        String code =
+                block instanceof ChatBlock.Text text
+                        ? text.tbCode()
+                        : block instanceof ChatBlock.Notice notice
+                                ? notice.tbCode() != null ? notice.tbCode() : notice.code()
+                                : null;
+        return code != null
+                && Set.of("TB-07", "TB-10", "TB-12", "TB-94", "IMAGE_UNREADABLE").contains(code);
     }
 }

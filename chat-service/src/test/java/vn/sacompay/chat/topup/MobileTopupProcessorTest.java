@@ -2,32 +2,62 @@ package vn.sacompay.chat.topup;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.support.ApiException;
+import vn.sacompay.chat.support.ChatPhase;
 
 import java.util.*;
 
 class MobileTopupProcessorTest {
-    final MobileTopupProcessor processor = new MobileTopupProcessor(new Fixtures("sacompay"));
+    final TestTopupProcessor processor = new TestTopupProcessor(new Fixtures("sacompay"));
+
+    record Result(
+            MobileTopupDraft draft, ChatPhase phase, List<ChatBlock> blocks, boolean closeDraft) {}
+
+    static final class TestTopupProcessor extends MobileTopupProcessor {
+        TestTopupProcessor(Fixtures fixtures) {
+            super(fixtures);
+        }
+
+        Result process(
+                String owner,
+                Map<String, Object> input,
+                MobileTopupDraft previous,
+                UnderstandResponse output) {
+            var message = new ObjectMapper().convertValue(input, MessageRequest.class);
+            var result = super.process(owner, message, previous, output);
+            return new Result(
+                    (MobileTopupDraft) result.draft(),
+                    result.phase(),
+                    result.blocks(),
+                    result.closeDraft());
+        }
+    }
 
     Map<String, Object> text(String text) {
         return Map.of("type", "TEXT", "text", text);
     }
 
-    Candidate candidate(Object value, String evidence) {
-        return new Candidate(value, evidence, "text");
+    Candidate<?> candidate(Object value, String evidence) {
+        return new Candidate<>(value, evidence, "text");
     }
 
-    UnderstandResponse output(String change, Map<String, List<Candidate>> fields) {
+    UnderstandResponse output(String change, Map<String, List<Candidate<?>>> fields) {
+        var typed = UnderstandResponse.CandidateFields.empty();
+        for (var entry : fields.entrySet()) typed = typed.with(entry.getKey(), entry.getValue());
         return new UnderstandResponse(
-                1, "r", "mobile.topup", "continue", change, "vi", fields, null, null, null, null);
+                1, "r", "mobile.topup", "continue", change, "vi", typed, null, null, null, null);
     }
 
-    Map<String, Object> ready() {
+    MobileTopupDraft ready() {
         String text = "Nạp 50k cho số 0981234567";
         return processor
                 .process(
@@ -45,12 +75,39 @@ class MobileTopupProcessorTest {
     @Test
     void fullSentenceCreatesAReviewAndKeepsLeadingZero() {
         var draft = ready();
-        assertThat(draft.get("phone_number")).isEqualTo("0981234567");
-        assertThat(draft.get("amount")).isEqualTo(50000L);
-        assertThat(draft.get("total_amount")).isEqualTo(50000L);
-        assertThat(draft.get("provider_code")).isEqualTo("VIETTEL");
-        assertThat(draft.get("status")).isEqualTo("PENDING_CONFIRM");
-        assertThat(draft).doesNotContainKeys("target_account", "target_bank");
+        assertThat(draft.phoneNumber()).isEqualTo("0981234567");
+        assertThat(draft.amount()).isEqualTo(50000L);
+        assertThat(draft.totalAmount()).isEqualTo(50000L);
+        assertThat(draft.providerCode()).isEqualTo("VIETTEL");
+        assertThat(draft.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(new ObjectMapper().valueToTree(draft).toString())
+                .doesNotContain("target_account", "target_bank");
+    }
+
+    @Test
+    void noOpEditKeepsTheSamePersistedTopupState() {
+        var previous = ready();
+        var result =
+                processor.process(
+                        "demo-alice",
+                        Map.of(
+                                "type",
+                                "ACTION",
+                                "action",
+                                Map.of(
+                                        "type",
+                                        "EDIT_DRAFT",
+                                        "draft_id",
+                                        previous.draftId(),
+                                        "version",
+                                        previous.version(),
+                                        "changes",
+                                        Map.of("amount", previous.amount()))),
+                        previous,
+                        null);
+        assertThat(result.draft()).isEqualTo(previous).isNotSameAs(previous);
+        result.draft().progress().lastQuestion("Changed copy");
+        assertThat(previous.progress().lastQuestion()).isNotEqualTo("Changed copy");
     }
 
     @Test
@@ -65,17 +122,16 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("0981234567", "0981234567")))));
-        assertThat(first.phase()).isEqualTo("NEED_INFO");
-        assertThat(first.blocks())
-                .anyMatch(block -> "amount_suggestions".equals(block.get("type")));
+        assertThat(first.phase()).isEqualTo(ChatPhase.NEED_INFO);
+        assertThat(first.blocks()).anyMatch(block -> "amount_suggestions".equals(block.type()));
         var second =
                 processor.process(
                         "demo-alice",
                         text("50k"),
                         first.draft(),
                         output("fill", Map.of("amount", List.of(candidate(50000L, "50k")))));
-        assertThat(second.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(second.draft().get("draft_id")).isEqualTo(first.draft().get("draft_id"));
+        assertThat(second.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+        assertThat(second.draft().draftId()).isEqualTo(first.draft().draftId());
         var amountFirst =
                 processor.process(
                         "demo-alice",
@@ -92,7 +148,7 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("0981234567", "0981234567")))));
-        assertThat(phoneLater.phase()).isEqualTo("ENOUGH_INFO");
+        assertThat(phoneLater.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
     }
 
     @Test
@@ -109,7 +165,7 @@ class MobileTopupProcessorTest {
                                         List.of(candidate("0981234567", "0981234567")),
                                         "amount",
                                         List.of(candidate(981234567L, "0981234567")))));
-        assertThat(wrongAmount.draft().get("amount")).isNull();
+        assertThat(wrongAmount.draft().amount()).isNull();
         var unsupported =
                 processor.process(
                         "demo-alice",
@@ -122,9 +178,9 @@ class MobileTopupProcessorTest {
                                         List.of(candidate("0981234567", "0981234567")),
                                         "amount",
                                         List.of(candidate(70000L, "70k")))));
-        assertThat(unsupported.draft().get("amount")).isNull();
-        assertThat(unsupported.draft().get("phone_number")).isEqualTo("0981234567");
-        assertThat(unsupported.phase()).isEqualTo("NEED_INFO");
+        assertThat(unsupported.draft().amount()).isNull();
+        assertThat(unsupported.draft().phoneNumber()).isEqualTo("0981234567");
+        assertThat(unsupported.phase()).isEqualTo(ChatPhase.NEED_INFO);
     }
 
     @Test
@@ -140,9 +196,9 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("0912345678", "+84 91 234 5678")))));
-        assertThat(changed.draft().get("phone_number")).isEqualTo("0912345678");
-        assertThat(changed.draft().get("provider_code")).isEqualTo("VINAPHONE");
-        assertThat(original.get("phone_number")).isEqualTo("0981234567");
+        assertThat(changed.draft().phoneNumber()).isEqualTo("0912345678");
+        assertThat(changed.draft().providerCode()).isEqualTo("VINAPHONE");
+        assertThat(original.phoneNumber()).isEqualTo("0981234567");
         var cancel =
                 processor.process(
                         "demo-alice",
@@ -174,7 +230,7 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("0981234567", "0981234567")))));
-        assertThat(ambiguous.draft().get("phone_number")).isNull();
+        assertThat(ambiguous.draft().phoneNumber()).isNull();
         var fabricated =
                 processor.process(
                         "demo-alice",
@@ -187,25 +243,20 @@ class MobileTopupProcessorTest {
                                         List.of(candidate("0981234567", "0981234567")),
                                         "amount",
                                         List.of(candidate(500000L, "500k")))));
-        assertThat(fabricated.draft().get("phone_number")).isNull();
-        assertThat(fabricated.draft().get("amount")).isNull();
+        assertThat(fabricated.draft().phoneNumber()).isNull();
+        assertThat(fabricated.draft().amount()).isNull();
     }
 
     @Test
     void insufficientBalanceAndDailyLimitNeverProduceAReadyDraft() {
         var lowBalance =
-                new MobileTopupProcessor(
+                new TestTopupProcessor(
                         new Fixtures("sacompay") {
                             @Override
-                            public List<Map<String, Object>> sources(String owner) {
+                            public List<SourceAccountOption> sources(String owner) {
                                 return List.of(
-                                        Map.of(
-                                                "ref",
-                                                "source-demo",
-                                                "display",
-                                                "Low balance",
-                                                "balance",
-                                                20000L));
+                                        new SourceAccountOption(
+                                                "source-demo", "Low balance", 20000L));
                             }
                         });
         String text = "Nạp 50k cho 0981234567";
@@ -218,9 +269,9 @@ class MobileTopupProcessorTest {
                                 "amount",
                                 List.of(candidate(50000L, "50k"))));
         assertThat(lowBalance.process("demo-alice", text(text), null, out).phase())
-                .isEqualTo("NEED_EDIT");
+                .isEqualTo(ChatPhase.NEED_EDIT);
         assertThat(processor.process("demo-bob", text(text), null, out).phase())
-                .isEqualTo("NEED_EDIT");
+                .isEqualTo(ChatPhase.NEED_EDIT);
     }
 
     @Test
@@ -232,15 +283,15 @@ class MobileTopupProcessorTest {
                                 "type",
                                 "EDIT_DRAFT",
                                 "draft_id",
-                                previous.get("draft_id"),
+                                previous.draftId(),
                                 "version",
-                                previous.get("version"),
+                                previous.version(),
                                 "changes",
                                 Map.of("amount", 100000)));
         var changed =
                 processor.process(
                         "demo-alice", Map.of("type", "ACTION", "action", action), previous, null);
-        assertThat(changed.draft().get("amount")).isEqualTo(100000L);
+        assertThat(changed.draft().amount()).isEqualTo(100000L);
         action.put("changes", Map.of("bank_code", "VCB"));
         assertThatThrownBy(
                         () ->
@@ -274,8 +325,8 @@ class MobileTopupProcessorTest {
                             output(
                                     "correction",
                                     Map.of("amount", List.of(candidate(50000L, "50k")))));
-            assertThat(result.draft().get("amount")).as(value).isNull();
-            assertThat(result.phase()).isEqualTo("NEED_INFO");
+            assertThat(result.draft().amount()).as(value).isNull();
+            assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
         }
         var invalidPhone =
                 processor.process(
@@ -287,7 +338,7 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("09812345", "09812345")))));
-        assertThat(invalidPhone.draft().get("phone_number")).isNull();
+        assertThat(invalidPhone.draft().phoneNumber()).isNull();
         var truncated =
                 processor.process(
                         "demo-alice",
@@ -298,6 +349,6 @@ class MobileTopupProcessorTest {
                                 Map.of(
                                         "phone_number",
                                         List.of(candidate("0981234567", "0981234567")))));
-        assertThat(truncated.draft().get("phone_number")).isNull();
+        assertThat(truncated.draft().phoneNumber()).isNull();
     }
 }

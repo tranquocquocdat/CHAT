@@ -3,6 +3,7 @@ package vn.sacompay.chat.demo;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import vn.sacompay.chat.model.SourceAccountOption;
 import vn.sacompay.chat.topup.TopupCatalog;
 import vn.sacompay.chat.topup.TopupLimits;
 
@@ -106,10 +107,6 @@ public class Fixtures {
         return result;
     }
 
-    List<Recipient> mothers(String owner) {
-        return matchingRecipients(owner, "Mẹ");
-    }
-
     public DemoCatalog demoCatalog(String owner) {
         List<DemoCatalog.Bank> banks =
                 catalog == null
@@ -144,16 +141,7 @@ public class Fixtures {
                             Objects.toString(bankName(recipient.bank()), recipient.bank()),
                             recipient.account()));
         }
-        var accounts =
-                sources(owner).stream()
-                        .map(
-                                account ->
-                                        new DemoCatalog.SourceAccount(
-                                                (String) account.get("ref"),
-                                                (String) account.get("display"),
-                                                ((Number) account.get("balance")).longValue()))
-                        .toList();
-        return new DemoCatalog(dataset, banks, List.copyOf(beneficiaries), accounts);
+        return new DemoCatalog(dataset, banks, List.copyOf(beneficiaries), sources(owner));
     }
 
     public List<Recipient> matchingRecipients(String owner, String text) {
@@ -209,24 +197,15 @@ public class Fixtures {
                 : catalog.unsafe.contains(new SacompayCatalog.AccountKey(bank, account));
     }
 
-    public List<Map<String, Object>> sources(String owner) {
+    public List<SourceAccountOption> sources(String owner) {
         if (usesHttp()) return banking.accounts(owner);
         return List.of(
-                Map.of("ref", "source-demo", "display", "SacomPay •• 6789", "balance", 20000000L),
-                Map.of(
-                        "ref",
-                        "source-reserve",
-                        "display",
-                        "SacomPay •• 4321",
-                        "balance",
-                        200000000L));
+                new SourceAccountOption("source-demo", "SacomPay •• 6789", 20000000L),
+                new SourceAccountOption("source-reserve", "SacomPay •• 4321", 200000000L));
     }
 
-    public Map<String, Object> source(String owner, String ref) {
-        return sources(owner).stream()
-                .filter(s -> ref.equals(s.get("ref")))
-                .findFirst()
-                .orElse(null);
+    public SourceAccountOption source(String owner, String ref) {
+        return sources(owner).stream().filter(s -> ref.equals(s.ref())).findFirst().orElse(null);
     }
 
     public long dailyUsed(String owner) {
@@ -248,17 +227,6 @@ public class Fixtures {
             return "970436".equals(code) ? "Vietcombank" : "970422".equals(code) ? "MB" : null;
         var bank = bankDetails(code);
         return bank != null && bank.supported() ? bank.name() : null;
-    }
-
-    public List<Map<String, String>> supportedBanks() {
-        return catalog == null
-                ? List.of(
-                        Map.of("code", "970436", "name", "Vietcombank"),
-                        Map.of("code", "970422", "name", "MB"))
-                : banks().stream()
-                        .filter(SacompayCatalog.Bank::supported)
-                        .map(b -> Map.of("code", b.bin(), "name", b.name()))
-                        .toList();
     }
 
     public String bankCode(String value) {

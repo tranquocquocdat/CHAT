@@ -1,56 +1,58 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.api.dto.ChatBlock;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.message.ChatCopy;
-import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.model.FieldStates;
+import vn.sacompay.chat.support.ChatPhase;
 
 import java.text.Normalizer;
 import java.util.*;
 
-/**
- * Chooses one main reply from verified draft state; keeps UI and history presentation identical.
- */
+/** One main reply from verified state, with the same public snapshot for POST and history. */
 final class DraftPresenter {
-    static ProcessedTurn present(TransferDraft d, List<Map<String, Object>> incoming) {
-        if (d == null) return new ProcessedTurn(null, "CHAT", incoming);
-        // Existing persisted drafts may still contain the old inline catalog.
-        d.metadata().remove("bank_options");
-        String content = Objects.toString(d.reference(), "");
-        content =
-                Normalizer.normalize(content, Normalizer.Form.NFD)
+    static ProcessedTurn present(TransferDraft draft, List<ChatBlock> incoming, boolean corrected) {
+        if (draft == null) return new ProcessedTurn(null, ChatPhase.CHAT, incoming);
+        String content =
+                Normalizer.normalize(Objects.toString(draft.reference(), ""), Normalizer.Form.NFD)
                         .replaceAll("\\p{M}", "")
                         .replace('đ', 'd')
                         .replace('Đ', 'D')
                         .replaceAll("[^A-Za-z0-9 .,/_-]", " ")
                         .replaceAll("\\s+", " ")
                         .strip();
-        d.reference(
+        draft.reference(
                 content.isBlank()
                         ? "Chuyen tien Sami"
                         : content.substring(0, Math.min(content.length(), 190)));
-        if (Boolean.TRUE.equals(d.metadata().get("_ask_reference"))) d.reference(null);
+        if (draft.askReference()) draft.reference(null);
+
         List<String> missing = new ArrayList<>();
-        if (d.bank() == null) missing.add("bank");
-        if (d.account() == null) missing.add("account_no");
-        if (d.amount() == null || d.amount() <= 0) missing.add("amount");
+        if (draft.bank() == null) missing.add("bank");
+        if (draft.account() == null) missing.add("account_no");
+        if (draft.amount() == null || draft.amount() <= 0) missing.add("amount");
         boolean lookupFailed =
-                d.bank() != null && d.account() != null && d.beneficiaryName() == null;
+                draft.bank() != null && draft.account() != null && draft.beneficiaryName() == null;
         if (lookupFailed) missing.add("beneficiary_name");
-        if (Boolean.TRUE.equals(d.metadata().get("_ask_reference"))) missing.add("reference");
-        if (!(d.sourceAccount() instanceof Map<?, ?> source)
-                || source.get("ref") == null
-                || source.get("display") == null) missing.add("source_account");
-        boolean selection =
-                d.metadata().get("_options") instanceof List<?> options && !options.isEmpty();
-        boolean conflict = Boolean.TRUE.equals(d.metadata().get("_amount_conflict"));
-        boolean policyError = d.metadata().get("_policy_code") != null;
-        boolean clarify = Boolean.TRUE.equals(d.metadata().get("_clarify_correction"));
-        boolean ready = missing.isEmpty() && !selection && !conflict && !policyError && !clarify;
-        String phase =
+        if (draft.askReference()) missing.add("reference");
+        if (draft.sourceAccount() == null
+                || draft.sourceAccount().ref() == null
+                || draft.sourceAccount().display() == null) missing.add("source_account");
+        boolean selection = !draft.options().isEmpty();
+        boolean policyError = draft.progress().policyCode() != null;
+        boolean ready =
+                missing.isEmpty()
+                        && !selection
+                        && !draft.amountConflict()
+                        && !policyError
+                        && !draft.clarifyCorrection();
+        ChatPhase phase =
                 selection
-                        ? "NEED_SELECTION"
-                        : policyError ? "NEED_EDIT" : ready ? "ENOUGH_INFO" : "NEED_INFO";
-        Map<String, Object> states = new LinkedHashMap<>();
+                        ? ChatPhase.NEED_SELECTION
+                        : policyError
+                                ? ChatPhase.NEED_EDIT
+                                : ready ? ChatPhase.ENOUGH_INFO : ChatPhase.NEED_INFO;
+        FieldStates states = FieldStates.empty();
         for (String field :
                 List.of(
                         "bank",
@@ -59,138 +61,91 @@ final class DraftPresenter {
                         "amount",
                         "source_account",
                         "reference"))
-            states.put(
-                    field,
-                    field.equals("beneficiary_name")
-                            ? (d.beneficiaryName() == null ? "missing" : "verified")
-                            : missing.contains(field) ? "missing" : "filled");
-        if (lookupFailed) {
-            states.put("bank", "error");
-            states.put("account_no", "error");
-            states.put("beneficiary_name", "error");
-        }
-        if (conflict) states.put("amount", "error");
+            states =
+                    states.with(
+                            field,
+                            field.equals("beneficiary_name")
+                                    ? draft.beneficiaryName() == null ? "missing" : "verified"
+                                    : missing.contains(field) ? "missing" : "filled");
+        if (lookupFailed)
+            states =
+                    states.with("bank", "error")
+                            .with("account_no", "error")
+                            .with("beneficiary_name", "error");
+        if (draft.amountConflict()) states = states.with("amount", "error");
         if (policyError)
-            states.put(Objects.toString(d.metadata().get("_policy_field"), "amount"), "error");
+            states =
+                    states.with(
+                            Objects.toString(draft.progress().policyField(), "amount"), "error");
         if (selection)
-            states.put(
-                    Objects.toString(d.metadata().get("_option_field"), "beneficiary_name"),
-                    "warning");
-        var sources = new LinkedHashMap<>(Json.map(d.metadata().get("sources")));
-        sources.putIfAbsent("source_account", "default");
-        sources.putIfAbsent("reference", "default");
-        if (d.beneficiaryName() != null) sources.put("beneficiary_name", "name_inquiry");
-        d.metadata().put("sources", sources);
-        d.metadata().put("field_states", states);
-        d.metadata().put("missing_fields", missing);
-        d.metadata()
-                .put(
-                        "is_new_recipient",
-                        d.beneficiaryName() != null
-                                && Boolean.FALSE.equals(
-                                        d.metadata().get("_recipient_in_contacts")));
-        d.metadata().put("review_ready", ready);
-        d.status(ready ? "PENDING_CONFIRM" : "PENDING_INPUT");
-        d.metadata()
-                .put(
-                        "action_button",
-                        Map.of("label", "Chưa hỗ trợ chuyển tiền trong demo", "enabled", false));
-        String code =
-                clarify
-                        ? "DEMO-CLARIFY-CORRECTION"
-                        : selection
-                                ? (d.metadata().get("_option_field") == null
-                                        ? "TB-93"
-                                        : "DEMO-CHOOSE-VALUE")
-                                : conflict
-                                        ? "TB-31"
-                                        : policyError
-                                                ? (String) d.metadata().get("_policy_code")
-                                                : missing.contains("bank")
-                                                        ? "TB-08"
-                                                        : missing.contains("account_no")
-                                                                ? "DEMO-ASK-ACCOUNT"
-                                                                : lookupFailed
-                                                                        ? "DEMO-LOOKUP-NOT-FOUND"
-                                                                        : missing.contains("amount")
-                                                                                ? "DEMO-ASK-AMOUNT"
-                                                                                : missing.contains(
-                                                                                                "reference")
-                                                                                        ? "DEMO-ASK-REFERENCE"
-                                                                                        : missing
-                                                                                                        .contains(
-                                                                                                                "source_account")
-                                                                                                ? "DEMO-SOURCE-UNAVAILABLE"
-                                                                                                : "qr"
-                                                                                                                .equals(
-                                                                                                                        d.metadata()
-                                                                                                                                .get(
-                                                                                                                                        "_origin"))
-                                                                                                        ? "TB-02"
-                                                                                                        : "beneficiary"
-                                                                                                                        .equals(
-                                                                                                                                d.metadata()
-                                                                                                                                        .get(
-                                                                                                                                                "_origin"))
-                                                                                                                ? "TB-03"
-                                                                                                                : "TB-36";
-        d.metadata().put("_last_question", ChatCopy.text(code).get("content"));
-        String mainCode = code;
-        for (Map<String, Object> item : incoming) {
-            String candidate = Objects.toString(item.get("tb_code"), "");
-            if (Set.of("TB-91", "TB-94", "TB-12", "TB-10").contains(candidate)) {
-                mainCode = candidate;
-                break;
-            }
-        }
-        Map<String, Object> main = ChatCopy.text(mainCode);
-        List<Map<String, Object>> blocks = new ArrayList<>();
-        blocks.add(main);
-        if (Boolean.FALSE.equals(d.metadata().get("_recipient_in_contacts"))
-                && d.beneficiaryName() != null)
+            states =
+                    states.with(
+                            Objects.toString(draft.optionField(), "beneficiary_name"), "warning");
+        draft.progress().phase(phase).missingFields(List.copyOf(missing)).fieldStates(states);
+        draft.status(ready ? "PENDING_CONFIRM" : "PENDING_INPUT");
+
+        String code = questionCode(draft, missing, lookupFailed, selection, policyError);
+        draft.progress().lastQuestion(ChatCopy.text(code).content());
+        String mainCode =
+                incoming.stream()
+                        .map(DraftPresenter::code)
+                        .filter(c -> Set.of("TB-91", "TB-94", "TB-12", "TB-10").contains(c))
+                        .findFirst()
+                        .orElse(code);
+        List<ChatBlock> blocks = new ArrayList<>();
+        blocks.add(ChatCopy.text(mainCode));
+        if (Boolean.FALSE.equals(draft.recipientInContacts()) && draft.beneficiaryName() != null)
             blocks.add(ChatCopy.notice("TB-NEW-ACC-1", "warning"));
-        if (Boolean.TRUE.equals(d.metadata().get("_was_corrected")))
-            blocks.add(ChatCopy.notice("TB-26", "info"));
-        for (Map<String, Object> item : incoming)
-            if (!Objects.equals(item.get("tb_code"), mainCode)) blocks.add(item);
-        var publicDraft = new LinkedHashMap<>(d.snapshot());
-        publicDraft.keySet().removeIf(k -> k.startsWith("_"));
-        blocks.add(Map.of("type", "transfer_draft", "draft", publicDraft));
-        if (selection) {
-            List<Map<String, Object>> options = new ArrayList<>();
-            for (Object value : (List<?>) d.metadata().get("_options")) {
-                Map<String, Object> item = Json.map(value);
-                options.add(
-                        Map.of(
-                                "ref",
-                                item.get("ref"),
-                                "label",
-                                item.get("label"),
-                                "detail",
-                                item.get("detail")));
-            }
-            var block = new LinkedHashMap<String, Object>();
-            block.put("type", "option_list");
-            block.put("draft_id", d.id());
-            block.put("version", d.version());
-            block.put(
-                    "field",
-                    Objects.toString(d.metadata().get("_option_field"), "beneficiary_name"));
-            block.put("options", options);
-            blocks.add(block);
-        }
+        if (corrected) blocks.add(ChatCopy.notice("TB-26", "info"));
+        incoming.stream()
+                .filter(item -> !Objects.equals(code(item), mainCode))
+                .forEach(blocks::add);
+        blocks.add(ChatBlock.draft(draft));
+        if (selection)
+            blocks.add(
+                    new ChatBlock.Options(
+                            draft.draftId(),
+                            draft.version(),
+                            Objects.toString(draft.optionField(), "beneficiary_name"),
+                            draft.options().stream()
+                                    .map(o -> new ChatBlock.Option(o.ref(), o.label(), o.detail()))
+                                    .toList()));
         if (code.equals("DEMO-ASK-AMOUNT"))
             blocks.add(
-                    new LinkedHashMap<>(
-                            Map.of(
-                                    "type",
-                                    "amount_suggestions",
-                                    "draft_id",
-                                    d.id(),
-                                    "version",
-                                    d.version(),
-                                    "values",
-                                    List.of(100000, 200000, 500000))));
-        return new ProcessedTurn(d.snapshot(), phase, blocks);
+                    new ChatBlock.AmountSuggestions(
+                            draft.draftId(),
+                            draft.version(),
+                            List.of(100000L, 200000L, 500000L),
+                            null));
+        return new ProcessedTurn(draft.copy(), phase, List.copyOf(blocks));
+    }
+
+    private static String questionCode(
+            TransferDraft draft,
+            List<String> missing,
+            boolean lookupFailed,
+            boolean selection,
+            boolean policyError) {
+        if (draft.clarifyCorrection()) return "DEMO-CLARIFY-CORRECTION";
+        if (selection) return draft.optionField() == null ? "TB-93" : "DEMO-CHOOSE-VALUE";
+        if (draft.amountConflict()) return "TB-31";
+        if (policyError) return draft.progress().policyCode();
+        if (missing.contains("bank")) return "TB-08";
+        if (missing.contains("account_no")) return "DEMO-ASK-ACCOUNT";
+        if (lookupFailed) return "DEMO-LOOKUP-NOT-FOUND";
+        if (missing.contains("amount")) return "DEMO-ASK-AMOUNT";
+        if (missing.contains("reference")) return "DEMO-ASK-REFERENCE";
+        if (missing.contains("source_account")) return "DEMO-SOURCE-UNAVAILABLE";
+        return "qr".equals(draft.origin())
+                ? "TB-02"
+                : "beneficiary".equals(draft.origin()) ? "TB-03" : "TB-36";
+    }
+
+    static String code(ChatBlock block) {
+        return switch (block) {
+            case ChatBlock.Text text -> Objects.toString(text.tbCode(), "");
+            case ChatBlock.Notice notice -> Objects.toString(notice.tbCode(), "");
+            default -> "";
+        };
     }
 }

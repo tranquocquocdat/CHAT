@@ -2,6 +2,9 @@
 
 Đã bổ sung luồng nạp điện thoại đến phiếu kiểm tra. Xem [thiết kế và cách chạy](docs/mobile-topup.md).
 
+Luồng BE đã chuyển sang DTO/record, bỏ payload map và field thừa. Xem
+[cách đọc source theo luồng](docs/typed-chat-flow.md).
+
 # SAMI ChatPay UTI01
 
 Để demo với bốn API nghiệp vụ mock qua HTTP, dùng
@@ -244,7 +247,7 @@ Test được chuyển sang các package tương ứng; test luồng tích hợp
 | `ChatSessionEntity` | `chat_session` |
 | `ChatMessageEntity` | `chat_message` |
 | `ChatTurnEntity` | `chat_turn` |
-| `TransferDraftEntity` | `transfer_draft`, khóa chính `draft_id`; UPDATE cùng dòng khi tăng version |
+| `TaskDraftEntity` | `transfer_draft`, khóa chính `draft_id`; UPDATE cùng dòng khi tăng version |
 
 Mỗi entity có `JpaRepository` riêng. `ChatRepository` giữ API nội bộ hiện tại và hai transaction ngắn bằng `TransactionTemplate`/`JpaTransactionManager`; HTTP AI nằm giữa hai transaction. Khóa phiên dùng `PESSIMISTIC_WRITE`; JPQL update có điều kiện giữ việc kiểm attempt token, deadline và phiên bản phiếu. Lịch sử dùng keyset theo sequence và `PageRequest(limit + 1)`, không dùng offset cho các trang cũ.
 

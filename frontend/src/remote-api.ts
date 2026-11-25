@@ -137,7 +137,6 @@ function blocks(raw: unknown): Block[] {
           review_ready: ready,
           bank_entry: 'input',
           editable: array(b.actions).includes('save'),
-          action_button: { label: 'Chưa hỗ trợ chuyển tiền trong demo', enabled: false },
         },
       });
       for (const [key, level] of [

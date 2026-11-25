@@ -5,18 +5,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
+import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.topup.MobileTopupDraft;
 import vn.sacompay.chat.topup.MobileTopupProcessor;
-import vn.sacompay.chat.transfer.AmountParser;
-import vn.sacompay.chat.transfer.DraftActions;
-import vn.sacompay.chat.transfer.TransferProcessor;
+import vn.sacompay.chat.transfer.*;
 
 import java.util.*;
 
-/** One AI call followed by explicit task dispatch; no payment execution. */
+/** Calls AI once, then dispatches a typed task; never executes a payment. */
 @Component
 @RequiredArgsConstructor
 public class ChatTurnProcessor {
@@ -28,78 +29,73 @@ public class ChatTurnProcessor {
     public ProcessedTurn process(
             String owner,
             String turn,
-            Map<String, Object> input,
-            Map<String, Object> previous,
+            MessageRequest input,
+            TaskDraft previous,
             VietQrDecoder.Decoded qr) {
         TaskType current = TaskType.fromDraft(previous);
-        if ("ACTION".equals(input.get("type"))) {
+        TransferDraft transferDraft = previous instanceof TransferDraft value ? value : null;
+        MobileTopupDraft topupDraft = previous instanceof MobileTopupDraft value ? value : null;
+        if (input.type() == MessageType.ACTION)
             return current == TaskType.TOPUP
-                    ? topup.process(owner, input, previous, null)
-                    : transfer.process(owner, input, previous, qr, null);
-        }
+                    ? topup.process(owner, input, topupDraft, null)
+                    : transfer.process(owner, input, transferDraft, qr, null);
+
         AiClient.Answer answer = ai.understand(turn, input, previous, qr);
         if (answer.failed()) {
-            if (qr != null && current == TaskType.TOPUP) {
-                var replacement = transfer.process(owner, input, null, qr, answer);
-                return previous != null && replacement.draft() != null
-                        ? replacement.closingPrevious()
-                        : replacement;
-            }
+            if (qr != null && current == TaskType.TOPUP)
+                return replacementOrCurrent(
+                        previous, transfer.process(owner, input, null, qr, answer));
             if (previous == null || current == TaskType.TRANSFER)
-                return transfer.process(owner, input, previous, qr, answer);
+                return transfer.process(owner, input, transferDraft, qr, answer);
             return render(
                     previous,
-                    new ArrayList<>(
-                            List.of(
-                                    ChatCopy.notice(
-                                            input.get("image") == null ? "TB-94" : "TB-12",
-                                            "warning"))));
+                    List.of(ChatCopy.notice(input.image() == null ? "TB-94" : "TB-12", "warning")));
         }
+
         var output = answer.body();
+        String text = Objects.toString(input.text(), "");
         String intent = output.intent();
-        String text = Objects.toString(input.get("text"), "");
         boolean topupRequest =
                 Fixtures.normalize(text).matches("^(?:sami[, ]+)?(?:toi muon |giup toi )?nap\\b.*");
-        boolean topupIntent = "mobile.topup".equals(output.intent());
-        if ((topupRequest && "transfer.domestic".equals(output.intent()))
-                || (previous == null
-                        && qr == null
-                        && input.get("image") == null
-                        && AmountParser.parse(text).isPresent())
-                || output.secondary().stream()
+        boolean topupIntent = TaskType.TOPUP.code().equals(intent);
+        boolean mixedTasks =
+                output.secondary().stream()
                         .anyMatch(
                                 s ->
-                                        Set.of("transfer.domestic", "mobile.topup")
+                                        Set.of(TaskType.TRANSFER.code(), TaskType.TOPUP.code())
                                                         .contains(s.intent())
-                                                && !Objects.equals(s.intent(), intent))) {
+                                                && !Objects.equals(s.intent(), intent));
+        if ((topupRequest && TaskType.TRANSFER.code().equals(intent))
+                || mixedTasks
+                || (previous == null
+                        && qr == null
+                        && input.image() == null
+                        && AmountParser.parse(text).isPresent()))
             return clarification(
                     previous, "Bạn muốn chuyển tiền hay nạp điện thoại? Hãy gửi từng yêu cầu một.");
-        }
         if (topupIntent && output.promptAttack())
             return clarification(
                     previous, "Không thể xử lý nội dung này. Bạn hãy nhập lại yêu cầu nạp tiền.");
-        if (qr != null && current == TaskType.TOPUP && !topupIntent) {
-            var replacement = transfer.process(owner, input, null, qr, answer);
-            return replacement.draft() != null
-                    ? replacement.closingPrevious()
-                    : render(previous, replacement.blocks());
-        }
-        if (!topupIntent && !"transfer.domestic".equals(output.intent())) {
+        if (qr != null && current == TaskType.TOPUP && !topupIntent)
+            return replacementOrCurrent(previous, transfer.process(owner, input, null, qr, answer));
+        if (!topupIntent && !TaskType.TRANSFER.code().equals(intent)) {
             if (current == TaskType.TOPUP)
                 return clarification(
                         previous,
                         "Phiếu nạp tiền được giữ nguyên. Bạn muốn bổ sung thông tin nào?");
-            return transfer.process(owner, input, previous, qr, answer);
+            return transfer.process(owner, input, transferDraft, qr, answer);
         }
+
         TaskType next = topupIntent ? TaskType.TOPUP : TaskType.TRANSFER;
-        if (previous != null && current != next && "cancel".equals(output.change_type()))
-            return clarification(
-                    previous,
-                    "Yêu cầu hủy không khớp loại phiếu hiện tại. Bạn muốn hủy phiếu nào?");
-        if (previous != null && current != next) {
+        boolean switching = previous != null && current != next;
+        if (switching) {
+            if ("cancel".equals(output.change_type()))
+                return clarification(
+                        previous,
+                        "Yêu cầu hủy không khớp loại phiếu hiện tại. Bạn muốn hủy phiếu nào?");
             boolean explicit =
                     qr != null
-                            || (next == TaskType.TOPUP
+                            || (topupIntent
                                     ? topupRequest
                                     : Fixtures.normalize(text).matches("(?s).*\\bchuyen\\b.*"));
             if (!explicit)
@@ -109,75 +105,67 @@ public class ChatTurnProcessor {
             output = output.startingTask();
             answer = new AiClient.Answer(output, null);
         }
-        Map<String, Object> active = current == next ? previous : null;
         ProcessedTurn result =
                 topupIntent
-                        ? topup.process(owner, input, active, output)
-                        : transfer.process(owner, input, active, qr, answer);
-        if (previous != null && current != next && result.draft() == null)
+                        ? topup.process(owner, input, switching ? null : topupDraft, output)
+                        : transfer.process(
+                                owner, input, switching ? null : transferDraft, qr, answer);
+        if (switching && result.draft() == null)
             return clarification(
                     previous,
                     "Chưa tạo được phiếu mới. Phiếu hiện tại được giữ nguyên; bạn hãy nhập lại yêu cầu.");
-        if (previous != null
-                && result.draft() != null
-                && !Objects.equals(previous.get("draft_id"), result.draft().get("draft_id")))
-            return result.closingPrevious();
-        return result;
+        return previous != null
+                        && result.draft() != null
+                        && !previous.draftId().equals(result.draft().draftId())
+                ? result.closingPrevious()
+                : result;
     }
 
-    public void validateEdit(String owner, Map<String, Object> changes) {
+    public void validateEdit(String owner, DraftChanges changes) {
         DraftActions.validateChanges(changes);
-        if (changes.containsKey("bank_code")
-                && fixtures.bankCode((String) changes.get("bank_code")) == null)
+        if (changes.bankCode() != null && fixtures.bankCode(changes.bankCode()) == null)
             throw ApiException.bad("Ngân hàng không được hỗ trợ.");
-        if (changes.containsKey("source_account_ref")
-                && fixtures.source(owner, (String) changes.get("source_account_ref")) == null)
+        if (changes.sourceAccountRef() != null
+                && fixtures.source(owner, changes.sourceAccountRef()) == null)
             throw ApiException.bad("Tài khoản nguồn không hợp lệ.");
     }
 
-    public ProcessedTurn render(Map<String, Object> previous, List<Map<String, Object>> notices) {
-        if (previous == null || TaskType.fromDraft(previous) == TaskType.TRANSFER)
-            return transfer.render(previous, notices);
+    public ProcessedTurn render(TaskDraft previous, List<ChatBlock> notices) {
+        if (previous == null || previous instanceof TransferDraft)
+            return transfer.render((TransferDraft) previous, notices);
         var blocks = new ArrayList<>(notices);
-        blocks.add(Map.of("type", "topup_draft", "draft", new LinkedHashMap<>(previous)));
-        return new ProcessedTurn(
-                previous, Objects.toString(previous.get("_phase"), "NEED_INFO"), blocks);
+        blocks.add(ChatBlock.draft(previous));
+        return new ProcessedTurn(previous, previous.progress().phase(), blocks);
     }
 
-    public ProcessedTurn failed(Map<String, Object> previous, boolean image) {
-        var blocks = new ArrayList<Map<String, Object>>();
+    public ProcessedTurn failed(TaskDraft previous, boolean image) {
+        var blocks = new ArrayList<ChatBlock>();
         blocks.add(
-                Map.of(
-                        "type",
-                        "notice",
-                        "code",
-                        "PROCESSING_ERROR",
-                        "content",
+                new ChatBlock.Notice(
                         ChatCopy.local(
                                 "Không thể xử lý lượt này. Các dữ liệu đã lưu được giữ lại; hãy gửi tin mới.",
-                                "This turn could not be processed. Saved details are unchanged; please send a new message.")));
-        if (previous != null)
-            blocks.add(
-                    Map.of(
-                            "type",
-                            TaskType.fromDraft(previous) == TaskType.TOPUP
-                                    ? "topup_draft"
-                                    : "transfer_draft",
-                            "draft",
-                            new LinkedHashMap<>(previous)));
-        String phase =
+                                "This turn could not be processed. Saved details are unchanged; please send a new message."),
+                        null,
+                        "PROCESSING_ERROR",
+                        null));
+        if (previous != null) blocks.add(ChatBlock.draft(previous));
+        ChatPhase phase =
                 previous == null
-                        ? "CHAT"
-                        : Objects.toString(
-                                previous.get("_phase"),
-                                "PENDING_CONFIRM".equals(previous.get("status"))
-                                        ? "ENOUGH_INFO"
-                                        : "NEED_INFO");
+                        ? ChatPhase.CHAT
+                        : "PENDING_CONFIRM".equals(previous.status())
+                                ? ChatPhase.ENOUGH_INFO
+                                : previous.progress().phase();
         return new ProcessedTurn(previous, phase, blocks, false, image);
     }
 
-    private ProcessedTurn clarification(Map<String, Object> previous, String text) {
-        var shown = render(previous, List.of(Map.of("type", "text", "content", text)));
-        return new ProcessedTurn(shown.draft(), "CHAT", shown.blocks());
+    private ProcessedTurn replacementOrCurrent(TaskDraft previous, ProcessedTurn replacement) {
+        return replacement.draft() != null
+                ? replacement.closingPrevious()
+                : render(previous, replacement.blocks());
+    }
+
+    private ProcessedTurn clarification(TaskDraft previous, String text) {
+        var shown = render(previous, List.of(new ChatBlock.Text(text, null)));
+        return new ProcessedTurn(shown.draft(), ChatPhase.CHAT, shown.blocks());
     }
 }

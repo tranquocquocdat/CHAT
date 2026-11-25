@@ -1,25 +1,24 @@
 package vn.sacompay.chat.application;
 
+import vn.sacompay.chat.api.dto.ChatBlock;
+import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatPhase;
+
 import java.util.List;
-import java.util.Map;
 
 /** Persistable outcome shared by all chat tasks. */
 public record ProcessedTurn(
-        Map<String, Object> draft,
-        String phase,
-        List<Map<String, Object>> blocks,
+        TaskDraft draft,
+        ChatPhase phase,
+        List<ChatBlock> blocks,
         boolean closeDraft,
         boolean imageFailure) {
-    public ProcessedTurn(
-            Map<String, Object> draft, String phase, List<Map<String, Object>> blocks) {
+    public ProcessedTurn(TaskDraft draft, ChatPhase phase, List<ChatBlock> blocks) {
         this(draft, phase, blocks, false, false);
     }
 
     public ProcessedTurn(
-            Map<String, Object> draft,
-            String phase,
-            List<Map<String, Object>> blocks,
-            boolean closeDraft) {
+            TaskDraft draft, ChatPhase phase, List<ChatBlock> blocks, boolean closeDraft) {
         this(draft, phase, blocks, closeDraft, false);
     }
 

@@ -24,9 +24,8 @@ export type TopupDraft = {
   source_account: { ref: string; display: string } | null;
   missing_fields: string[];
 };
-export type Draft = {
-  bank_entry?: 'input';
-  editable?: boolean;
+/** Exact local Chat API transfer snapshot. Workflow fields stay on the server. */
+export type TransferDraftData = {
   draft_id: string;
   version: number;
   status: string;
@@ -37,13 +36,18 @@ export type Draft = {
   amount: number | null;
   transfer_content: string | null;
   missing_fields: string[];
+};
+
+/** Display hints supplied only by the external Chat adapter, never by local draft DTOs. */
+export type RemoteDraftHints = {
+  bank_entry?: 'input';
+  editable?: boolean;
   review_ready?: boolean;
-  is_new_recipient?: boolean;
   field_states?: Record<string, 'missing' | 'filled' | 'verified' | 'warning' | 'error'>;
   sources?: Record<string, string>;
-  source_options?: { ref: string; display: string; balance: number }[];
-  action_button?: { label: string; enabled: boolean };
 };
+
+export type Draft = TransferDraftData & RemoteDraftHints;
 
 export type Block =
   | { type: 'text'; content: string; tb_code?: string }

@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
 
+import vn.sacompay.chat.api.dto.CanonicalPayload;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.persistence.ChatRepository;
 import vn.sacompay.chat.support.ApiException;
@@ -784,14 +785,24 @@ class ChatApiTest {
         String c = open("demo-alice");
         Map<String, Object> payload =
                 Map.of("client_msg_id", "recover", "type", "TEXT", "text", "Chuyển mẹ tiền chợ");
-        String hash = ChatRepository.hash(payload, codec);
-        ChatRepository.Started old = repository.start(c, "demo-alice", payload, hash);
+        String hash = CanonicalPayload.hash(json.valueToTree(payload), codec.mapper);
+        ChatRepository.Started old =
+                repository.start(
+                        c,
+                        "demo-alice",
+                        json.convertValue(payload, vn.sacompay.chat.api.dto.MessageRequest.class),
+                        hash);
         jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turn());
-        ChatRepository.Started reclaimed = repository.start(c, "demo-alice", payload, hash);
+        ChatRepository.Started reclaimed =
+                repository.start(
+                        c,
+                        "demo-alice",
+                        json.convertValue(payload, vn.sacompay.chat.api.dto.MessageRequest.class),
+                        hash);
         ProcessedTurn result = processor.render(processor.newDraft(), new ArrayList<>());
         assertThatThrownBy(() -> repository.finish(c, "demo-alice", old, result))
                 .isInstanceOf(ApiException.class);
-        Map<String, Object> complete = repository.finish(c, "demo-alice", reclaimed, result);
+        var complete = repository.finish(c, "demo-alice", reclaimed, result);
         assertThat(codec.node(codec.write(repository.replay(c, "demo-alice", "recover", hash))))
                 .isEqualTo(codec.node(codec.write(complete)));
         assertThat(
@@ -807,12 +818,51 @@ class ChatApiTest {
     }
 
     @Test
+    void strictIngressRejectsCoercionAndUnknownFieldsBeforeCreatingATurn() throws Exception {
+        String chat = open("demo-alice");
+        for (String body :
+                new String[] {
+                    "{\"client_msg_id\":\"bad\",\"type\":\"TEXT\",\"text\":500}",
+                    "{\"client_msg_id\":\"bad\",\"type\":0,\"text\":\"500k\"}",
+                    "{\"client_msg_id\":\"bad\",\"type\":\"TEXT\",\"text\":\"500k\",\"unknown\":true}",
+                    "{\"client_msg_id\":\"bad\",\"type\":\"ACTION\",\"action\":{\"draft_id\":\"d\",\"version\":1.5,\"option_ref\":\"r\"}}",
+                    "{\"client_msg_id\":\"bad\",\"type\":\"ACTION\",\"action\":{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}}"
+                }) {
+            mvc.perform(
+                            post("/sami/v1/chats/" + chat + "/messages")
+                                    .header("Authorization", "Bearer demo-alice")
+                                    .contentType("application/json")
+                                    .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(
+                                        "{\"client_msg_id\":\"bad-image\",\"type\":\"IMAGE\",\"image\":{\"media_type\":1,\"data_base64\":\"a\"}}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_IMAGE"));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isZero();
+    }
+
+    @Test
     void failedTurnCannotBeReclaimedOrCreateDuplicateMessages() throws Exception {
         String chat = open("demo-alice");
         Map<String, Object> payload =
                 Map.of("client_msg_id", "failed", "type", "TEXT", "text", "500k");
         ChatRepository.Started started =
-                repository.start(chat, "demo-alice", payload, ChatRepository.hash(payload, codec));
+                repository.start(
+                        chat,
+                        "demo-alice",
+                        json.convertValue(payload, vn.sacompay.chat.api.dto.MessageRequest.class),
+                        CanonicalPayload.hash(json.valueToTree(payload), codec.mapper));
         jdbc.update(
                 "UPDATE chat_turn SET state='FAILED',deadline=0 WHERE turn_id=?", started.turn());
         mvc.perform(
@@ -848,11 +898,16 @@ class ChatApiTest {
         JsonNode first = send(chat, "first", "Chuyển mẹ tiền chợ");
         Map<String, Object> payload =
                 Map.of("client_msg_id", "stale-worker", "type", "TEXT", "text", "500k");
-        String hash = ChatRepository.hash(payload, codec);
-        ChatRepository.Started started = repository.start(chat, "demo-alice", payload, hash);
-        Map<String, Object> replacement = processor.newDraft();
-        String replacementId = (String) replacement.get("draft_id");
-        replacement.put("version", 1);
+        String hash = CanonicalPayload.hash(json.valueToTree(payload), codec.mapper);
+        ChatRepository.Started started =
+                repository.start(
+                        chat,
+                        "demo-alice",
+                        json.convertValue(payload, vn.sacompay.chat.api.dto.MessageRequest.class),
+                        hash);
+        TransferDraft replacement = processor.newDraft().withVersion(1);
+        String replacementId = replacement.draftId();
+
         jdbc.update(
                 "INSERT INTO transfer_draft(draft_id,version,chat_id,body_json) VALUES (?,?,?,?)",
                 replacementId,
@@ -861,11 +916,19 @@ class ChatApiTest {
                 codec.write(replacement));
         jdbc.update(
                 "UPDATE chat_session SET current_draft_id=? WHERE chat_id=?", replacementId, chat);
-        var result = processor.render(started.draft(), new ArrayList<>());
+        var result = processor.render((TransferDraft) started.draft(), new ArrayList<>());
         assertThatThrownBy(() -> repository.finish(chat, "demo-alice", started, result))
                 .isInstanceOf(ApiException.class);
         jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", started.turn());
-        assertThatThrownBy(() -> repository.start(chat, "demo-alice", payload, hash))
+        assertThatThrownBy(
+                        () ->
+                                repository.start(
+                                        chat,
+                                        "demo-alice",
+                                        json.convertValue(
+                                                payload,
+                                                vn.sacompay.chat.api.dto.MessageRequest.class),
+                                        hash))
                 .isInstanceOfSatisfying(
                         ApiException.class,
                         error -> {

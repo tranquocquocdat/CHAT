@@ -1,34 +1,72 @@
 package vn.sacompay.chat.topup;
 
-import lombok.Builder;
+import com.fasterxml.jackson.annotation.*;
 
-import vn.sacompay.chat.support.Json;
+import lombok.*;
+import lombok.experimental.Accessors;
 
-import java.util.Map;
+import vn.sacompay.chat.model.*;
+import vn.sacompay.chat.support.TaskType;
 
-/** Only verified editable inputs; presentation and eligibility are recalculated each turn. */
+/** Verified topup inputs; eligibility and presentation are recalculated each turn. */
+@Data
 @Builder(toBuilder = true)
-public record MobileTopupDraft(
-        String draftId, int version, String phoneNumber, Long amount, SourceAccount sourceAccount) {
-    public record SourceAccount(String ref, String display) {
-        public static SourceAccount from(Map<String, Object> value) {
-            return value.get("ref") instanceof String ref
-                            && value.get("display") instanceof String display
-                    ? new SourceAccount(ref, display)
-                    : null;
-        }
+@NoArgsConstructor
+@AllArgsConstructor
+@Accessors(fluent = true)
+@JsonAutoDetect(
+        fieldVisibility = JsonAutoDetect.Visibility.ANY,
+        getterVisibility = JsonAutoDetect.Visibility.NONE,
+        isGetterVisibility = JsonAutoDetect.Visibility.NONE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public final class MobileTopupDraft implements TaskDraft {
+    @JsonProperty("draft_id")
+    private String draftId;
 
-        public Map<String, Object> view() {
-            return Map.of("ref", ref, "display", display);
-        }
+    @Builder.Default private int version = 1;
+    @Builder.Default private String status = "PENDING_INPUT";
+
+    @JsonProperty("phone_number")
+    private String phoneNumber;
+
+    private Long amount;
+
+    @JsonProperty("source_account")
+    private SourceAccount sourceAccount;
+
+    @JsonProperty("provider_code")
+    private String providerCode;
+
+    @JsonProperty("provider_name")
+    private String providerName;
+
+    private long fee;
+
+    @JsonProperty("total_amount")
+    private Long totalAmount;
+
+    @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
+
+    @JsonProperty("_task_type")
+    @Override
+    public TaskType taskType() {
+        return TaskType.TOPUP;
     }
 
-    static MobileTopupDraft from(Map<String, Object> document) {
-        return new MobileTopupDraft(
-                (String) document.get("draft_id"),
-                ((Number) document.get("version")).intValue(),
-                (String) document.get("phone_number"),
-                document.get("amount") instanceof Number n ? n.longValue() : null,
-                SourceAccount.from(Json.map(document.get("source_account"))));
+    @Override
+    public MobileTopupDraft copy() {
+        return toBuilder()
+                .progress(progress == null ? new DraftProgress() : progress.copy())
+                .build();
+    }
+
+    @Override
+    public MobileTopupDraft withVersion(int value) {
+        return copy().version(value);
+    }
+
+    @Override
+    public MobileTopupDraft withStatus(String value) {
+        return copy().status(value);
     }
 }

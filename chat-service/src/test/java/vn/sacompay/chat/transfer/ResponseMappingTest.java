@@ -7,9 +7,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatPhase;
 import vn.sacompay.chat.support.Json;
 
 import java.util.*;
@@ -19,99 +22,115 @@ class ResponseMappingTest {
     final Fixtures fixtures = new Fixtures("legacy");
     final TransferProcessor processor = new TransferProcessor(fixtures, null);
 
-    Map<String, Object> draft() {
+    TransferDraft draft() {
         return processor.newDraft();
     }
 
-    Map<String, Object> text(ProcessedTurn result) {
-        return result.blocks().stream()
-                .filter(b -> "text".equals(b.get("type")))
+    ChatBlock.Text text(ProcessedTurn result) {
+        return text(result.blocks());
+    }
+
+    ChatBlock.Text text(TestTransferProcessor.Result result) {
+        return text(result.blocks());
+    }
+
+    ChatBlock.Text text(List<ChatBlock> blocks) {
+        return blocks.stream()
+                .filter(ChatBlock.Text.class::isInstance)
+                .map(ChatBlock.Text.class::cast)
                 .findFirst()
                 .orElseThrow();
     }
 
     @Test
     void draftDoesNotEmbedBankCatalogEvenWhenResumingLegacyState() {
-        var d = draft();
-        d.put("bank_options", List.of(Map.of("code", "970436", "name", "Vietcombank")));
+        var legacy = json.mapper.valueToTree(draft());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) legacy)
+                .putArray("bank_options")
+                .addObject()
+                .put("code", "970436")
+                .put("name", "Vietcombank");
+        var d = json.mapper.convertValue(legacy, TransferDraft.class);
         var result = processor.render(d, new ArrayList<>());
-        assertThat(result.draft()).doesNotContainKey("bank_options");
+        assertThat(json.mapper.valueToTree(result.draft()).has("bank_options")).isFalse();
         var block =
                 result.blocks().stream()
-                        .filter(b -> "transfer_draft".equals(b.get("type")))
+                        .filter(b -> "transfer_draft".equals(b.type()))
                         .findFirst()
                         .orElseThrow();
-        assertThat(Json.map(block.get("draft"))).doesNotContainKey("bank_options");
+        assertThat(json.mapper.valueToTree(block).path("draft").has("bank_options")).isFalse();
     }
 
     @Test
     void asksBankThenAccountThenAmountWithStableCopyCodesAndDefaultContent() {
         var d = draft();
-        assertThat(text(processor.render(d, new ArrayList<>())).get("tb_code")).isEqualTo("TB-08");
-        d.put("target_bank", processor.bank("970436"));
-        assertThat(text(processor.render(d, new ArrayList<>())).get("tb_code"))
+        assertThat(text(processor.render(d, new ArrayList<>())).tbCode()).isEqualTo("TB-08");
+        d.bank(processor.bank("970436"));
+        assertThat(text(processor.render(d, new ArrayList<>())).tbCode())
                 .isEqualTo("DEMO-ASK-ACCOUNT");
-        d.put("target_account", "0123456789");
-        d.put("beneficiary_name", "NGUYEN THI LAN");
+        d.account("0123456789");
+        d.beneficiaryName("NGUYEN THI LAN");
         var result = processor.render(d, new ArrayList<>());
-        assertThat(text(result).get("tb_code")).isEqualTo("DEMO-ASK-AMOUNT");
-        assertThat(d.get("transfer_content")).isEqualTo("Chuyen tien Sami");
-        assertThat(Json.map(d.get("field_states")).get("amount")).isEqualTo("missing");
-        assertThat(result.blocks()).anyMatch(b -> "amount_suggestions".equals(b.get("type")));
+        assertThat(text(result).tbCode()).isEqualTo("DEMO-ASK-AMOUNT");
+        assertThat(((TransferDraft) result.draft()).reference()).isEqualTo("Chuyen tien Sami");
+        assertThat(result.draft().progress().fieldStates().amount()).isEqualTo("missing");
+        assertThat(result.blocks()).anyMatch(b -> "amount_suggestions".equals(b.type()));
     }
 
     @Test
     void neverMarksReadyWithoutOfficialNameOrSourceAndUsesLookupRecoveryCopy() {
         var d = draft();
-        d.put("target_bank", processor.bank("970436"));
-        d.put("target_account", "0999999999");
-        d.put("amount", 500000);
+        d.bank(processor.bank("970436"));
+        d.account("0999999999");
+        d.amount(500000L);
         var result = processor.render(d, new ArrayList<>());
-        assertThat(result.phase()).isEqualTo("NEED_INFO");
-        assertThat(text(result).get("tb_code")).isEqualTo("DEMO-LOOKUP-NOT-FOUND");
-        assertThat(Json.map(d.get("field_states")).get("account_no")).isEqualTo("error");
+        assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
+        assertThat(text(result).tbCode()).isEqualTo("DEMO-LOOKUP-NOT-FOUND");
+        assertThat(result.draft().progress().fieldStates().accountNo()).isEqualTo("error");
         processor.setRecipient(d, fixtures.lookup("970436", "0123456789"));
-        d.put("source_account", null);
-        assertThat(processor.render(d, new ArrayList<>()).phase()).isEqualTo("NEED_INFO");
+        d.sourceAccount(null);
+        assertThat(processor.render(d, new ArrayList<>()).phase()).isEqualTo(ChatPhase.NEED_INFO);
     }
 
     @Test
     void readyIncludesReviewGateAndNewRecipientWarningWithoutRetiredNotice() {
         var d = draft();
         processor.setRecipient(d, fixtures.lookup("970436", "0123456789"));
-        d.put("amount", 500000);
-        d.put("_recipient_in_contacts", false);
+        d.amount(500000L);
+        d.recipientInContacts(false);
         var result = processor.render(d, new ArrayList<>());
-        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(d.get("review_ready")).isEqualTo(true);
-        assertThat(text(result).get("tb_code")).isEqualTo("TB-36");
-        assertThat(result.blocks()).noneMatch(b -> "TB-30".equals(b.get("tb_code")));
+        assertThat(result.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+        assertThat(result.draft().status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(result.draft().progress().missingFields()).isEmpty();
+        assertThat(text(result).tbCode()).isEqualTo("TB-36");
+        assertThat(result.blocks()).noneMatch(b -> "TB-30".equals(DraftPresenter.code(b)));
         assertThat(result.blocks())
                 .anyMatch(
                         b ->
-                                "TB-NEW-ACC-1".equals(b.get("tb_code"))
-                                        && "warning".equals(b.get("level")));
-        assertThat(Json.map(d.get("action_button")).get("enabled")).isEqualTo(false);
+                                "TB-NEW-ACC-1".equals(DraftPresenter.code(b))
+                                        && "warning".equals(((ChatBlock.Notice) b).level()));
+        assertThat(json.mapper.valueToTree(result.blocks()).toString())
+                .doesNotContain("action_button");
     }
 
     @Test
     void allSevenMissingCombinationsAskOnlyTheFirstMissingField() {
         for (int mask = 0; mask < 7; mask++) {
             var d = draft();
-            if ((mask & 1) != 0) d.put("target_bank", processor.bank("970436"));
+            if ((mask & 1) != 0) d.bank(processor.bank("970436"));
             if ((mask & 2) != 0) {
-                d.put("target_account", "0123456789");
-                if ((mask & 1) != 0) d.put("beneficiary_name", "NGUYEN THI LAN");
+                d.account("0123456789");
+                if ((mask & 1) != 0) d.beneficiaryName("NGUYEN THI LAN");
             }
-            if ((mask & 4) != 0) d.put("amount", 500000);
+            if ((mask & 4) != 0) d.amount(500000L);
             String expected =
                     (mask & 1) == 0
                             ? "TB-08"
                             : (mask & 2) == 0 ? "DEMO-ASK-ACCOUNT" : "DEMO-ASK-AMOUNT";
             var result = processor.render(d, new ArrayList<>());
-            assertThat(text(result).get("tb_code")).as("mask %s", mask).isEqualTo(expected);
-            assertThat(result.phase()).isEqualTo("NEED_INFO");
-            assertThat(result.blocks()).anyMatch(b -> "transfer_draft".equals(b.get("type")));
+            assertThat(text(result).tbCode()).as("mask %s", mask).isEqualTo(expected);
+            assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
+            assertThat(result.blocks()).anyMatch(b -> "transfer_draft".equals(b.type()));
         }
     }
 
@@ -121,8 +140,8 @@ class ResponseMappingTest {
                     @Override
                     public Answer understand(
                             String turn,
-                            Map<String, Object> input,
-                            Map<String, Object> previous,
+                            MessageRequest input,
+                            TaskDraft previous,
                             VietQrDecoder.Decoded qr) {
                         return new Answer(
                                 json.mapper.convertValue(
@@ -160,17 +179,17 @@ class ResponseMappingTest {
                         Map.of("type", "TEXT", "text", "Chuyển mẹ 500k"),
                         null,
                         null);
-        assertThat(result.draft().get("amount")).isEqualTo(500000L);
-        assertThat(text(result).get("tb_code")).isEqualTo("TB-08");
+        assertThat(result.draft().amount()).isEqualTo(500000L);
+        assertThat(text(result).tbCode()).isEqualTo("TB-08");
         assertThat(result.blocks())
-                .anyMatch(b -> "DEMO-CONTACT-NOT-FOUND".equals(b.get("tb_code")));
+                .anyMatch(b -> "DEMO-CONTACT-NOT-FOUND".equals(DraftPresenter.code(b)));
     }
 
     @Test
     void amountAmbiguityUsesScopedSelectionAndAcceptsOnlyChosenVerifiedValue() {
         var d = draft();
         processor.setRecipient(d, fixtures.lookup("970436", "0123456789"));
-        d.put("amount", 100000);
+        d.amount(100000L);
         var p =
                 stub(
                         Map.of(
@@ -183,22 +202,16 @@ class ResponseMappingTest {
                         Map.of("type", "TEXT", "text", "500k hoặc 600k"),
                         d,
                         null);
-        assertThat(ambiguous.phase()).isEqualTo("NEED_SELECTION");
-        assertThat(ambiguous.draft().get("amount")).isNull();
+        assertThat(ambiguous.phase()).isEqualTo(ChatPhase.NEED_SELECTION);
+        assertThat(ambiguous.draft().amount()).isNull();
         var block =
                 ambiguous.blocks().stream()
-                        .filter(b -> "option_list".equals(b.get("type")))
+                        .filter(ChatBlock.Options.class::isInstance)
+                        .map(ChatBlock.Options.class::cast)
                         .findFirst()
                         .orElseThrow();
-        var chosen = Json.map(((List<?>) block.get("options")).get(1));
-        var action =
-                Map.of(
-                        "draft_id",
-                        d.get("draft_id"),
-                        "version",
-                        1,
-                        "option_ref",
-                        chosen.get("ref"));
+        var chosen = block.options().get(1);
+        var action = Map.of("draft_id", d.draftId(), "version", 1, "option_ref", chosen.ref());
         var result =
                 p.process(
                         "demo-alice",
@@ -206,9 +219,9 @@ class ResponseMappingTest {
                         Map.of("type", "ACTION", "action", action),
                         ambiguous.draft(),
                         null);
-        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(result.draft().get("amount")).isEqualTo(600000L);
-        assertThat(result.blocks()).noneMatch(b -> "option_list".equals(b.get("type")));
+        assertThat(result.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+        assertThat(result.draft().amount()).isEqualTo(600000L);
+        assertThat(result.blocks()).noneMatch(b -> "option_list".equals(b.type()));
     }
 
     @Test
@@ -221,7 +234,7 @@ class ResponseMappingTest {
                         Map.of("type", "TEXT", "text", "Chuyển mẹ 500k"),
                         null,
                         null);
-        assertThat(text(fromContact).get("tb_code")).isEqualTo("TB-03");
+        assertThat(text(fromContact).tbCode()).isEqualTo("TB-03");
         var fromQr =
                 p.process(
                         "demo-empty",
@@ -230,9 +243,9 @@ class ResponseMappingTest {
                         null,
                         new VietQrDecoder.Decoded(
                                 "970436", "0123456789", 500000L, "TIEN CHO", true));
-        assertThat(text(fromQr).get("tb_code")).isEqualTo("TB-02");
-        assertThat(fromQr.blocks()).anyMatch(b -> "TB-NEW-ACC-1".equals(b.get("tb_code")));
-        assertThat(Json.map(fromQr.draft().get("sources")).get("bank")).isEqualTo("qr");
+        assertThat(text(fromQr).tbCode()).isEqualTo("TB-02");
+        assertThat(fromQr.blocks()).anyMatch(b -> "TB-NEW-ACC-1".equals(DraftPresenter.code(b)));
+        assertThat(fromQr.draft().origin()).isEqualTo("qr");
     }
 
     @Test
@@ -257,21 +270,22 @@ class ResponseMappingTest {
                         Map.of("type", "TEXT", "text", "mẹ"),
                         first.draft(),
                         null);
-        assertThat(second.draft().get("_option_field")).isNull();
+        assertThat(second.draft().optionField()).isNull();
         var options =
                 second.blocks().stream()
-                        .filter(b -> "option_list".equals(b.get("type")))
+                        .filter(ChatBlock.Options.class::isInstance)
+                        .map(ChatBlock.Options.class::cast)
                         .findFirst()
                         .orElseThrow();
-        var option = Json.map(((List<?>) options.get("options")).getFirst());
+        var option = options.options().getFirst();
         var action =
                 Map.of(
                         "draft_id",
-                        second.draft().get("draft_id"),
+                        second.draft().draftId(),
                         "version",
                         1,
                         "option_ref",
-                        option.get("ref"));
+                        option.ref());
         var selected =
                 contacts.process(
                         "demo-duplicate",
@@ -279,16 +293,16 @@ class ResponseMappingTest {
                         Map.of("type", "ACTION", "action", action),
                         second.draft(),
                         null);
-        assertThat(selected.draft().get("beneficiary_name")).isEqualTo("NGUYEN THI LAN");
-        assertThat(selected.draft().get("_option_field")).isEqualTo("amount");
-        assertThat(selected.phase()).isEqualTo("NEED_SELECTION");
+        assertThat(selected.draft().beneficiaryName()).isEqualTo("NGUYEN THI LAN");
+        assertThat(selected.draft().optionField()).isEqualTo("amount");
+        assertThat(selected.phase()).isEqualTo(ChatPhase.NEED_SELECTION);
     }
 
     @Test
     void explicitDestinationCorrectionDoesNotClaimItCameFromContacts() {
         var previous = draft();
         processor.setRecipient(previous, fixtures.lookup("970436", "0123456789"));
-        previous.put("_origin", "beneficiary");
+        previous.origin("beneficiary");
         var p =
                 stub(
                         Map.of(
@@ -305,7 +319,7 @@ class ResponseMappingTest {
                         Map.of("type", "TEXT", "text", "đổi mẹ sang MB STK 0000123456 500k"),
                         previous,
                         null);
-        assertThat(text(result).get("tb_code")).isEqualTo("TB-36");
-        assertThat(result.blocks()).anyMatch(b -> "TB-NEW-ACC-1".equals(b.get("tb_code")));
+        assertThat(text(result).tbCode()).isEqualTo("TB-36");
+        assertThat(result.blocks()).anyMatch(b -> "TB-NEW-ACC-1".equals(DraftPresenter.code(b)));
     }
 }

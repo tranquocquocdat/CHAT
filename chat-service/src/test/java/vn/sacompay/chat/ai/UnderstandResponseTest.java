@@ -3,11 +3,13 @@ package vn.sacompay.chat.ai;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.Test;
+
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-import vn.sacompay.chat.ai.dto.UnderstandResponse;
 
 class UnderstandResponseTest {
     @Test
@@ -50,7 +52,8 @@ class UnderstandResponseTest {
     @Test
     void fieldUpdatesDoNotMutateOriginalResponse() {
         var values =
-                new ArrayList<>(List.of(new UnderstandResponse.Candidate(500000L, "500k", "text")));
+                new ArrayList<>(
+                        List.of(new UnderstandResponse.Candidate<>(500000L, "500k", "text")));
         var output =
                 new UnderstandResponse(
                         1,
@@ -59,7 +62,8 @@ class UnderstandResponseTest {
                         null,
                         null,
                         null,
-                        Map.of("amount", values),
+                        new UnderstandResponse.CandidateFields(
+                                null, null, null, values, null, null),
                         null,
                         null,
                         null,
@@ -68,7 +72,10 @@ class UnderstandResponseTest {
         assertEquals(1, output.candidates("amount").size());
         assertThrows(
                 UnsupportedOperationException.class, () -> output.candidates("amount").clear());
-        assertTrue(output.withFields(Map.of()).fields().isEmpty());
+        assertTrue(
+                output.withFields(UnderstandResponse.CandidateFields.empty())
+                        .candidates("amount")
+                        .isEmpty());
         assertEquals(1, output.candidates("amount").size());
     }
 }

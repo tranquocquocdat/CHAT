@@ -1,24 +1,23 @@
 package vn.sacompay.chat.transfer;
 
-import lombok.extern.slf4j.Slf4j;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.message.ChatCopy;
+import vn.sacompay.chat.model.Bank;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.CandidateVerifier.Verified;
 
 import java.util.*;
 
 @Component
-@Slf4j
 public class TransferProcessor {
     private final Fixtures fixtures;
     private final MessageService messageService;
@@ -40,19 +39,18 @@ public class TransferProcessor {
 
     public ProcessedTurn process(
             String owner,
-            Map<String, Object> input,
-            Map<String, Object> previous,
+            MessageRequest input,
+            TransferDraft previous,
             VietQrDecoder.Decoded qr,
             AiClient.Answer answer) {
-        TransferDraft draft = TransferDraft.copyOf(previous);
-        List<Map<String, Object>> notices = new ArrayList<>();
-        if (draft != null) draft.metadata().remove("_was_corrected");
-        if (MessageType.ACTION.name().equals(input.get("type")))
-            return processAction(owner, input, draft, notices);
-        String text = Objects.toString(input.get("text"), "");
+        TransferDraft draft = previous == null ? null : previous.copy();
+        boolean corrected = false;
+        List<ChatBlock> notices = new ArrayList<>();
+        if (input.type() == MessageType.ACTION) return processAction(owner, input, draft, notices);
+        String text = Objects.toString(input.text(), "");
         if (answer != null && answer.failed()) {
             String errorCode =
-                    input.get("image") == null
+                    input.image() == null
                             ? "TB-94"
                             : Set.of("AI_BAD_REQUEST", "AI_UNAUTHORIZED", "AI_OUTPUT_INVALID")
                                             .contains(answer.error())
@@ -60,8 +58,10 @@ public class TransferProcessor {
                                     : "AI_IMAGE_TOO_LARGE".equals(answer.error())
                                             ? "TB-07"
                                             : "TB-12";
-            Map<String, Object> warning = ChatCopy.notice(errorCode, "warning");
-            warning.put("code", answer.error());
+            var copy = ChatCopy.notice(errorCode, "warning");
+            ChatBlock warning =
+                    new ChatBlock.Notice(
+                            copy.content(), copy.tbCode(), answer.error(), copy.level());
             notices.add(warning);
             if (qr == null) return renderDraft(draft, notices);
         }
@@ -78,7 +78,7 @@ public class TransferProcessor {
             return renderDraft(draft, notices);
         }
         if (output != null
-                && input.get("image") != null
+                && input.image() != null
                 && qr == null
                 && Set.of("TIMEOUT", "ERROR").contains(output.imageStatus())) {
             notices.add(ChatCopy.notice("TB-12", "warning"));
@@ -89,24 +89,20 @@ public class TransferProcessor {
                         ? Objections.detect(text, output)
                         : Set.of();
         if (!rejected.isEmpty()) {
-            var updatedFields = new LinkedHashMap<>(output.fields());
+            var updatedFields = output.fields();
             for (String field : rejected) {
-                String key =
-                        switch (field) {
-                            case "bank" -> "target_bank";
-                            case "account_no" -> "target_account";
-                            case "reference" -> "transfer_content";
-                            default -> field;
-                        };
-                Object old = draft.field(key);
                 String oldValue =
-                        field.equals("bank")
-                                ? Objects.toString(Json.map(old).get("code"), "")
-                                : Objects.toString(old, "");
-                List<Candidate> candidates = output.candidates(field);
+                        switch (field) {
+                            case "bank" -> Objects.toString(draft.bankCode(), "");
+                            case "account_no" -> Objects.toString(draft.account(), "");
+                            case "reference" -> Objects.toString(draft.reference(), "");
+                            case "amount" -> Objects.toString(draft.amount(), "");
+                            default -> "";
+                        };
+                var candidates = output.candidates(field);
                 if (!candidates.isEmpty()) {
-                    List<Candidate> kept = new ArrayList<>();
-                    for (Candidate c : candidates) {
+                    List<Candidate<?>> kept = new ArrayList<>();
+                    for (Candidate<?> c : candidates) {
                         String value =
                                 field.equals("bank")
                                         ? Objects.toString(fixtures.bankCode(c.textValue()), "")
@@ -116,7 +112,7 @@ public class TransferProcessor {
                                         text, field, Objects.toString(c.evidence(), "")))
                             kept.add(c);
                     }
-                    updatedFields.put(field, List.copyOf(kept));
+                    updatedFields = updatedFields.with(field, List.copyOf(kept));
                 }
             }
             output = output.withFields(updatedFields);
@@ -130,10 +126,10 @@ public class TransferProcessor {
                                         .equals("transfer.domestic"));
         if (!transfer) {
             if (notices.isEmpty()) {
-                notices.add(ChatCopy.text(input.get("image") != null ? "TB-10" : "TB-91"));
+                notices.add(ChatCopy.text(input.image() != null ? "TB-10" : "TB-91"));
             }
             var shown = renderDraft(draft, notices);
-            return new ProcessedTurn(shown.draft(), ChatPhase.CHAT.name(), shown.blocks());
+            return new ProcessedTurn(shown.draft(), ChatPhase.CHAT, shown.blocks());
         }
         if (rejected.isEmpty()
                 && qr == null
@@ -145,7 +141,7 @@ public class TransferProcessor {
             if (CancellationIntent.matches(text)) {
                 return new ProcessedTurn(
                         null,
-                        ChatPhase.CHAT.name(),
+                        ChatPhase.CHAT,
                         new ArrayList<>(List.of(ChatCopy.text("TB-34"))),
                         true);
             }
@@ -164,31 +160,26 @@ public class TransferProcessor {
             draft.bank(bank(qr.bank()));
             draft.account(qr.account());
             draft.beneficiaryName(null);
-            draft.metadata().remove("_options");
-            draft.metadata().remove("_option_field");
-            draft.metadata().remove("_candidate_choices");
-            draft.metadata().put("_origin", "qr");
-            source(draft, "bank", "qr");
-            source(draft, "account_no", "qr");
+            draft.options(List.of());
+            draft.optionField(null);
+            draft.candidateChoices(CandidateChoices.empty());
+            draft.origin("qr");
             if (qr.amount() != null) {
                 draft.amount(qr.amount());
-                source(draft, "amount", "qr");
             }
             if (qr.reference() != null) {
                 draft.reference(qr.reference());
-                source(draft, "reference", "qr");
             }
         }
         if (output != null) {
-            var fields = output.fields();
             var evidenceOutput = output;
-            if (input.get("image") == null || imageAttack)
+            if (input.image() == null || imageAttack)
                 evidenceOutput = evidenceOutput.withoutImage();
             Verified
                     bankField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    fields.getOrDefault("bank", List.of()),
+                                    output.candidates("bank"),
                                     text,
                                     evidenceOutput,
                                     "bank",
@@ -196,7 +187,7 @@ public class TransferProcessor {
                     accountField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    fields.getOrDefault("account_no", List.of()),
+                                    output.candidates("account_no"),
                                     text,
                                     evidenceOutput,
                                     "account_no",
@@ -204,7 +195,7 @@ public class TransferProcessor {
                     referenceField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    fields.getOrDefault("reference", List.of()),
+                                    output.candidates("reference"),
                                     text,
                                     evidenceOutput,
                                     "reference",
@@ -212,7 +203,7 @@ public class TransferProcessor {
                     amountField =
                             CandidateVerifier.verify(
                                     fixtures,
-                                    fields.getOrDefault("amount", List.of()),
+                                    output.candidates("amount"),
                                     text,
                                     evidenceOutput,
                                     "amount",
@@ -222,16 +213,20 @@ public class TransferProcessor {
                     reference = referenceField.value(),
                     amount = amountField.value();
             if (bank != null || account != null || reference != null || amount != null) {
-                draft.metadata().remove("_clarify_correction");
+                draft.clarifyCorrection(false);
                 if (Objects.toString(output.change_type(), "").equals("correction"))
-                    draft.metadata().put("_was_corrected", true);
+                    corrected = true;
             }
-            for (var entry :
-                    Map.of("bank", bankField, "account_no", accountField, "amount", amountField)
-                            .entrySet()) {
-                if ((qr == null || entry.getKey().equals("amount"))
-                        && (entry.getValue().ambiguous() || entry.getValue().value() != null))
-                    DraftChoices.update(draft, entry.getKey(), entry.getValue().choices());
+            for (String field : List.of("bank", "account_no", "amount")) {
+                Verified candidate =
+                        switch (field) {
+                            case "bank" -> bankField;
+                            case "account_no" -> accountField;
+                            default -> amountField;
+                        };
+                if ((qr == null || field.equals("amount"))
+                        && (candidate.ambiguous() || candidate.value() != null))
+                    DraftChoices.update(draft, field, candidate.choices());
             }
             if (amountField.ambiguous()) draft.amount(null);
             if (referenceField.ambiguous()) draft.reference(null);
@@ -240,11 +235,13 @@ public class TransferProcessor {
                                 || account != null
                                 || bankField.ambiguous()
                                 || accountField.ambiguous())
-                        && draft.metadata().get("_option_field") == null)
-                    draft.metadata().remove("_options");
+                        && draft.optionField() == null) draft.options(List.of());
                 if (bank == null
                         && notices.stream()
-                                .anyMatch(n -> "DEMO-UNSUPPORTED-BANK".equals(n.get("tb_code")))) {
+                                .anyMatch(
+                                        n ->
+                                                "DEMO-UNSUPPORTED-BANK"
+                                                        .equals(DraftPresenter.code(n)))) {
                     draft.bank(null);
                     draft.beneficiaryName(null);
                 }
@@ -259,72 +256,65 @@ public class TransferProcessor {
                 if (bank != null) {
                     draft.bank(bank(bank));
                     draft.beneficiaryName(null);
-                    draft.metadata().put("_origin", "text");
-                    source(draft, "bank", origin(fields.getOrDefault("bank", List.of())));
+                    draft.origin("text");
                 }
                 if (account != null) {
                     draft.account(account);
                     draft.beneficiaryName(null);
-                    draft.metadata().put("_origin", "text");
-                    source(
-                            draft,
-                            "account_no",
-                            origin(fields.getOrDefault("account_no", List.of())));
+                    draft.origin("text");
                 }
             }
             if (reference != null) {
                 draft.reference(reference);
-                draft.metadata().remove("_ask_reference");
-                source(draft, "reference", origin(fields.getOrDefault("reference", List.of())));
+                draft.askReference(false);
             }
             if (amount != null) {
                 long value = Long.parseLong(amount);
                 if (qr != null && qr.amount() != null && qr.amount() != value) {
                     draft.amount(null);
-                    draft.metadata().put("_amount_conflict", true);
+                    draft.amountConflict(true);
                     notices.add(
                             notice(
                                     "AMOUNT_CONFLICT",
                                     "Số tiền trong ảnh và tin nhắn khác nhau. Bạn hãy nhập lại số tiền muốn chuyển."));
                 } else {
                     draft.amount(value);
-                    draft.metadata().remove("_amount_conflict");
-                    source(draft, "amount", origin(fields.getOrDefault("amount", List.of())));
+                    draft.amountConflict(false);
                 }
             }
             if (rejected.isEmpty()
                     && qr == null
-                    && fields.getOrDefault("bank", List.of()).size() == 0
-                    && fields.getOrDefault("account_no", List.of()).size() == 0
+                    && output.candidates("bank").size() == 0
+                    && output.candidates("account_no").size() == 0
                     && fixtures.mentionsSavedAlias(text)) {
                 List<Fixtures.Recipient> choices = fixtures.matchingRecipients(owner, text);
                 if (choices.size() == 1) {
                     setRecipient(draft, choices.getFirst());
-                    draft.metadata().put("_origin", "beneficiary");
-                    source(draft, "bank", "beneficiary");
-                    source(draft, "account_no", "beneficiary");
+                    draft.origin("beneficiary");
                 } else if (choices.isEmpty())
                     notices.add(ChatCopy.notice("DEMO-CONTACT-NOT-FOUND", "info"));
                 else if (choices.size() > 1) {
-                    List<Map<String, Object>> options = new ArrayList<>();
+                    List<DraftOption> options = new ArrayList<>();
                     for (Fixtures.Recipient r : choices) {
-                        Map<String, Object> o = new LinkedHashMap<>();
-                        o.put("ref", Json.id());
-                        o.put("label", r.name());
-                        o.put("detail", fixtures.bankName(r.bank()) + " • " + r.account());
-                        o.put("bank", r.bank());
-                        o.put("account", r.account());
-                        o.put("name", r.name());
-                        options.add(o);
+                        options.add(
+                                new DraftOption(
+                                        Json.id(),
+                                        r.name(),
+                                        fixtures.bankName(r.bank()) + " • " + r.account(),
+                                        null,
+                                        r.bank(),
+                                        r.account(),
+                                        r.name()));
                     }
-                    draft.metadata().put("_options", options);
-                    draft.metadata().remove("_option_field");
+                    draft.options(List.copyOf(options));
+
+                    draft.optionField(null);
                     draft.bank(null);
                     draft.account(null);
                     draft.beneficiaryName(null);
                 }
             }
-            if (input.get("image") != null && qr == null) {
+            if (input.image() != null && qr == null) {
                 String status = output.imageStatus();
                 if (!status.equals("OK"))
                     notices.add(
@@ -334,173 +324,140 @@ public class TransferProcessor {
             }
         }
         resolveRecipient(owner, draft, notices);
-        return finish(owner, draft, notices);
+        return finish(owner, draft, notices, corrected);
     }
 
     private ProcessedTurn processAction(
-            String owner,
-            Map<String, Object> input,
-            TransferDraft draft,
-            List<Map<String, Object>> notices) {
-        Map<String, Object> action = Json.map(input.get("action"));
-        DraftActions.validateAction(draft == null ? null : draft.view(), action);
-        if (ActionType.EDIT_DRAFT.name().equals(action.get("type"))) {
-            Map<String, Object> changes = Json.map(action.get("changes"));
-            draft.metadata().remove("_clarify_correction");
-            if (changes.containsKey("reference")) draft.metadata().remove("_ask_reference");
-            if (changes.containsKey("bank_code")) {
-                String code = fixtures.bankCode((String) changes.get("bank_code"));
-                if (code == null) {
+            String owner, MessageRequest input, TransferDraft draft, List<ChatBlock> notices) {
+        ActionInput action = input.action();
+        DraftActions.validateAction(draft, action);
+        if (action.effectiveType() == ActionType.EDIT_DRAFT) {
+            DraftChanges changes = action.changes();
+            draft.clarifyCorrection(false);
+            if (changes.reference() != null) draft.askReference(false);
+            if (changes.bankCode() != null) {
+                String code = fixtures.bankCode(changes.bankCode());
+                if (code == null)
                     throw ApiException.bad(
                             message("error.bank_unsupported", "Ngân hàng không được hỗ trợ"));
-                }
                 draft.bank(bank(code));
                 draft.beneficiaryName(null);
-                source(draft, "bank", "selection");
             }
-            if (changes.containsKey("account_no")) {
-                draft.account((String) changes.get("account_no"));
+            if (changes.accountNo() != null) {
+                draft.account(changes.accountNo());
                 draft.beneficiaryName(null);
-                source(draft, "account_no", "selection");
             }
-            if (changes.containsKey("amount")) {
-                draft.amount(((Number) changes.get("amount")).longValue());
-                draft.metadata().remove("_amount_conflict");
-                source(draft, "amount", "selection");
+            if (changes.amount() != null) {
+                draft.amount(changes.amount());
+                draft.amountConflict(false);
             }
-            if (changes.containsKey("reference")) {
-                draft.reference((String) changes.get("reference"));
-                source(draft, "reference", "selection");
-            }
-            if (changes.containsKey("source_account_ref")) {
-                var account = fixtures.source(owner, (String) changes.get("source_account_ref"));
-                if (account == null) {
+            if (changes.reference() != null) draft.reference(changes.reference());
+            if (changes.sourceAccountRef() != null) {
+                var account = fixtures.source(owner, changes.sourceAccountRef());
+                if (account == null)
                     throw ApiException.bad(
                             message(
                                     "error.source_account_invalid",
                                     "Tài khoản nguồn không hợp lệ"));
-                }
-                draft.sourceAccount(
-                        Map.of("ref", account.get("ref"), "display", account.get("display")));
-                source(draft, "source_account", "selection");
+                draft.sourceAccount(account.summary());
             }
-            for (String field : List.of("bank", "account_no", "amount"))
-                if (changes.containsKey(field.equals("bank") ? "bank_code" : field))
-                    DraftChoices.update(draft, field, List.of());
-            if (changes.containsKey("bank_code") || changes.containsKey("account_no")) {
-                draft.metadata().put("_origin", "text");
-                draft.metadata().remove("_options");
-                draft.metadata().remove("_option_field");
+            if (changes.bankCode() != null) DraftChoices.update(draft, "bank", List.of());
+            if (changes.accountNo() != null) DraftChoices.update(draft, "account_no", List.of());
+            if (changes.amount() != null) DraftChoices.update(draft, "amount", List.of());
+            if (changes.bankCode() != null || changes.accountNo() != null) {
+                draft.origin("text");
+                draft.clearOptions();
             }
-            draft.metadata().put("_was_corrected", true);
             resolveRecipient(owner, draft, notices);
-            return finish(owner, draft, notices);
+            return finish(owner, draft, notices, true);
         }
-        String field = (String) draft.metadata().get("_option_field");
-        for (Object o : (List<?>) draft.metadata().get("_options")) {
-            Map<String, Object> option = Json.map(o);
-            if (Objects.equals(action.get("option_ref"), option.get("ref"))) {
-                if (field == null) {
-                    setRecipient(
-                            draft,
-                            new Fixtures.Recipient(
-                                    (String) option.get("bank"),
-                                    (String) option.get("account"),
-                                    (String) option.get("name")));
-                    draft.metadata().put("_origin", "beneficiary");
-                } else {
-                    String value = (String) option.get("value");
-                    if (field.equals("bank")) {
-                        draft.bank(bank(value));
-                        draft.beneficiaryName(null);
-                    } else if (field.equals("account_no")) {
-                        draft.account(value);
-                        draft.beneficiaryName(null);
-                    } else {
-                        draft.amount(Long.parseLong(value));
-                        draft.metadata().remove("_amount_conflict");
-                    }
-                    source(draft, field, "selection");
-                    DraftChoices.update(draft, field, List.of());
+        String field = draft.optionField();
+        DraftOption option =
+                draft.options().stream()
+                        .filter(o -> Objects.equals(action.optionRef(), o.ref()))
+                        .findFirst()
+                        .orElseThrow(ApiException::stale);
+        if (field == null) {
+            setRecipient(
+                    draft, new Fixtures.Recipient(option.bank(), option.account(), option.name()));
+            draft.origin("beneficiary");
+        } else {
+            switch (field) {
+                case "bank" -> {
+                    draft.bank(bank(option.value()));
+                    draft.beneficiaryName(null);
                 }
+                case "account_no" -> {
+                    draft.account(option.value());
+                    draft.beneficiaryName(null);
+                }
+                case "amount" -> {
+                    draft.amount(Long.parseLong(option.value()));
+                    draft.amountConflict(false);
+                }
+                default -> throw ApiException.stale();
             }
+            DraftChoices.update(draft, field, List.of());
         }
-        draft.metadata().remove("_options");
-        draft.metadata().remove("_option_field");
+        draft.clearOptions();
         resolveRecipient(owner, draft, notices);
-        return finish(owner, draft, notices);
+        return finish(owner, draft, notices, false);
     }
 
-    ProcessedTurn finish(String owner, TransferDraft draft, List<Map<String, Object>> notices) {
+    ProcessedTurn finish(String owner, TransferDraft draft, List<ChatBlock> notices) {
+        return finish(owner, draft, notices, false);
+    }
+
+    private ProcessedTurn finish(
+            String owner, TransferDraft draft, List<ChatBlock> notices, boolean corrected) {
         if (draft != null
-                && DraftStatus.RISK.name().equals(DraftPolicy.evaluate(owner, draft, fixtures))) {
+                && DraftStatus.RISK.name().equals(DraftPolicy.evaluate(owner, draft, fixtures)))
             return new ProcessedTurn(
-                    null,
-                    ChatPhase.CHAT.name(),
-                    new ArrayList<>(List.of(ChatCopy.notice("TB-NEW-SAFE", "danger"))),
-                    true);
-        }
-        return renderDraft(draft, notices);
+                    null, ChatPhase.CHAT, List.of(ChatCopy.notice("TB-NEW-SAFE", "danger")), true);
+        return renderDraft(draft, notices, corrected);
     }
 
-    void resolveRecipient(String owner, TransferDraft draft, List<Map<String, Object>> notices) {
+    void resolveRecipient(String owner, TransferDraft draft, List<ChatBlock> notices) {
         if (draft.bank() != null && draft.account() != null) {
             Fixtures.Recipient recipient = fixtures.lookup(draft.bankCode(), draft.account());
             if (recipient != null) {
                 draft.beneficiaryName(recipient.name());
-                draft.metadata()
-                        .put(
-                                "_recipient_in_contacts",
-                                fixtures.isSaved(owner, recipient.bank(), recipient.account()));
-                if (draft.metadata().get("_option_field") == null)
-                    draft.metadata().remove("_options");
+                draft.recipientInContacts(
+                        fixtures.isSaved(owner, recipient.bank(), recipient.account()));
+                if (draft.optionField() == null) draft.options(List.of());
             } else draft.beneficiaryName(null);
         }
     }
 
-    static void source(TransferDraft draft, String field, String source) {
-        var sources = new LinkedHashMap<>(Json.map(draft.metadata().get("sources")));
-        sources.put(field, source);
-        draft.metadata().put("sources", sources);
+    TransferDraft newDraft() {
+        return TransferDraft.create();
     }
 
-    static String origin(List<Candidate> candidates) {
-        return !candidates.isEmpty() ? Objects.toString(candidates.get(0).from(), "text") : "text";
+    Bank bank(String code) {
+        return new Bank(code, Objects.toString(fixtures.bankName(code), code));
     }
 
-    Map<String, Object> newDraft() {
-        return TransferDraft.create().snapshot();
+    void setRecipient(TransferDraft draft, Fixtures.Recipient recipient) {
+        draft.bank(bank(recipient.bank()));
+        draft.account(recipient.account());
+        draft.beneficiaryName(recipient.name());
     }
 
-    Map<String, Object> bank(String code) {
-        return Map.of("code", code, "name", Objects.toString(fixtures.bankName(code), code));
+    public static ChatBlock.Notice notice(String code, String text) {
+        return new ChatBlock.Notice(text, null, code, null);
     }
 
-    void setRecipient(TransferDraft d, Fixtures.Recipient r) {
-        d.bank(bank(r.bank()));
-        d.account(r.account());
-        d.beneficiaryName(r.name());
-        source(d, "bank", "beneficiary");
-        source(d, "account_no", "beneficiary");
+    private ProcessedTurn renderDraft(TransferDraft draft, List<ChatBlock> blocks) {
+        return renderDraft(draft, blocks, false);
     }
 
-    public static Map<String, Object> notice(String code, String text) {
-        return Map.of("type", "notice", "code", code, "content", text);
+    private ProcessedTurn renderDraft(
+            TransferDraft draft, List<ChatBlock> blocks, boolean corrected) {
+        if (draft != null) DraftChoices.prepare(draft, fixtures);
+        return DraftPresenter.present(draft, blocks, corrected);
     }
 
-    private ProcessedTurn renderDraft(TransferDraft d, List<Map<String, Object>> blocks) {
-        if (d != null) DraftChoices.prepare(d, fixtures);
-        ProcessedTurn result = DraftPresenter.present(d, blocks);
-        if (d != null) d.metadata().remove("_was_corrected");
-        if (result.draft() != null) result.draft().remove("_was_corrected");
-        return result;
-    }
-
-    public ProcessedTurn render(Map<String, Object> document, List<Map<String, Object>> blocks) {
-        return renderDraft(TransferDraft.wrap(document), blocks);
-    }
-
-    void setRecipient(Map<String, Object> document, Fixtures.Recipient recipient) {
-        setRecipient(TransferDraft.wrap(document), recipient);
+    public ProcessedTurn render(TransferDraft draft, List<ChatBlock> blocks) {
+        return renderDraft(draft == null ? null : draft.copy(), blocks);
     }
 }

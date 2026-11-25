@@ -8,15 +8,16 @@ import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
-import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.topup.MobileTopupProcessor;
-import vn.sacompay.chat.transfer.TransferProcessor;
+import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.*;
+import vn.sacompay.chat.topup.*;
+import vn.sacompay.chat.transfer.*;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.*;
 
 class ChatTurnProcessorTest {
     final Json json = new Json(new ObjectMapper());
@@ -28,8 +29,8 @@ class ChatTurnProcessorTest {
                 @Override
                 public Answer understand(
                         String turn,
-                        Map<String, Object> input,
-                        Map<String, Object> draft,
+                        MessageRequest input,
+                        TaskDraft draft,
                         VietQrDecoder.Decoded qr) {
                     calls.incrementAndGet();
                     return new Answer(
@@ -44,8 +45,8 @@ class ChatTurnProcessorTest {
                     new TransferProcessor(fixtures),
                     new MobileTopupProcessor(fixtures));
 
-    Map<String, Object> text(String text) {
-        return Map.of("type", "TEXT", "text", text);
+    MessageRequest text(String value) {
+        return new MessageRequest("test", MessageType.TEXT, value, "vi", null, null);
     }
 
     Map<String, Object> candidate(Object value, String evidence) {
@@ -76,29 +77,24 @@ class ChatTurnProcessorTest {
                         "amount",
                         List.of(candidate(50000, "50k"))));
         var result = router.process("demo-alice", "t", text("Nạp 50k cho 0981234567"), null, null);
-        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(result.blocks()).anyMatch(b -> "topup_draft".equals(b.get("type")));
+        assertThat(result.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+        assertThat(result.blocks()).anyMatch(b -> b instanceof ChatBlock.TopupSlip);
         assertThat(calls).hasValue(1);
+        var action =
+                new ActionInput(
+                        ActionType.EDIT_DRAFT,
+                        result.draft().draftId(),
+                        result.draft().version(),
+                        null,
+                        new DraftChanges(null, null, 100000L, null, null, null));
         var edited =
                 router.process(
                         "demo-alice",
                         "t2",
-                        Map.of(
-                                "type",
-                                "ACTION",
-                                "action",
-                                Map.of(
-                                        "type",
-                                        "EDIT_DRAFT",
-                                        "draft_id",
-                                        result.draft().get("draft_id"),
-                                        "version",
-                                        result.draft().get("version"),
-                                        "changes",
-                                        Map.of("amount", 100000))),
+                        new MessageRequest("edit", MessageType.ACTION, null, "vi", null, action),
                         result.draft(),
                         null);
-        assertThat(edited.draft().get("amount")).isEqualTo(100000L);
+        assertThat(edited.draft().amount()).isEqualTo(100000L);
         assertThat(calls).hasValue(1);
     }
 
@@ -112,8 +108,8 @@ class ChatTurnProcessorTest {
         var next =
                 router.process("demo-alice", "t2", text("Nạp cho 0981234567"), old.draft(), null);
         assertThat(next.closeDraft()).isTrue();
-        assertThat(next.draft().get("draft_id")).isNotEqualTo(old.draft().get("draft_id"));
-        assertThat(next.draft()).doesNotContainKey("target_account");
+        assertThat(next.draft().draftId()).isNotEqualTo(old.draft().draftId());
+        assertThat(next.draft()).isInstanceOf(MobileTopupDraft.class);
     }
 
     @Test
@@ -127,7 +123,7 @@ class ChatTurnProcessorTest {
         var switched =
                 router.process("demo-alice", "t2", text("Chuyển mẹ 500k"), old.draft(), null);
         assertThat(switched.draft()).isNotNull();
-        assertThat(switched.draft().get("amount")).isEqualTo(500000L);
+        assertThat(switched.draft().amount()).isEqualTo(500000L);
         assertThat(switched.closeDraft()).isTrue();
         reply("transfer.domestic", Map.of("amount", List.of(candidate(50000, "50k"))));
         var misclassified = router.process("demo-alice", "t3", text("50k"), old.draft(), null);
@@ -137,26 +133,15 @@ class ChatTurnProcessorTest {
 
     @Test
     void validQrStillFallsBackAfterAiFailureWhileTopupIsActive() {
+        reply("mobile.topup", Map.of());
         var old =
-                Map.<String, Object>of(
-                        "_task_type",
-                        "mobile.topup",
-                        "task_type",
-                        "mobile.topup",
-                        "draft_id",
-                        "old",
-                        "version",
-                        1,
-                        "status",
-                        "PENDING_INPUT");
+                router.process("demo-alice", "initial", text("Nạp điện thoại"), null, null).draft();
+        calls.set(0);
         var failedAi =
                 new AiClient(json, fixtures, "http://localhost:1", "demo", 50) {
                     @Override
                     public Answer understand(
-                            String t,
-                            Map<String, Object> i,
-                            Map<String, Object> d,
-                            VietQrDecoder.Decoded q) {
+                            String t, MessageRequest i, TaskDraft d, VietQrDecoder.Decoded q) {
                         calls.incrementAndGet();
                         return new Answer(null, "AI_TIMEOUT");
                     }
@@ -167,25 +152,22 @@ class ChatTurnProcessorTest {
                         failedAi,
                         new TransferProcessor(fixtures),
                         new MobileTopupProcessor(fixtures));
-        var result =
-                processor.process(
-                        "demo-alice",
-                        "qr",
-                        Map.of("type", "IMAGE", "image", Map.of()),
-                        old,
-                        new VietQrDecoder.Decoded("970436", "0123456789", 500000L, null, false));
+        var image =
+                new MessageRequest(
+                        "image",
+                        MessageType.IMAGE,
+                        null,
+                        "vi",
+                        new ImageInput("image/png", "fixture"),
+                        null);
+        var qr = new VietQrDecoder.Decoded("970436", "0123456789", 500000L, null, false);
+        var result = processor.process("demo-alice", "qr", image, old, qr);
         assertThat(calls).hasValue(1);
-        assertThat(result.draft().get("target_account")).isEqualTo("0123456789");
+        assertThat(((TransferDraft) result.draft()).account()).isEqualTo("0123456789");
         assertThat(result.closeDraft()).isTrue();
         reply("unknown", Map.of());
-        var unknown =
-                router.process(
-                        "demo-alice",
-                        "qr-unknown",
-                        Map.of("type", "IMAGE", "image", Map.of()),
-                        old,
-                        new VietQrDecoder.Decoded("970436", "0123456789", 500000L, null, false));
-        assertThat(unknown.draft().get("target_account")).isEqualTo("0123456789");
+        var unknown = router.process("demo-alice", "qr-unknown", image, old, qr);
+        assertThat(((TransferDraft) unknown.draft()).account()).isEqualTo("0123456789");
         assertThat(unknown.closeDraft()).isTrue();
     }
 

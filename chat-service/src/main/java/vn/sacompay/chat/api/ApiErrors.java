@@ -1,30 +1,31 @@
 package vn.sacompay.chat.api;
 
-import vn.sacompay.chat.support.ApiException;
-
 import org.springframework.http.*;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import java.util.*;
+import org.springframework.web.bind.annotation.*;
+
+import vn.sacompay.chat.support.ApiException;
 
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<Map<String, Object>> error(ApiException e) {
+    ResponseEntity<ErrorResponse> error(ApiException e) {
         return ResponseEntity.status(e.status)
-                .body(Map.of("code", e.code, "message", e.getMessage(), "retryable", e.retryable));
+                .body(new ErrorResponse(e.code, e.getMessage(), e.retryable));
     }
 
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
         org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
     })
-    ResponseEntity<Map<String, Object>> invalid(Exception e) {
+    ResponseEntity<ErrorResponse> invalid(Exception e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause())
+            if (cause instanceof ApiException api) return error(api);
         return error(ApiException.bad("JSON hoặc tham số không hợp lệ."));
     }
 
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
-    ResponseEntity<Map<String, Object>> persistence(Exception e) {
+    ResponseEntity<ErrorResponse> persistence(Exception e) {
         return error(
                 new ApiException(
                         503,
@@ -32,4 +33,6 @@ public class ApiErrors {
                         "Dữ liệu tạm thời không khả dụng. Hãy thử lại cùng mã tin nhắn.",
                         true));
     }
+
+    record ErrorResponse(String code, String message, boolean retryable) {}
 }

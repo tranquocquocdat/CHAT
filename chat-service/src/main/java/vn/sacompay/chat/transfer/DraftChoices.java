@@ -5,59 +5,42 @@ import vn.sacompay.chat.support.Json;
 
 import java.util.*;
 
-/**
- * Holds only already verified candidates; refs are persisted and validated with the draft version.
- */
+/** Holds already verified candidates and stable refs scoped to the current draft version. */
 final class DraftChoices {
-    static void update(TransferDraft d, String field, List<String> values) {
-        var choices = new LinkedHashMap<>(Json.map(d.metadata().get("_candidate_choices")));
-        if (values.size() > 1) choices.put(field, values);
-        else choices.remove(field);
-        d.metadata().put("_candidate_choices", choices);
-        if (field.equals(d.metadata().get("_option_field"))) {
-            d.metadata().remove("_options");
-            d.metadata().remove("_option_field");
-        }
+    static void update(TransferDraft draft, String field, List<String> values) {
+        draft.candidateChoices(draft.candidateChoices().with(field, values));
+        if (field.equals(draft.optionField())) draft.clearOptions();
     }
 
-    static void prepare(TransferDraft d, Fixtures fixtures) {
-        if (d.metadata().get("_options") instanceof List<?> current && !current.isEmpty()) return;
-        Map<String, Object> choices = Json.map(d.metadata().get("_candidate_choices"));
-        if (choices.isEmpty()) return;
+    static void prepare(TransferDraft draft, Fixtures fixtures) {
+        if (!draft.options().isEmpty()) return;
         String field =
                 List.of("bank", "account_no", "amount").stream()
-                        .filter(choices::containsKey)
+                        .filter(f -> !draft.candidateChoices().values(f).isEmpty())
                         .findFirst()
-                        .orElseThrow();
-        List<Map<String, Object>> options = new ArrayList<>();
-        for (Object item : (List<?>) choices.get(field)) {
-            String value = item.toString();
+                        .orElse(null);
+        if (field == null) return;
+        List<DraftOption> options = new ArrayList<>();
+        for (String value : draft.candidateChoices().values(field)) {
             String label =
-                    field.equals("bank")
-                            ? fixtures.bankName(value)
-                            : field.equals("amount")
-                                    ? String.format(
-                                            Locale.forLanguageTag("vi-VN"),
-                                            "%,d VND",
-                                            Long.parseLong(value))
-                                    : value;
-            options.add(
-                    new LinkedHashMap<>(
-                            Map.of(
-                                    "ref",
-                                    Json.id(),
-                                    "label",
-                                    label,
-                                    "detail",
-                                    field.equals("amount")
-                                            ? "Số tiền đã kiểm chứng"
-                                            : field.equals("bank")
-                                                    ? "Ngân hàng đã nhận diện"
-                                                    : "Số tài khoản đã kiểm chứng",
-                                    "value",
-                                    value)));
+                    switch (field) {
+                        case "bank" -> fixtures.bankName(value);
+                        case "amount" ->
+                                String.format(
+                                        Locale.forLanguageTag("vi-VN"),
+                                        "%,d VND",
+                                        Long.parseLong(value));
+                        default -> value;
+                    };
+            String detail =
+                    switch (field) {
+                        case "amount" -> "Số tiền đã kiểm chứng";
+                        case "bank" -> "Ngân hàng đã nhận diện";
+                        default -> "Số tài khoản đã kiểm chứng";
+                    };
+            options.add(new DraftOption(Json.id(), label, detail, value, null, null, null));
         }
-        d.metadata().put("_option_field", field);
-        d.metadata().put("_options", options);
+        draft.optionField(field);
+        draft.options(List.copyOf(options));
     }
 }

@@ -1,9 +1,7 @@
 package vn.sacompay.chat.transfer;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-
 import vn.sacompay.chat.demo.Fixtures;
-import vn.sacompay.chat.support.Json;
 
 import java.util.*;
 
@@ -94,34 +92,28 @@ final class Objections {
     }
 
     static void clear(TransferDraft draft, Set<String> fields) {
-        draft.metadata().remove("_clarify_correction");
+        draft.clarifyCorrection(false);
         if (fields.contains("unknown")) {
-            draft.metadata().put("_clarify_correction", true);
+            draft.clarifyCorrection(true);
             return;
         }
-        var sources = new LinkedHashMap<>(Json.map(draft.metadata().get("sources")));
         for (String field : fields) {
-            String key =
-                    switch (field) {
-                        case "bank" -> "target_bank";
-                        case "account_no" -> "target_account";
-                        case "reference" -> "transfer_content";
-                        default -> field;
-                    };
-            draft.clearField(key);
-            sources.remove(field);
+            switch (field) {
+                case "bank" -> draft.bank(null);
+                case "account_no" -> draft.account(null);
+                case "amount" -> draft.amount(null);
+                case "reference" -> draft.reference(null);
+                default -> throw new IllegalArgumentException("Unsupported draft field: " + field);
+            }
         }
         if (fields.contains("bank") || fields.contains("account_no")) {
             draft.beneficiaryName(null);
-            draft.metadata().remove("_recipient_in_contacts");
-            sources.remove("beneficiary_name");
-            draft.metadata().put("_origin", "text");
+            draft.recipientInContacts(null);
+            draft.origin("text");
         }
-        if (fields.contains("amount")) draft.metadata().remove("_amount_conflict");
-        if (fields.contains("reference")) draft.metadata().put("_ask_reference", true);
-        draft.metadata().put("sources", sources);
-        draft.metadata().remove("_options");
-        draft.metadata().remove("_option_field");
-        draft.metadata().remove("_candidate_choices");
+        if (fields.contains("amount")) draft.amountConflict(false);
+        if (fields.contains("reference")) draft.askReference(true);
+        draft.clearOptions();
+        draft.candidateChoices(CandidateChoices.empty());
     }
 }

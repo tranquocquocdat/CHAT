@@ -159,29 +159,13 @@ public final class ChatCopy {
                             "TB-NEW-ACC-1",
                             "Đây là tài khoản thụ hưởng mới, chưa có trong danh bạ. Quý khách vui lòng kiểm tra kỹ số tài khoản và tên người nhận."));
 
-    public static Map<String, Object> text(String code) {
-        return new LinkedHashMap<>(
-                Map.of(
-                        "type",
-                        "text",
-                        "tb_code",
-                        code,
-                        "content",
-                        local(COPY.get(code), EN.get(code))));
+    public static vn.sacompay.chat.api.dto.ChatBlock.Text text(String code) {
+        return new vn.sacompay.chat.api.dto.ChatBlock.Text(
+                local(COPY.get(code), EN.get(code)), code);
     }
 
-    public static Map<String, Object> notice(String code, String level) {
-        return new LinkedHashMap<>(
-                Map.of(
-                        "type",
-                        "notice",
-                        "tb_code",
-                        code,
-                        "code",
-                        code,
-                        "level",
-                        level,
-                        "content",
-                        local(COPY.get(code), EN.get(code))));
+    public static vn.sacompay.chat.api.dto.ChatBlock.Notice notice(String code, String level) {
+        return new vn.sacompay.chat.api.dto.ChatBlock.Notice(
+                local(COPY.get(code), EN.get(code)), code, code, level);
     }
 }

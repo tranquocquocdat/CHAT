@@ -1,154 +1,117 @@
 package vn.sacompay.chat.transfer;
 
-import java.util.*;
+import com.fasterxml.jackson.annotation.*;
+
+import lombok.*;
+import lombok.experimental.Accessors;
+
+import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.TaskType;
 
-/** Typed business access to the persisted JSON document, without a second DTO or JSON roundtrip. */
-public final class TransferDraft {
-    private final Map<String, Object> document;
+import java.util.List;
 
-    private TransferDraft(Map<String, Object> document) {
-        this.document = document;
-    }
+/** Verified transfer inputs and the workflow needed to continue the same draft. */
+@Data
+@Builder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor
+@Accessors(fluent = true)
+@JsonAutoDetect(
+        fieldVisibility = JsonAutoDetect.Visibility.ANY,
+        getterVisibility = JsonAutoDetect.Visibility.NONE,
+        isGetterVisibility = JsonAutoDetect.Visibility.NONE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public final class TransferDraft implements TaskDraft {
+    @JsonProperty("draft_id")
+    private String draftId;
+
+    @Builder.Default private int version = 1;
+    @Builder.Default private String status = "PENDING_INPUT";
+
+    @JsonProperty("source_account")
+    private SourceAccount sourceAccount;
+
+    @JsonProperty("target_bank")
+    private Bank bank;
+
+    @JsonProperty("target_account")
+    private String account;
+
+    @JsonProperty("beneficiary_name")
+    private String beneficiaryName;
+
+    private Long amount;
+
+    @JsonProperty("transfer_content")
+    private String reference;
+
+    @JsonProperty("_origin")
+    private String origin;
+
+    @JsonProperty("_recipient_in_contacts")
+    private Boolean recipientInContacts;
+
+    @JsonProperty("_amount_conflict")
+    private boolean amountConflict;
+
+    @JsonProperty("_ask_reference")
+    private boolean askReference;
+
+    @JsonProperty("_clarify_correction")
+    private boolean clarifyCorrection;
+
+    @JsonProperty("_candidate_choices")
+    @Builder.Default
+    private CandidateChoices candidateChoices = CandidateChoices.empty();
+
+    @JsonProperty("_options")
+    @Builder.Default
+    private List<DraftOption> options = List.of();
+
+    @JsonProperty("_option_field")
+    private String optionField;
+
+    @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
 
     static TransferDraft create() {
-        var document = new LinkedHashMap<String, Object>();
-        document.put("draft_id", Json.id());
-        document.put("version", 1);
-        document.put("status", "PENDING_INPUT");
-        document.put("source_account", Map.of("ref", "source-demo", "display", "SacomPay •• 6789"));
-        for (String field :
-                List.of(
-                        "target_bank",
-                        "target_account",
-                        "beneficiary_name",
-                        "amount",
-                        "transfer_content")) document.put(field, null);
-        return new TransferDraft(document);
+        return builder()
+                .draftId(Json.id())
+                .sourceAccount(new SourceAccount("source-demo", "SacomPay •• 6789"))
+                .build();
     }
 
-    public static TransferDraft copyOf(Map<String, Object> document) {
-        return document == null ? null : new TransferDraft(copyMap(document));
-    }
-
-    /** Used when the caller already owns this mutable document. */
-    static TransferDraft wrap(Map<String, Object> document) {
-        return document == null ? null : new TransferDraft(document);
-    }
-
-    public String id() {
-        return (String) document.get("draft_id");
-    }
-
-    public int version() {
-        return ((Number) document.get("version")).intValue();
-    }
-
-    public String status() {
-        return (String) document.get("status");
-    }
-
-    public void status(String value) {
-        document.put("status", value);
-    }
-
-    public Map<String, Object> bank() {
-        return nullableMap("target_bank");
-    }
-
-    public void bank(Map<String, Object> value) {
-        document.put("target_bank", value);
+    @Override
+    public TaskType taskType() {
+        return TaskType.TRANSFER;
     }
 
     public String bankCode() {
-        return bank() == null ? null : (String) bank().get("code");
+        return bank == null ? null : bank.code();
     }
 
-    public String account() {
-        return (String) document.get("target_account");
+    @Override
+    public TransferDraft copy() {
+        return toBuilder()
+                .options(options == null ? List.of() : List.copyOf(options))
+                .candidateChoices(
+                        candidateChoices == null ? CandidateChoices.empty() : candidateChoices)
+                .progress(progress == null ? new DraftProgress() : progress.copy())
+                .build();
     }
 
-    public void account(String value) {
-        document.put("target_account", value);
+    @Override
+    public TransferDraft withVersion(int value) {
+        return copy().version(value);
     }
 
-    public String beneficiaryName() {
-        return (String) document.get("beneficiary_name");
+    @Override
+    public TransferDraft withStatus(String value) {
+        return copy().status(value);
     }
 
-    public void beneficiaryName(String value) {
-        document.put("beneficiary_name", value);
-    }
-
-    public Long amount() {
-        return document.get("amount") instanceof Number value ? value.longValue() : null;
-    }
-
-    public void amount(Long value) {
-        document.put("amount", value);
-    }
-
-    public String reference() {
-        return (String) document.get("transfer_content");
-    }
-
-    public void reference(String value) {
-        document.put("transfer_content", value);
-    }
-
-    public Map<String, Object> sourceAccount() {
-        return nullableMap("source_account");
-    }
-
-    public void sourceAccount(Map<String, Object> value) {
-        document.put("source_account", value);
-    }
-
-    /** Optional workflow metadata keeps its existing persisted names for replay compatibility. */
-    Map<String, Object> metadata() {
-        return document;
-    }
-
-    /** Read-only view for existing AI request/action boundary code; no conversion or copy. */
-    Map<String, Object> view() {
-        return Collections.unmodifiableMap(document);
-    }
-
-    public Map<String, Object> snapshot() {
-        return copyMap(document);
-    }
-
-    Object field(String key) {
-        return document.get(key);
-    }
-
-    void clearField(String key) {
-        switch (key) {
-            case "target_bank" -> bank(null);
-            case "target_account" -> account(null);
-            case "amount" -> amount(null);
-            case "transfer_content" -> reference(null);
-            default -> throw new IllegalArgumentException("Unsupported draft field: " + key);
-        }
-    }
-
-    private Map<String, Object> nullableMap(String key) {
-        return document.get(key) instanceof Map ? Json.map(document.get(key)) : null;
-    }
-
-    private static Map<String, Object> copyMap(Map<String, Object> source) {
-        var copy = new LinkedHashMap<String, Object>();
-        source.forEach((key, value) -> copy.put(key, copyValue(value)));
-        return copy;
-    }
-
-    private static Object copyValue(Object value) {
-        if (value instanceof Map<?, ?>) return copyMap(Json.map(value));
-        if (value instanceof List<?> items) {
-            var copy = new ArrayList<Object>();
-            items.forEach(item -> copy.add(copyValue(item)));
-            return copy;
-        }
-        return value;
+    public void clearOptions() {
+        options = List.of();
+        optionField = null;
     }
 }

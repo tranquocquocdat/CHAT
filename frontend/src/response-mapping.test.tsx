@@ -131,10 +131,8 @@ describe('backend response presentation', () => {
   it('lets the current complete slip edit source, recipient and reference through the same form', () => {
     const html = renderToStaticMarkup(
       <TransferSlip
-        draft={{
-          ...draft,
-          source_options: [{ ref: 'source-savings', display: 'Tiet kiem', balance: 1000000 }],
-        }}
+        draft={draft}
+        accounts={[{ ref: 'source-savings', display: 'Tiet kiem', balance: 1000000 }]}
         onSupplement={() => {}}
       />,
     );

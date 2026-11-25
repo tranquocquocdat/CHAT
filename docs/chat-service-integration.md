@@ -19,7 +19,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 | OpenAPI YAML | http://127.0.0.1:8080/v3/api-docs.yaml |
 | Azure AI | https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io/internal/ai/v1/understand |
 
-Swagger được phục vụ từ Chat Java, không đi qua URL frontend. File nguồn là [contracts/chat-service.openapi.json](../contracts/chat-service.openapi.json), sinh bằng `node scripts/generate-contracts.mjs`. Maven đóng gói contract vào classpath; springdoc2.8.14 xuất đúng paths/schema/security từ contract qua OpenApiCustomizer. Việc này giữ mô tả chính xác cho các body Map và blocks đa hình. Swagger có thể sắp xếp tập required và bỏ required rỗng mà không đổi ý nghĩa schema.
+Swagger được phục vụ từ Chat Java, không đi qua URL frontend. File nguồn là [contracts/chat-service.openapi.json](../contracts/chat-service.openapi.json), sinh bằng `node scripts/generate-contracts.mjs`. Maven đóng gói contract vào classpath; springdoc2.8.14 xuất đúng paths/schema/security từ contract qua OpenApiCustomizer. Request/response Java dùng DTO và các block có kiểu tương ứng với contract này. Swagger có thể sắp xếp tập required và bỏ required rỗng mà không đổi ý nghĩa schema.
 
 ## Xác thực và cách thử trên Swagger
 

@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import vn.sacompay.chat.ai.dto.UnderstandRequest;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.support.Json;
 
@@ -265,15 +266,19 @@ class OllamaModelTest {
                 null);
     }
 
-    private UnderstandModel.Payload payload(String text, Map<String, Object> image) {
-        return new UnderstandModel.Payload(
+    private UnderstandRequest payload(String text, Map<String, Object> image) {
+        return new UnderstandRequest(
                 1,
                 "request",
                 "turn",
                 "vi",
                 List.of("transfer.domestic", "mobile.topup", "unknown"),
-                new UnderstandModel.Message(text, image),
+                new UnderstandRequest.Message(
+                        text,
+                        image == null
+                                ? null
+                                : mapper.convertValue(image, UnderstandRequest.Image.class)),
                 null,
-                new UnderstandModel.History("", List.of()));
+                new UnderstandRequest.History("", List.of()));
     }
 }

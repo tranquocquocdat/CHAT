@@ -1,5 +1,25 @@
 # Verification record — 2026-11-15
 
+## 2026-11-25: refactor luồng chat sang DTO/record
+
+- Thay payload map bằng request/response/block DTO, typed AI candidates, typed
+  tài khoản nguồn và hai model phiếu. Bỏ wrapper map, whitelist đệ quy, helper
+  không còn người gọi và các field chỉ ghi nhưng không dùng cho nghiệp vụ.
+- Giữ sáu field response, bốn bảng/JPA/Liquibase, lựa chọn nhiều lượt, ownership,
+  cursor, hash request gốc, replay và attempt/base/version fencing.
+- Maven clean package: 161 tests qua; FE 47 tests/build và Node 9 tests qua.
+  Newman Azure: 45 requests, 175 assertions, zero failure. Chrome desktop/mobile
+  qua các ca chuyển tiền/nạp, sửa phiếu, bổ sung và đổi nguồn.
+- Codec đọc bản sao DB cũ: 3762 tin, 654 phiếu, 1533 replay, zero failure;
+  giữ định danh/version và không viết lại dữ liệu gốc khi đọc.
+- Azure live smoke chuyển tiền/VietQR/caption/replay/history qua. Ollama giữ
+  adapter/schema, có ca model phân loại sai khi đổi sang nạp; Chat yêu cầu làm rõ
+  và giữ phiếu hiện tại. Không coi kiểm thử này là bằng chứng model luôn hiểu đúng.
+- Review không có Important/Critical. Minor còn lại: lỗi JSON đầu vào sai kiểu
+  có thể trả thông báo tiếng Việt dù body yêu cầu tiếng Anh; nội dung hội thoại
+  và các lỗi nghiệp vụ có dịch vẫn giữ kiểm thử locale.
+- Chi tiết source: [typed-chat-flow.md](typed-chat-flow.md). Logs trong `.local/typed-*`.
+
 ## 2026-11-24: Azure mặc định, Ollama local và merge main
 
 - Cấu hình tập trung tại `application.yml` dưới `chat.ai`: provider mặc định

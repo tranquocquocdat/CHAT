@@ -8,8 +8,11 @@ import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatPhase;
 import vn.sacompay.chat.support.Json;
 
 import java.util.*;
@@ -30,20 +33,25 @@ class ImageAiFlowTest {
                                         "970436", "0123456789", 500000L, null, false)
                                 : null;
                 var input =
-                        Map.<String, Object>of(
-                                "type",
-                                "IMAGE",
-                                "text",
-                                text,
-                                "image",
-                                Map.of("media_type", "image/png", "data_base64", "fixture"));
+                        TestTransferProcessor.request(
+                                Map.<String, Object>of(
+                                        "type",
+                                        "IMAGE",
+                                        "text",
+                                        text,
+                                        "image",
+                                        Map.of(
+                                                "media_type",
+                                                "image/png",
+                                                "data_base64",
+                                                "fixture")));
                 var ai =
                         new AiClient(json, fixtures, "http://localhost:1", "demo", 50) {
                             @Override
                             public Answer understand(
                                     String turn,
-                                    Map<String, Object> message,
-                                    Map<String, Object> draft,
+                                    MessageRequest message,
+                                    TaskDraft draft,
                                     VietQrDecoder.Decoded decoded) {
                                 calls.incrementAndGet();
                                 assertThat(message).isSameAs(input);
@@ -56,7 +64,7 @@ class ImageAiFlowTest {
                                                 "new",
                                                 "fill",
                                                 "vi",
-                                                Map.of(),
+                                                UnderstandResponse.CandidateFields.empty(),
                                                 null,
                                                 new UnderstandResponse.Image("OK", ""),
                                                 null,
@@ -72,7 +80,8 @@ class ImageAiFlowTest {
                                         new vn.sacompay.chat.topup.MobileTopupProcessor(fixtures))
                                 .process("demo-alice", "t", input, null, qr);
                 assertThat(calls).as("hasQr=%s text=%s", hasQr, text).hasValue(1);
-                if (hasQr) assertThat(result.draft().get("target_account")).isEqualTo("0123456789");
+                if (hasQr)
+                    assertThat(((TransferDraft) result.draft()).account()).isEqualTo("0123456789");
             }
         }
     }
@@ -85,8 +94,8 @@ class ImageAiFlowTest {
                     @Override
                     public Answer understand(
                             String turn,
-                            Map<String, Object> message,
-                            Map<String, Object> draft,
+                            MessageRequest message,
+                            TaskDraft draft,
                             VietQrDecoder.Decoded qr) {
                         calls.incrementAndGet();
                         return new Answer(null, "AI_TIMEOUT");
@@ -101,13 +110,19 @@ class ImageAiFlowTest {
                         .process(
                                 "demo-alice",
                                 "t",
-                                Map.of("type", "IMAGE", "image", Map.of("media_type", "image/png")),
+                                new MessageRequest(
+                                        null,
+                                        vn.sacompay.chat.support.MessageType.IMAGE,
+                                        null,
+                                        null,
+                                        new ImageInput("image/png", null),
+                                        null),
                                 null,
                                 new VietQrDecoder.Decoded(
                                         "970436", "0123456789", 500000L, null, false));
         assertThat(calls).hasValue(1);
-        assertThat(result.draft().get("amount")).isEqualTo(500000L);
-        assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
-        assertThat(result.blocks()).anyMatch(block -> "TB-12".equals(block.get("tb_code")));
+        assertThat(result.draft().amount()).isEqualTo(500000L);
+        assertThat(result.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+        assertThat(result.blocks()).anyMatch(block -> "TB-12".equals(DraftPresenter.code(block)));
     }
 }

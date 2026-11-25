@@ -1,13 +1,17 @@
 package vn.sacompay.chat.api;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.application.ChatService;
 import vn.sacompay.chat.persistence.ChatRepository;
 
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.*;
-import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 @RestController
@@ -19,19 +23,19 @@ public class ChatController {
     private final ChatService service;
 
     @PostMapping
-    ResponseEntity<Map<String, Object>> open(HttpServletRequest request) {
+    ResponseEntity<OpenChatResponse> open(HttpServletRequest request) {
         return ResponseEntity.status(201).body(repository.open(owner(request)));
     }
 
     @PostMapping("/{chat}/messages")
-    Map<String, Object> send(
+    SendResponse send(
             @PathVariable String chat,
-            @RequestBody Map<String, Object> input,
+            @RequestBody InboundMessage input,
             HttpServletRequest request) {
         var previous = org.springframework.context.i18n.LocaleContextHolder.getLocale();
         try {
-            if (input.get("language") instanceof String language
-                    && Set.of("vi", "en").contains(language))
+            String language = input.message().language();
+            if (language != null && Set.of("vi", "en").contains(language))
                 org.springframework.context.i18n.LocaleContextHolder.setLocale(
                         Locale.forLanguageTag(language));
             return service.send(chat, owner(request), input);
@@ -41,7 +45,7 @@ public class ChatController {
     }
 
     @GetMapping("/{chat}/messages")
-    Map<String, Object> history(
+    HistoryPage history(
             @PathVariable String chat,
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(required = false) String before,

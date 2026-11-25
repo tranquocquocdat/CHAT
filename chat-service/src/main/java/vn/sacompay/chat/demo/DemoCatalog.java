@@ -1,5 +1,7 @@
 package vn.sacompay.chat.demo;
 
+import vn.sacompay.chat.model.SourceAccountOption;
+
 import java.util.List;
 
 /** Display-only fixture data; these IDs are not draft selection refs. */
@@ -7,9 +9,7 @@ public record DemoCatalog(
         String dataset,
         List<Bank> banks,
         List<Beneficiary> beneficiaries,
-        List<SourceAccount> accounts) {
-    public record SourceAccount(String ref, String display, long balance) {}
-
+        List<SourceAccountOption> accounts) {
     public record Bank(
             String code,
             String provider_code,

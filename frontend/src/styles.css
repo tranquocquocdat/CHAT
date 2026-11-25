@@ -2681,16 +2681,6 @@ h2 {
   border-radius: 6px;
   padding: 8px;
 }
-.new-recipient-badge {
-  display: inline-block;
-  margin: 8px 0 0;
-  border-radius: 5px;
-  padding: 4px 8px;
-  background: #fff1ce;
-  color: #865b16;
-  font-size: 11px;
-  font-weight: 650;
-}
 .message-notice.notice-warning {
   background: #fff8e6;
   color: #795318;

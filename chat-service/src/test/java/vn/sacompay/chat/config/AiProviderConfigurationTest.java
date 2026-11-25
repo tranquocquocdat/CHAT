@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
 
 import vn.sacompay.chat.ai.UnderstandModel;
+import vn.sacompay.chat.ai.dto.UnderstandRequest;
 import vn.sacompay.chat.support.Json;
 
 import java.net.InetSocketAddress;
@@ -94,15 +95,15 @@ class AiProviderConfigurationTest {
                                 ctx -> {
                                     assertThat(ctx).hasNotFailed();
                                     var payload =
-                                            new UnderstandModel.Payload(
+                                            new UnderstandRequest(
                                                     1,
                                                     "config-test",
                                                     "turn",
                                                     "vi",
                                                     List.of("unknown"),
-                                                    new UnderstandModel.Message("Xin chào", null),
+                                                    new UnderstandRequest.Message("Xin chào", null),
                                                     null,
-                                                    new UnderstandModel.History("", List.of()));
+                                                    new UnderstandRequest.History("", List.of()));
                                     assertThat(
                                                     ctx.getBean(UnderstandModel.class)
                                                             .call(

@@ -6,11 +6,12 @@ import org.springframework.stereotype.Component;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.message.ChatCopy;
+import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.topup.MobileTopupDraft.SourceAccount;
 import vn.sacompay.chat.transfer.AmountParser;
 import vn.sacompay.chat.transfer.DraftActions;
 
@@ -24,17 +25,17 @@ public class MobileTopupProcessor {
 
     public ProcessedTurn process(
             String owner,
-            Map<String, Object> input,
-            Map<String, Object> previous,
+            MessageRequest input,
+            MobileTopupDraft previous,
             UnderstandResponse output) {
-        boolean action = "ACTION".equals(input.get("type"));
-        String text = Objects.toString(input.get("text"), "");
-        if (action) DraftActions.validateAction(previous, Json.map(input.get("action")));
+        boolean action = input.type() == MessageType.ACTION;
+        String text = Objects.toString(input.text(), "");
+        if (action) DraftActions.validateAction(previous, input.action());
         if (!action && output != null && "cancel".equals(output.change_type())) {
             if (cancels(text))
                 return new ProcessedTurn(
                         null,
-                        "CHAT",
+                        ChatPhase.CHAT,
                         List.of(
                                 copy(
                                         "TOPUP_CANCELLED",
@@ -57,31 +58,24 @@ public class MobileTopupProcessor {
                                 .draftId(Json.id())
                                 .version(1)
                                 .sourceAccount(
-                                        accounts.isEmpty()
-                                                ? null
-                                                : SourceAccount.from(accounts.getFirst()))
+                                        accounts.isEmpty() ? null : accounts.getFirst().summary())
                                 .build()
-                        : MobileTopupDraft.from(previous);
+                        : previous.copy();
         var edit = draft.toBuilder();
-        List<Map<String, Object>> notices = new ArrayList<>();
+        List<ChatBlock> notices = new ArrayList<>();
         if (action) {
-            var changes = Json.map(Json.map(input.get("action")).get("changes"));
-            if (changes.containsKey("phone_number"))
-                edit.phoneNumber(PhoneNumbers.normalize((String) changes.get("phone_number")));
-            if (changes.containsKey("amount"))
-                edit.amount(((Number) changes.get("amount")).longValue());
-            if (changes.containsKey("source_account_ref")) {
+            var changes = input.action().changes();
+            if (changes.phoneNumber() != null)
+                edit.phoneNumber(PhoneNumbers.normalize(changes.phoneNumber()));
+            if (changes.amount() != null) edit.amount(changes.amount());
+            if (changes.sourceAccountRef() != null) {
                 var selected =
                         accounts.stream()
-                                .filter(
-                                        a ->
-                                                Objects.equals(
-                                                        a.get("ref"),
-                                                        changes.get("source_account_ref")))
+                                .filter(a -> Objects.equals(a.ref(), changes.sourceAccountRef()))
                                 .findFirst()
                                 .orElseThrow(
                                         () -> ApiException.bad("Tài khoản nguồn không hợp lệ."));
-                edit.sourceAccount(SourceAccount.from(selected));
+                edit.sourceAccount(selected.summary());
             }
         } else if (output != null
                 && !"other".equals(output.relation())
@@ -133,32 +127,29 @@ public class MobileTopupProcessor {
     private ProcessedTurn present(
             String owner,
             MobileTopupDraft draft,
-            List<Map<String, Object>> accounts,
+            List<SourceAccountOption> accounts,
             TopupCatalog catalog,
-            List<Map<String, Object>> notices) {
+            List<ChatBlock> notices) {
         var provider = PhoneNumbers.provider(draft.phoneNumber());
-        Map<String, Object> source =
+        SourceAccountOption source =
                 draft.sourceAccount() == null
-                        ? Map.of()
+                        ? null
                         : accounts.stream()
                                 .filter(
                                         account ->
                                                 Objects.equals(
-                                                        account.get("ref"),
-                                                        draft.sourceAccount().ref()))
+                                                        account.ref(), draft.sourceAccount().ref()))
                                 .findFirst()
-                                .orElse(Map.of());
+                                .orElse(null);
         List<String> missing = new ArrayList<>();
         if (draft.phoneNumber() == null) missing.add("phone_number");
         else if (provider == null) missing.add("provider_code");
         if (draft.amount() == null) missing.add("amount");
-        if (source.isEmpty()) missing.add("source_account");
+        if (source == null) missing.add("source_account");
         Long total = draft.amount() == null ? null : Math.addExact(draft.amount(), catalog.fee());
         String policy = null;
         if (missing.isEmpty()) {
-            if (!(source.get("balance") instanceof Number balance))
-                policy = "TOPUP_SOURCE_UNAVAILABLE";
-            else if (balance.longValue() < total) policy = "TOPUP_BALANCE";
+            if (source.balance() < total) policy = "TOPUP_BALANCE";
             else {
                 try {
                     var limits = fixtures.topupLimits(owner);
@@ -170,7 +161,10 @@ public class MobileTopupProcessor {
             }
         }
         boolean ready = missing.isEmpty() && policy == null;
-        String phase = !missing.isEmpty() ? "NEED_INFO" : ready ? "ENOUGH_INFO" : "NEED_EDIT";
+        ChatPhase phase =
+                !missing.isEmpty()
+                        ? ChatPhase.NEED_INFO
+                        : ready ? ChatPhase.ENOUGH_INFO : ChatPhase.NEED_EDIT;
         String code =
                 policy != null
                         ? policy
@@ -183,7 +177,7 @@ public class MobileTopupProcessor {
                                                 : missing.contains("source_account")
                                                         ? "TOPUP_SOURCE_UNAVAILABLE"
                                                         : "TOPUP_READY";
-        Map<String, Object> main =
+        ChatBlock.Text main =
                 switch (code) {
                     case "TOPUP_ASK_PHONE" ->
                             copy(
@@ -226,60 +220,50 @@ public class MobileTopupProcessor {
                                     "Vui lòng kiểm tra thông tin trên phiếu nạp tiền.",
                                     "Please review the topup details.");
                 };
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("draft_id", draft.draftId());
-        view.put("version", draft.version());
-        view.put("_task_type", TaskType.TOPUP.code());
-        view.put("task_type", TaskType.TOPUP.code());
-        view.put("status", ready ? "PENDING_CONFIRM" : "PENDING_INPUT");
-        view.put("phone_number", draft.phoneNumber());
-        view.put("provider_code", provider == null ? null : provider.code());
-        view.put("provider_name", provider == null ? null : provider.name());
-        view.put("amount", draft.amount());
-        view.put("fee", catalog.fee());
-        view.put("total_amount", total);
-        view.put(
-                "source_account",
-                source.isEmpty()
-                        ? null
-                        : Map.of("ref", source.get("ref"), "display", source.get("display")));
-        view.put("missing_fields", missing);
-        view.put("_phase", phase);
-        view.put("_last_question", main.get("content"));
-        view.put("_settings_fallback", catalog.fallback());
-        if (policy != null)
-            view.put("_policy_field", policy.equals("TOPUP_BALANCE") ? "source_account" : "amount");
-        view.put(
-                "field_states",
-                Map.of(
-                        "phone_number",
-                        draft.phoneNumber() == null
-                                ? "missing"
-                                : provider == null ? "error" : "filled",
-                        "amount",
-                        draft.amount() == null ? "missing" : "filled"));
-        List<Map<String, Object>> blocks = new ArrayList<>();
+        draft.status(ready ? "PENDING_CONFIRM" : "PENDING_INPUT");
+        draft.providerCode(provider == null ? null : provider.code());
+        draft.providerName(provider == null ? null : provider.name());
+        draft.fee(catalog.fee());
+        draft.totalAmount(total);
+        draft.sourceAccount(source == null ? null : source.summary());
+        draft.progress()
+                .phase(phase)
+                .missingFields(List.copyOf(missing))
+                .lastQuestion(main.content())
+                .policyCode(policy)
+                .policyField(
+                        policy == null
+                                ? null
+                                : policy.equals("TOPUP_BALANCE") ? "source_account" : "amount")
+                .fieldStates(
+                        FieldStates.empty()
+                                .with(
+                                        "phone_number",
+                                        draft.phoneNumber() == null
+                                                ? "missing"
+                                                : provider == null ? "error" : "filled")
+                                .with("amount", draft.amount() == null ? "missing" : "filled"));
+        List<ChatBlock> blocks = new ArrayList<>();
         blocks.add(main);
         blocks.addAll(notices);
-        blocks.add(Map.of("type", "topup_draft", "draft", new LinkedHashMap<>(view)));
+        blocks.add(ChatBlock.draft(draft));
         if (draft.amount() == null
                 || "TOPUP_LIMIT".equals(policy)
                 || "TOPUP_BALANCE".equals(policy)) {
-            var choices = new LinkedHashMap<String, Object>();
-            choices.put("type", "amount_suggestions");
-            choices.put("draft_id", draft.draftId());
-            choices.put("version", draft.version());
-            choices.put("values", catalog.amounts());
-            if (catalog.defaultAmount() != null)
-                choices.put("default_value", catalog.defaultAmount());
-            blocks.add(choices);
+            blocks.add(
+                    new ChatBlock.AmountSuggestions(
+                            draft.draftId(),
+                            draft.version(),
+                            catalog.amounts(),
+                            catalog.defaultAmount()));
         }
-        return new ProcessedTurn(view, phase, blocks);
+        return new ProcessedTurn(draft.copy(), phase, List.copyOf(blocks));
     }
 
-    private static Set<String> verifiedPhones(List<Candidate> candidates, String text) {
+    private static Set<String> verifiedPhones(
+            List<? extends Candidate<?>> candidates, String text) {
         Set<String> values = new LinkedHashSet<>();
-        for (Candidate candidate : candidates) {
+        for (Candidate<?> candidate : candidates) {
             if (!evidenced(candidate, text) || !(candidate.value() instanceof String)) continue;
             String phone = PhoneNumbers.normalize(candidate.textValue());
             if (phone != null
@@ -290,11 +274,11 @@ public class MobileTopupProcessor {
         return values;
     }
 
-    private static Set<Long> verifiedAmounts(List<Candidate> candidates, String text) {
+    private static Set<Long> verifiedAmounts(List<? extends Candidate<?>> candidates, String text) {
         Set<Long> values = new LinkedHashSet<>();
         var source = AmountParser.evidenceAmount(PhoneNumbers.withoutPhones(text));
         if (source.isEmpty()) return values;
-        for (Candidate candidate : candidates) {
+        for (Candidate<?> candidate : candidates) {
             if (!evidenced(candidate, text) || candidate.amountValue() == null) continue;
             var evidence =
                     AmountParser.evidenceAmount(PhoneNumbers.withoutPhones(candidate.evidence()));
@@ -306,7 +290,7 @@ public class MobileTopupProcessor {
         return values;
     }
 
-    private static boolean evidenced(Candidate candidate, String text) {
+    private static boolean evidenced(Candidate<?> candidate, String text) {
         return candidate != null
                 && "text".equals(candidate.from())
                 && candidate.evidence() != null
@@ -320,14 +304,14 @@ public class MobileTopupProcessor {
                         "^(?:sami[, ]+)?(?:(?:thoi|vui long) )?(?:huy(?: (?:nap(?: tien)?(?: dien thoai)?|phieu(?: nap)?|giao dich))?(?: (?:nay|di|nhe))?|khong nap nua|cancel)[.!?\\s]*$");
     }
 
-    private static Map<String, Object> copy(String code, String vi, String en) {
-        return Map.of("type", "text", "tb_code", code, "content", ChatCopy.local(vi, en));
+    private static ChatBlock.Text copy(String code, String vi, String en) {
+        return new ChatBlock.Text(ChatCopy.local(vi, en), code);
     }
 
-    private static ProcessedTurn unchanged(Map<String, Object> draft) {
+    private static ProcessedTurn unchanged(MobileTopupDraft draft) {
         return new ProcessedTurn(
                 draft,
-                draft == null ? "CHAT" : Objects.toString(draft.get("_phase"), "NEED_INFO"),
+                draft == null ? ChatPhase.CHAT : draft.progress().phase(),
                 List.of(
                         copy(
                                 "TOPUP_UNCHANGED",

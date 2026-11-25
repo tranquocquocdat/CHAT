@@ -7,8 +7,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.media.VietQrDecoder;
+import vn.sacompay.chat.model.TaskDraft;
+import vn.sacompay.chat.support.ChatPhase;
 import vn.sacompay.chat.support.Json;
 
 import java.util.*;
@@ -16,6 +19,36 @@ import java.util.*;
 class SrsFlowTest {
     final Json json = new Json(new ObjectMapper());
     final Fixtures fixtures = new Fixtures("legacy");
+
+    @Test
+    void noOpEditKeepsPersistedStateAndCorrectionNoticeIsPerTurn() {
+        var p = processor("continue", "fill", Map.of(), Map.of());
+        var previous = ready(p);
+        p.resolveRecipient("demo-alice", previous, new ArrayList<>());
+        var result =
+                p.process(
+                        "demo-alice",
+                        "same-amount",
+                        Map.of(
+                                "type",
+                                "ACTION",
+                                "action",
+                                Map.of(
+                                        "type",
+                                        "EDIT_DRAFT",
+                                        "draft_id",
+                                        previous.draftId(),
+                                        "version",
+                                        previous.version(),
+                                        "changes",
+                                        Map.of("amount", previous.amount()))),
+                        previous,
+                        null);
+        assertThat(result.draft()).isEqualTo(previous).isNotSameAs(previous);
+        assertThat(result.blocks()).anyMatch(block -> "TB-26".equals(DraftPresenter.code(block)));
+        assertThat(p.render(result.draft(), List.of()).blocks())
+                .noneMatch(block -> "TB-26".equals(DraftPresenter.code(block)));
+    }
 
     Map<String, Object> candidate(Object value, String evidence, String from) {
         return Map.of("value", value, "evidence", evidence, "from", from);
@@ -27,10 +60,7 @@ class SrsFlowTest {
                 new AiClient(json, fixtures, "http://127.0.0.1:1", "fixture", 50) {
                     @Override
                     public Answer understand(
-                            String t,
-                            Map<String, Object> input,
-                            Map<String, Object> d,
-                            VietQrDecoder.Decoded qr) {
+                            String t, MessageRequest input, TaskDraft d, VietQrDecoder.Decoded qr) {
                         var out =
                                 new LinkedHashMap<String, Object>(
                                         Map.of(
@@ -53,11 +83,11 @@ class SrsFlowTest {
         return new TestTransferProcessor(fixtures, ai);
     }
 
-    Map<String, Object> ready(TransferProcessor p) {
+    TransferDraft ready(TransferProcessor p) {
         var d = p.newDraft();
         p.setRecipient(d, fixtures.lookup("970436", "0123456789"));
-        d.put("amount", 500000L);
-        return p.render(d, new ArrayList<>()).draft();
+        d.amount(500000L);
+        return (TransferDraft) p.render(d, new ArrayList<>()).draft();
     }
 
     @Test
@@ -72,7 +102,7 @@ class SrsFlowTest {
             var old = ready(p);
             var result =
                     p.process("demo-alice", "t", Map.of("type", "TEXT", "text", "600k"), old, null);
-            assertThat(((Number) result.draft().get("amount")).longValue()).isEqualTo(500000L);
+            assertThat(((Number) result.draft().amount()).longValue()).isEqualTo(500000L);
         }
     }
 
@@ -92,10 +122,16 @@ class SrsFlowTest {
                             Map.of("type", "TEXT", "text", row.getFirst()),
                             ready(p),
                             null);
-            assertThat(result.draft().get(row.get(1))).as(row.getFirst()).isNull();
-            assertThat(result.phase()).isEqualTo("NEED_INFO");
-            if (!row.get(1).equals("amount"))
-                assertThat(result.draft().get("beneficiary_name")).isNull();
+            assertThat(
+                            switch (row.get(1)) {
+                                case "amount" -> result.draft().amount();
+                                case "target_bank" -> result.draft().bank();
+                                default -> result.draft().account();
+                            })
+                    .as(row.getFirst())
+                    .isNull();
+            assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
+            if (!row.get(1).equals("amount")) assertThat(result.draft().beneficiaryName()).isNull();
         }
         var vague =
                 p.process(
@@ -104,8 +140,8 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "Sai rồi"),
                         ready(p),
                         null);
-        assertThat(vague.phase()).isEqualTo("NEED_INFO");
-        assertThat(((Number) vague.draft().get("amount")).longValue()).isEqualTo(500000L);
+        assertThat(vague.phase()).isEqualTo(ChatPhase.NEED_INFO);
+        assertThat(((Number) vague.draft().amount()).longValue()).isEqualTo(500000L);
         var noChange =
                 p.process(
                         "demo-alice",
@@ -113,7 +149,7 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "Không sai số tiền"),
                         ready(p),
                         null);
-        assertThat(((Number) noChange.draft().get("amount")).longValue()).isEqualTo(500000L);
+        assertThat(((Number) noChange.draft().amount()).longValue()).isEqualTo(500000L);
     }
 
     @Test
@@ -132,7 +168,7 @@ class SrsFlowTest {
                                         ready(p),
                                         null)
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isNull();
         for (String evidence : List.of("600k", "600.000", "Sai số tiền 600k, kiểm tra lại")) {
             var different =
@@ -156,7 +192,7 @@ class SrsFlowTest {
                                             ready(different),
                                             null)
                                     .draft()
-                                    .get("amount"))
+                                    .amount())
                     .isNull();
         }
         var bank =
@@ -173,7 +209,7 @@ class SrsFlowTest {
                                         ready(bank),
                                         null)
                                 .draft()
-                                .get("target_bank"))
+                                .bank())
                 .isNull();
         var mixed =
                 bank.process(
@@ -182,8 +218,8 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "Số tiền không sai, sai ngân hàng rồi"),
                         ready(bank),
                         null);
-        assertThat(mixed.draft().get("target_bank")).isNull();
-        assertThat(((Number) mixed.draft().get("amount")).longValue()).isEqualTo(500000L);
+        assertThat(mixed.draft().bank()).isNull();
+        assertThat(((Number) mixed.draft().amount()).longValue()).isEqualTo(500000L);
     }
 
     @Test
@@ -205,9 +241,9 @@ class SrsFlowTest {
                             "type",
                             "EDIT_DRAFT",
                             "draft_id",
-                            first.get("draft_id"),
+                            first.draftId(),
                             "version",
-                            first.get("version"),
+                            first.version(),
                             "changes",
                             Map.of(pair.get(1), value));
             var result =
@@ -217,7 +253,7 @@ class SrsFlowTest {
                             Map.of("type", "ACTION", "action", action),
                             first,
                             null);
-            assertThat(result.phase()).isEqualTo("ENOUGH_INFO");
+            assertThat(result.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
         }
     }
 
@@ -245,7 +281,7 @@ class SrsFlowTest {
                                         ready(p),
                                         null)
                                 .draft()
-                                .get("target_account"))
+                                .account())
                 .isNull();
         assertThat(
                         p.process(
@@ -255,7 +291,7 @@ class SrsFlowTest {
                                         ready(p),
                                         null)
                                 .draft()
-                                .get("target_account"))
+                                .account())
                 .isEqualTo("0123456789");
         var replace =
                 processor(
@@ -275,7 +311,7 @@ class SrsFlowTest {
                                         ready(replace),
                                         null)
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isEqualTo(600000L);
     }
 
@@ -318,8 +354,8 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "đổi người nhận sang MB STK 0000123456"),
                         old,
                         null);
-        assertThat(result.draft().get("draft_id")).isNotEqualTo(old.get("draft_id"));
-        assertThat(result.draft().get("amount")).isNull();
+        assertThat(result.draft().draftId()).isNotEqualTo(old.draftId());
+        assertThat(result.draft().amount()).isNull();
     }
 
     @Test
@@ -341,7 +377,7 @@ class SrsFlowTest {
                                         d,
                                         null)
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isNull();
         var error =
                 processor(
@@ -357,7 +393,7 @@ class SrsFlowTest {
                                         d,
                                         null)
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isNull();
     }
 
@@ -370,16 +406,15 @@ class SrsFlowTest {
                         "type",
                         "EDIT_DRAFT",
                         "draft_id",
-                        old.get("draft_id"),
+                        old.draftId(),
                         "version",
-                        old.get("version"),
+                        old.version(),
                         "changes",
                         Map.of("amount", 30000000));
         var result =
                 p.process("demo-alice", "t", Map.of("type", "ACTION", "action", edit), old, null);
-        assertThat(result.phase()).isEqualTo("NEED_EDIT");
-        assertThat(Json.map(result.draft().get("field_states")).get("source_account"))
-                .isEqualTo("error");
+        assertThat(result.phase()).isEqualTo(ChatPhase.NEED_EDIT);
+        assertThat(result.draft().progress().fieldStates().sourceAccount()).isEqualTo("error");
         var sourceEdit = new LinkedHashMap<String, Object>(edit);
         sourceEdit.put("changes", Map.of("source_account_ref", "source-reserve"));
         assertThat(
@@ -390,7 +425,7 @@ class SrsFlowTest {
                                         result.draft(),
                                         null)
                                 .phase())
-                .isEqualTo("ENOUGH_INFO");
+                .isEqualTo(ChatPhase.ENOUGH_INFO);
     }
 
     @Test
@@ -415,7 +450,7 @@ class SrsFlowTest {
                                         d,
                                         null)
                                 .draft()
-                                .get("amount"))
+                                .amount())
                 .isEqualTo(500000L);
     }
 
@@ -428,17 +463,17 @@ class SrsFlowTest {
                         List.of("demo-alice", 60000000L, "TB-17"),
                         List.of("demo-bob", 30000000L, "TB-17"))) {
             var d = ready(p);
-            d.put("amount", row.get(1));
-            var result = p.finish((String) row.get(0), TransferDraft.wrap(d), new ArrayList<>());
-            assertThat(result.phase()).isEqualTo("NEED_EDIT");
-            assertThat(result.blocks()).anyMatch(b -> row.get(2).equals(b.get("tb_code")));
+            d.amount(((Number) row.get(1)).longValue());
+            var result = p.finish((String) row.get(0), d, new ArrayList<>());
+            assertThat(result.phase()).isEqualTo(ChatPhase.NEED_EDIT);
+            assertThat(result.blocks()).anyMatch(b -> row.get(2).equals(DraftPresenter.code(b)));
         }
         var risky = ready(p);
-        risky.put("target_account", "0999999998");
-        var result = p.finish("demo-alice", TransferDraft.wrap(risky), new ArrayList<>());
+        risky.account("0999999998");
+        var result = p.finish("demo-alice", risky, new ArrayList<>());
         assertThat(result.draft()).isNull();
         assertThat(result.closeDraft()).isTrue();
-        assertThat(result.phase()).isEqualTo("CHAT");
+        assertThat(result.phase()).isEqualTo(ChatPhase.CHAT);
     }
 
     @Test
@@ -451,7 +486,7 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "chuyển mẹ tiền chợ"),
                         null,
                         null);
-        assertThat(first.phase()).isEqualTo("NEED_SELECTION");
+        assertThat(first.phase()).isEqualTo(ChatPhase.NEED_SELECTION);
         var bank =
                 processor(
                         "continue",
@@ -465,9 +500,9 @@ class SrsFlowTest {
                         Map.of("type", "TEXT", "text", "VCB"),
                         first.draft(),
                         null);
-        assertThat(result.phase()).isEqualTo("NEED_INFO");
-        assertThat(result.blocks()).noneMatch(b -> "option_list".equals(b.get("type")));
-        assertThat(Json.map(result.draft().get("target_bank")).get("code")).isEqualTo("970436");
+        assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
+        assertThat(result.blocks()).noneMatch(b -> "option_list".equals(b.type()));
+        assertThat(result.draft().bank().code()).isEqualTo("970436");
     }
 
     @Test
@@ -508,10 +543,10 @@ class SrsFlowTest {
         var old = ready(p);
         var result =
                 p.process("demo-alice", "t", Map.of("type", "TEXT", "text", "500k"), old, null);
-        assertThat(Json.map(result.draft().get("target_bank")).get("code")).isEqualTo("970436");
-        assertThat(result.draft().get("beneficiary_name")).isEqualTo("NGUYEN THI LAN");
+        assertThat(result.draft().bank().code()).isEqualTo("970436");
+        assertThat(result.draft().beneficiaryName()).isEqualTo("NGUYEN THI LAN");
         assertThat(result.blocks())
-                .noneMatch(b -> "DEMO-UNSUPPORTED-BANK".equals(b.get("tb_code")));
+                .noneMatch(b -> "DEMO-UNSUPPORTED-BANK".equals(DraftPresenter.code(b)));
         var genuine =
                 processor(
                         "continue",
@@ -526,7 +561,7 @@ class SrsFlowTest {
                                         old,
                                         null)
                                 .draft()
-                                .get("target_bank"))
+                                .bank())
                 .isNull();
     }
 }

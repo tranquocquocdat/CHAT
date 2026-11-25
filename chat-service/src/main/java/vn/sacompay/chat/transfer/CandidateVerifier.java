@@ -1,11 +1,13 @@
 package vn.sacompay.chat.transfer;
 
-import java.util.*;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
+import vn.sacompay.chat.api.dto.ChatBlock;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.support.AccountIdentifier;
+
+import java.util.*;
 
 /** Validates candidate evidence before any draft mutation. */
 final class CandidateVerifier {
@@ -16,14 +18,14 @@ final class CandidateVerifier {
      */
     static Verified verify(
             Fixtures fixtures,
-            List<Candidate> candidates,
+            List<? extends Candidate<?>> candidates,
             String text,
             UnderstandResponse output,
             String field,
-            List<Map<String, Object>> notices) {
+            List<ChatBlock> notices) {
         if (candidates == null) return new Verified(null, false, List.of());
         Set<String> values = new LinkedHashSet<>();
-        for (Candidate c : candidates) {
+        for (Candidate<?> c : candidates) {
             if (c == null || c.value() == null || c.evidence() == null || c.from() == null)
                 continue;
             String evidence = Objects.toString(c.evidence(), "");

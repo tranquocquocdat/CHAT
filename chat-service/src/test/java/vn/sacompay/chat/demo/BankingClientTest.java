@@ -1,15 +1,55 @@
 package vn.sacompay.chat.demo;
 
 import static org.assertj.core.api.Assertions.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import vn.sacompay.chat.support.Json;
+
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.Test;
-import vn.sacompay.chat.support.Json;
 
 class BankingClientTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"\"123456\"", "123456.5", "9223372036854775808", "null"})
+    void rejectsNonIntegralOrOutOfRangeBalancesWithoutUsingFixtureAccounts(String balance)
+            throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/mock/banking/v1/accounts",
+                exchange -> {
+                    byte[] bytes =
+                            ("{\"data\":[{\"ref\":\"source-demo\",\"display\":\"HTTP source\","
+                                            + "\"available_balance\":"
+                                            + balance
+                                            + "}]}")
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    exchange.getResponseBody().write(bytes);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            var client =
+                    new BankingClient(
+                            new Json(new ObjectMapper()),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "test-key",
+                            1000);
+            assertThatThrownBy(() -> new Fixtures("sacompay", client).sources("demo-alice"))
+                    .isInstanceOf(BankingClient.Failure.class)
+                    .hasMessage("Invalid banking balance");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     @Test
     void facadeReadsHttpDataAndNeverFallsBackWhenTheServerFails() throws Exception {
         var mapper = new ObjectMapper();
@@ -92,7 +132,7 @@ class BankingClientTest {
             var fixtures = new Fixtures("sacompay", client);
             assertThat(fixtures.bankName("VCB")).isEqualTo("HTTP BANK");
             assertThat(fixtures.bankCode("vcb")).isEqualTo("970436");
-            assertThat(fixtures.sources("demo-alice").getFirst().get("balance")).isEqualTo(123456L);
+            assertThat(fixtures.sources("demo-alice").getFirst().balance()).isEqualTo(123456L);
             assertThat(fixtures.matchingRecipients("demo-alice", "chuyển mẹ"))
                     .extracting(Fixtures.Recipient::account)
                     .containsExactly("001234");

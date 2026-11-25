@@ -1,10 +1,12 @@
 package vn.sacompay.chat.message;
 
+import static org.assertj.core.api.Assertions.*;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
+
 import java.util.*;
-import static org.assertj.core.api.Assertions.*;
 
 class I18nCatalogTest {
     @AfterEach
@@ -15,17 +17,17 @@ class I18nCatalogTest {
     @Test
     void englishUsesTheSameWireCodeWithTranslatedContent() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
-        assertThat(ChatCopy.text("DEMO-ASK-AMOUNT"))
-                .containsEntry("tb_code", "DEMO-ASK-AMOUNT")
-                .containsEntry("content", "How much would you like to transfer?");
-        assertThat(ChatCopy.notice("TB-NEW-ACC-1", "warning").get("content").toString())
+        assertThat(ChatCopy.text("DEMO-ASK-AMOUNT").tbCode()).isEqualTo("DEMO-ASK-AMOUNT");
+        assertThat(ChatCopy.text("DEMO-ASK-AMOUNT").content())
+                .isEqualTo("How much would you like to transfer?");
+        assertThat(ChatCopy.notice("TB-NEW-ACC-1", "warning").content())
                 .contains("not in your contacts");
     }
 
     @Test
     void unsupportedLocaleFallsBackToVietnamese() {
         LocaleContextHolder.setLocale(Locale.FRENCH);
-        assertThat(ChatCopy.text("DEMO-ASK-AMOUNT").get("content"))
+        assertThat(ChatCopy.text("DEMO-ASK-AMOUNT").content())
                 .isEqualTo("Quý khách muốn chuyển bao nhiêu?");
     }
 
@@ -37,7 +39,7 @@ class I18nCatalogTest {
                             () -> {
                                 try {
                                     LocaleContextHolder.setLocale(Locale.ENGLISH);
-                                    return ChatCopy.text("TB-08").get("content");
+                                    return ChatCopy.text("TB-08").content();
                                 } finally {
                                     LocaleContextHolder.resetLocaleContext();
                                 }
@@ -47,7 +49,7 @@ class I18nCatalogTest {
                             () -> {
                                 try {
                                     LocaleContextHolder.setLocale(Locale.forLanguageTag("vi"));
-                                    return ChatCopy.text("TB-08").get("content");
+                                    return ChatCopy.text("TB-08").content();
                                 } finally {
                                     LocaleContextHolder.resetLocaleContext();
                                 }
