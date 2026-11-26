@@ -1,58 +1,47 @@
 # Nạp điện thoại đến phiếu kiểm tra
 
-Chat Service hỗ trợ `transfer.domestic` và `mobile.topup`. Mỗi lượt text/ảnh gọi
-Azure `/understand` một lần; `ChatTurnProcessor` chọn processor theo intent.
-`ACTION` sửa phiếu được kiểm tra cục bộ theo draft ID, version và loại nghiệp vụ.
-Không có API thực thi nạp, trừ tiền hay MFA trong mốc này.
+Demo hỗ trợ “Nạp 50k cho số 0981234567” trong một lượt, hoặc “Nạp cho số
+0981234567” → “50k” trong cùng phiên. Ảnh in SĐT/mệnh giá cũng đi qua Azure AI.
+Chat kiểm ứng viên và dữ liệu nghiệp vụ rồi trả phiếu; không thực thi nạp hoặc MFA.
 
-Luồng demo: “Nạp cho số 0981234567” → “50k” → “Đổi sang 0912345678”.
-Phiếu giữ cùng ID khi bổ sung/sửa. “Hủy nạp tiền” đóng phiếu; yêu cầu chuyển tiền
-mới tạo phiếu khác. Một số tiền đứng riêng khi chưa có phiếu sẽ được hỏi lại
-nghiệp vụ. Hai nghiệp vụ tiền trong cùng lượt cũng yêu cầu gửi riêng.
+Azure trả phone_number/amount kèm evidence từ text hoặc image. Chat kiểm evidence,
+chuẩn hóa SĐT giữ số 0 đầu, kiểm số tiền VND nguyên và mệnh giá hỗ trợ. Ảnh chỉ dùng
+candidate khi image OK; không OCR hoặc fallback cục bộ.
 
-## Dữ liệu và kiểm chứng
+Nhà mạng được xác định bằng fixture đầu số, chưa phải tra cứu thuê bao thực tế hoặc
+nhà mạng sau chuyển mạng giữ số. Banking mock cung cấp cấu hình mệnh giá/phí qua
+`/setting/data-items` với TOPUP_SETTING và hạn mức qua
+`/mock/banking/v1/limits?service=mobile.topup`. Account/số dư, phí và hạn mức được
+Chat kiểm trước khi đưa phiếu về PENDING_CONFIRM. Lỗi kỹ thuật không coi là đạt
+kiểm tra số dư/hạn mức.
 
-- Azure trả `phone_number`, `amount` với evidence. Chat kiểm evidence khớp text,
-  chuẩn hóa SĐT thành chuỗi có số 0 đầu và kiểm số tiền; không dùng SĐT làm STK.
-- Nhà mạng xác định bằng fixture đầu số, chưa phải tra cứu thuê bao thực tế
-  hay xác định nhà mạng sau chuyển mạng giữ số.
-- Mệnh giá/phí lấy từ banking mock `/setting/data-items` với `TOPUP_SETTING`.
-  Loại trùng, sắp xếp tăng; default chỉ hợp lệ khi có trong danh sách và không
-  tự điền số tiền. Cấu hình lỗi dùng danh sách dự phòng đã định nghĩa.
-- Account/số dư và `/mock/banking/v1/limits?service=mobile.topup` quyết định phiếu
-  có đủ điều kiện kiểm tra. Lỗi kỹ thuật không được coi là đủ tiền/đủ hạn mức.
-  `demo-bob` còn hạn mức ngày 20.000đ để thử ca chặn 50.000đ.
-
-## API và render
-
-Dùng nguyên API `/sami/v1/chats/{chatId}/messages`. Sáu field ngoài giữ nguyên.
-FE append `user_message`, `assistant_message`, render từng block. Block mới:
+POST dùng cùng API chat; response là `{chat_id,messages:[USER,SAMI]}`. Tin Sami
+chứa text và draft:
 
 ```json
-{"type":"topup_draft","draft":{"draft_id":"...","version":2,"task_type":"mobile.topup","status":"PENDING_CONFIRM","phone_number":"0981234567","provider_code":"VIETTEL","provider_name":"Viettel","amount":50000,"fee":0,"total_amount":50000,"source_account":{"ref":"source-main","display":"Tài khoản demo"},"missing_fields":[]}}
+{"draft_id":"...","version":2,"task_type":"mobile.topup","status":"PENDING_CONFIRM","phone_number":"0981234567","provider_code":"VIETTEL","provider_name":"Viettel","amount":50000,"fee":0,"total_amount":50000,"source_account":{"ref":"source-main","display":"Tài khoản demo"},"missing_fields":[]}
 ```
 
-`amount_suggestions` mang mệnh giá, draft ID/version và default tùy chọn. FE chỉ
-cho thao tác phiếu đang active và đúng version. Form sửa gửi `EDIT_DRAFT`,
-`changes` chỉ cho phép `phone_number`, `amount`, `source_account_ref` với topup.
-Danh sách tài khoản nguồn đã che số nằm trong API danh mục demo hiện có.
+Form sửa gửi ACTION `{draft_id,version,changes:{phone_number?,amount?,source_account_ref?}}`;
+type tùy chọn `EDIT_DRAFT`. Chat kiểm phiên bản hiện tại, sửa cùng ID phiếu và tăng
+version khi có thay đổi. Không có gợi ý mệnh giá, option selection hoặc diễn giải
+sửa sai phức tạp qua chat. Phiếu lịch sử chỉ đọc. Retry giữ nguyên toàn bộ ID/payload.
 
-## DB
+DB giữ bốn bảng. `transfer_draft.task_type` phân biệt topup/transfer, mặc định
+transfer cho dữ liệu cũ. Không đổi migration, xóa snapshot hoặc thêm bảng trong
+đợt đơn giản hóa response. Hai transaction ngắn và điều kiện attempt/version
+giữ nguyên.
 
-Vẫn bốn bảng nghiệp vụ. Liquibase changeset `004-draft-task-type` thêm
-`transfer_draft.task_type`, default `transfer.domestic` cho dữ liệu cũ; check
-constraint chỉ nhận hai intent. Entity/repository tên `TaskDraft` map bảng cũ,
-không đổi tên bảng hoặc viết lại snapshot/replay. Một session giữ một phiếu active.
-Lưu lượt, chống trùng, fencing attempt/version và hai transaction ngắn giữ nguyên.
-
-## Chạy
+Chạy sau khi Azure key và các service đã sẵn sàng:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/start-banking-demo.ps1
 node scripts/topup-smoke.mjs
 ```
 
-AI dùng cấu hình Azure riêng hiện có; không đưa key vào collection. Import
-[collection](../postman/SAMI-ChatPay.postman_collection.json) và
-[environment](../postman/SAMI-Local.postman_environment.json), chạy folder 05
-theo thứ tự rồi folder 06 để kiểm hạn mức. Chi tiết tại [Postman](../postman/README.md).
+[Collection topup](../postman/SAMI-Mobile-Topup.postman_collection.json) có
+13 request trong ba folder: bổ sung/retry/edit/history, một lượt, ảnh chữ.
+Dùng [environment local](../postman/SAMI-Local.postman_environment.json).
+Fixture ảnh: `contracts/fixtures/vietqr/topup-details.png`; Azure probe trực tiếp
+ngày 26/11/2026 trả mobile.topup/new/fill, phone 0981234567, amount 50000,
+image OK. Probe riêng này chưa thay thế kiểm thử toàn luồng Chat.

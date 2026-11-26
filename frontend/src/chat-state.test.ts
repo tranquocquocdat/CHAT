@@ -10,32 +10,21 @@ function deferred<T>() {
   return { promise, resolve };
 }
 const message = (
-  id: string,
-  sequence: number,
-  role: 'USER' | 'SAMI' = 'SAMI',
-  clientId?: string,
-): ChatMessage => ({
-  message_id: id,
-  sequence,
-  role,
-  created_at: '2026-11-15T08:00:00Z',
-  client_msg_id: clientId,
-  ...(role === 'SAMI'
-    ? { blocks: [{ type: 'text', content: `Tin ${sequence}` }] }
-    : { text: '500k' }),
-});
+  id: string, sequence: number, role: 'USER' | 'SAMI' = 'SAMI', clientId?: string,
+): ChatMessage => {
+  const base = { message_id: id, sequence, created_at: '2026-11-15T08:00:00Z' };
+  return role === 'USER'
+    ? { ...base, role, client_msg_id: clientId, text: '500k', draft: null }
+    : { ...base, role, text: `Tin ${sequence}`, draft: null };
+};
 const response = (payload: SendPayload): PostResponse => ({
   chat_id: 'chat-1',
-  turn_id: 'turn-1',
-  phase: 'ENOUGH_INFO',
-  user_message: message('user-2', 2, 'USER', payload.client_msg_id),
-  assistant_message: message('sami-3', 3),
+  messages: [message('user-2', 2, 'USER', payload.client_msg_id), message('sami-3', 3)],
 });
 function apiWith(overrides: Partial<ChatApi> = {}): ChatApi {
   return {
     create: async () => ({
       chat_id: 'chat-1',
-      phase: 'NEED_INFO',
       messages: [message('greeting', 1)],
     }),
     post: async (_chat, payload) => response(payload),
@@ -46,7 +35,7 @@ function apiWith(overrides: Partial<ChatApi> = {}): ChatApi {
 }
 
 describe('ChatController session and delivery behavior', () => {
-  it('retries a quick reply with the same ID and label without duplicating the optimistic message', async () => {
+  it('retries text with the same ID and content without duplicating the optimistic message', async () => {
     const sent: SendPayload[] = [];
     const controller = new ChatController(
       apiWith({
@@ -54,20 +43,18 @@ describe('ChatController session and delivery behavior', () => {
           sent.push(payload);
           if (sent.length === 1) throw new Error('lost response');
           const result = response(payload);
-          result.user_message.text = payload.text;
+          result.messages[0].text = payload.text;
           return result;
         },
       }),
     );
     await controller.open();
     await controller.send({
-      type: 'QUICK_REPLY',
-      quick_reply_id: 'qr:transfer_text',
+      type: 'TEXT',
       text: 'Chuyển tiền bằng tin nhắn',
     });
     expect(controller.getSnapshot().pending?.payload).toMatchObject({
-      type: 'QUICK_REPLY',
-      quick_reply_id: 'qr:transfer_text',
+      type: 'TEXT',
       text: 'Chuyển tiền bằng tin nhắn',
     });
     await controller.retry();
@@ -76,90 +63,9 @@ describe('ChatController session and delivery behavior', () => {
     expect(controller.getSnapshot().messages.filter((m) => m.role === 'USER')).toHaveLength(1);
     expect(controller.getSnapshot().pending).toBeNull();
   });
-  it('applies a POST image-disabled flag without changing limits, retry payload or text availability', async () => {
-    const sent: SendPayload[] = [];
-    const controller = new ChatController(
-      apiWith({
-        create: async () => ({
-          chat_id: 'chat-1',
-          phase: 'CHAT',
-          messages: [],
-          config: { image_enabled: true, image_limit_bytes: 123456, text_limit: 400 },
-        }),
-        post: async (_id, payload) => {
-          sent.push(payload);
-          if (sent.length === 1) throw new Error('response lost');
-          return sent.length === 2
-            ? { ...response(payload), image_enabled: false }
-            : response(payload);
-        },
-      }),
-    );
-    await controller.open();
-    await controller.send({
-      type: 'IMAGE',
-      text: 'QR',
-      image: { media_type: 'image/png', data_base64: 'original-image' },
-    });
-    const originalPayload = structuredClone(sent[0]);
-    await controller.retry();
-    expect(controller.getSnapshot().config).toEqual({
-      image_enabled: false,
-      image_limit_bytes: 123456,
-      text_limit: 400,
-    });
-    expect(sent[1]).toBe(sent[0]);
-    expect(sent[1]).toEqual(originalPayload);
-    const idsBefore = controller.getSnapshot().messages.map((item) => item.message_id);
-    await controller.send({
-      type: 'IMAGE',
-      image: { media_type: 'image/png', data_base64: 'another-image' },
-    });
-    expect(controller.getSnapshot().messages.map((item) => item.message_id)).toEqual(idsBefore);
-    await controller.send({ type: 'TEXT', text: '500k' });
-    expect(sent.map((item) => item.type)).toEqual(['IMAGE', 'IMAGE', 'TEXT']);
-    expect(controller.getSnapshot().pending).toBeNull();
-    expect(controller.getSnapshot().error).toBeNull();
-    expect(controller.getSnapshot().config.image_enabled).toBe(false);
-  });
 
-  it('ignores a late POST image flag after switching to a new session', async () => {
-    const late = deferred<PostResponse>();
-    let creates = 0;
-    let sent!: SendPayload;
-    const controller = new ChatController(
-      apiWith({
-        create: async () => ({
-          chat_id: `chat-${++creates}`,
-          phase: 'CHAT',
-          messages: [],
-          config: { image_enabled: true, image_limit_bytes: 654321, text_limit: 350 },
-        }),
-        post: async (_id, payload) => {
-          sent = payload;
-          return late.promise;
-        },
-      }),
-    );
-    await controller.open();
-    const sending = controller.send({
-      type: 'IMAGE',
-      image: { media_type: 'image/png', data_base64: 'fixture' },
-    });
-    await controller.close();
-    await controller.open();
-    late.resolve({ ...response(sent), image_enabled: false });
-    await sending;
-    expect(controller.getSnapshot().chatId).toBe('chat-2');
-    expect(controller.getSnapshot().config).toEqual({
-      image_enabled: true,
-      image_limit_bytes: 654321,
-      text_limit: 350,
-    });
-    expect(controller.getSnapshot().messages).toEqual([]);
-  });
 
-  it('keeps the exact typed edit for retry and applies the response marker when stored message is legacy', async () => {
+  it('keeps the exact typed edit for retry and applies the current draft snapshot', async () => {
     const sent: SendPayload[] = [];
     const controller = new ChatController(
       apiWith({
@@ -167,11 +73,7 @@ describe('ChatController session and delivery behavior', () => {
           sent.push(payload);
           if (sent.length === 1) throw new Error('response lost');
           const completed = response(payload);
-          return {
-            ...completed,
-            phase: 'CHAT',
-            assistant_message: { ...completed.assistant_message, active_draft: null },
-          };
+          return completed;
         },
       }),
     );
@@ -195,8 +97,7 @@ describe('ChatController session and delivery behavior', () => {
       changes: { amount: 700000, reference: 'Tien cho' },
     });
     expect(sent[1]).not.toHaveProperty('text');
-    expect(controller.getSnapshot().messages.at(-1)?.active_draft).toBeNull();
-    expect(controller.getSnapshot().phase).toBe('CHAT');
+    expect(controller.getSnapshot().messages.at(-1)?.draft).toBeNull();
   });
 
   it('rejects overlong composer text and disabled images without adding a turn', async () => {
@@ -204,7 +105,6 @@ describe('ChatController session and delivery behavior', () => {
       apiWith({
         create: async () => ({
           chat_id: 'chat-1',
-          phase: 'CHAT',
           messages: [],
           config: { image_enabled: false, image_limit_bytes: 2097152, text_limit: 500 },
         }),
@@ -294,13 +194,13 @@ describe('ChatController session and delivery behavior', () => {
   });
 
   it('ignores a late create result and closes its abandoned server session', async () => {
-    const first = deferred<{ chat_id: string; phase: string; messages: ChatMessage[] }>();
+    const first = deferred<{ chat_id: string; messages: ChatMessage[] }>();
     const closed: string[] = [];
     let creates = 0;
     const controller = new ChatController(
       apiWith({
         create: async () =>
-          ++creates === 1 ? first.promise : { chat_id: 'chat-2', phase: 'NEED_INFO', messages: [] },
+          ++creates === 1 ? first.promise : { chat_id: 'chat-2', messages: [] },
         close: async (id) => {
           closed.push(id);
         },
@@ -309,7 +209,7 @@ describe('ChatController session and delivery behavior', () => {
     const opening = controller.open();
     await controller.close();
     await controller.open();
-    first.resolve({ chat_id: 'abandoned-chat', phase: 'NEED_INFO', messages: [message('old', 1)] });
+    first.resolve({ chat_id: 'abandoned-chat', messages: [message('old', 1)] });
     await opening;
     expect(controller.getSnapshot().chatId).toBe('chat-2');
     expect(controller.getSnapshot().messages).toEqual([]);
@@ -347,8 +247,7 @@ describe('ChatController session and delivery behavior', () => {
       apiWith({
         post: async (_id, payload) => ({
           ...response(payload),
-          user_message: message('user-5', 5, 'USER', payload.client_msg_id),
-          assistant_message: message('sami-6', 6),
+          messages: [message('user-5', 5, 'USER', payload.client_msg_id), message('sami-6', 6)],
         }),
         history: async (_id, cursor) => {
           cursors.push(cursor);
@@ -377,29 +276,5 @@ describe('ChatController session and delivery behavior', () => {
     expect(controller.getSnapshot().hasMore).toBe(false);
   });
 
-  it('sends selected option references with the displayed draft version and discards late actions', async () => {
-    const actionResponse = deferred<PostResponse>();
-    let sent!: SendPayload;
-    const controller = new ChatController(
-      apiWith({
-        post: async (_id, payload) => {
-          sent = payload;
-          return actionResponse.promise;
-        },
-      }),
-    );
-    await controller.open();
-    const sending = controller.send({
-      type: 'ACTION',
-      text: 'Chọn mẹ (Vietcombank)',
-      action: { draft_id: 'draft-1', version: 4, option_ref: 'option-A' },
-    });
-    expect(sent.action).toEqual({ draft_id: 'draft-1', version: 4, option_ref: 'option-A' });
-    expect(sent).not.toHaveProperty('text');
-    expect(controller.getSnapshot().messages.at(-1)?.text).toBe('Chọn mẹ (Vietcombank)');
-    await controller.close();
-    actionResponse.resolve(response(sent));
-    await sending;
-    expect(controller.getSnapshot().messages).toEqual([]);
-  });
+
 });

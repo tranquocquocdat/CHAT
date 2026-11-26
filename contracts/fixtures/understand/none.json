@@ -6,6 +6,7 @@
     "language": "vi",
     "intents_enabled": [
       "transfer.domestic",
+      "mobile.topup",
       "unknown"
     ],
     "message": {
@@ -37,12 +38,9 @@
     "change_type": "none",
     "language": "vi",
     "fields": {},
-    "secondary": [],
-    "needs": [],
     "safety": {
       "prompt_attack": false
     },
-    "reason": "",
     "meta": {
       "prompt_version": "understand.demo.v2"
     },

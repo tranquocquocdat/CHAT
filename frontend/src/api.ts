@@ -1,4 +1,4 @@
-import { CHAT_API, CHAT_LIMITS, MESSAGE_TYPE } from './constants';
+import { CHAT_API, CHAT_LIMITS } from './constants';
 import { ApiError, type ChatApi } from './chat-state';
 import type { HistoryPage, OpenResponse, PostResponse } from './types';
 import { createRemoteApi } from './remote-api';
@@ -29,19 +29,10 @@ export function createApi(identity: string): ChatApi {
   return {
     create: () => request<OpenResponse>(CHAT_API.CHATS, { method: 'POST', body: '{}' }),
     post: (chatId, payload) =>
-      payload.type === MESSAGE_TYPE.QUICK_REPLY
-        ? Promise.reject(
-            new ApiError(
-              400,
-              'UNSUPPORTED_MESSAGE',
-              'Quick reply này chỉ có trên Chat API từ xa.',
-              false,
-            ),
-          )
-        : request<PostResponse>(`/chats/${encodeURIComponent(chatId)}/messages`, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<PostResponse>(`/chats/${encodeURIComponent(chatId)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     history: (chatId, cursor) =>
       request<HistoryPage>(
         `/chats/${encodeURIComponent(chatId)}/messages?${new URLSearchParams({ limit: String(CHAT_LIMITS.HISTORY_PAGE_SIZE), ...(cursor ? { before: cursor } : {}) })}`,

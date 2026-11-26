@@ -8,9 +8,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.api.dto.MessageRequest;
-import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.model.DraftProgress;
-import vn.sacompay.chat.model.FieldStates;
 import vn.sacompay.chat.model.SourceAccount;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.support.MessageType;
@@ -52,7 +50,6 @@ class AiTopupContractTest {
             var client =
                     new AiClient(
                             new Json(mapper),
-                            new Fixtures("sacompay"),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "demo",
                             1000);
@@ -64,10 +61,6 @@ class AiTopupContractTest {
                             .progress(
                                     DraftProgress.builder()
                                             .missingFields(List.of("phone_number"))
-                                            .fieldStates(
-                                                    FieldStates.empty()
-                                                            .with("phone_number", "missing")
-                                                            .with("amount", "filled"))
                                             .build())
                             .build();
             var answer =
@@ -75,10 +68,9 @@ class AiTopupContractTest {
                             "t",
                             new MessageRequest(
                                     "client", MessageType.TEXT, "0981234567", null, null, null),
-                            draft,
-                            null);
+                            draft);
             assertThat(answer.failed()).isFalse();
-            assertThat(answer.body().candidates("phone_number")).hasSize(1);
+            assertThat(answer.body().fields().phoneNumber()).hasSize(1);
             assertThat(sent.get().path("intents_enabled").toString()).contains("mobile.topup");
             assertThat(sent.get().path("task_state").path("task_type").asText())
                     .isEqualTo("mobile.topup");

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const obj = (properties, required = []) => ({
@@ -13,33 +13,12 @@ const integer = { type: 'integer' };
 const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 const list = (items) => ({ type: 'array', items });
 const en = (...values) => ({ type: 'string', enum: values });
-const qr = obj(
-  {
-    kind: en('VIETQR_TRANSFER', 'EMVCO_OTHER', 'GENERIC'),
-    crc_valid: { type: 'boolean' },
-    index: { type: 'integer', minimum: 1 },
-    static: { type: 'boolean' },
-    account_type: en('account', 'card'),
-    parsed: obj({
-      bank_bin: str,
-      bank_name: str,
-      account_no: str,
-      amount: { type: 'integer', minimum: 1 },
-      reference: str,
-      name: str,
-    }),
-  },
-  ['kind', 'crc_valid'],
-);
-const aiImage = obj(
-  {
-    image_id: text,
-    media_type: en('image/png', 'image/jpeg', 'image/webp'),
-    data_base64: text,
-    qr: list(qr),
-  },
-  ['image_id', 'media_type', 'data_base64'],
-);
+// Original image only. QR decoding belongs to the remote AI service.
+const aiImage = obj({
+  image_id: text,
+  media_type: en('image/png', 'image/jpeg', 'image/webp'),
+  data_base64: text,
+}, ['image_id', 'media_type', 'data_base64']);
 const question = obj(
   {
     asked_fields: list(str),
@@ -54,38 +33,16 @@ const question = obj(
   },
   ['asked_fields', 'text', 'options'],
 );
-const stateField = obj({
-  state: str,
-  source: nullable(str),
-  value: nullable({ type: ['string', 'integer'] }),
-  bank_code: str,
-});
-const task = obj(
-  {
-    task_type: en('transfer.domestic', 'mobile.topup'),
-    draft_version: { type: 'integer', minimum: 1 },
-    status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
-    phase: en('NEED_BENEFICIARY', 'NEED_INFORMATION', 'NEED_SOURCE_ACCOUNT', 'NEED_CONFIRMATION'),
-    fields: obj(
-      Object.fromEntries(
-        ['bank', 'account_no', 'recipient_name', 'amount', 'reference', 'phone_number'].map((k) => [
-          k,
-          stateField,
-        ]),
-      ),
-    ),
-    missing: list(str),
-    last_question: nullable(question),
-    rejected_candidates: list(
-      obj({ field: str, value: { type: ['string', 'integer'] }, reason: str }, [
-        'field',
-        'value',
-        'reason',
-      ]),
-    ),
-  },
-  ['task_type', 'draft_version', 'status', 'phase'],
-);
+const stateField = obj({ state: en('missing', 'filled', 'error') }, ['state']);
+const task = obj({
+  task_type: en('transfer.domestic', 'mobile.topup'),
+  draft_version: { type: 'integer', minimum: 1 },
+  status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
+  phase: en('NEED_INFORMATION', 'NEED_CONFIRMATION'),
+  fields: obj(Object.fromEntries(['bank', 'account_no', 'amount', 'reference', 'phone_number'].map(k => [k, stateField]))),
+  missing: list(str),
+  last_question: nullable(question),
+}, ['task_type', 'draft_version', 'status', 'phase']);
 const message = obj({ text: str, image: nullable(aiImage) });
 const aiRequest = obj(
   {
@@ -129,17 +86,21 @@ const aiResponse = obj(
       phone_number: list(candidate(str)),
       amount: list(candidate({ type: 'integer', minimum: 1 })),
       reference: list(candidate(str)),
-      recipient_name_on_image: list(candidate(str)),
     }),
-    secondary: list(obj({ intent: str, query: str }, ['intent', 'query'])),
-    needs: list(str),
     safety: obj({ prompt_attack: { type: 'boolean' }, location: nullable(en('text', 'image')) }, [
       'prompt_attack',
     ]),
-    reason: str,
     meta: { ...obj({ prompt_version: text }, ['prompt_version']), additionalProperties: true },
     image: nullable(
-      obj({ status: en('OK', 'TIMEOUT', 'ERROR', 'NOT_A_DOCUMENT'), description: nullable(str) }, [
+      obj({
+        status: en('OK', 'TIMEOUT', 'ERROR', 'NOT_A_DOCUMENT'),
+        description: nullable(str), image_id: str, qr_status: str,
+        qr_transfer: nullable(obj({
+          bank_bin: nullable(str), account_no: nullable(str),
+          amount: nullable({ type: 'integer', minimum: 1 }),
+          reference: nullable(str), bank_code_hint: nullable(str),
+        })),
+      }, [
         'status',
       ]),
     ),
@@ -147,9 +108,6 @@ const aiResponse = obj(
   ['schema_version', 'request_id', 'intent', 'relation', 'change_type', 'language', 'meta'],
 );
 aiResponse.additionalProperties = true;
-aiResponse.properties.objection = nullable(
-  obj({ field: str, claim: str, evidence: str }, ['field', 'claim', 'evidence']),
-);
 const aiError = obj(
   {
     error: obj({ code: str, message: str, retryable: { type: 'boolean' }, request_id: str }, [
@@ -166,9 +124,9 @@ const ai = {
   openapi: '3.1.0',
   info: {
     title: 'SAMI AI demo subset — locally authored',
-    version: '0.1.0-demo',
+    version: '0.3.0-demo',
     description:
-      'Strict privacy-preserving subset reconstructed from readable Confluence. Not the upstream generated schema. Fields/customer_context/OCR history unsupported in this demo.',
+      'Local integration subset, not the upstream generated schema. Original images have no locally decoded qr field. image.qr_status and image.qr_transfer are AI-owned response extensions observed on Azure on 2026-11-26. Task state contains field states only, never field values or customer context.',
   },
   paths: {
     '/internal/ai/v1/understand': {
@@ -196,7 +154,7 @@ const ai = {
         },
       },
     },
-    '/healthz': { get: { responses: { 200: { description: 'Mock is alive' } } } },
+    '/healthz': { get: { responses: { 200: { description: 'AI service is alive' } } } },
   },
   components: {
     securitySchemes: { internalKey: { type: 'apiKey', in: 'header', name: 'X-Internal-Key' } },
@@ -204,19 +162,11 @@ const ai = {
   },
 };
 
-const selection = obj(
-  {
-    type: { const: 'SELECT_OPTION' },
-    draft_id: text,
-    version: { type: 'integer', minimum: 1 },
-    option_ref: text,
-  },
-  ['draft_id', 'version', 'option_ref'],
-);
+
 const changes = obj({
   bank_code: text,
   account_no: { type: 'string', pattern: '^(?=.*[0-9])[A-Za-z0-9]{6,34}$' },
-  amount: { type: 'integer', minimum: 1 },
+  amount: { type: 'integer', minimum: 1, maximum: 999999999999 },
   reference: { type: 'string', maxLength: 190 },
   source_account_ref: text,
   phone_number: text,
@@ -229,7 +179,7 @@ const edit = obj(
     version: { type: 'integer', minimum: 1 },
     changes,
   },
-  ['type', 'draft_id', 'version', 'changes'],
+  ['draft_id', 'version', 'changes'],
 );
 const clientRequest = obj(
   {
@@ -243,7 +193,7 @@ const clientRequest = obj(
         'data_base64',
       ]),
     ),
-    action: nullable({ oneOf: [selection, edit] }),
+    action: nullable(edit),
   },
   ['client_msg_id', 'type'],
 );
@@ -276,6 +226,7 @@ clientRequest.allOf = [
 ];
 const draft = obj(
   {
+    task_type: { const: 'transfer.domestic' },
     draft_id: text,
     version: { type: 'integer', minimum: 1 },
     status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
@@ -288,6 +239,7 @@ const draft = obj(
     missing_fields: list(str),
   },
   [
+    'task_type',
     'draft_id',
     'version',
     'status',
@@ -330,72 +282,28 @@ const topupDraft = obj(
     'missing_fields',
   ],
 );
-const block = {
-  oneOf: [
-    obj({ type: { const: 'text' }, content: str, tb_code: str }, ['type', 'content']),
-    obj(
-      {
-        type: { const: 'notice' },
-        content: str,
-        code: str,
-        tb_code: str,
-        level: en('info', 'warning', 'danger'),
-      },
-      ['type', 'content'],
-    ),
-    obj({ type: { const: 'transfer_draft' }, draft }, ['type', 'draft']),
-    obj({ type: { const: 'topup_draft' }, draft: topupDraft }, ['type', 'draft']),
-    obj(
-      {
-        type: { const: 'option_list' },
-        draft_id: text,
-        version: integer,
-        field: str,
-        options: list(obj({ ref: text, label: str, detail: str }, ['ref', 'label', 'detail'])),
-      },
-      ['type', 'draft_id', 'version', 'options'],
-    ),
-    obj(
-      {
-        type: { const: 'amount_suggestions' },
-        draft_id: text,
-        version: integer,
-        values: list({ type: 'integer', minimum: 1 }),
-        default_value: { type: 'integer', minimum: 1 },
-      },
-      ['type', 'draft_id', 'version', 'values'],
-    ),
-  ],
-};
-const activeDraft = nullable(
-  obj({ draft_id: text, version: { type: 'integer', minimum: 1 } }, ['draft_id', 'version']),
-);
-const chatMessage = obj(
-  {
-    message_id: text,
-    sequence: { type: 'integer', minimum: 1 },
-    role: en('USER', 'SAMI'),
-    created_at: { type: 'string', format: 'date-time' },
-    client_msg_id: nullable(str),
-    text: nullable(str),
-    attachment: nullable(obj({ media_type: str }, ['media_type'])),
-    blocks: list(block),
-    active_draft: activeDraft,
-  },
-  ['message_id', 'sequence', 'role', 'created_at'],
-);
-const phase = en('CHAT', 'NEED_INFO', 'NEED_SELECTION', 'NEED_EDIT', 'ENOUGH_INFO');
-const turnResponse = obj(
-  {
-    chat_id: text,
-    turn_id: text,
-    phase,
-    user_message: chatMessage,
-    assistant_message: chatMessage,
-    image_enabled: { type: 'boolean' },
-  },
-  ['chat_id', 'turn_id', 'phase', 'user_message', 'assistant_message', 'image_enabled'],
-);
+const currentDraft = nullable({ oneOf: [
+  { $ref: '#/components/schemas/TransferDraft' },
+  { $ref: '#/components/schemas/TopupDraft' },
+] });
+const chatMessage = obj({
+  message_id: text,
+  sequence: { type: 'integer', minimum: 1 },
+  role: en('USER', 'SAMI'),
+  created_at: { type: 'string', format: 'date-time' },
+  client_msg_id: nullable(str),
+  text: nullable(str),
+  attachment: nullable(obj({ media_type: str }, ['media_type'])),
+  draft: currentDraft,
+}, ['message_id', 'sequence', 'role', 'created_at']);
+chatMessage.allOf = [{
+  if: { properties: { role: { const: 'SAMI' } } },
+  then: { required: ['text', 'draft'] },
+}];
+const turnResponse = obj({
+  chat_id: text,
+  messages: { ...list(chatMessage), minItems: 2, maxItems: 2 },
+}, ['chat_id', 'messages']);
 const chatError = obj({ code: text, message: str, retryable: { type: 'boolean' } }, [
   'code',
   'message',
@@ -423,7 +331,7 @@ const chat = {
   openapi: '3.1.0',
   info: {
     title: 'SAMI ChatPay demo API',
-    version: '0.2.0-demo',
+    version: '0.3.0-demo',
     description:
       'Demo-auth tokens require explicit local/demo profile. Stops at a reviewable draft.',
   },
@@ -436,9 +344,8 @@ const chat = {
           201: {
             description: 'Session created with greeting',
             content: jsonContent(
-              obj({ chat_id: text, phase, messages: list(chatMessage), config: openConfig }, [
+              obj({ chat_id: text, messages: list(chatMessage), config: openConfig }, [
                 'chat_id',
-                'phase',
                 'messages',
                 'config',
               ]),
@@ -506,8 +413,11 @@ const chat = {
     schemas: {
       MessageRequest: clientRequest,
       Message: chatMessage,
-      Block: block,
-      Draft: draft,
+      Draft: { oneOf: [
+        { $ref: '#/components/schemas/TransferDraft' },
+        { $ref: '#/components/schemas/TopupDraft' },
+      ] },
+      TransferDraft: draft,
       TopupDraft: topupDraft,
       TurnResponse: turnResponse,
       Error: chatError,
@@ -570,7 +480,7 @@ chat.paths['/sami/v1/demo/catalog'] = {
 };
 
 chat.info.description =
-  'ChatPay demo: text/image/action -> verified transfer draft. Bearer demo-alice, demo-bob, demo-empty or demo-duplicate in local/demo profiles. Retry keeps client_msg_id and identical payload; changed payload returns 409. No real transfer or MFA.';
+  'ChatPay demo: text/image via Azure AI, or form edits, to transfer/topup review drafts. No local QR decoder or fallback. Bearer demo-alice, demo-bob, demo-empty or demo-duplicate in local/demo profiles. Retry keeps client_msg_id and identical payload; changed payload returns 409. No real transfer or MFA.';
 chat.servers = [{ url: '/', description: 'Current Chat Service origin' }];
 const operationDocs = {
   openChat: [
@@ -586,7 +496,7 @@ const operationDocs = {
   sendMessage: [
     'Messages',
     'Send text, image or draft action',
-    'Synchronous turn. Reuse client_msg_id and exactly the same payload when retrying. Supports EDIT_DRAFT and SELECT_OPTION; ends at a reviewable draft.',
+    'Synchronous turn. Reuse client_msg_id and exactly the same payload when retrying. Supports edit-only ACTION using draft_id/version. Response is chat_id and messages in USER/SAMI order; each SAMI message has the current draft snapshot or null. Ends at a reviewable draft.',
   ],
   getHistory: [
     'Messages',
@@ -664,7 +574,7 @@ const req = (text) => ({
   request_id: 'req-fixture',
   turn_id: 'turn-fixture',
   language: 'vi',
-  intents_enabled: ['transfer.domestic', 'unknown'],
+  intents_enabled: ['transfer.domestic', 'mobile.topup', 'unknown'],
   message: { text, image: null },
 });
 const res = (intent, relation, change_type, fields = {}) => ({
@@ -675,10 +585,7 @@ const res = (intent, relation, change_type, fields = {}) => ({
   change_type,
   language: 'vi',
   fields,
-  secondary: [],
-  needs: [],
   safety: { prompt_attack: false },
-  reason: '',
   meta: { prompt_version: 'understand.demo.v2' },
   image: null,
 });
@@ -816,4 +723,55 @@ await fixture(
   topupRequest('Hủy nạp tiền', topupState),
   res('mobile.topup', 'continue', 'cancel'),
 );
-console.log('Generated Chat/AI OpenAPI contracts and sixteen AI fixtures.');
+for (const [name, filename, amount] of [
+  ['image-qr-amount', 'vietqr-amount.png', 500000],
+  ['image-qr-no-amount', 'vietqr-no-amount.png', null],
+]) {
+  const request = req('');
+  request.message.image = {
+    image_id: 'image-fixture', media_type: 'image/png',
+    data_base64: (await readFile(`${root}/contracts/fixtures/vietqr/${filename}`)).toString('base64'),
+  };
+  const response = res('transfer.domestic', 'new', 'fill');
+  response.image = {
+    status: 'OK', image_id: 'image-fixture', description: 'Azure decoded the QR image.',
+    qr_status: 'qr_decoded',
+    qr_transfer: {
+      bank_bin: '970436', account_no: '0123456789', amount,
+      reference: 'TIEN CHO', bank_code_hint: null,
+    },
+  };
+  await fixture(name, request, response);
+}
+const printed = req('');
+printed.message.image = {
+  image_id: 'image-fixture', media_type: 'image/png',
+  data_base64: (await readFile(`${root}/contracts/fixtures/images/transfer-details.png`)).toString('base64'),
+};
+const printedResponse = res('transfer.domestic', 'new', 'fill', {
+  bank: [{ value: 'VCB', evidence: 'VCB', from: 'image' }],
+  account_no: [{ value: '0123456789', evidence: 'STK 0123456789', from: 'image' }],
+  amount: [{ value: 500000, evidence: '500k', from: 'image' }],
+});
+printedResponse.image = {
+  status: 'OK', image_id: 'image-fixture',
+  description: 'DEMO TRANSFER DETAILS\nVCB\nSTK 0123456789\n500k',
+  qr_status: 'no_qr', qr_transfer: null,
+};
+await fixture('image-printed-transfer', printed, printedResponse);
+const topupImage = req('');
+topupImage.message.image = {
+  image_id: 'image-fixture', media_type: 'image/png',
+  data_base64: (await readFile(`${root}/contracts/fixtures/vietqr/topup-details.png`)).toString('base64'),
+};
+const topupImageResponse = res('mobile.topup', 'new', 'fill', {
+  phone_number: [{ value: '0981234567', evidence: 'So dien thoai: 0981234567', from: 'image' }],
+  amount: [{ value: 50000, evidence: 'Menh gia: 50.000 VND', from: 'image' }],
+});
+topupImageResponse.image = {
+  status: 'OK', image_id: 'image-fixture',
+  description: 'NAP DIEN THOAI\nSo dien thoai: 0981234567\nMenh gia: 50.000 VND',
+  qr_status: 'no_qr', qr_transfer: null,
+};
+await fixture('image-printed-topup', topupImage, topupImageResponse);
+console.log('Generated local Chat/AI OpenAPI contracts and twenty AI test fixtures.');

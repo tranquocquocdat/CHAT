@@ -88,15 +88,15 @@ try {
     await page.goto(base);
     await open('alice');
     const first = await send('Chuyển mẹ tiền chợ');
-    assert.equal(first.phase, 'NEED_INFO');
+    assert.equal(first.messages[1].draft.status, 'PENDING_INPUT');
     await visibleReply('missing-amount', 'chuyển bao nhiêu');
     assert.equal(
       await page.locator('.sami-row').last().locator('.supplement-form').count(),
-      0,
-      'Amount-only question must stay in chat',
+      1,
+      'Amount can be supplied through chat or the draft form',
     );
     const ready = await send('500k');
-    assert.equal(ready.phase, 'ENOUGH_INFO');
+    assert.equal(ready.messages[1].draft.status, 'PENDING_CONFIRM');
     await visibleReply('ready', 'kiểm tra');
     await closeChat(page);
     await open('empty');

@@ -21,8 +21,8 @@ class InboundMessageTest {
         String[] bodies = {
             "{\"client_msg_id\":\"a\",\"type\":\"TEXT\",\"text\":\"500k\"}",
             "{\"text\":\"500k\",\"type\":\"TEXT\",\"client_msg_id\":\"a\",\"image\":null}",
-            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}}",
-            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"type\":\"SELECT_OPTION\",\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}}"
+            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}",
+            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}"
         };
         Set<String> hashes = new HashSet<>();
         for (String body : bodies) {
@@ -42,15 +42,16 @@ class InboundMessageTest {
     }
 
     @Test
-    void omittedSelectionTypeUsesTheExistingDefault() throws Exception {
+    void omittedActionTypeDefaultsToFormEdit() throws Exception {
         InboundMessage result =
                 mapper.readValue(
                         """
-            {"client_msg_id":"a","type":"ACTION","action":{"draft_id":"d","version":1,"option_ref":"r"}}
+            {"client_msg_id":"a","type":"ACTION","action":{"draft_id":"d","version":1,"changes":{"amount":500000}}}
             """,
                         InboundMessage.class);
         assertThat(result.message().action().type()).isNull();
-        assertThat(result.message().action().effectiveType()).isEqualTo(ActionType.SELECT_OPTION);
+        assertThat(result.message().action().effectiveType()).isEqualTo(ActionType.EDIT_DRAFT);
+        assertThat(result.message().action().changes().amount()).isEqualTo(500000L);
     }
 
     @Test
@@ -82,6 +83,8 @@ class InboundMessageTest {
                     "{\"draft_id\":\"d\",\"version\":\"1\",\"option_ref\":\"r\"}",
                     "{\"draft_id\":\"d\",\"version\":1.5,\"option_ref\":\"r\"}",
                     "{\"type\":0,\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
+                    "{\"type\":\"SELECT_OPTION\",\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
+                    "{\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
                     "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}",
                     "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":1.5}}",
                     "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"reference\":null}}",

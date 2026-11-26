@@ -34,9 +34,6 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     @Column(name = "current_draft_id", length = 64)
     private String currentDraftId;
 
-    @Column(name = "image_failures", nullable = false)
-    private int imageFailures;
-
     @Builder
     public ChatSessionEntity(String chatId, String ownerId) {
         this.chatId = chatId;

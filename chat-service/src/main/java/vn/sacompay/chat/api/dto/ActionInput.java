@@ -6,9 +6,8 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import vn.sacompay.chat.support.ActionType;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record ActionInput(
-        ActionType type, String draftId, Integer version, String optionRef, DraftChanges changes) {
+public record ActionInput(ActionType type, String draftId, Integer version, DraftChanges changes) {
     public ActionType effectiveType() {
-        return type == null ? ActionType.SELECT_OPTION : type;
+        return type == null ? ActionType.EDIT_DRAFT : type;
     }
 }

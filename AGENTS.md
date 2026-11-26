@@ -1,5 +1,43 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Phạm vi hiện hành — chốt với chủ dự án ngày 26/11/2026
+
+Phần này thay thế các chỉ dẫn cũ bên dưới khi có khác biệt. Chủ dự án yêu cầu
+happy case đơn giản cho **chuyển tiền và nạp điện thoại**, có text/ảnh, bổ sung
+thông tin, sửa bằng form, lịch sử và retry cơ bản. Mốc kết thúc vẫn là phiếu
+kiểm tra, chưa có giao dịch thật/MFA.
+
+- Mọi text/ảnh gọi AI một lần; ACTION sửa form xử lý tại Chat. Gửi ảnh gốc trực
+  tiếp cho AI, không giải mã QR cục bộ, không QR fallback, không kho ảnh tạm.
+  AI Azure trả QR đã đọc qua `image.qr_transfer`; Chat kiểm kiểu, ngân hàng và
+  tra tên chính thức. AI lỗi giữ nguyên phiếu và trả tin nhắn lỗi.
+- Bỏ gợi ý tiền, danh sách chọn nhiều ứng viên, suy luận phản đối/sửa sai phức
+  tạp, phase, blocks, active_draft và bộ đếm ảnh lỗi. Trùng ứng viên thì hỏi nhập
+  rõ hơn; sửa giá trị chính xác qua form. Không tái tạo các thành phần đã bỏ.
+- POST gửi tin trả `{chat_id, messages:[user,sami]}`. Mỗi tin có ID, sequence,
+  role, thời gian, text; tin Sami có `draft` là snapshot typed hoặc null.
+  Mở phiên thêm `config`; lịch sử giữ `{items,next_cursor,has_more}`.
+  FE append/prepend và merge theo ID. Tin Sami mới nhất quyết định phiếu hiện tại.
+- `TransferForm` và `MobileTopupForm` định nghĩa rõ dữ liệu/ô thiếu;
+  `UnderstandResponse` → `AiIntentMapper` → DTO theo intent → processor →
+  `DraftView`. Payload nghiệp vụ dùng DTO/record, không dùng Map không định kiểu.
+- Azure mặc định; Ollama vẫn là lựa chọn trong YAML. Không AI mock runtime.
+  Key chỉ ở biến môi trường/file bị ignore, không đưa vào source hoặc React.
+  Postman có environment riêng điền key, nằm trong thư mục postman và bị ignore.
+- JPA/Liquibase, bốn bảng và dữ liệu cũ được giữ. Hai transaction ngắn, unique
+  chat/client ID, payload hash, attempt/base/version bảo vệ replay và worker muộn.
+  Không Redis/distributed lock. Không giữ transaction qua HTTP AI/banking.
+  Cột lịch sử đã bỏ khỏi entity không cần xóa vật lý khi chưa có nhu cầu migration.
+- Tương thích JSON lịch sử/replay cũ chỉ ở `StoredChatJson`, không ghi lại dữ liệu
+  khi đọc. Không xóa hay sửa changelog Liquibase đã áp dụng.
+- Làm việc trên main theo yêu cầu trước đó, không tự tạo thêm nhánh/worktree.
+  Khi kiểm thử dùng cổng/DB riêng, không dừng IntelliJ của người dùng.
+
+Thiết kế hiện hành: [luồng source](docs/typed-chat-flow.md),
+[contract](docs/team-contract.md), [Postman](postman/README.md).
+
+## Ngữ cảnh và tài liệu tham chiếu trước khi tinh gọn
+
 ## Nhiệm vụ
 
 Bạn đang làm việc trong repo của **SacomPay**. Hãy triển khai demo SAMI ChatPay cho phần **Chat Service**. Dùng **React thay Mobile**, **Java 21 và Spring Boot** cho Chat Service, **Oracle** cho dữ liệu nghiệp vụ, **chat_turn và khóa dòng session trong DB** để điều phối lượt theo phiên và **Azure AI qua HTTP mặc định, có thể chọn Ollama local**. Hãy đọc chỉ dẫn repo, source, OpenAPI, fixture, dependency và migration hiện có rồi triển khai và chạy các kiểm tra khả dụng.

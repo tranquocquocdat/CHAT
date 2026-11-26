@@ -1,4 +1,4 @@
-import { ACTION_TYPE, CHAT_LIMITS, CHAT_PHASE, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
+import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import type {
   ChatConfig,
   ChatMessage,
@@ -37,7 +37,6 @@ export type ChatState = {
   status: 'closed' | 'opening' | 'ready' | 'error';
   chatId: string | null;
   messages: ChatMessage[];
-  phase: string;
   pending: PendingTurn | null;
   nextCursor: string | null;
   hasMore: boolean;
@@ -52,7 +51,6 @@ function initialState(): ChatState {
     status: 'closed',
     chatId: null,
     messages: [],
-    phase: CHAT_PHASE.INFO,
     pending: null,
     nextCursor: null,
     hasMore: true,
@@ -79,7 +77,6 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
     );
     const prior = index >= 0 ? merged[index] : undefined;
     const updated: ChatMessage = {
-      ...prior,
       ...item,
       delivery: 'sent',
       local_image: item.local_image || prior?.local_image,
@@ -135,7 +132,6 @@ export class ChatController {
       this.update({
         chatId: result.chat_id,
         status: 'ready',
-        phase: result.phase,
         messages: mergeMessages([], result.messages),
         config: { ...this.state.config, ...result.config },
       });
@@ -183,7 +179,7 @@ export class ChatController {
       this.update({ error: 'Phiên này chưa hỗ trợ gửi ảnh.' });
       return;
     }
-    // Option labels are presentation only; the ACTION wire schema has no text.
+    // A form edit sends only its typed changes, preserving the exact retry payload.
     const wireInput: SendInput =
       input.type === MESSAGE_TYPE.ACTION
         ? { type: MESSAGE_TYPE.ACTION, action: input.action }
@@ -194,7 +190,7 @@ export class ChatController {
       language: 'vi' as const,
     });
     if (payload.image) Object.freeze(payload.image);
-    if (payload.action?.type === ACTION_TYPE.EDIT) Object.freeze(payload.action.changes);
+    if (payload.action) Object.freeze(payload.action.changes);
     if (payload.action) Object.freeze(payload.action);
     Object.freeze(payload);
     const optimistic: ChatMessage = {
@@ -205,8 +201,7 @@ export class ChatController {
       created_at: new Date().toISOString(),
       text:
         input.type === MESSAGE_TYPE.ACTION
-          ? input.text ||
-            (input.action?.type === ACTION_TYPE.EDIT ? 'Cập nhật phiếu' : 'Chọn người nhận')
+          ? 'Cập nhật phiếu'
           : input.text,
       attachment: input.image ? { media_type: input.image.media_type } : undefined,
       local_image: localImage,
@@ -243,17 +238,9 @@ export class ChatController {
       const result = await this.api.post(chatId, payload);
       if (!this.current(generation, chatId)) return;
       this.update({
-        messages: mergeMessages(this.state.messages, [
-          result.user_message,
-          result.assistant_message,
-        ]),
+        messages: mergeMessages(this.state.messages, result.messages),
         pending: null,
-        phase: result.phase,
         error: null,
-        config:
-          typeof result.image_enabled === 'boolean'
-            ? { ...this.state.config, image_enabled: result.image_enabled }
-            : this.state.config,
       });
     } catch (error) {
       if (!this.current(generation, chatId)) return;

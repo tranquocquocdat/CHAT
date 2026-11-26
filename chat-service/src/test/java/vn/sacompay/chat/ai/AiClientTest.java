@@ -10,8 +10,6 @@ import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.api.dto.ImageInput;
 import vn.sacompay.chat.api.dto.MessageRequest;
-import vn.sacompay.chat.demo.Fixtures;
-import vn.sacompay.chat.media.VietQrDecoder;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.support.MessageType;
 
@@ -55,7 +53,6 @@ class AiClientTest {
             var client =
                     new AiClient(
                             new Json(mapper),
-                            new Fixtures("sacompay"),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             1000);
@@ -69,18 +66,18 @@ class AiClientTest {
                                     null,
                                     new ImageInput("image/png", "fixture"),
                                     null),
-                            null,
-                            new VietQrDecoder.Decoded("970436", "001234", 500000L, null, true));
+                            null);
             assertThat(answer.failed()).isFalse();
             assertThat(received.get().path("message").path("text").asText()).isEmpty();
             assertThat(received.get().path("message").path("image").path("data_base64").asText())
                     .isEqualTo("fixture");
-            var qr = received.get().path("message").path("image").path("qr").get(0);
-            assertThat(qr.path("static").isBoolean()).isTrue();
-            assertThat(qr.path("static").booleanValue()).isFalse();
-            assertThat(qr.has("is_static")).isFalse();
-            assertThat(qr.path("parsed").path("account_no").asText()).isEqualTo("001234");
-            assertThat(qr.path("parsed").path("amount").longValue()).isEqualTo(500000L);
+            assertThat(received.get().path("message").path("image").path("image_id").asText())
+                    .isNotBlank();
+            assertThat(received.get().path("message").path("image").has("qr")).isFalse();
+            assertThat(received.get().path("message").path("image").fieldNames())
+                    .toIterable()
+                    .containsExactlyInAnyOrder("image_id", "media_type", "data_base64");
+
         } finally {
             server.stop(0);
         }
@@ -135,12 +132,11 @@ class AiClientTest {
                     if (mode.get().equals("extension")) {
                         output.put("future_field", true);
                         output.withObject("meta").put("latency_ms", 5);
+                        output.put("objection", true);
+                        output.put("secondary", "ignored");
+                        output.put("needs", false);
+                        output.withObject("fields").put("recipient_name_on_image", 13);
                     }
-                    if (mode.get().equals("objection"))
-                        output.putObject("objection")
-                                .put("field", "amount")
-                                .put("claim", "sai tiền")
-                                .put("evidence", "sai tiền");
                     int status = mode.get().equals("http") ? 429 : 200;
                     byte[] bytes = mapper.writeValueAsBytes(output);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -153,7 +149,6 @@ class AiClientTest {
             var client =
                     new AiClient(
                             new Json(mapper),
-                            new Fixtures("legacy"),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "key",
                             1000);
@@ -167,25 +162,18 @@ class AiClientTest {
                             "amount-overflow",
                             "account-number")) {
                 mode.set(invalid);
-                assertThat(client.understand("t", text("500k"), null, null).error())
+                assertThat(client.understand("t", text("500k"), null).error())
                         .as(invalid)
                         .isEqualTo("AI_OUTPUT_INVALID");
             }
             mode.set("topup-irrelevant");
-            var pruned = client.understand("t", text("500k"), null, null);
+            var pruned = client.understand("t", text("500k"), null);
             assertThat(pruned.failed()).isFalse();
             assertThat(pruned.body().fields().accountNo()).isEmpty();
             mode.set("extension");
-            assertThat(client.understand("t", text("500k"), null, null).failed()).isFalse();
-            mode.set("objection");
-            assertThat(
-                            client.understand("t", text("sai tiền"), null, null)
-                                    .body()
-                                    .objection()
-                                    .field())
-                    .isEqualTo("amount");
+            assertThat(client.understand("t", text("500k"), null).failed()).isFalse();
             mode.set("http");
-            assertThat(client.understand("t", text("500k"), null, null).error())
+            assertThat(client.understand("t", text("500k"), null).error())
                     .isEqualTo("AI_RATE_LIMITED");
         } finally {
             server.stop(0);
@@ -213,12 +201,10 @@ class AiClientTest {
             AiClient client =
                     new AiClient(
                             new Json(new ObjectMapper()),
-                            new Fixtures("legacy"),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "demo-internal-key",
                             75);
-            AiClient.Answer answer =
-                    client.understand("turn-timeout", text("mock:timeout"), null, null);
+            AiClient.Answer answer = client.understand("turn-timeout", text("mock:timeout"), null);
             assertThat(answer.error()).isEqualTo("AI_TIMEOUT");
             assertThat(answer.body()).isNull();
         } finally {
@@ -246,11 +232,10 @@ class AiClientTest {
             AiClient client =
                     new AiClient(
                             new Json(new ObjectMapper()),
-                            new Fixtures("legacy"),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "demo-internal-key",
                             1000);
-            assertThat(client.understand("turn-wrong", text("500k"), null, null).error())
+            assertThat(client.understand("turn-wrong", text("500k"), null).error())
                     .isEqualTo("AI_OUTPUT_INVALID");
         } finally {
             server.stop(0);

@@ -1,16 +1,14 @@
 import {
   ACTION_TYPE,
-  CHAT_BLOCK,
   CHAT_LIMITS,
   DRAFT_STATUS,
   MESSAGE_ROLE,
   MESSAGE_TYPE,
 } from './constants';
-import type { ActiveDraft, ChatMessage, Draft, DraftChanges, SendInput } from './types';
+import type { ChatMessage, Draft, DraftChanges, SendInput, TaskDraft } from './types';
 
 export function reviewReady(draft: Draft): boolean {
   return (
-    draft.review_ready !== false &&
     draft.status === DRAFT_STATUS.CONFIRM &&
     draft.missing_fields.length === 0 &&
     typeof draft.amount === 'number' &&
@@ -19,10 +17,7 @@ export function reviewReady(draft: Draft): boolean {
     !!draft.target_account &&
     !!draft.beneficiary_name &&
     !!draft.source_account?.ref &&
-    !!draft.source_account?.display &&
-    !Object.values(draft.field_states || {}).some(
-      (state) => state === 'error' || state === 'warning',
-    )
+    !!draft.source_account?.display
   );
 }
 
@@ -68,20 +63,10 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
     : null;
 }
 
-/** A null marker closes the active draft even when older snapshots are prepended. */
-export function activeDraft(messages: ChatMessage[]): ActiveDraft | null {
-  const sami = messages
+/** The newest Sami message owns current state, including an explicit null after closure. */
+export function activeDraft(messages: ChatMessage[]): TaskDraft | null {
+  const latest = messages
     .filter((item) => item.role === MESSAGE_ROLE.SAMI)
-    .sort((a, b) => b.sequence - a.sequence || b.message_id.localeCompare(a.message_id));
-  const marked = sami.find((item) => Object.hasOwn(item, 'active_draft'));
-  if (marked) return marked.active_draft ?? null;
-  for (const item of sami) {
-    const block = item.blocks
-      ?.slice()
-      .reverse()
-      .find((block) => block.type === CHAT_BLOCK.TRANSFER);
-    if (block?.type === CHAT_BLOCK.TRANSFER)
-      return { draft_id: block.draft.draft_id, version: block.draft.version };
-  }
-  return null;
+    .sort((a, b) => b.sequence - a.sequence || b.message_id.localeCompare(a.message_id))[0];
+  return latest?.draft ?? null;
 }

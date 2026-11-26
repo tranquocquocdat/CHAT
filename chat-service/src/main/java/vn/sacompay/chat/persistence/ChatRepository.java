@@ -10,12 +10,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.config.ChatConfiguration;
-import vn.sacompay.chat.message.ChatCopy;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.support.ChatProtocol;
 import vn.sacompay.chat.support.ErrorCode;
-import vn.sacompay.chat.support.NoticeCode;
 import vn.sacompay.chat.support.SessionState;
 import vn.sacompay.chat.transfer.DraftActions;
 
@@ -27,7 +25,7 @@ import java.util.*;
 @Repository
 @Slf4j
 public class ChatRepository {
-    record Chat(long next, int version, String draftId, TaskDraft draft, int imageFailures) {}
+    record Chat(long next, int version, String draftId, TaskDraft draft) {}
 
     public record Started(
             String turn,
@@ -90,8 +88,7 @@ public class ChatRepository {
                 row.getNextSeq(),
                 current == null ? 0 : current.getVersion(),
                 row.getCurrentDraftId(),
-                draft,
-                row.getImageFailures());
+                draft);
     }
 
     public OpenChatResponse open(String owner) {
@@ -107,16 +104,11 @@ public class ChatRepository {
                                     1,
                                     MessageRole.SAMI,
                                     null,
+                                    messageService.getBilingual("greeting.welcome"),
                                     null,
-                                    null,
-                                    List.of(
-                                            new ChatBlock.Text(
-                                                    messageService.getBilingual(
-                                                            "greeting.welcome"))),
                                     null);
                     return new OpenChatResponse(
                             chat,
-                            ChatPhase.CHAT,
                             List.of(greeting),
                             new OpenChatResponse.Config(
                                     config.isImageEnabled(),
@@ -195,14 +187,6 @@ public class ChatRepository {
                     }
                     if (turns.existsByChatIdAndState(chat, TurnState.PENDING.name()))
                         throw ApiException.pending();
-                    if (payload.image() != null
-                            && (!config.isImageEnabled()
-                                    || row.imageFailures >= config.maxImageFailures()))
-                        throw new ApiException(
-                                ErrorCode.CONFLICT,
-                                ErrorCode.IMAGE_DISABLED,
-                                messageService.getBilingual("service.image_after_failures"),
-                                false);
                     if (payload.type() == MessageType.ACTION)
                         DraftActions.validateAction(row.draft, payload.action());
                     ChatMessage.Attachment attachment =
@@ -217,7 +201,6 @@ public class ChatRepository {
                                     client,
                                     payload.text(),
                                     attachment,
-                                    null,
                                     null);
                     sessions.updateNextSequence(chat, row.next + 1);
                     String turn = Json.id();
@@ -253,19 +236,10 @@ public class ChatRepository {
                             || row.version != start.baseVersion
                             || !Objects.equals(row.draftId, start.baseDraftId))
                         throw ApiException.pending();
-                    TaskDraft draft = processed.draft();
-                    int imageFailures =
-                            start.user.attachment() != null
-                                    ? (processed.imageFailure() ? row.imageFailures + 1 : 0)
-                                    : row.imageFailures;
-                    sessions.updateImageFailures(chat, imageFailures);
-                    List<ChatBlock> blocks = new ArrayList<>(processed.blocks());
-                    if (imageFailures >= config.maxImageFailures()
-                            && row.imageFailures < config.maxImageFailures())
-                        blocks.add(
-                                ChatCopy.notice(
-                                        NoticeCode.DEMO_IMAGE_DISABLED,
-                                        ChatProtocol.LEVEL_WARNING));
+                    TaskDraft draft =
+                            processed.draft() == null && !processed.closeDraft()
+                                    ? row.draft
+                                    : processed.draft();
                     if (processed.closeDraft() && row.draft != null) {
                         TaskDraft closed =
                                 row.draft
@@ -302,34 +276,17 @@ public class ChatRepository {
                             sessions.pointToDraft(chat, id);
                         }
                     }
-                    if (draft != null) {
-                        int version = draft.version();
-                        blocks = blocks.stream().map(block -> block.withVersion(version)).toList();
-                    }
-                    ActiveDraft active =
-                            draft == null
-                                    ? null
-                                    : new ActiveDraft(draft.draftId(), draft.version());
                     ChatMessage assistant =
                             message(
                                     chat,
                                     row.next,
                                     MessageRole.SAMI,
                                     null,
+                                    processed.text(),
                                     null,
-                                    null,
-                                    blocks,
-                                    active);
+                                    draft == null ? null : DraftViews.from(draft));
                     sessions.updateNextSequence(chat, row.next + 1);
-                    SendResponse response =
-                            new SendResponse(
-                                    chat,
-                                    start.turn,
-                                    processed.phase(),
-                                    start.user,
-                                    assistant,
-                                    config.isImageEnabled()
-                                            && imageFailures < config.maxImageFailures());
+                    SendResponse response = new SendResponse(chat, List.of(start.user, assistant));
                     if (turns.complete(start.turn, start.attempt, json.write(response)) != 1)
                         throw ApiException.pending();
                     return response;
@@ -348,8 +305,7 @@ public class ChatRepository {
             String client,
             String text,
             ChatMessage.Attachment attachment,
-            List<ChatBlock> blocks,
-            ActiveDraft active) {
+            DraftView draft) {
         long now = System.currentTimeMillis();
         ChatMessage value =
                 new ChatMessage(
@@ -360,8 +316,7 @@ public class ChatRepository {
                         client,
                         text,
                         attachment,
-                        blocks,
-                        active);
+                        draft);
         messages.saveAndFlush(
                 ChatMessageEntity.builder()
                         .messageId(value.messageId())
@@ -439,9 +394,7 @@ public class ChatRepository {
         return new ApiException(
                 ErrorCode.CONFLICT,
                 ErrorCode.TURN_FAILED,
-                ChatCopy.local(
-                        "Lượt đã kết thúc lỗi. Hãy gửi yêu cầu mới với ID mới.",
-                        "This turn failed. Send a new request with a new client ID."),
+                "Lượt đã kết thúc lỗi. Hãy gửi yêu cầu mới với ID mới.",
                 false);
     }
 }

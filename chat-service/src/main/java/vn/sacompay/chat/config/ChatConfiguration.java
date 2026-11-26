@@ -19,8 +19,7 @@ public record ChatConfiguration(
         Boolean enabled,
         Boolean imageEnabled,
         @Positive Integer imageLimit,
-        @Positive Long turnTimeoutMs,
-        @Positive Integer maxImageFailures) {
+        @Positive Long turnTimeoutMs) {
 
     public ChatConfiguration {
         if (enabled == null) enabled = true;
@@ -28,7 +27,6 @@ public record ChatConfiguration(
         if (imageLimit == null) imageLimit = ChatProtocol.DEFAULT_IMAGE_LIMIT; // 2MB default
         if (turnTimeoutMs == null)
             turnTimeoutMs = ChatProtocol.DEFAULT_TURN_TIMEOUT_MS; // 17s default
-        if (maxImageFailures == null) maxImageFailures = ChatProtocol.DEFAULT_MAX_IMAGE_FAILURES;
     }
 
     public boolean isEnabled() {

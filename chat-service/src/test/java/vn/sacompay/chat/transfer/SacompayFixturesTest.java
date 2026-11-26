@@ -6,14 +6,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
-import vn.sacompay.chat.ai.AiClient;
+import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.api.dto.DraftChanges;
 import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
-import vn.sacompay.chat.media.VietQrDecoder;
-import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.MessageType;
 
 import java.util.*;
 
@@ -21,38 +21,37 @@ class SacompayFixturesTest {
     final Fixtures fixtures = new Fixtures();
     final Json json = new Json(new ObjectMapper());
 
-    TestTransferProcessor processor(Map<String, Object> fields) {
-        var ai =
-                new AiClient(json, fixtures, "http://127.0.0.1:1", "unused", 50) {
-                    @Override
-                    public Answer understand(
-                            String turn,
-                            MessageRequest input,
-                            TaskDraft draft,
-                            VietQrDecoder.Decoded qr) {
-                        return new Answer(
-                                json.mapper.convertValue(
-                                        json.node(
-                                                json.write(
-                                                        Map.of(
-                                                                "intent",
-                                                                "transfer.domestic",
-                                                                "relation",
-                                                                draft == null ? "new" : "continue",
-                                                                "change_type",
-                                                                "fill",
-                                                                "fields",
-                                                                fields))),
-                                        vn.sacompay.chat.ai.dto.UnderstandResponse.class),
-                                null);
-                    }
-                };
-        return new TestTransferProcessor(fixtures, ai);
-    }
-
-    TestTransferProcessor.Result text(String owner, String message, Map<String, Object> fields) {
-        return processor(fields)
-                .process(owner, "turn", Map.of("type", "TEXT", "text", message), null, null);
+    ProcessedTurn text(String owner, String message, Map<String, Object> fields) {
+        try {
+            var ai =
+                    json.mapper.readValue(
+                            json.write(
+                                    Map.of(
+                                            "schema_version",
+                                            1,
+                                            "request_id",
+                                            "request",
+                                            "intent",
+                                            "transfer.domestic",
+                                            "relation",
+                                            "new",
+                                            "change_type",
+                                            "fill",
+                                            "language",
+                                            "vi",
+                                            "fields",
+                                            fields)),
+                            UnderstandResponse.class);
+            return new TransferProcessor(fixtures)
+                    .process(
+                            owner,
+                            new MessageRequest(
+                                    "client", MessageType.TEXT, message, "vi", null, null),
+                            null,
+                            ai);
+        } catch (Exception error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     Map<String, Object> candidate(Object value, String evidence) {
@@ -66,7 +65,8 @@ class SacompayFixturesTest {
         assertThat(draft.bankCode()).isEqualTo("970415");
         assertThat(draft.account()).isEqualTo("107870001234");
         assertThat(draft.beneficiaryName()).isEqualTo("NGUYEN THI MAI");
-        assertThat(result.phase().name()).isEqualTo("NEED_INFO");
+        assertThat(draft.progress().missingFields()).containsExactly("amount");
+        assertThat(draft.status()).isEqualTo("PENDING_INPUT");
     }
 
     @Test
@@ -110,25 +110,25 @@ class SacompayFixturesTest {
     }
 
     @Test
-    void savedNicknamesResolveLocallyAndDuplicateNamesRequireSelection() {
+    void savedNicknamesResolveLocallyAndDuplicateNamesRequireExplicitDestination() {
         for (String message : List.of("Chuyển Cường 500k", "chuyen cuong 500k")) {
             var result =
                     text(
                             "demo-alice",
                             message,
                             Map.of("amount", List.of(candidate(500000, "500k"))));
-            assertThat(result.phase().name()).isEqualTo("ENOUGH_INFO");
+            assertThat(result.draft().status()).isEqualTo("PENDING_CONFIRM");
             assertThat(((TransferDraft) result.draft()).beneficiaryName())
                     .isEqualTo("NGUYEN VAN CUONG");
-            assertThat(((TransferDraft) result.draft()).recipientInContacts()).isTrue();
         }
         var duplicate =
                 text(
                         "demo-alice",
                         "Chuyển Anh Nam 500k",
                         Map.of("amount", List.of(candidate(500000, "500k"))));
-        assertThat(duplicate.phase().name()).isEqualTo("NEED_SELECTION");
-        assertThat(((TransferDraft) duplicate.draft()).options()).hasSize(2);
+        assertThat(duplicate.draft().status()).isEqualTo("PENDING_INPUT");
+        assertThat(duplicate.draft().progress().missingFields())
+                .containsExactly("bank", "account_no");
         assertThat(((TransferDraft) duplicate.draft()).account()).isNull();
     }
 
@@ -146,7 +146,7 @@ class SacompayFixturesTest {
                             input.get(1),
                             Map.of("amount", List.of(candidate(500000, "500k"))));
             assertThat(((TransferDraft) result.draft()).account()).as(input.toString()).isNull();
-            assertThat(result.phase().name()).isEqualTo("NEED_INFO");
+            assertThat(result.draft().status()).isEqualTo("PENDING_INPUT");
         }
     }
 
@@ -163,7 +163,7 @@ class SacompayFixturesTest {
                                 List.of(candidate("V0888309634187", "V0888309634187")),
                                 "amount",
                                 List.of(candidate(500000, "500k"))));
-        assertThat(result.phase().name()).isEqualTo("ENOUGH_INFO");
+        assertThat(result.draft().status()).isEqualTo("PENDING_CONFIRM");
         assertThat(((TransferDraft) result.draft()).account()).isEqualTo("V0888309634187");
         assertThat(((TransferDraft) result.draft()).beneficiaryName())
                 .isEqualTo("CHO TOT - 3096341");

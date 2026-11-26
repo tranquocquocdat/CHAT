@@ -1,42 +1,9 @@
 {
-  "event": [
-    {
-      "listen": "test",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          "(() => {",
-          "",
-          "if (pm.response.code === 200 && pm.request.url.toString().includes('/messages')) {",
-          "  const hasInlineBanks = value => {",
-          "    if (Array.isArray(value)) return value.some(hasInlineBanks);",
-          "    if (value && typeof value === 'object')",
-          "      return Object.prototype.hasOwnProperty.call(value, 'bank_options') || Object.values(value).some(hasInlineBanks);",
-          "    return false;",
-          "  };",
-          "  pm.test('Chat response không kèm danh mục ngân hàng', () => {",
-          "    pm.expect(hasInlineBanks(pm.response.json())).to.eql(false);",
-          "  });",
-          "  const response = pm.response.json();",
-          "  if (response.assistant_message) {",
-          "    pm.test('Nội dung và trạng thái phiếu chỉ nằm trong assistant_message', () => {",
-          "      pm.expect(Object.keys(response).sort()).to.deep.eql(['chat_id','turn_id','phase','image_enabled','user_message','assistant_message'].sort());",
-          "      pm.expect(response.assistant_message.blocks).to.be.an('array');",
-          "      pm.expect(response.assistant_message).to.have.property('active_draft');",
-          "    });",
-          "  }",
-          "}",
-          "",
-          "})();"
-        ]
-      }
-    }
-  ],
   "info": {
     "_postman_id": "7277624d-93fc-4dda-991c-bb0e5eb80c03",
     "name": "SAMI Mobile Topup - Local demo (ordered)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Import kèm SAMI-Local.postman_environment.json. Chạy từng folder từ trên xuống: 05 luồng nạp cơ bản, 06 hạn mức demo-bob, 07 thiếu SĐT/validation/retry/conflict. Mỗi folder tự mở và đóng phiên. Azure AI được gọi qua Chat Service local; chỉ tạo phiếu kiểm tra, không nạp thật."
+    "description": "Local Java Chat Service with Azure AI and fake banking data. Run each folder in order; each opens and closes its session. Responses are chat_id/messages; SAMI messages carry text and draft object/null. Text and original images go to AI, including QR images. Form edits, replay and history remain local. Ends at the review draft. Import SAMI-Local environment; no internal AI key in this collection."
   },
   "auth": {
     "type": "bearer",
@@ -58,14 +25,44 @@
       "key": "samiToken",
       "value": "demo-alice",
       "type": "string"
+    },
+    {
+      "key": "samiPrintedTopupBase64",
+      "value": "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",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(() => {",
+          "",
+          "if(pm.response.code === 200 && pm.request.method === 'POST' && pm.request.url.toString().includes('/messages')) {",
+          "  const data = pm.response.json();",
+          "  pm.test('Fixed message envelope', () => {",
+          "    pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages'].sort());",
+          "    pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER','SAMI']);",
+          "    for(const message of data.messages) {",
+          "      pm.expect(message).to.not.have.property('blocks');",
+          "      pm.expect(message).to.not.have.property('active_draft');",
+          "      if(message.role === 'SAMI') pm.expect(message).to.have.property('draft');",
+          "    }",
+          "  });",
+          "}",
+          "})();"
+        ]
+      }
     }
   ],
   "item": [
     {
-      "name": "05 - Nạp điện thoại: bổ sung → retry → sửa → lịch sử → đổi nghiệp vụ",
+      "name": "05 - Topup: supplement, retry, form edit, history",
       "item": [
         {
-          "name": "01 - Mở phiên mới",
+          "name": "01 - Open session",
           "request": {
             "method": "POST",
             "header": [],
@@ -80,7 +77,7 @@
                 "chats"
               ]
             },
-            "description": "Chạy đầu tiên trong mỗi folder. Tạo runId mới và tự lưu chatId; không mở lại phiên đã đóng."
+            "description": "Creates a new session. Run each folder in order."
           },
           "event": [
             {
@@ -93,17 +90,12 @@
                   "  \"samiChatId\",",
                   "  \"samiDraftId\",",
                   "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
                   "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
+                  "  \"samiOldestSequence\",",
                   "  \"samiFirstDraftId\",",
                   "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
                   "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
                   "})();"
@@ -118,11 +110,14 @@
                   "(() => {",
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
-                  "pm.test('Có chat_id và lời chào', () => {",
-                  "  pm.expect(data.chat_id).to.be.a('string').and.not.empty;",
+                  "pm.test('Open envelope and greeting', () => {",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
+                  "  pm.expect(data.messages[0].role).to.eql('SAMI');",
+                  "  pm.expect(data.messages[0].draft).to.eql(null);",
+                  "  pm.expect(data.config.image_enabled).to.eql(true);",
                   "});",
-                  "if (pm.response.code === 201 && data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
                   "})();"
                 ]
               }
@@ -131,7 +126,7 @@
           "response": []
         },
         {
-          "name": "02 - Nhập số điện thoại, thiếu mệnh giá",
+          "name": "02 - Nạp cho số 0981234567",
           "request": {
             "method": "POST",
             "header": [
@@ -153,10 +148,10 @@
                 "messages"
               ]
             },
-            "description": "Tạo phiếu nạp, không tạo phiếu chuyển khoản.",
+            "description": "Creates a mobile.topup draft with missing amount.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-start\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp cho số 0981234567\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-phone\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp cho số 0981234567\",\n  \"language\": \"vi\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -173,16 +168,25 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase NEED_INFO', () => pm.expect(data.phase).to.eql('NEED_INFO'));",
                   "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
+                  "const user = data.messages?.find(m => m.role === 'USER');",
+                  "const sami = data.messages?.find(m => m.role === 'SAMI');",
+                  "const draft = sami?.draft;",
+                  "pm.test('Saved user and Sami messages', () => {",
+                  "  pm.expect(data.messages).to.have.length(2);",
+                  "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
+                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami).to.have.property('draft');",
+                  "});",
+                  "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
                   "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('SĐT và loại phiếu',()=>{pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.task_type).to.eql('mobile.topup');});pm.collectionVariables.set('samiTopupDraftId',draft.draft_id);",
+                  "pm.test('Phone preserved; amount missing', () => { pm.expect(draft.task_type).to.eql('mobile.topup'); pm.expect(draft.phone_number).to.eql('0981234567'); pm.expect(draft.amount).to.eql(null); });",
+                  "pm.collectionVariables.set('samiFirstDraftId', draft.draft_id);",
                   "})();"
                 ]
               }
@@ -191,7 +195,7 @@
           "response": []
         },
         {
-          "name": "03 - Bổ sung 50k",
+          "name": "03 - 50k",
           "request": {
             "method": "POST",
             "header": [
@@ -213,67 +217,7 @@
                 "messages"
               ]
             },
-            "description": "Cùng phiếu, kiểm mệnh giá, nguồn tiền và hạn mức.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\",\n  \"language\": \"vi\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Cùng phiếu, đúng tiền',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiTopupDraftId'));pm.expect(draft.amount).to.eql(50000);pm.expect(draft.total_amount).to.eql(50000);});pm.collectionVariables.set('samiTopupReplay',JSON.stringify(data));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "04 - Retry cùng lượt 50k",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Không gọi AI hoặc cập nhật phiếu lần nữa.",
+            "description": "Completes the same topup review draft.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\",\n  \"language\": \"vi\"\n}",
@@ -293,16 +237,32 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
                   "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
+                  "const user = data.messages?.find(m => m.role === 'USER');",
+                  "const sami = data.messages?.find(m => m.role === 'SAMI');",
+                  "const draft = sami?.draft;",
+                  "pm.test('Saved user and Sami messages', () => {",
+                  "  pm.expect(data.messages).to.have.length(2);",
+                  "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
+                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami).to.have.property('draft');",
+                  "});",
+                  "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
                   "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('Replay giữ nguyên',()=>pm.expect(data).to.deep.eql(JSON.parse(pm.collectionVariables.get('samiTopupReplay'))));",
+                  "",
+                  "pm.test('Complete mobile.topup review', () => {",
+                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
+                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.amount).to.eql(50000);",
+                  "});",
+                  "pm.test('Same topup draft', () => pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiFirstDraftId')));",
+                  "pm.collectionVariables.set('samiReplay', pm.response.text());",
                   "})();"
                 ]
               }
@@ -311,7 +271,7 @@
           "response": []
         },
         {
-          "name": "05 - Sửa 100k và đổi nguồn",
+          "name": "04 - Retry identical 50k",
           "request": {
             "method": "POST",
             "header": [
@@ -333,10 +293,10 @@
                 "messages"
               ]
             },
-            "description": "Action xử lý cục bộ, không gọi AI.",
+            "description": "No new messages or version.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 100000,\n      \"source_account_ref\": \"source-reserve\"\n    }\n  }\n}",
+              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\",\n  \"language\": \"vi\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -352,17 +312,7 @@
                 "exec": [
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Đổi nguồn và tiền',()=>{pm.expect(draft.amount).to.eql(100000);pm.expect(draft.source_account.ref).to.eql('source-reserve');});",
+                  "pm.test('Replay', () => pm.expect(pm.response.json()).to.deep.eql(JSON.parse(pm.collectionVariables.get('samiReplay'))));",
                   "})();"
                 ]
               }
@@ -371,7 +321,7 @@
           "response": []
         },
         {
-          "name": "06 - Sửa số điện thoại",
+          "name": "05 - Edit phone and amount",
           "request": {
             "method": "POST",
             "header": [
@@ -393,10 +343,10 @@
                 "messages"
               ]
             },
-            "description": "Nhà mạng được xác định lại từ fixture.",
+            "description": "Direct form edit, no correction heuristics.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-phone\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"phone_number\": \"0912345678\"\n    }\n  }\n}",
+              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"changes\": {\n      \"phone_number\": \"0912345678\",\n      \"amount\": 100000\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -413,16 +363,31 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
                   "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
+                  "const user = data.messages?.find(m => m.role === 'USER');",
+                  "const sami = data.messages?.find(m => m.role === 'SAMI');",
+                  "const draft = sami?.draft;",
+                  "pm.test('Saved user and Sami messages', () => {",
+                  "  pm.expect(data.messages).to.have.length(2);",
+                  "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
+                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami).to.have.property('draft');",
+                  "});",
+                  "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
                   "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('SĐT mới',()=>pm.expect(draft.phone_number).to.eql('0912345678'));",
+                  "",
+                  "pm.test('Complete mobile.topup review', () => {",
+                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
+                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.amount).to.eql(100000);",
+                  "});",
+                  "pm.test('Edited phone and provider', () => { pm.expect(draft.phone_number).to.eql('0912345678'); pm.expect(draft.provider_code).to.eql('VINAPHONE'); });",
                   "})();"
                 ]
               }
@@ -431,127 +396,7 @@
           "response": []
         },
         {
-          "name": "07 - Mệnh giá 70k không hỗ trợ",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Không tự làm tròn mệnh giá.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-unsupported\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 70000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase NEED_INFO', () => pm.expect(data.phase).to.eql('NEED_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Giữ SĐT, để trống tiền',()=>{pm.expect(draft.phone_number).to.eql('0912345678');pm.expect(draft.amount).to.eql(null);});",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "08 - Chọn lại 50k",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Điền lại từ danh mục hợp lệ.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-valid\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 50000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "09 - Đọc lịch sử nạp",
+          "name": "06 - Topup history, limit 2",
           "request": {
             "method": "GET",
             "header": [],
@@ -574,7 +419,7 @@
                 }
               ]
             },
-            "description": "Snapshot topup còn đủ dữ liệu."
+            "description": "Keyset history, chronological items. POST and GET share message IDs."
           },
           "event": [
             {
@@ -585,7 +430,15 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Có phiếu nạp trong lịch sử',()=>pm.expect(JSON.stringify(data.items)).to.include('topup_draft'));",
+                  "pm.test('Cursor page', () => {",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','next_cursor','has_more'].sort());",
+                  "  pm.expect(data.items).to.have.length(2);",
+                  "  pm.expect(data.items[0].sequence).to.be.below(data.items[1].sequence);",
+                  "  ",
+                  "  for(const message of data.items) if(message.role === 'SAMI') pm.expect(message).to.have.property('draft');",
+                  "});",
+                  "pm.collectionVariables.set('samiCursor', data.next_cursor || '');",
+                  "pm.collectionVariables.set('samiOldestSequence', data.items[0].sequence);",
                   "})();"
                 ]
               }
@@ -594,17 +447,12 @@
           "response": []
         },
         {
-          "name": "10 - Chuyển sang chuyển khoản",
+          "name": "07 - Close session",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "method": "DELETE",
+            "header": [],
             "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
+              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
                 "{{samiBaseUrl}}"
               ],
@@ -612,20 +460,10 @@
                 "sami",
                 "v1",
                 "chats",
-                "{{samiChatId}}",
-                "messages"
+                "{{samiChatId}}"
               ]
             },
-            "description": "Đóng phiếu nạp cũ và tạo phiếu chuyển tiền.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-to-transfer\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k\",\n  \"language\": \"vi\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "description": "Ends this folder’s session."
           },
           "event": [
             {
@@ -634,18 +472,87 @@
                 "type": "text/javascript",
                 "exec": [
                   "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
+                  "if(pm.response.code === 204){[",
+                  "  \"samiChatId\",",
+                  "  \"samiDraftId\",",
+                  "  \"samiDraftVersion\",",
+                  "  \"samiCursor\",",
+                  "  \"samiOldestSequence\",",
+                  "  \"samiFirstDraftId\",",
+                  "  \"samiFirstVersion\",",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
+                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Topup: one-shot review",
+      "item": [
+        {
+          "name": "01 - Open session",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{samiBaseUrl}}/sami/v1/chats",
+              "host": [
+                "{{samiBaseUrl}}"
+              ],
+              "path": [
+                "sami",
+                "v1",
+                "chats"
+              ]
+            },
+            "description": "Creates a new session. Run each folder in order."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "[",
+                  "  \"samiChatId\",",
+                  "  \"samiDraftId\",",
+                  "  \"samiDraftVersion\",",
+                  "  \"samiCursor\",",
+                  "  \"samiOldestSequence\",",
+                  "  \"samiFirstDraftId\",",
+                  "  \"samiFirstVersion\",",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Phiếu khác, không lẫn SĐT',()=>{pm.expect(draft.draft_id).not.to.eql(pm.collectionVariables.get('samiTopupDraftId'));pm.expect(draft).not.to.have.property('phone_number');});",
+                  "pm.test('Open envelope and greeting', () => {",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
+                  "  pm.expect(data.messages[0].role).to.eql('SAMI');",
+                  "  pm.expect(data.messages[0].draft).to.eql(null);",
+                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "});",
+                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
                   "})();"
                 ]
               }
@@ -654,7 +561,7 @@
           "response": []
         },
         {
-          "name": "11 - Action trên phiếu nạp cũ",
+          "name": "02 - Nạp 50k cho số 0981234567",
           "request": {
             "method": "POST",
             "header": [
@@ -676,56 +583,7 @@
                 "messages"
               ]
             },
-            "description": "ID đã đóng phải bị từ chối.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-stale\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiTopupDraftId}}\",\n    \"version\": 1,\n    \"changes\": {\n      \"amount\": 50000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "12 - Nạp đủ thông tin một lượt",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Tạo phiếu nạp mới.",
+            "description": "One Azure request yields phone and denomination; Chat applies fixture provider, fee and limits.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-one-shot\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp 50k cho số 0981234567\",\n  \"language\": \"vi\"\n}",
@@ -745,16 +603,31 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
                   "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
+                  "const user = data.messages?.find(m => m.role === 'USER');",
+                  "const sami = data.messages?.find(m => m.role === 'SAMI');",
+                  "const draft = sami?.draft;",
+                  "pm.test('Saved user and Sami messages', () => {",
+                  "  pm.expect(data.messages).to.have.length(2);",
+                  "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
+                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami).to.have.property('draft');",
+                  "});",
+                  "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
                   "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('Một lượt đủ thông tin',()=>{pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.amount).to.eql(50000);});",
+                  "",
+                  "pm.test('Complete mobile.topup review', () => {",
+                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
+                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.amount).to.eql(50000);",
+                  "});",
+                  "pm.test('Phone', () => pm.expect(draft.phone_number).to.eql('0981234567'));",
                   "})();"
                 ]
               }
@@ -763,59 +636,7 @@
           "response": []
         },
         {
-          "name": "13 - Hủy phiếu nạp",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Giữ phiên và lịch sử; không có giao dịch thật.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-cancel\",\n  \"type\": \"TEXT\",\n  \"text\": \"Hủy nạp tiền\",\n  \"language\": \"vi\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase CHAT', () => pm.expect(data.phase).to.eql('CHAT'));",
-                  "pm.test('Không còn phiếu hiện hành',()=>pm.expect(data.assistant_message.active_draft).to.eql(null));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "14 - Đóng phiên",
+          "name": "03 - Close session",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -831,7 +652,7 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Đóng phiên của folder này; HTTP 204. Bắt đầu lại từ mở phiên nếu muốn chạy lại."
+            "description": "Ends this folder’s session."
           },
           "event": [
             {
@@ -841,22 +662,17 @@
                 "exec": [
                   "(() => {",
                   "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
-                  "if (pm.response.code === 204) { [",
+                  "if(pm.response.code === 204){[",
                   "  \"samiChatId\",",
                   "  \"samiDraftId\",",
                   "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
                   "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
+                  "  \"samiOldestSequence\",",
                   "  \"samiFirstDraftId\",",
                   "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
-                  "].forEach(key => pm.collectionVariables.unset(key)); }",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
+                  "].forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -867,10 +683,10 @@
       ]
     },
     {
-      "name": "06 - Nạp điện thoại vượt hạn mức demo",
+      "name": "07 - Topup: printed image review",
       "item": [
         {
-          "name": "01 - Mở phiên demo-bob",
+          "name": "01 - Open session",
           "request": {
             "method": "POST",
             "header": [],
@@ -885,17 +701,7 @@
                 "chats"
               ]
             },
-            "description": "Chạy đầu tiên trong mỗi folder. Tạo runId mới và tự lưu chatId; không mở lại phiên đã đóng.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "demo-bob",
-                  "type": "string"
-                }
-              ]
-            }
+            "description": "Creates a new session. Run each folder in order."
           },
           "event": [
             {
@@ -908,17 +714,12 @@
                   "  \"samiChatId\",",
                   "  \"samiDraftId\",",
                   "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
                   "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
+                  "  \"samiOldestSequence\",",
                   "  \"samiFirstDraftId\",",
                   "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
                   "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
                   "})();"
@@ -933,11 +734,14 @@
                   "(() => {",
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
-                  "pm.test('Có chat_id và lời chào', () => {",
-                  "  pm.expect(data.chat_id).to.be.a('string').and.not.empty;",
+                  "pm.test('Open envelope and greeting', () => {",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
+                  "  pm.expect(data.messages[0].role).to.eql('SAMI');",
+                  "  pm.expect(data.messages[0].draft).to.eql(null);",
+                  "  pm.expect(data.config.image_enabled).to.eql(true);",
                   "});",
-                  "if (pm.response.code === 201 && data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
                   "})();"
                 ]
               }
@@ -946,7 +750,7 @@
           "response": []
         },
         {
-          "name": "02 - 50k vượt hạn mức nạp còn lại 20k",
+          "name": "02 - Original topup image to Azure",
           "request": {
             "method": "POST",
             "header": [
@@ -968,20 +772,10 @@
                 "messages"
               ]
             },
-            "description": "Không được đánh dấu đủ điều kiện.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "demo-bob",
-                  "type": "string"
-                }
-              ]
-            },
+            "description": "Azure extracts phone and denomination from the printed fixture. No local OCR or image fallback.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-limit\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp 50k cho số 0981234567\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-image\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{samiPrintedTopupBase64}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -998,16 +792,31 @@
                   "(() => {",
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
-                  "pm.test('Phase NEED_EDIT', () => pm.expect(data.phase).to.eql('NEED_EDIT'));",
                   "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
+                  "const user = data.messages?.find(m => m.role === 'USER');",
+                  "const sami = data.messages?.find(m => m.role === 'SAMI');",
+                  "const draft = sami?.draft;",
+                  "pm.test('Saved user and Sami messages', () => {",
+                  "  pm.expect(data.messages).to.have.length(2);",
+                  "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
+                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami).to.have.property('draft');",
+                  "});",
+                  "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
                   "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('Phiếu chưa sẵn sàng',()=>pm.expect(draft.status).to.eql('PENDING_INPUT'));",
+                  "",
+                  "pm.test('Complete mobile.topup review', () => {",
+                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
+                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.amount).to.eql(50000);",
+                  "});",
+                  "pm.test('Image phone', () => pm.expect(draft.phone_number).to.eql('0981234567'));",
                   "})();"
                 ]
               }
@@ -1016,7 +825,7 @@
           "response": []
         },
         {
-          "name": "03 - Đóng phiên demo-bob",
+          "name": "03 - Close session",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1032,17 +841,7 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Đóng phiên của folder này; HTTP 204. Bắt đầu lại từ mở phiên nếu muốn chạy lại.",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "demo-bob",
-                  "type": "string"
-                }
-              ]
-            }
+            "description": "Ends this folder’s session."
           },
           "event": [
             {
@@ -1052,643 +851,17 @@
                 "exec": [
                   "(() => {",
                   "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
-                  "if (pm.response.code === 204) { [",
+                  "if(pm.response.code === 204){[",
                   "  \"samiChatId\",",
                   "  \"samiDraftId\",",
                   "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
                   "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
+                  "  \"samiOldestSequence\",",
                   "  \"samiFirstDraftId\",",
                   "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
-                  "].forEach(key => pm.collectionVariables.unset(key)); }",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "07 - Nạp điện thoại: thiếu SĐT → validation → retry → conflict",
-      "description": "Chạy tuần tự. HTTP 400/409 ở ca âm là kết quả mong đợi. Không thực hiện giao dịch nạp.",
-      "item": [
-        {
-          "name": "01 - Mở phiên mới",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats"
-              ]
-            },
-            "description": "Chạy đầu tiên trong mỗi folder. Tạo runId mới và tự lưu chatId; không mở lại phiên đã đóng."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "[",
-                  "  \"samiChatId\",",
-                  "  \"samiDraftId\",",
-                  "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
-                  "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
-                  "  \"samiFirstDraftId\",",
-                  "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
-                  "})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "pm.test('Có chat_id và lời chào', () => {",
-                  "  pm.expect(data.chat_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
-                  "});",
-                  "if (pm.response.code === 201 && data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "02 - Nạp 50k, thiếu SĐT",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Giữ mệnh giá và hỏi số điện thoại.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-no-phone\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp điện thoại 50k\",\n  \"language\": \"vi\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase NEED_INFO', () => pm.expect(data.phase).to.eql('NEED_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Thiếu SĐT, giữ 50k',()=>{pm.expect(draft.task_type).to.eql('mobile.topup');pm.expect(draft.phone_number).to.eql(null);pm.expect(draft.amount).to.eql(50000);pm.expect(draft.missing_fields).to.include('phone_number');});pm.collectionVariables.set('samiTopupDraftId',draft.draft_id);",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "03 - Bổ sung SĐT",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Cập nhật cùng phiếu nạp.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill-phone\",\n  \"type\": \"TEXT\",\n  \"text\": \"0981234567\",\n  \"language\": \"vi\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Cùng phiếu, đủ dữ liệu',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiTopupDraftId'));pm.expect(draft.phone_number).to.eql('0981234567');pm.expect(draft.amount).to.eql(50000);});",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "04 - SĐT không hợp lệ → 400",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Từ chối đầu vào; phiếu không đổi.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-invalid-phone\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"phone_number\": \"123\"\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
-                  "const data = pm.response.json();",
-                  "pm.test('INVALID_REQUEST',()=>pm.expect(data.code).to.eql('INVALID_REQUEST'));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "05 - Sửa ngân hàng trên phiếu nạp → 400",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Field chuyển tiền không thuộc phiếu nạp.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-wrong-field\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"bank_code\": \"970436\"\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
-                  "const data = pm.response.json();",
-                  "pm.test('INVALID_REQUEST',()=>pm.expect(data.code).to.eql('INVALID_REQUEST'));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "06 - Sửa mệnh giá 100k",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Lưu version gốc để retry đúng cả payload.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-checked-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiTopupEditBaseVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 100000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.collectionVariables.set('samiTopupEditBaseVersion',pm.collectionVariables.get('samiDraftVersion'));",
-                  "})();"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Cùng phiếu, tăng version, đúng tổng tiền',()=>{pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiTopupDraftId'));pm.expect(draft.version).to.be.above(Number(pm.collectionVariables.get('samiTopupEditBaseVersion')));pm.expect(draft.amount).to.eql(100000);pm.expect(draft.total_amount).to.eql(100000);});pm.collectionVariables.set('samiTopupEditReplay',JSON.stringify(data));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "07 - Retry nguyên action 100k",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Giữ ID, version gốc và payload của bước 06.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-checked-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiTopupEditBaseVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 100000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "pm.test('Phase ENOUGH_INFO', () => pm.expect(data.phase).to.eql('ENOUGH_INFO'));",
-                  "",
-                  "const draft = (data.assistant_message.blocks || []).find(block => ['transfer_draft','topup_draft'].includes(block.type))?.draft;",
-                  "pm.test('Có phiếu hiện hành', () => pm.expect(draft).to.be.an('object'));",
-                  "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
-                  "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
-                  "}",
-                  "",
-                  "pm.test('Replay không đổi message/version',()=>pm.expect(data).to.deep.eql(JSON.parse(pm.collectionVariables.get('samiTopupEditReplay'))));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "08 - Cùng ID nhưng đổi mệnh giá → 409",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "Không ghi đè lượt đã hoàn tất.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-checked-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiTopupEditBaseVersion}},\n    \"type\": \"EDIT_DRAFT\",\n    \"changes\": {\n      \"amount\": 200000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
-                  "const data = pm.response.json();",
-                  "pm.test('IDEMPOTENCY_CONFLICT',()=>pm.expect(data.code).to.eql('IDEMPOTENCY_CONFLICT'));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "09 - Version cũ → 409",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ]
-            },
-            "description": "ID mới nhưng version 1 đã hết hiệu lực.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-old-version\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": 1,\n    \"changes\": {\n      \"amount\": 50000\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
-                  "const data = pm.response.json();",
-                  "pm.test('STALE_OPTION',()=>pm.expect(data.code).to.eql('STALE_OPTION'));",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "10 - Lịch sử giữ phiếu 100k",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}",
-                "messages"
-              ],
-              "query": [
-                {
-                  "key": "limit",
-                  "value": "2"
-                }
-              ]
-            },
-            "description": "Các ca âm và retry không tạo tin/phiếu mới."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json();",
-                  "const draft=data.items.flatMap(m=>m.blocks||[]).find(b=>b.type==='topup_draft')?.draft;",
-                  "pm.test('Phiếu không bị các ca âm sửa đổi',()=>{pm.expect(data.items).to.have.length(2);pm.expect(draft.amount).to.eql(100000);pm.expect(draft.version).to.eql(Number(pm.collectionVariables.get('samiDraftVersion')));});",
-                  "})();"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "11 - Đóng phiên",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
-              "host": [
-                "{{samiBaseUrl}}"
-              ],
-              "path": [
-                "sami",
-                "v1",
-                "chats",
-                "{{samiChatId}}"
-              ]
-            },
-            "description": "Đóng phiên của folder này; HTTP 204. Bắt đầu lại từ mở phiên nếu muốn chạy lại."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "(() => {",
-                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
-                  "if (pm.response.code === 204) { [",
-                  "  \"samiChatId\",",
-                  "  \"samiDraftId\",",
-                  "  \"samiDraftVersion\",",
-                  "  \"samiOptionRef\",",
-                  "  \"samiCursor\",",
-                  "  \"samiHistoryBeforeSequence\",",
-                  "  \"samiFirstDraftId\",",
-                  "  \"samiFirstVersion\",",
-                  "  \"samiReplayResponse\",",
-                  "  \"samiFillVersion\",",
-                  "  \"samiTopupReplay\",",
-                  "  \"samiTopupDraftId\",",
-                  "  \"samiTopupEditBaseVersion\",",
-                  "  \"samiTopupEditReplay\"",
-                  "].forEach(key => pm.collectionVariables.unset(key)); }",
+                  "  \"samiReplay\",",
+                  "  \"samiEditBaseVersion\"",
+                  "].forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }

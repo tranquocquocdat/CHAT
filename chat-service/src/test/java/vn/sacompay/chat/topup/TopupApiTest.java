@@ -156,9 +156,7 @@ class TopupApiTest {
     }
 
     JsonNode draft(JsonNode response) {
-        for (JsonNode block : response.path("assistant_message").path("blocks"))
-            if (block.has("draft")) return block.path("draft");
-        throw new AssertionError("No draft: " + response);
+        return response.path("messages").get(1).path("draft");
     }
 
     Map<String, Object> edit(JsonNode draft, Map<String, Object> changes) {
@@ -185,10 +183,11 @@ class TopupApiTest {
         int before = calls.get();
         var first = send(chat, text("Nạp cho số 0981234567"), 200);
         var initial = draft(first);
-        assertThat(first.size()).isEqualTo(6);
+        assertThat(first.size()).isEqualTo(2);
         assertThat(initial.path("phone_number").asText()).isEqualTo("0981234567");
         assertThat(initial.has("_task_type")).isFalse();
-        assertThat(first.path("phase").asText()).isEqualTo("NEED_INFO");
+        assertThat(initial.path("task_type").asText()).isEqualTo("mobile.topup");
+        assertThat(initial.path("status").asText()).isEqualTo("PENDING_INPUT");
         var payload = text("50k");
         var complete = send(chat, payload, 200);
         var ready = draft(complete);
@@ -196,7 +195,7 @@ class TopupApiTest {
         assertThat(ready.path("version").asInt()).isEqualTo(2);
         assertThat(ready.path("amount").asLong()).isEqualTo(50000);
         assertThat(ready.path("total_amount").asLong()).isEqualTo(50000);
-        assertThat(complete.path("phase").asText()).isEqualTo("ENOUGH_INFO");
+        assertThat(ready.path("status").asText()).isEqualTo("PENDING_CONFIRM");
         assertThat(send(chat, payload, 200)).isEqualTo(complete);
         assertThat(calls.get() - before).isEqualTo(2);
         assertThat(
@@ -214,8 +213,8 @@ class TopupApiTest {
                         .getResponse()
                         .getContentAsString();
         assertThat(history)
-                .contains("topup_draft", "0981234567", "total_amount")
-                .doesNotContain("_task_type");
+                .contains("mobile.topup", "0981234567", "total_amount")
+                .doesNotContain("_task_type", "blocks", "active_draft");
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
                                 .header("Authorization", "Bearer demo-bob"))
@@ -264,7 +263,7 @@ class TopupApiTest {
         var failure = send(chat, text("error"), 200);
         assertThat(draft(failure)).isEqualTo(ready);
         var cancelled = send(chat, text("Thôi hủy nạp tiền đi"), 200);
-        assertThat(cancelled.path("assistant_message").path("active_draft").isNull()).isTrue();
-        assertThat(cancelled.path("phase").asText()).isEqualTo("CHAT");
+        assertThat(cancelled.path("messages").get(1).has("draft")).isTrue();
+        assertThat(draft(cancelled).isNull()).isTrue();
     }
 }

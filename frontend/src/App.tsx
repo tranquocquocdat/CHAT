@@ -175,9 +175,9 @@ export function App() {
                 </button>
                 <button onClick={() => void controller.open()}>
                   <span className="quick-icon">
-                    <Icon name="qr" size={23} />
+                    <Icon name="image" size={23} />
                   </span>
-                  <strong>Gửi VietQR</strong>
+                  <strong>Gửi ảnh</strong>
                   <small>Từ ảnh có sẵn</small>
                 </button>
                 <a href="#huong-dan">
@@ -201,7 +201,7 @@ export function App() {
                 <span>Để Sami giúp bạn.</span>
               </h2>
               <p>
-                Nhắn người nhận, số tiền hoặc gửi ảnh VietQR. Sami chuẩn bị phiếu để bạn kiểm tra.
+                Nhắn người nhận, số tiền hoặc gửi ảnh có thông tin chuyển tiền. Sami chuẩn bị phiếu để bạn kiểm tra.
               </p>
               <button className="primary-button" onClick={() => void controller.open()}>
                 Trò chuyện với Sami <Icon name="arrow" size={18} />
@@ -228,7 +228,7 @@ export function App() {
                 <div>
                   <span>01</span>
                   <strong>Bắt đầu bằng lời nhắn</strong>
-                  <p>Thử “Chuyển mẹ tiền chợ”, “Nạp điện thoại 50k” hoặc gửi ảnh VietQR.</p>
+                  <p>Thử “Chuyển mẹ tiền chợ”, “Nạp điện thoại 50k” hoặc gửi ảnh thông tin người nhận.</p>
                 </div>
                 <div>
                   <span>02</span>

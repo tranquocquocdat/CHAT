@@ -34,6 +34,9 @@ public class ApiException extends RuntimeException {
 
     public static ApiException stale() {
         return new ApiException(
-                ErrorCode.CONFLICT, ErrorCode.STALE_OPTION, "Lựa chọn đã hết hiệu lực.", false);
+                ErrorCode.CONFLICT,
+                ErrorCode.STALE_DRAFT,
+                "Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.",
+                false);
     }
 }

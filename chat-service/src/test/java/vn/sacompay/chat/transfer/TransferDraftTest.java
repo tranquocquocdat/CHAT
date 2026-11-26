@@ -12,7 +12,8 @@ import java.util.List;
 
 class TransferDraftTest {
     @Test
-    void copyPreservesKnownLegacyWorkflowWithoutSharingMutableProgress() throws Exception {
+    void legacyWorkflowIsIgnoredAndCopiesKeepOnlyBusinessDataAndIndependentProgress()
+            throws Exception {
         var mapper = new ObjectMapper();
         var draft =
                 mapper.readValue(
@@ -30,25 +31,26 @@ class TransferDraftTest {
         var copy = draft.copy();
         assertThat(copy).isEqualTo(draft).isNotSameAs(draft);
         assertThat(copy.account()).isEqualTo("001234");
-        assertThat(copy.candidateChoices().amount()).containsExactly("500000", "600000");
-        assertThat(copy.options().getFirst().ref()).isEqualTo("opt");
-        assertThat(copy.amountConflict()).isTrue();
-        assertThat(copy.askReference()).isTrue();
-        assertThat(copy.clarifyCorrection()).isTrue();
-        assertThat(copy.origin()).isEqualTo("qr");
-        assertThat(copy.recipientInContacts()).isFalse();
         copy.amount(600000L).bank(new Bank("970436", "VCB"));
         copy.progress().missingFields(List.of()).lastQuestion("Updated");
         assertThat(draft.amount()).isEqualTo(500000L);
         assertThat(draft.progress().missingFields()).containsExactly("amount");
         assertThat(draft.progress().lastQuestion()).isEqualTo("Amount?");
         assertThat(mapper.writeValueAsString(copy))
-                .doesNotContain("future_metadata", "bank_options");
+                .doesNotContain(
+                        "future_metadata",
+                        "bank_options",
+                        "_candidate_choices",
+                        "_options",
+                        "_origin",
+                        "_amount_conflict",
+                        "_clarify_correction",
+                        "field_states");
     }
 
     @Test
     void versionAndStatusUpdatesDoNotMutateTheOriginal() {
-        var draft = TransferDraft.create();
+        var draft = TransferDraft.builder().draftId("draft").build();
         var changed = draft.withVersion(2).withStatus("CLOSED");
         assertThat(draft.version()).isEqualTo(1);
         assertThat(draft.status()).isEqualTo("PENDING_INPUT");

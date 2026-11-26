@@ -13,7 +13,7 @@ import java.util.List;
 
 class UnderstandResponseTest {
     @Test
-    void deserializesAiJsonDirectlyToSharedChatDto() throws Exception {
+    void deserializesTypedCandidatesAndUsesSnakeCaseOnTheWire() throws Exception {
         var json = new ObjectMapper();
         var output =
                 json.readValue(
@@ -24,58 +24,68 @@ class UnderstandResponseTest {
                            "amount":[{"value":500000,"evidence":"500k","from":"text"}]},
                  "safety":{"prompt_attack":false,"location":"text"},
                  "image":{"status":"OK","description":"500k"},
-                 "meta":{"prompt_version":"p1"},
-                 "objection":{"field":"bank","claim":"wrong","evidence":"sai bank"}}
+                 "meta":{"prompt_version":"p1"},"future_extension":true}
                 """,
                         UnderstandResponse.class);
-
         assertEquals("r1", output.request_id());
         assertEquals("fill", output.change_type());
-        assertEquals("001234", output.candidates("account_no").getFirst().textValue());
-        var amount = output.candidates("amount").getFirst();
-        assertEquals(500000L, amount.amountValue());
+        assertEquals("001234", output.fields().accountNo().getFirst().value());
+        var amount = output.fields().amount().getFirst();
+        assertEquals(500000L, amount.value());
         assertEquals("500k", amount.evidence());
         assertEquals("text", amount.from());
         assertFalse(output.promptAttack());
         assertEquals("p1", output.meta().prompt_version());
-        assertEquals("bank", output.objection().field());
         assertEquals("OK", output.imageStatus());
-        assertEquals("", output.withoutImage().imageStatus());
-        assertEquals(output.fields(), output.withoutImage().fields());
-        var answer = new AiClient.Answer(output, null);
-        assertSame(output, answer.body());
+        assertSame(output, new AiClient.Answer(output, null).body());
         var tree = json.readTree(json.writeValueAsString(output));
         assertTrue(tree.has("change_type"));
         assertFalse(tree.has("changeType"));
     }
 
     @Test
-    void fieldUpdatesDoNotMutateOriginalResponse() {
+    void candidateListsAreImmutableAndMissingFieldsAreEmpty() {
         var values =
                 new ArrayList<>(
                         List.of(new UnderstandResponse.Candidate<>(500000L, "500k", "text")));
+        var fields = new UnderstandResponse.CandidateFields(null, null, null, values, null);
+        values.clear();
+        assertEquals(1, fields.amount().size());
+        assertThrows(UnsupportedOperationException.class, () -> fields.amount().clear());
+        assertTrue(fields.bank().isEmpty());
+        assertTrue(fields.phoneNumber().isEmpty());
         var output =
                 new UnderstandResponse(
-                        1,
-                        "r",
-                        "unknown",
-                        null,
-                        null,
-                        null,
-                        new UnderstandResponse.CandidateFields(
-                                null, null, null, values, null, null),
-                        null,
-                        null,
-                        null,
-                        null);
-        values.clear();
-        assertEquals(1, output.candidates("amount").size());
-        assertThrows(
-                UnsupportedOperationException.class, () -> output.candidates("amount").clear());
-        assertTrue(
-                output.withFields(UnderstandResponse.CandidateFields.empty())
-                        .candidates("amount")
-                        .isEmpty());
-        assertEquals(1, output.candidates("amount").size());
+                        1, "r", "unknown", "other", "none", "vi", null, null, null, null);
+        assertTrue(output.fields().amount().isEmpty());
+        assertFalse(output.promptAttack());
+        assertEquals("", output.imageStatus());
+    }
+
+    @Test
+    void upstreamQrExtensionPreservesBankBinLeadingZerosAndOptionalAmount() throws Exception {
+        var json = new ObjectMapper();
+        var output =
+                json.readValue(
+                        """
+                {"schema_version":1,"request_id":"qr-1","intent":"transfer.domestic",
+                 "relation":"new","change_type":"fill","language":"vi","fields":{},
+                 "image":{"status":"OK","description":"Printed payment details",
+                   "qr_status":"VALID_TRANSFER","qr_transfer":{
+                     "bank_bin":"970436","account_no":"0012345678",
+                     "amount":500000,"reference":"Tien cho"}},
+                 "meta":{"prompt_version":"qr-extension"}}
+                """,
+                        UnderstandResponse.class);
+        assertEquals("VALID_TRANSFER", output.image().qrStatus());
+        assertEquals("970436", output.image().qrTransfer().bankBin());
+        assertEquals("0012345678", output.image().qrTransfer().accountNo());
+        assertEquals(500000L, output.image().qrTransfer().amount());
+        assertEquals("Tien cho", output.image().qrTransfer().reference());
+        var tree = json.valueToTree(output).path("image");
+        assertTrue(tree.has("qr_status"));
+        assertTrue(tree.path("qr_transfer").has("bank_bin"));
+        var withoutAmount = new UnderstandResponse.QrTransfer("970436", "0012345678", null, null);
+        assertNull(withoutAmount.amount());
     }
 }

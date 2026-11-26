@@ -62,7 +62,7 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
 
     private static ActionInput action(JsonNode value) {
         if (value == null || value.isNull()) return null;
-        fields(value, Set.of("type", "draft_id", "version", "option_ref", "changes"));
+        fields(value, Set.of("type", "draft_id", "version", "changes"));
         String type = string(value, "type", false);
         ActionType actionType = null;
         if (type != null) {
@@ -75,15 +75,10 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
         JsonNode version = value.get("version");
         if (version == null || !version.isIntegralNumber() || !version.canConvertToInt())
             throw ApiException.bad("Phiên bản phiếu không hợp lệ.");
-        if (actionType == ActionType.EDIT_DRAFT) {
-            if (!exactFields(value, Set.of("type", "draft_id", "version", "changes")))
-                throw ApiException.bad("Hành động không hợp lệ.");
-        } else if (value.has("changes")) throw ApiException.bad("Hành động không hợp lệ.");
         return new ActionInput(
                 actionType,
                 string(value, "draft_id", true),
                 version.intValue(),
-                string(value, "option_ref", false),
                 changes(value.get("changes")));
     }
 

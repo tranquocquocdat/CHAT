@@ -3,11 +3,7 @@ import { createRemoteApi } from './remote-api';
 import type { SendPayload } from './types';
 
 const draft = {
-  type: 'transfer_draft',
-  draft_id: 'drf-test',
-  version: 3,
-  status: 'PENDING_INPUT',
-  phase: 'NEED_BENEFICIARY',
+  type: 'transfer_draft', draft_id: 'drf-test', version: 3, status: 'PENDING_INPUT',
   fields: {
     bank: { bank_code: null, name: null, state: 'missing' },
     account_no: { value: null, state: 'missing' },
@@ -16,330 +12,214 @@ const draft = {
     reference: { value: 'demo transfer', source: 'default', state: 'filled' },
     source_account: { account_no: '0000000001', display: 'Demo ****0001' },
   },
-  risk: { level: 'none' },
-  warnings: [],
+  risk: { level: 'none' }, warnings: [],
   notices: [{ code: 'TB-05', text: 'Cần ngân hàng và số tài khoản.' }],
-  actions: ['save'],
 };
 const message = (
-  id: string,
-  role = 'assistant',
-  blocks: unknown[] = [draft],
+  id: string, role = 'assistant', blocks: unknown[] = [draft],
   time = '2026-11-16T16:43:28+07:00',
 ) => ({ message_id: id, role, created_at: time, blocks });
 const reply = {
-  turn_id: 'trn-test',
-  user_message: message(
-    'user-1',
-    'user',
-    [{ type: 'text', text: '6000d' }],
-    '2026-11-16T16:43:26+07:00',
-  ),
+  user_message: message('user-1', 'user', [{ type: 'text', text: '6000d' }], '2026-11-16T16:43:26+07:00'),
   message: message('sami-1'),
   drafts: [{ draft_id: 'drf-test', version: 3, status: 'PENDING_INPUT' }],
 };
 const payload: SendPayload = {
-  client_msg_id: 'client-1',
-  type: 'TEXT',
-  text: '6000d',
-  language: 'vi',
+  client_msg_id: 'client-1', type: 'TEXT', text: '6000d', language: 'vi',
 };
 afterEach(() => vi.unstubAllGlobals());
 function server(data: unknown) {
-  const fetcher = vi.fn(
-    async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      new Response(JSON.stringify(data), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } }),
   );
   vi.stubGlobal('fetch', fetcher);
   return fetcher;
 }
 
 describe('deployed Chat Service adapter', () => {
-  it('sends a native quick_reply and preserves its client ID for replay', async () => {
-    const fetcher = server({
-      ...reply,
-      drafts: [],
-      message: message('quick-reply', 'assistant', [
-        { type: 'text', text: 'Quý khách vui lòng nhập ngân hàng, số tài khoản, số tiền.' },
-      ]),
-    });
-    const api = createRemoteApi();
-    const quick = {
-      ...payload,
-      type: 'QUICK_REPLY' as const,
-      quick_reply_id: 'qr:transfer_text',
-      text: 'Chuyển tiền bằng tin nhắn',
-    };
-    await api.post('cht-test', quick);
-    await api.post('cht-test', quick);
-    const first = JSON.parse((fetcher.mock.calls[0][1] as RequestInit).body as string);
-    expect(first).toEqual({
-      client_message_id: 'client-1',
-      type: 'quick_reply',
-      quick_reply_id: 'qr:transfer_text',
-      text: 'Chuyển tiền bằng tin nhắn',
-      language: 'vi',
-    });
-    expect((fetcher.mock.calls[1][1] as RequestInit).body).toBe(
-      (fetcher.mock.calls[0][1] as RequestInit).body,
-    );
-  });
-  it('maps greeting quick replies into buttons and leaves handoff outside the demo', async () => {
-    server({
-      chat_id: 'cht-test',
-      feature_enabled: true,
-      greeting_message: message('greeting', 'assistant', [
-        {
-          type: 'quick_replies',
-          options: [
-            { id: 'qr:transfer_text', label: 'Chuyển tiền bằng tin nhắn' },
-            { id: 'qr:transfer_image', label: 'Chuyển tiền bằng ảnh' },
-            { id: 'qr:handoff', label: 'Gặp nhân viên' },
-          ],
-        },
-      ]),
-    });
-    const result = await createRemoteApi().create();
-    expect(result.messages[0].blocks).toContainEqual({
-      type: 'quick_replies',
-      options: [
-        { id: 'qr:transfer_text', label: 'Chuyển tiền bằng tin nhắn', enabled: true },
-        { id: 'qr:transfer_image', label: 'Chuyển tiền bằng ảnh', enabled: true },
-        { id: 'qr:handoff', label: 'Gặp nhân viên', enabled: false },
-      ],
-    });
-  });
-  it('sends the exact lowercase text contract and normalizes the supplied response shape', async () => {
+  it('normalizes external blocks into plain text and a compact draft snapshot', async () => {
     const fetcher = server(reply);
-    const api = createRemoteApi();
-    const result = await api.post('cht-test', payload);
+    const result = await createRemoteApi().post('cht-test', payload);
     expect(fetcher.mock.calls[0][0]).toBe('/remote-chat/sami/v1/chats/cht-test/messages');
     const init = fetcher.mock.calls[0][1] as RequestInit;
     expect(JSON.parse(init.body as string)).toEqual({
-      client_message_id: 'client-1',
-      type: 'text',
-      text: '6000d',
-      language: 'vi',
+      client_message_id: 'client-1', type: 'text', text: '6000d', language: 'vi',
     });
     expect(init.headers).not.toHaveProperty('Authorization');
-    expect(result.user_message.client_msg_id).toBe('client-1');
-    expect(result.user_message.role).toBe('USER');
-    expect(result.user_message.text).toBe('6000d');
-    expect(result.assistant_message.role).toBe('SAMI');
-    expect(result).not.toHaveProperty('blocks');
-    expect(result).not.toHaveProperty('active_draft');
-    expect(result).not.toHaveProperty('draft_status');
-    expect(result.phase).toBe('NEED_INFO');
-    expect(result.assistant_message.blocks!).toContainEqual(
-      expect.objectContaining({
-        type: 'notice',
-        code: 'TB-05',
-        content: 'Cần ngân hàng và số tài khoản.',
-      }),
-    );
-    const slip = result.assistant_message.blocks!.find((b) => b.type === 'transfer_draft');
-    expect(slip?.type === 'transfer_draft' && slip.draft).toMatchObject({
-      amount: 6000,
-      target_bank: null,
-      target_account: null,
-      review_ready: false,
-      missing_fields: ['bank', 'account_no'],
-      bank_entry: 'input',
+    expect(Object.keys(result).sort()).toEqual(['chat_id', 'messages']);
+    expect(result.messages[0]).toMatchObject({
+      message_id: 'user-1', role: 'USER', text: '6000d', client_msg_id: 'client-1',
     });
-    expect(result.assistant_message.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
+    const sami = result.messages[1];
+    expect(sami).toMatchObject({ role: 'SAMI', text: 'Cần ngân hàng và số tài khoản.' });
+    expect(sami).not.toHaveProperty('blocks');
+    expect(sami).not.toHaveProperty('active_draft');
+    expect(sami.draft).toEqual({
+      task_type: 'transfer.domestic', draft_id: 'drf-test', version: 3, status: 'PENDING_INPUT',
+      amount: 6000, target_bank: null, target_account: null, beneficiary_name: null,
+      source_account: { ref: '0000000001', display: 'Demo ****0001' },
+      transfer_content: 'demo transfer', missing_fields: ['bank', 'account_no'],
+    });
   });
-  it('opens with the deployed greeting envelope and closes locally without a nonexistent DELETE', async () => {
+
+  it('opens with plain greeting text and closes locally without sending DELETE', async () => {
     const fetcher = server({
-      chat_id: 'cht-test',
-      feature_enabled: true,
-      resumed: false,
-      greeting_message: message('greeting', 'assistant', [{ type: 'text', text: 'Xin chào' }]),
+      chat_id: 'cht-test', feature_enabled: true,
+      greeting_message: message('greeting', 'assistant', [
+        { type: 'text', text: 'Xin chào' },
+        { type: 'quick_replies', options: [{ id: 'qr:handoff', label: 'Gặp nhân viên' }] },
+      ]),
     });
     const api = createRemoteApi();
     const result = await api.create();
-    expect(result.messages[0].blocks).toContainEqual({ type: 'text', content: 'Xin chào' });
+    expect(Object.keys(result).sort()).toEqual(['chat_id', 'config', 'messages']);
+    expect(result.messages[0]).toMatchObject({ text: 'Xin chào', draft: null });
     await api.close('cht-test');
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it('maps local draft edit and selection to verified lowercase remote actions', async () => {
+
+  it('maps only versioned form edits and preserves their exact retry body', async () => {
     const fetcher = server(reply);
     const api = createRemoteApi();
-    await api.post('cht-test', {
-      ...payload,
-      type: 'ACTION',
-      text: undefined,
-      action: {
-        type: 'EDIT_DRAFT',
-        draft_id: 'drf-test',
-        version: 3,
-        changes: { amount: 7000, bank_code: 'VCB' },
-      },
+    const edit: SendPayload = {
+      client_msg_id: 'edit-1', language: 'vi', type: 'ACTION',
+      action: { draft_id: 'drf-test', version: 3, changes: { amount: 7000, source_account_ref: '0002' } },
+    };
+    await api.post('cht-test', edit);
+    await api.post('cht-test', edit);
+    const init = fetcher.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toEqual({
+      client_message_id: 'edit-1', type: 'action', action: 'save', draft_id: 'drf-test',
+      draft_version: 3, fields: { amount: 7000, source_account_no: '0002' }, language: 'vi',
     });
-    expect(JSON.parse((fetcher.mock.calls[0][1] as RequestInit).body as string)).toEqual({
-      client_message_id: 'client-1',
-      type: 'action',
-      action: 'save',
-      draft_id: 'drf-test',
-      draft_version: 3,
-      fields: { amount: 7000, bank_code: 'VCB' },
-      language: 'vi',
-    });
-    await api.post('cht-test', {
-      ...payload,
-      type: 'ACTION',
-      text: undefined,
-      action: { draft_id: 'drf-test', version: 3, option_ref: 'bank-option' },
-    });
-    expect(JSON.parse((fetcher.mock.calls[1][1] as RequestInit).body as string)).toMatchObject({
-      action: 'select_option',
-      option_id: 'bank-option',
-    });
+    expect((fetcher.mock.calls[1][1] as RequestInit).body).toBe(init.body);
+    await expect(api.post('cht-test', {
+      ...payload, type: 'ACTION', action: { type: 'SELECT_OPTION', option_ref: 'old-option' } as never,
+    })).rejects.toMatchObject({ code: 'UNSUPPORTED_ACTION' });
   });
-  it('uploads the image in the deployed multipart envelope', async () => {
+
+  it('uploads images using the external multipart envelope', async () => {
     const fetcher = server(reply);
     await createRemoteApi().post('cht-test', {
-      ...payload,
-      type: 'IMAGE',
-      image: { media_type: 'image/png', data_base64: 'AA==' },
+      ...payload, type: 'IMAGE', image: { media_type: 'image/png', data_base64: 'AA==' },
     });
     const init = fetcher.mock.calls[0][1] as RequestInit;
     expect(init.body).toBeInstanceOf(FormData);
     const form = init.body as FormData;
     expect(JSON.parse(form.get('message') as string)).toMatchObject({
-      client_message_id: 'client-1',
-      type: 'text',
-      text: '6000d',
+      client_message_id: 'client-1', type: 'text', text: '6000d',
     });
     expect(form.get('image')).toBeInstanceOf(Blob);
     expect(init.headers).not.toHaveProperty('Content-Type');
   });
-  it('merges history and POST server IDs without losing the client association and pages locally', async () => {
+
+  it('merges history and POST IDs while retaining client association and cursor pages', async () => {
     const fetcher = server(reply);
     const api = createRemoteApi();
     const sent = await api.post('cht-test', payload);
-    fetcher.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          messages: [
-            message(
-              'greeting',
-              'assistant',
-              [{ type: 'text', text: 'hello' }],
-              '2026-11-16T16:00:00+07:00',
-            ),
-            reply.user_message,
-            reply.message,
-          ],
-          drafts: reply.drafts,
-        }),
-        { status: 200 },
-      ),
-    );
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [message('greeting', 'assistant', [{ type: 'text', text: 'hello' }],
+        '2026-11-16T16:00:00+07:00'), reply.user_message, reply.message], drafts: reply.drafts,
+    }), { status: 200 }));
     const page = await api.history('cht-test', null);
     expect(page.items.map((i) => i.message_id)).toEqual(['user-1', 'sami-1']);
     expect(page.items[0].client_msg_id).toBe('client-1');
-    expect(page.items[1].message_id).toBe(sent.assistant_message.message_id);
+    expect(page.items[1].message_id).toBe(sent.messages[1].message_id);
     expect(page.has_more).toBe(true);
     const older = await api.history('cht-test', page.next_cursor);
     expect(older.items.map((i) => i.message_id)).toEqual(['greeting']);
     expect(older.next_cursor).toBeNull();
   });
-  it('clears active state after a terminal server draft and rejects unsupported action shapes', async () => {
-    server({
-      ...reply,
-      drafts: [{ draft_id: 'drf-test', version: 4, status: 'CANCELLED' }],
-      message: message('cancel', 'assistant', [{ type: 'text', text: 'Đã hủy' }]),
-    });
+
+  it('carries the current snapshot onto an unrelated reply then clears it on closure', async () => {
+    const fetcher = server(reply);
     const api = createRemoteApi();
-    const result = await api.post('cht-test', payload);
-    expect(result.assistant_message.active_draft).toBeNull();
-    await expect(
-      api.post('cht-test', {
-        ...payload,
-        type: 'ACTION',
-        action: { type: 'CONFIRM_DRAFT' } as never,
-      }),
-    ).rejects.toMatchObject({ code: 'UNSUPPORTED_ACTION' });
+    await api.post('cht-test', payload);
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      ...reply, message: message('unrelated', 'assistant', [{ type: 'text', text: 'Xin chào' }]),
+    }), { status: 200 }));
+    const unrelated = await api.post('cht-test', { ...payload, client_msg_id: 'hello' });
+    expect(unrelated.messages[1].draft).toMatchObject({ draft_id: 'drf-test', version: 3 });
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      ...reply, drafts: [{ draft_id: 'drf-test', version: 4, status: 'CANCELLED' }],
+      message: message('cancel', 'assistant', [{ type: 'text', text: 'Đã hủy' }]),
+    }), { status: 200 }));
+    expect((await api.post('cht-test', { ...payload, client_msg_id: 'cancel' })).messages[1].draft).toBeNull();
   });
-  it('reports nested remote errors and maps in-progress conflicts to controller semantics', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({ detail: { code: 'SAMI_TURN_IN_PROGRESS', message: 'Đang xử lý' } }),
-            { status: 409 },
-          ),
-      ),
-    );
+
+  it('reports nested remote in-progress conflicts with shared retry semantics', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      detail: { code: 'SAMI_TURN_IN_PROGRESS', message: 'Đang xử lý' },
+    }), { status: 409 })));
     await expect(createRemoteApi().post('cht-test', payload)).rejects.toMatchObject({
-      code: 'TURN_IN_PROGRESS',
-      retryable: true,
-      status: 409,
+      code: 'TURN_IN_PROGRESS', retryable: true, status: 409,
     });
   });
-  it('keeps a locally echoed action before its server reply when history has no user action message', async () => {
+
+  it('keeps closure after older history is mapped again without draft metadata', async () => {
+    const fetcher = server(reply);
+    const api = createRemoteApi();
+    await api.post('cht-test', payload);
+    const closed = message('closed', 'assistant', [{ type: 'text', text: 'Đã hủy' }]);
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      message: closed, drafts: [{ draft_id: 'drf-test', version: 4, status: 'CANCELLED' }],
+    }), { status: 200 }));
+    await api.post('cht-test', { ...payload, client_msg_id: 'cancel' });
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [reply.user_message, reply.message, closed], drafts: [],
+    }), { status: 200 }));
+    const page = await api.history('cht-test', null);
+    expect(page.items.find((item) => item.message_id === 'closed')?.draft).toBeNull();
+  });
+
+  it('keeps a synthetic user form edit before its server reply in history', async () => {
     const raw = { ...reply, user_message: null };
     const fetcher = server(raw);
     const api = createRemoteApi();
-    const action: SendPayload = {
-      ...payload,
-      type: 'ACTION',
-      text: undefined,
+    const sent = await api.post('cht-test', {
+      client_msg_id: 'edit-1', language: 'vi', type: 'ACTION',
       action: { type: 'EDIT_DRAFT', draft_id: 'drf-test', version: 2, changes: { amount: 6000 } },
-    };
-    const result = await api.post('cht-test', action);
-    fetcher.mockResolvedValue(
-      new Response(JSON.stringify({ messages: [raw.message], drafts: reply.drafts }), {
-        status: 200,
-      }),
-    );
+    });
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [raw.message], drafts: reply.drafts,
+    }), { status: 200 }));
     const page = await api.history('cht-test', null);
     expect(page.items.map((i) => i.role)).toEqual(['USER', 'SAMI']);
-    expect(page.items[0].message_id).toBe(result.user_message.message_id);
+    expect(page.items[0].message_id).toBe(sent.messages[0].message_id);
   });
-  it('uses server order for equal timestamps even when older messages were fetched after POST', async () => {
+
+  it('uses server order when timestamps tie and older messages arrive after POST', async () => {
     const stamp = '2026-11-16T16:43:28+07:00';
-    const oldUser = message('old-user', 'user', [{ type: 'text', text: 'older' }], stamp),
-      oldAssistant = message(
-        'old-sami',
-        'assistant',
-        [{ type: 'text', text: 'older reply' }],
-        stamp,
-      );
     const sameTime = { ...reply, user_message: { ...reply.user_message, created_at: stamp } };
     const fetcher = server(sameTime);
     const api = createRemoteApi();
     await api.post('cht-test', payload);
-    const data = {
-      messages: [oldUser, oldAssistant, sameTime.user_message, sameTime.message],
-      drafts: reply.drafts,
-    };
-    fetcher.mockImplementation(async () => new Response(JSON.stringify(data), { status: 200 }));
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [message('old-user', 'user', [{ type: 'text', text: 'older' }], stamp),
+        message('old-sami', 'assistant', [{ type: 'text', text: 'older reply' }], stamp),
+        sameTime.user_message, sameTime.message], drafts: reply.drafts,
+    }), { status: 200 }));
     const newest = await api.history('cht-test', null);
     expect(newest.items.map((m) => m.message_id)).toEqual(['user-1', 'sami-1']);
     const oldest = await api.history('cht-test', newest.next_cursor);
     expect(oldest.items.map((m) => m.message_id)).toEqual(['old-user', 'old-sami']);
   });
-  it('resolves the current draft by ID/latest version without assuming drafts array order', async () => {
-    server({
-      ...reply,
-      drafts: [...reply.drafts, { draft_id: 'old-draft', version: 9, status: 'CANCELLED' }],
-    });
+
+  it('resolves state by draft ID and latest version without depending on array order', async () => {
+    server({ ...reply, drafts: [...reply.drafts, { draft_id: 'old-draft', version: 9, status: 'CANCELLED' }] });
     const result = await createRemoteApi().post('cht-test', payload);
-    expect(result.assistant_message.active_draft).toEqual({ draft_id: 'drf-test', version: 3 });
+    expect(result.messages[1].draft).toMatchObject({ draft_id: 'drf-test', version: 3 });
   });
-  it('does not reactivate a terminal transfer block when the states array is empty', async () => {
-    server({
-      ...reply,
-      drafts: [],
-      message: message('finished', 'assistant', [{ ...draft, status: 'COMPLETED' }]),
-    });
-    expect(
-      (await createRemoteApi().post('cht-test', payload)).assistant_message.active_draft,
-    ).toBeNull();
+
+  it('never reactivates a terminal snapshot or marks blocked fields ready', async () => {
+    const fetcher = server({ ...reply, drafts: [], message: message('finished', 'assistant', [
+      { ...draft, status: 'COMPLETED' },
+    ]) });
+    const api = createRemoteApi();
+    expect((await api.post('cht-test', payload)).messages[1].draft).toBeNull();
+    fetcher.mockImplementation(async () => new Response(JSON.stringify({
+      ...reply, message: message('warned', 'assistant', [{ ...draft, status: 'PENDING_CONFIRM', risk: { level: 'blocked' } }]),
+    }), { status: 200 }));
+    expect((await api.post('cht-test', payload)).messages[1].draft?.status).toBe('PENDING_INPUT');
   });
 });

@@ -1,8 +1,5 @@
 import {
-  ACTION_TYPE,
-  CHAT_BLOCK,
   CHAT_LIMITS,
-  DRAFT_STATUS,
   MESSAGE_ROLE,
   MESSAGE_TYPE,
 } from './constants';
@@ -11,13 +8,12 @@ import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
 import { MobileTopupSlip } from './MobileTopupSlip';
 import type {
-  ActiveDraft,
   Bank,
-  Block,
   ChatMessage,
   Draft,
   SendInput,
   SourceAccountOption,
+  TaskDraft,
 } from './types';
 import { activeDraft, reviewReady, supplementInput, type DraftFormValues } from './response-model';
 
@@ -28,23 +24,6 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
-export function amountSuggestionInput(
-  block: Extract<Block, { type: 'amount_suggestions' }>,
-  value: number,
-  topup: boolean,
-): SendInput {
-  return topup
-    ? {
-        type: MESSAGE_TYPE.ACTION,
-        action: {
-          type: ACTION_TYPE.EDIT,
-          draft_id: block.draft_id,
-          version: block.version,
-          changes: { amount: value },
-        },
-      }
-    : { type: MESSAGE_TYPE.TEXT, text: `${value} VND` };
-}
 const time = (date: string) =>
   new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 const fieldLabels: Record<string, string> = {
@@ -80,27 +59,6 @@ export function TransferSlip({
     reference: draft.transfer_content || '',
     source_account_ref: draft.source_account?.ref || '',
   });
-  const states = draft.field_states || {};
-  const amountOnly =
-    draft.status === DRAFT_STATUS.INPUT &&
-    draft.missing_fields.length === 1 &&
-    draft.missing_fields[0] === 'amount' &&
-    !Object.values(states).some((state) => state === 'error' || state === 'warning');
-  const stateClass = (field: string) =>
-    states[field] === 'error' ? 'field-error' : states[field] === 'warning' ? 'field-warning' : '';
-  const sourceLabels: Record<string, string> = {
-    qr: 'Từ mã QR',
-    text: 'Từ tin nhắn',
-    image: 'Từ chữ trong ảnh',
-    beneficiary: 'Từ danh bạ',
-    default: 'Mặc định',
-    name_inquiry: 'Đã tra cứu tên chính thức',
-    selection: 'Khách đã chọn',
-  };
-  const source = (field: string) =>
-    draft.sources?.[field] && sourceLabels[draft.sources[field]] ? (
-      <small className="field-source">{sourceLabels[draft.sources[field]]}</small>
-    ) : null;
   const supplement = supplementInput(draft, values);
   const change = (field: keyof DraftFormValues, value: string) =>
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -116,54 +74,48 @@ export function TransferSlip({
         </span>
         <div>
           <strong>Phiếu chuyển tiền</strong>
-          <small>Bản nháp · Phiên bản {draft.version}</small>
+          <small>Phiếu kiểm tra</small>
         </div>
         <span className={`draft-badge ${ready ? 'complete' : ''}`}>
           {ready ? <Icon name="check" size={12} /> : <Icon name="clock" size={12} />}
           {ready ? 'Đủ thông tin' : 'Chờ bổ sung'}
         </span>
       </div>
-      <div className={`slip-amount ${stateClass('amount')}`}>
+      <div className="slip-amount">
         <span>Số tiền chuyển</span>
         <strong className={draft.amount === null ? 'missing-value' : ''}>
           {draft.amount === null ? 'Chưa có số tiền' : money(draft.amount)}
         </strong>
-        {source('amount')}
       </div>
       <dl className="slip-details">
-        <div className={stateClass('beneficiary_name')}>
+        <div>
           <dt>Người nhận</dt>
           <dd className={!draft.beneficiary_name ? 'missing-value' : ''}>
             {draft.beneficiary_name || 'Chờ xác định'}
-            {source('beneficiary_name')}
           </dd>
         </div>
-        <div className={stateClass('bank')}>
+        <div>
           <dt>Ngân hàng</dt>
           <dd className={!draft.target_bank ? 'missing-value' : ''}>
             {draft.target_bank?.name || 'Chưa cung cấp'}
-            {source('bank')}
           </dd>
         </div>
-        <div className={stateClass('account_no')}>
+        <div>
           <dt>Số tài khoản</dt>
           <dd className={`account-number ${!draft.target_account ? 'missing-value' : ''}`}>
             {draft.target_account || 'Chưa cung cấp'}
-            {source('account_no')}
           </dd>
         </div>
         <div>
           <dt>Từ tài khoản</dt>
           <dd>
             {draft.source_account?.display || 'Chưa xác định'}
-            {source('source_account')}
           </dd>
         </div>
         <div>
           <dt>Nội dung</dt>
           <dd>
             {draft.transfer_content || 'Chưa có nội dung'}
-            {source('reference')}
           </dd>
         </div>
       </dl>
@@ -176,7 +128,7 @@ export function TransferSlip({
           .
         </div>
       )}
-      {onSupplement && draft.editable !== false && !amountOnly && (
+      {onSupplement && (
         <form
           className="supplement-form"
           onSubmit={(event) => {
@@ -206,7 +158,7 @@ export function TransferSlip({
           </label>
           <label>
             Ngân hàng nhận
-            {draft.bank_entry === 'input' || banks.length === 0 ? (
+            {banks.length === 0 ? (
               <input
                 value={values.bank_code}
                 onChange={(event) => change('bank_code', event.target.value)}
@@ -290,157 +242,21 @@ export function TransferSlip({
   );
 }
 
-export function MessageBlocks({
-  blocks,
-  banks,
-  sourceAccounts,
-  latestDraft,
-  disabled,
-  onAction,
+export function DraftCard({
+  draft, banks, sourceAccounts, latestDraft, disabled, onAction,
 }: {
-  blocks: Block[];
+  draft: TaskDraft;
   banks?: Bank[];
   sourceAccounts?: SourceAccountOption[];
-  latestDraft?: ActiveDraft | null;
+  latestDraft: TaskDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
 }) {
-  return (
-    <>
-      {blocks.map((block, index) => {
-        switch (block.type) {
-          case CHAT_BLOCK.TEXT:
-            return (
-              <p className="message-text" key={index}>
-                {block.content}
-              </p>
-            );
-          case CHAT_BLOCK.NOTICE:
-            return (
-              <div
-                className={`message-notice notice-${block.level || 'info'}`}
-                role={block.level === 'danger' ? 'alert' : 'status'}
-                key={index}
-              >
-                <Icon name="help" size={16} />
-                <span>{block.content}</span>
-              </div>
-            );
-          case CHAT_BLOCK.TRANSFER:
-            return (
-              <TransferSlip
-                key={`${block.draft.draft_id}-${block.draft.version}`}
-                draft={block.draft}
-                banks={banks}
-                accounts={sourceAccounts}
-                disabled={
-                  disabled ||
-                  latestDraft?.draft_id !== block.draft.draft_id ||
-                  latestDraft?.version !== block.draft.version
-                }
-                onSupplement={onAction}
-              />
-            );
-          case CHAT_BLOCK.TOPUP:
-            return (
-              <MobileTopupSlip
-                key={`${block.draft.draft_id}-${block.draft.version}`}
-                draft={block.draft}
-                accounts={sourceAccounts}
-                disabled={
-                  disabled ||
-                  latestDraft?.draft_id !== block.draft.draft_id ||
-                  latestDraft?.version !== block.draft.version
-                }
-                onSupplement={onAction}
-              />
-            );
-          case CHAT_BLOCK.QUICK_REPLIES:
-            return (
-              <div className="amount-suggestions" key={index}>
-                {block.options.map((option) => (
-                  <button
-                    key={option.id}
-                    disabled={disabled || option.enabled === false}
-                    onClick={() =>
-                      onAction({
-                        type: MESSAGE_TYPE.QUICK_REPLY,
-                        quick_reply_id: option.id,
-                        text: option.label,
-                      })
-                    }
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            );
-          case CHAT_BLOCK.AMOUNTS: {
-            const stale =
-              latestDraft?.draft_id !== block.draft_id || latestDraft?.version !== block.version;
-            return (
-              <div className="amount-suggestions" key={index}>
-                <small>Gợi ý số tiền</small>
-                {block.values.map((value) => (
-                  <button
-                    key={value}
-                    disabled={disabled || stale}
-                    onClick={() =>
-                      onAction(
-                        amountSuggestionInput(
-                          block,
-                          value,
-                          blocks.some((b) => b.type === CHAT_BLOCK.TOPUP),
-                        ),
-                      )
-                    }
-                  >
-                    {money(value)}
-                  </button>
-                ))}
-              </div>
-            );
-          }
-          case CHAT_BLOCK.OPTIONS: {
-            const stale =
-              latestDraft?.draft_id !== block.draft_id || latestDraft.version !== block.version;
-            return (
-              <div className="option-list" key={index}>
-                {block.options.map((option) => (
-                  <button
-                    disabled={disabled || stale}
-                    key={option.ref}
-                    onClick={() =>
-                      onAction({
-                        type: MESSAGE_TYPE.ACTION,
-                        text: `Chọn ${option.label}`,
-                        action: {
-                          draft_id: block.draft_id,
-                          version: block.version,
-                          option_ref: option.ref,
-                        },
-                      })
-                    }
-                  >
-                    <span className="option-avatar">{option.label.charAt(0)}</span>
-                    <span>
-                      <strong>{option.label}</strong>
-                      <small>{option.detail}</small>
-                    </span>
-                    <Icon name="chevron" size={17} />
-                  </button>
-                ))}
-                {stale && (
-                  <small className="expired-options">Lựa chọn này thuộc phiên bản cũ.</small>
-                )}
-              </div>
-            );
-          }
-          default:
-            return null;
-        }
-      })}
-    </>
+  const stale = latestDraft?.draft_id !== draft.draft_id || latestDraft?.version !== draft.version;
+  return draft.task_type === 'mobile.topup' ? (
+    <MobileTopupSlip draft={draft} accounts={sourceAccounts} disabled={disabled || stale} onSupplement={onAction} />
+  ) : (
+    <TransferSlip draft={draft} banks={banks} accounts={sourceAccounts} disabled={disabled || stale} onSupplement={onAction} />
   );
 }
 
@@ -455,7 +271,7 @@ function Message({
   item: ChatMessage;
   banks?: Bank[];
   sourceAccounts?: SourceAccountOption[];
-  latestDraft?: ActiveDraft | null;
+  latestDraft: TaskDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
 }) {
@@ -483,13 +299,11 @@ function Message({
               Ảnh đính kèm · Không lưu bản xem trước
             </span>
           )}
-          {user ? (
-            <p className="message-text">
-              {item.text || (!item.attachment ? 'Đã chọn người nhận' : '')}
-            </p>
-          ) : (
-            <MessageBlocks
-              blocks={item.blocks || []}
+          {item.text && <p className="message-text">{item.text}</p>}
+          {!user && item.draft && (
+            <DraftCard
+              key={`${item.draft.draft_id}-${item.draft.version}`}
+              draft={item.draft}
               banks={banks}
               sourceAccounts={sourceAccounts}
               latestDraft={latestDraft}
@@ -547,6 +361,7 @@ export function ChatPanel({
   const lastMessage = useRef<string | null>(null);
   const available = state.status === 'ready' && !state.pending;
   const latestDraft = activeDraft(state.messages);
+  const latestSamiId = state.messages.filter((item) => item.role === MESSAGE_ROLE.SAMI).at(-1)?.message_id;
   const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.text_limit);
   const imageLimit = state.config.image_limit_bytes;
   const imageAvailable = available && state.config.image_enabled;
@@ -655,7 +470,7 @@ export function ChatPanel({
       await chooseFile(new File([blob], `${name}.png`, { type: 'image/png' }));
     } catch {
       if (generation === imageGeneration.current)
-        setAttachmentError('Chưa tải được ảnh mẫu VietQR. Bạn có thể chọn ảnh từ máy.');
+        setAttachmentError('Chưa tải được ảnh mẫu. Bạn có thể chọn ảnh từ máy.');
     } finally {
       if (generation === imageGeneration.current) setPreparingImage(false);
     }
@@ -764,7 +579,7 @@ export function ChatPanel({
               banks={banks}
               sourceAccounts={sourceAccounts}
               latestDraft={latestDraft}
-              disabled={!available}
+              disabled={!available || (item.role === MESSAGE_ROLE.SAMI && item.message_id !== latestSamiId)}
               onAction={action}
             />
           ))}
@@ -838,7 +653,7 @@ export function ChatPanel({
         <div className="sample-bar">
           <span>
             <Icon name="qr" size={13} />
-            VietQR mẫu
+            Ảnh mẫu
           </span>
           <button
             disabled={!imageAvailable || preparingImage}

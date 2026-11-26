@@ -10,6 +10,8 @@
 .env.*.local
 *.log
 .local/
+postman/*.private.postman_environment.json
+postman/SAMI-AI-Azure.postman_environment.json
 tmp-images/
 *.mv.db
 *.trace.db

@@ -44,7 +44,6 @@ $runtimeArtifact = Join-Path $stateDirectory 'chat-service.jar'
 Copy-Item -LiteralPath $artifact -Destination $runtimeArtifact -Force
 if ($PSBoundParameters.ContainsKey('AiTimeoutMs')) { $env:AI_TIMEOUT_MS = "$AiTimeoutMs" }
 $env:DEMO_FIXTURE_DATASET = $FixtureDataset
-$env:IMAGE_TEMP_DIR = Join-Path $stateDirectory 'images'
 $dbFile = (Join-Path $stateDirectory 'chat').Replace('\','/')
 $env:LOCAL_DB_URL = "jdbc:h2:file:$dbFile;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE"
 $startedProcesses = @()

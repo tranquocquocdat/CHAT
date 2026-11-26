@@ -29,7 +29,7 @@ public final class ErrorCode {
     public static final String INVALID_REQUEST = "INVALID_REQUEST";
     public static final String CHAT_NOT_FOUND = "CHAT_NOT_FOUND";
     public static final String TURN_IN_PROGRESS = "TURN_IN_PROGRESS";
-    public static final String STALE_OPTION = "STALE_OPTION";
+    public static final String STALE_DRAFT = "STALE_DRAFT";
     public static final String TURN_FAILED = "TURN_FAILED";
     public static final String PERSISTENCE_UNAVAILABLE = "PERSISTENCE_UNAVAILABLE";
     public static final String IMAGE_UNREADABLE = "IMAGE_UNREADABLE";

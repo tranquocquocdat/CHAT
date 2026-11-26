@@ -3,352 +3,385 @@ package vn.sacompay.chat.topup;
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import org.junit.jupiter.api.Test;
-
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
 import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
-import vn.sacompay.chat.model.*;
-import vn.sacompay.chat.support.ApiException;
-import vn.sacompay.chat.support.ChatPhase;
+import vn.sacompay.chat.model.SourceAccountOption;
+import vn.sacompay.chat.support.*;
 
 import java.util.*;
 
 class MobileTopupProcessorTest {
-    final TestTopupProcessor processor = new TestTopupProcessor(new Fixtures("sacompay"));
+    private final ObjectMapper json = new ObjectMapper();
+    private final MobileTopupProcessor processor =
+            new MobileTopupProcessor(new Fixtures("sacompay"));
 
-    record Result(
-            MobileTopupDraft draft, ChatPhase phase, List<ChatBlock> blocks, boolean closeDraft) {}
-
-    static final class TestTopupProcessor extends MobileTopupProcessor {
-        TestTopupProcessor(Fixtures fixtures) {
-            super(fixtures);
-        }
-
-        Result process(
-                String owner,
-                Map<String, Object> input,
-                MobileTopupDraft previous,
-                UnderstandResponse output) {
-            var message = new ObjectMapper().convertValue(input, MessageRequest.class);
-            var result = super.process(owner, message, previous, output);
-            return new Result(
-                    (MobileTopupDraft) result.draft(),
-                    result.phase(),
-                    result.blocks(),
-                    result.closeDraft());
-        }
+    private MessageRequest text(String value) {
+        return new MessageRequest("client", MessageType.TEXT, value, "vi", null, null);
     }
 
-    Map<String, Object> text(String text) {
-        return Map.of("type", "TEXT", "text", text);
+    private MessageRequest edit(MobileTopupDraft draft, DraftChanges changes) {
+        return new MessageRequest(
+                "client",
+                MessageType.ACTION,
+                null,
+                "vi",
+                null,
+                new ActionInput(null, draft.draftId(), draft.version(), changes));
     }
 
-    Candidate<?> candidate(Object value, String evidence) {
-        return new Candidate<>(value, evidence, "text");
+    private Map<String, Object> candidate(Object value, String evidence) {
+        return candidate(value, evidence, "text");
     }
 
-    UnderstandResponse output(String change, Map<String, List<Candidate<?>>> fields) {
-        var typed = UnderstandResponse.CandidateFields.empty();
-        for (var entry : fields.entrySet()) typed = typed.with(entry.getKey(), entry.getValue());
-        return new UnderstandResponse(
-                1, "r", "mobile.topup", "continue", change, "vi", typed, null, null, null, null);
+    private Map<String, Object> candidate(Object value, String evidence, String from) {
+        return Map.of("value", value, "evidence", evidence, "from", from);
     }
 
-    MobileTopupDraft ready() {
-        String text = "Nạp 50k cho số 0981234567";
-        return processor
-                .process(
-                        "demo-alice",
-                        text(text),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number", List.of(candidate("0981234567", text)),
-                                        "amount", List.of(candidate(50000L, text)))))
-                .draft();
+    private UnderstandResponse ai(Map<String, Object> fields) throws Exception {
+        return ai(fields, null);
     }
 
-    @Test
-    void fullSentenceCreatesAReviewAndKeepsLeadingZero() {
-        var draft = ready();
-        assertThat(draft.phoneNumber()).isEqualTo("0981234567");
-        assertThat(draft.amount()).isEqualTo(50000L);
-        assertThat(draft.totalAmount()).isEqualTo(50000L);
-        assertThat(draft.providerCode()).isEqualTo("VIETTEL");
-        assertThat(draft.status()).isEqualTo("PENDING_CONFIRM");
-        assertThat(new ObjectMapper().valueToTree(draft).toString())
-                .doesNotContain("target_account", "target_bank");
+    private UnderstandResponse ai(Map<String, Object> fields, Map<String, Object> image)
+            throws Exception {
+        var response = new LinkedHashMap<String, Object>();
+        response.put("schema_version", 1);
+        response.put("request_id", "request");
+        response.put("intent", "mobile.topup");
+        response.put("relation", "continue");
+        response.put("change_type", "fill");
+        response.put("language", "vi");
+        response.put("fields", fields);
+        response.put("meta", Map.of("prompt_version", "test.compact"));
+        if (image != null) response.put("image", image);
+        return json.readValue(json.writeValueAsString(response), UnderstandResponse.class);
+    }
+
+    private MobileTopupDraft draft(ProcessedTurn result) {
+        return (MobileTopupDraft) result.draft();
+    }
+
+    private UnderstandResponse readyAi() throws Exception {
+        return ai(
+                Map.of(
+                        "phone_number",
+                        List.of(candidate("0981234567", "0981234567")),
+                        "amount",
+                        List.of(candidate(50000, "50k"))));
+    }
+
+    private MobileTopupDraft ready() throws Exception {
+        return draft(
+                processor.process("demo-alice", text("Nạp 50k cho 0981234567"), null, readyAi()));
     }
 
     @Test
-    void noOpEditKeepsTheSamePersistedTopupState() {
-        var previous = ready();
+    void wholeSentenceEvidenceSeparatesPhoneFromMoneyAndStillRejectsTwoAmounts() throws Exception {
+        String sentence = "Nạp 50k cho số 0981234567";
+        var complete =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text(sentence),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", sentence)),
+                                                "amount",
+                                                List.of(candidate(50000, sentence))))));
+        assertThat(complete.phoneNumber()).isEqualTo("0981234567");
+        assertThat(complete.amount()).isEqualTo(50000);
+        assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
+        String alternatives = "Nạp 50k hoặc 100k cho số 0981234567";
+        var ambiguous =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text(alternatives),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", alternatives)),
+                                                "amount",
+                                                List.of(candidate(50000, alternatives))))));
+        assertThat(ambiguous.phoneNumber()).isEqualTo("0981234567");
+        assertThat(ambiguous.amount()).isNull();
+        assertThat(ambiguous.progress().missingFields()).containsExactly("amount");
+    }
+
+    @Test
+    void fullSentenceKeepsLeadingZeroAndUsesTheDerivedProviderFeeAndTotal() throws Exception {
         var result =
-                processor.process(
-                        "demo-alice",
-                        Map.of(
-                                "type",
-                                "ACTION",
-                                "action",
-                                Map.of(
-                                        "type",
-                                        "EDIT_DRAFT",
-                                        "draft_id",
-                                        previous.draftId(),
-                                        "version",
-                                        previous.version(),
-                                        "changes",
-                                        Map.of("amount", previous.amount()))),
-                        previous,
-                        null);
-        assertThat(result.draft()).isEqualTo(previous).isNotSameAs(previous);
-        result.draft().progress().lastQuestion("Changed copy");
-        assertThat(previous.progress().lastQuestion()).isNotEqualTo("Changed copy");
+                processor.process("demo-alice", text("Nạp 50k cho 0981234567"), null, readyAi());
+        var draft = draft(result);
+        assertThat(draft.phoneNumber()).isEqualTo("0981234567");
+        assertThat(draft.providerCode()).isEqualTo("VIETTEL");
+        assertThat(draft.providerName()).isEqualTo("Viettel");
+        assertThat(draft.amount()).isEqualTo(50000);
+        assertThat(draft.fee()).isZero();
+        assertThat(draft.totalAmount()).isEqualTo(50000);
+        assertThat(draft.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(draft.progress().missingFields()).isEmpty();
+        assertThat(result.text()).isNotBlank();
+        assertThat(json.writeValueAsString(draft)).doesNotContain("target_account", "target_bank");
     }
 
     @Test
-    void fillsTheSameDraftInEitherOrder() {
-        var first =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp cho 0981234567"),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")))));
-        assertThat(first.phase()).isEqualTo(ChatPhase.NEED_INFO);
-        assertThat(first.blocks()).anyMatch(block -> "amount_suggestions".equals(block.type()));
-        var second =
-                processor.process(
-                        "demo-alice",
-                        text("50k"),
-                        first.draft(),
-                        output("fill", Map.of("amount", List.of(candidate(50000L, "50k")))));
-        assertThat(second.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
-        assertThat(second.draft().draftId()).isEqualTo(first.draft().draftId());
+    void supplementsTheSameDraftInEitherOrderWithoutMutatingEarlierSnapshots() throws Exception {
+        var phoneFirst =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("Nạp cho 0981234567"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", "0981234567"))))));
+        assertThat(phoneFirst.progress().missingFields()).containsExactly("amount");
+        var amountLater =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("50k"),
+                                phoneFirst,
+                                ai(Map.of("amount", List.of(candidate(50000, "50k"))))));
+        assertThat(amountLater.draftId()).isEqualTo(phoneFirst.draftId());
+        assertThat(amountLater.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(phoneFirst.amount()).isNull();
+
         var amountFirst =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp điện thoại 50k"),
-                        null,
-                        output("fill", Map.of("amount", List.of(candidate(50000L, "50k")))));
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("Nạp 50k"),
+                                null,
+                                ai(Map.of("amount", List.of(candidate(50000, "50k"))))));
+        assertThat(amountFirst.progress().missingFields()).containsExactly("phone_number");
         var phoneLater =
-                processor.process(
-                        "demo-alice",
-                        text("0981234567"),
-                        amountFirst.draft(),
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")))));
-        assertThat(phoneLater.phase()).isEqualTo(ChatPhase.ENOUGH_INFO);
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("0981234567"),
+                                amountFirst,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", "0981234567"))))));
+        assertThat(phoneLater.draftId()).isEqualTo(amountFirst.draftId());
+        assertThat(phoneLater.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(amountFirst.phoneNumber()).isNull();
     }
 
     @Test
-    void phoneDigitsCannotBecomeMoneyAndUnsupportedAmountsAreNotRounded() {
-        var wrongAmount =
-                processor.process(
-                        "demo-alice",
-                        text("0981234567"),
+    void ordinaryImageCreatesATopupOnlyFromSuccessfulOcrEvidence() throws Exception {
+        var input =
+                new MessageRequest(
+                        "client",
+                        MessageType.IMAGE,
                         null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")),
-                                        "amount",
-                                        List.of(candidate(981234567L, "0981234567")))));
-        assertThat(wrongAmount.draft().amount()).isNull();
+                        "vi",
+                        new ImageInput("image/png", "test-image"),
+                        null);
+        var fields =
+                Map.<String, Object>of(
+                        "phone_number",
+                        List.of(candidate("0981234567", "0981234567", "image")),
+                        "amount",
+                        List.of(candidate(50000, "50k", "image")));
+        var complete =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                input,
+                                null,
+                                ai(
+                                        fields,
+                                        Map.of(
+                                                "status",
+                                                "OK",
+                                                "description",
+                                                "Nạp 50k cho 0981234567",
+                                                "qr_status",
+                                                "no_qr"))));
+        assertThat(complete.phoneNumber()).isEqualTo("0981234567");
+        assertThat(complete.amount()).isEqualTo(50000);
+        assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
+        var failed =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                input,
+                                null,
+                                ai(
+                                        fields,
+                                        Map.of(
+                                                "status",
+                                                "ERROR",
+                                                "description",
+                                                "Nạp 50k cho 0981234567"))));
+        assertThat(failed.phoneNumber()).isNull();
+        assertThat(failed.amount()).isNull();
+        assertThat(failed.status()).isEqualTo("PENDING_INPUT");
+    }
+
+    @Test
+    void ambiguousOrFabricatedCandidatesStayMissingAndUnsupportedAmountsAreNotRounded()
+            throws Exception {
+        var ambiguous =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("0981234567 hoặc 0912345678 50k"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(
+                                                        candidate("0981234567", "0981234567"),
+                                                        candidate("0912345678", "0912345678")),
+                                                "amount",
+                                                List.of(candidate(50000, "50k"))))));
+        assertThat(ambiguous.phoneNumber()).isNull();
+        assertThat(ambiguous.amount()).isEqualTo(50000);
+        assertThat(ambiguous.progress().missingFields()).containsExactly("phone_number");
+        var fabricated =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("Nạp 50k"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", "0981234567")),
+                                                "amount",
+                                                List.of(candidate(500000, "500k"))))));
+        assertThat(fabricated.phoneNumber()).isNull();
+        assertThat(fabricated.amount()).isNull();
         var unsupported =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp 70k cho 0981234567"),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")),
-                                        "amount",
-                                        List.of(candidate(70000L, "70k")))));
-        assertThat(unsupported.draft().amount()).isNull();
-        assertThat(unsupported.draft().phoneNumber()).isEqualTo("0981234567");
-        assertThat(unsupported.phase()).isEqualTo(ChatPhase.NEED_INFO);
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("Nạp 70k cho 0981234567"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", "0981234567")),
+                                                "amount",
+                                                List.of(candidate(70000, "70k"))))));
+        assertThat(unsupported.phoneNumber()).isEqualTo("0981234567");
+        assertThat(unsupported.amount()).isNull();
+        assertThat(unsupported.progress().missingFields()).containsExactly("amount");
+        assertThat(unsupported.status()).isEqualTo("PENDING_INPUT");
     }
 
     @Test
-    void correctionsAndCancellationNeverMutateTheOriginalSnapshot() {
+    void formEditsRecalculateProviderAndTotalAndEnforceTaskAndVersion() throws Exception {
         var original = ready();
+        var changes = new DraftChanges(null, null, 100000L, null, null, "+84 91 234 5678");
         var changed =
-                processor.process(
-                        "demo-alice",
-                        text("Đổi sang +84 91 234 5678"),
-                        original,
-                        output(
-                                "correction",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0912345678", "+84 91 234 5678")))));
-        assertThat(changed.draft().phoneNumber()).isEqualTo("0912345678");
-        assertThat(changed.draft().providerCode()).isEqualTo("VINAPHONE");
+                draft(processor.process("demo-alice", edit(original, changes), original, null));
+        assertThat(changed.draftId()).isEqualTo(original.draftId());
+        assertThat(changed.phoneNumber()).isEqualTo("0912345678");
+        assertThat(changed.providerCode()).isEqualTo("VINAPHONE");
+        assertThat(changed.amount()).isEqualTo(100000);
+        assertThat(changed.totalAmount()).isEqualTo(100000);
         assertThat(original.phoneNumber()).isEqualTo("0981234567");
-        var cancel =
-                processor.process(
-                        "demo-alice",
-                        text("Thôi hủy nạp tiền đi"),
-                        changed.draft(),
-                        output("cancel", Map.of()));
-        assertThat(cancel.closeDraft()).isTrue();
-        assertThat(cancel.draft()).isNull();
-        assertThat(
-                        processor
+        assertThat(original.amount()).isEqualTo(50000);
+        var stale =
+                new MessageRequest(
+                        "client",
+                        MessageType.ACTION,
+                        null,
+                        "vi",
+                        null,
+                        new ActionInput(null, original.draftId(), 999, changes));
+        assertThatThrownBy(() -> processor.process("demo-alice", stale, original, null))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> assertThat(error.code).isEqualTo("STALE_DRAFT"));
+        var wrongTask = new DraftChanges("VCB", null, null, null, null, null);
+        assertThatThrownBy(
+                        () ->
+                                processor.process(
+                                        "demo-alice", edit(original, wrongTask), original, null))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void verifiedFormsRemainUnreadyWhenBalanceDailyOrTransactionLimitsRejectThem()
+            throws Exception {
+        var lowBalance =
+                new Fixtures("sacompay") {
+                    @Override
+                    public List<SourceAccountOption> sources(String owner) {
+                        return List.of(
+                                new SourceAccountOption("source-demo", "Low balance", 20000));
+                    }
+                };
+        var lowTransactionLimit =
+                new Fixtures("sacompay") {
+                    @Override
+                    public TopupLimits topupLimits(String owner) {
+                        return new TopupLimits(40000, 1000000);
+                    }
+                };
+        for (Fixtures fixtures :
+                List.of(lowBalance, lowTransactionLimit, new Fixtures("sacompay"))) {
+            String owner =
+                    fixtures == lowBalance || fixtures == lowTransactionLimit
+                            ? "demo-alice"
+                            : "demo-bob";
+            var result =
+                    new MobileTopupProcessor(fixtures)
+                            .process(owner, text("Nạp 50k cho 0981234567"), null, readyAi());
+            assertThat(draft(result).amount()).isEqualTo(50000);
+            assertThat(draft(result).progress().missingFields()).isEmpty();
+            assertThat(draft(result).status()).isEqualTo("PENDING_INPUT");
+            assertThat(result.text()).isNotBlank();
+        }
+    }
+
+    @Test
+    void feeComesFromCatalogAndUnsupportedPhoneProviderNeedsMoreInput() throws Exception {
+        var feeFixtures =
+                new Fixtures("sacompay") {
+                    @Override
+                    public TopupCatalog topupCatalog() {
+                        return new TopupCatalog(List.of(50000L, 100000L), null, 1000, false);
+                    }
+                };
+        var withFee =
+                draft(
+                        new MobileTopupProcessor(feeFixtures)
                                 .process(
                                         "demo-alice",
-                                        text("Đừng hủy"),
-                                        original,
-                                        output("cancel", Map.of()))
-                                .closeDraft())
-                .isFalse();
-    }
-
-    @Test
-    void ambiguousPhonesAndUnverifiedEvidenceAreNeverSelected() {
-        var ambiguous =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp 50k cho 0981234567 hoặc 0912345678"),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")))));
-        assertThat(ambiguous.draft().phoneNumber()).isNull();
-        var fabricated =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp 50k"),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")),
-                                        "amount",
-                                        List.of(candidate(500000L, "500k")))));
-        assertThat(fabricated.draft().phoneNumber()).isNull();
-        assertThat(fabricated.draft().amount()).isNull();
-    }
-
-    @Test
-    void insufficientBalanceAndDailyLimitNeverProduceAReadyDraft() {
-        var lowBalance =
-                new TestTopupProcessor(
-                        new Fixtures("sacompay") {
-                            @Override
-                            public List<SourceAccountOption> sources(String owner) {
-                                return List.of(
-                                        new SourceAccountOption(
-                                                "source-demo", "Low balance", 20000L));
-                            }
-                        });
-        String text = "Nạp 50k cho 0981234567";
-        var out =
-                output(
-                        "fill",
-                        Map.of(
-                                "phone_number",
-                                List.of(candidate("0981234567", "0981234567")),
-                                "amount",
-                                List.of(candidate(50000L, "50k"))));
-        assertThat(lowBalance.process("demo-alice", text(text), null, out).phase())
-                .isEqualTo(ChatPhase.NEED_EDIT);
-        assertThat(processor.process("demo-bob", text(text), null, out).phase())
-                .isEqualTo(ChatPhase.NEED_EDIT);
-    }
-
-    @Test
-    void editActionsAreScopedToTopupFieldsAndTheCurrentVersion() {
-        var previous = ready();
-        var action =
-                new LinkedHashMap<String, Object>(
-                        Map.of(
-                                "type",
-                                "EDIT_DRAFT",
-                                "draft_id",
-                                previous.draftId(),
-                                "version",
-                                previous.version(),
-                                "changes",
-                                Map.of("amount", 100000)));
-        var changed =
-                processor.process(
-                        "demo-alice", Map.of("type", "ACTION", "action", action), previous, null);
-        assertThat(changed.draft().amount()).isEqualTo(100000L);
-        action.put("changes", Map.of("bank_code", "VCB"));
-        assertThatThrownBy(
-                        () ->
-                                processor.process(
-                                        "demo-alice",
-                                        Map.of("type", "ACTION", "action", action),
-                                        previous,
-                                        null))
-                .isInstanceOf(ApiException.class);
-        action.put("changes", Map.of("amount", 100000));
-        action.put("version", 999);
-        assertThatThrownBy(
-                        () ->
-                                processor.process(
-                                        "demo-alice",
-                                        Map.of("type", "ACTION", "action", action),
-                                        previous,
-                                        null))
-                .isInstanceOf(ApiException.class);
-    }
-
-    @Test
-    void invalidOrRejectedCorrectionsCannotLeaveOldDetailsReady() {
-        for (String value :
-                List.of("đổi thành 20k hoặc 100k", "đổi thành -50k", "sai số tiền 50k")) {
-            var result =
-                    processor.process(
-                            "demo-alice",
-                            text(value),
-                            ready(),
-                            output(
-                                    "correction",
-                                    Map.of("amount", List.of(candidate(50000L, "50k")))));
-            assertThat(result.draft().amount()).as(value).isNull();
-            assertThat(result.phase()).isEqualTo(ChatPhase.NEED_INFO);
-        }
-        var invalidPhone =
-                processor.process(
-                        "demo-alice",
-                        text("Đổi sang 09812345"),
-                        ready(),
-                        output(
-                                "correction",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("09812345", "09812345")))));
-        assertThat(invalidPhone.draft().phoneNumber()).isNull();
-        var truncated =
-                processor.process(
-                        "demo-alice",
-                        text("Nạp 50k cho 09812345678"),
-                        null,
-                        output(
-                                "fill",
-                                Map.of(
-                                        "phone_number",
-                                        List.of(candidate("0981234567", "0981234567")))));
-        assertThat(truncated.draft().phoneNumber()).isNull();
+                                        text("Nạp 50k cho 0981234567"),
+                                        null,
+                                        readyAi()));
+        assertThat(withFee.fee()).isEqualTo(1000);
+        assertThat(withFee.totalAmount()).isEqualTo(51000);
+        var unknownProvider =
+                draft(
+                        processor.process(
+                                "demo-alice",
+                                text("Nạp 50k cho 0951234567"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0951234567", "0951234567")),
+                                                "amount",
+                                                List.of(candidate(50000, "50k"))))));
+        assertThat(unknownProvider.phoneNumber()).isEqualTo("0951234567");
+        assertThat(unknownProvider.providerCode()).isNull();
+        assertThat(unknownProvider.progress().missingFields()).containsExactly("provider_code");
+        assertThat(unknownProvider.status()).isEqualTo("PENDING_INPUT");
     }
 }

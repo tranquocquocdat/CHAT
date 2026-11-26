@@ -1,648 +1,145 @@
-# SAMI ChatPay — Thiết kế API và cơ sở dữ liệu
+# SAMI ChatPay — API và dữ liệu hiện hành
 
-**Mục đích:** Tài liệu review contract request/response, luồng xử lý và schema Oracle cho SAMI ChatPay.
-**Phạm vi:** Chat Service dừng ở phiếu chuyển tiền để khách kiểm tra. Chưa thực thi Fund Transfer, MFA, trừ tiền hay callback ngân hàng.
-**Phiên bản tài liệu:** 1.5
-**Ngày cập nhật:** 20/11/2026
+Cập nhật ngày 26/11/2026. Demo hỗ trợ chuyển tiền và nạp điện thoại đến phiếu
+kiểm tra: text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry. Luồng source
+chi tiết ở [typed-chat-flow.md](typed-chat-flow.md); schema wire đầy đủ ở
+[Chat OpenAPI](../contracts/chat-service.openapi.json).
 
-## Mục lục
+## HTTP API
 
-1. Phạm vi và nguyên tắc
-2. Contract request
-3. Contract response
-4. Lịch sử và cursor
-5. Mã lỗi
-6. Luồng xử lý một lượt
-7. Schema database
-8. Mẫu dữ liệu và luồng ví dụ
-9. Quản lý schema với Liquibase
-10. Quy tắc đồng bộ
-11. Hướng tối ưu production
-12. Phạm vi chưa có trong demo
-13. Quy ước remote/local
+Mọi endpoint kiểm chủ phiên. Profile local/demo dùng bearer giả
+`demo-alice`, `demo-bob`, `demo-empty` hoặc `demo-duplicate`; đây không phải xác
+thực production.
 
-## 1. Phạm vi và nguyên tắc
+| Method/path | Kết quả |
+| --- | --- |
+| `POST /sami/v1/chats` | 201: `{chat_id,messages,config}`; lời chào là sequence 1 |
+| `POST /sami/v1/chats/{chatId}/messages` | 200: `{chat_id,messages:[user,sami]}` sau khi commit hoặc replay |
+| `GET /sami/v1/chats/{chatId}/messages?limit=20&before=<cursor>` | 200: `{items,next_cursor,has_more}` |
+| `DELETE /sami/v1/chats/{chatId}` | 204: đóng phiên, đánh dấu lượt PENDING là FAILED |
 
-### 1.1 Thành phần
-
-- React đóng vai Mobile trong demo.
-- Chat Service xử lý phiên, tin nhắn, phiếu, VietQR, danh bạ và kiểm chứng dữ liệu.
-- Azure AI nhận HTTP đồng bộ `/internal/ai/v1/understand`; runtime không có chế độ AI mock.
-- Oracle là nguồn dữ liệu nghiệp vụ chính cho Chat Service.
-- Redis điều phối khóa theo `chatId` khi nhiều instance; Oracle vẫn kiểm soát idempotency, ownership và version.
-- Liquibase quản lý migration; Hibernate chỉ validate schema.
-
-### 1.2 Nguyên tắc API
-
-- Đầu vào và đầu ra JSON.
-- Lượt gửi ảnh dùng JSON/base64 cho demo; giới hạn mặc định 2 MiB.
-- `client_msg_id` là ID do client sinh và được giữ nguyên khi retry.
-- Cùng `(chat_id, client_message_id)` và cùng payload trả lại response đã lưu.
-- Cùng ID nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
-- Action phải dùng đúng `draft_id` và `version` đang hoạt động.
-- Tài khoản STK luôn gửi/dựng dưới dạng chuỗi để giữ số 0 đầu.
-- Mọi response tiền tệ dùng số nguyên VND.
-
-## 2. Request API
-
-### 2.1 Mở phiên
-
-```http
-POST /sami/v1/chats
-Authorization: Bearer demo-alice
-Content-Type: application/json
-```
+Open không cần nội dung nghiệp vụ. Config gồm `image_enabled`, `image_limit_bytes`
+và `text_limit`. Giới hạn mặc định là 500 ký tự và 2 MiB PNG/JPEG. Tiền dùng số
+nguyên VND; STK và SĐT dùng chuỗi để giữ số 0 đầu.
 
 ```json
 {
-  "language": "vi"
-}
-```
-
-Response:
-
-```json
-{
-  "chat_id": "c554a540-5b54-46bf-a21c-8762800eecc2",
-  "feature_enabled": true,
-  "resumed": false,
-  "greeting_message": {
-    "message_id": "server-greeting-001",
-    "role": "SAMI",
-    "blocks": []
-  }
-}
-```
-
-### 2.2 Gửi tin text
-
-```http
-POST /sami/v1/chats/{chatId}/messages
-Authorization: Bearer demo-alice
-Content-Type: application/json
-```
-
-```json
-{
-  "client_msg_id": "72a2cee4-7286-4b1c-978a-054409e27d28-transfer",
+  "client_msg_id": "client-turn-1",
   "type": "TEXT",
   "text": "Chuyển mẹ tiền chợ",
   "language": "vi"
 }
 ```
 
-Các trường:
+IMAGE dùng `image:{media_type,data_base64}` và text tùy chọn trong cùng request.
+Chat kiểm định dạng/kích thước, gửi ảnh gốc đến AI; không giải mã QR cục bộ hoặc
+fallback khi AI lỗi. Azure có thể trả QR đã đọc qua `image.qr_transfer`. Với chữ
+trong ảnh, ứng viên vẫn cần evidence thuộc phần chữ AI mô tả. Chat kiểm trường,
+ngân hàng hỗ trợ và Name Inquiry trước khi cho phiếu đủ thông tin.
 
-| Trường | Bắt buộc | Kiểu | Quy tắc |
-|---|---:|---|---|
-| `client_msg_id` | Có | string | 1–128 ký tự; giữ nguyên khi retry |
-| `type` | Có | enum | `TEXT`, `IMAGE`, `ACTION` |
-| `text` | Khi TEXT | string | Tối đa 500 ký tự |
-| `language` | Có | enum | `vi`, `en` |
-| `image` | Khi IMAGE | object | `media_type`, `data_base64` |
-| `action` | Khi ACTION | object | `SELECT_OPTION` hoặc `EDIT_DRAFT` |
-
-### 2.3 Gửi ảnh
+Form gửi ACTION sửa đúng phiếu/phiên bản; không gọi AI cho ACTION:
 
 ```json
 {
-  "client_msg_id": "qr-turn-001",
-  "type": "IMAGE",
-  "language": "vi",
-  "image": {
-    "media_type": "image/png",
-    "data_base64": "<base64-png>"
-  }
-}
-```
-
-Media type demo:
-
-- `image/png`
-- `image/jpeg`
-
-Không gửi prefix `data:image/png;base64,` trong `data_base64`.
-
-### 2.4 Chọn option
-
-```json
-{
-  "client_msg_id": "select-turn-001",
+  "client_msg_id": "client-edit-1",
   "type": "ACTION",
-  "language": "vi",
-  "action": {
-    "type": "SELECT_OPTION",
-    "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-    "version": 1,
-    "option_ref": "beneficiary-1"
-  }
-}
-```
-
-Option ref phải thuộc đúng session, draft và version. Option từ response cũ không được dùng lại.
-
-### 2.5 Sửa phiếu
-
-```json
-{
-  "client_msg_id": "edit-turn-001",
-  "type": "ACTION",
-  "language": "vi",
   "action": {
     "type": "EDIT_DRAFT",
-    "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
+    "draft_id": "draft-1",
     "version": 1,
-    "changes": {
-      "bank_code": "970407",
-      "account_no": "19036789012345",
-      "amount": 600000,
-      "reference": "Tien cho"
-    }
+    "changes": {"amount": 500000}
   }
 }
 ```
 
-Các field có thể sửa:
+`action.type` có thể bỏ qua và được hiểu là EDIT_DRAFT. Các trường sửa được là
+bank_code/account_no/amount/reference/source_account_ref cho chuyển tiền và
+phone_number/amount/source_account_ref cho nạp điện thoại. Không có action chọn
+option, xác nhận thanh toán hoặc MFA.
 
-- `bank_code`
-- `account_no`
-- `amount`
-- `reference`
-- `source_account_ref`
+## Tin nhắn và phiếu
 
-### 2.6 Đọc lịch sử
+POST, lời chào và history dùng cùng model tin nhắn:
 
-```http
-GET /sami/v1/chats/{chatId}/messages?limit=20&before={cursor}
-Authorization: Bearer demo-alice
-```
-
-Không truyền `before` ở trang đầu. Response trả tin mới nhất trước trong truy vấn, sau đó sắp xếp items theo thứ tự cũ → mới để React prepend.
-
-### 2.7 Kết thúc phiên
-
-```http
-DELETE /sami/v1/chats/{chatId}
-Authorization: Bearer demo-alice
-```
-
-Response thành công: `204 No Content`.
-
-## 3. Response gửi lượt
-
-Response mẫu rút gọn:
-
-```json
-{
-  "chat_id": "c554a540-5b54-46bf-a21c-8762800eecc2",
-  "turn_id": "312b1670-c9ab-4a27-911f-c6a15afe71ab",
-  "phase": "NEED_INFO",
-  "image_enabled": true,
-  "user_message": {
-    "message_id": "user-message-id",
-    "sequence": 2,
-    "role": "USER",
-    "created_at": "2026-11-20T08:47:22Z",
-    "client_msg_id": "client-message-id",
-    "text": "Chuyển mẹ tiền chợ"
-  },
-  "assistant_message": {
-    "message_id": "sami-message-id",
-    "sequence": 3,
-    "role": "SAMI",
-    "created_at": "2026-11-20T08:47:23Z",
-    "blocks": [
-      {
-        "type": "text",
-        "tb_code": "DEMO-ASK-AMOUNT",
-        "content": "Quý khách muốn chuyển bao nhiêu?"
-      },
-      {
-        "type": "transfer_draft",
-        "draft": {}
-      },
-      {
-        "type": "amount_suggestions",
-        "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-        "version": 1,
-        "values": [
-          100000,
-          200000,
-          500000
-        ]
-      }
-    ],
-    "active_draft": {
-      "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-      "version": 1
-    }
-  }
-}
-```
-
-### 3.1 Trường response
-
-| Trường | Ý nghĩa |
-|---|---|
-| `chat_id` | Phiên chat |
-| `turn_id` | Lượt server vừa xử lý |
-| `phase` | Trạng thái hội thoại hiện tại |
-| `assistant_message.blocks[].draft.status` | Trạng thái trong block transfer_draft |
-| `assistant_message.blocks` | Nội dung React render, cùng cấu trúc tin lịch sử |
-| `user_message` | Tin khách vừa gửi |
-| `assistant_message` | Tin Sami lưu trong lịch sử |
-| `assistant_message.active_draft` | Phiếu đang hoạt động, null sau khi đóng/hủy phiếu |
-| `image_enabled` | Cho phép gửi ảnh ở lượt tiếp theo |
-
-### 3.2 Phase
-
-| Phase | Ý nghĩa |
-|---|---|
-| `CHAT` | Chat hoặc hướng dẫn, không phải nhánh phiếu |
-| `NEED_INFO` | Phiếu tồn tại nhưng còn field thiếu/lỗi |
-| `NEED_SELECTION` | Cần chọn người nhận hoặc ứng viên |
-| `ENOUGH_INFO` | Đủ dữ liệu để khách xem phiếu; chưa chuyển tiền |
-
-### 3.3 Draft status
-
-| Status | Ý nghĩa |
-|---|---|
-| `PENDING_INPUT` | Thiếu hoặc sai field |
-| `PENDING_CONFIRM` | Đủ dữ liệu và đang ở trạng thái kiểm tra |
-| `CLOSED` | Phiếu không còn sửa hoặc session đã kết thúc |
-
-### 3.4 Block types
-
-| Block | Bắt buộc chứa |
-|---|---|
-| `text` | `content`, tùy chọn `tb_code` |
-| `notice` | `content`, `level` |
-| `transfer_draft` | `draft` |
-| `amount_suggestions` | `draft_id`, `version`, `values` |
-| `option_list` | `draft_id`, `version`, `options` |
-| `quick_replies` | `options` |
-
-### 3.5 Transfer draft
-
-```json
-{
-  "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-  "version": 1,
-  "status": "PENDING_INPUT",
-  "source_account": {
-    "ref": "source-demo",
-    "display": "SacomPay •• 6789"
-  },
-  "target_bank": {
-    "code": "970415",
-    "name": "VietinBank"
-  },
-  "target_account": "107870001234",
-  "beneficiary_name": "NGUYEN THI MAI",
-  "amount": null,
-  "transfer_content": "tien cho",
-  "missing_fields": [
-    "amount"
-  ]
-}
-```
-
-| Nhóm | Ý nghĩa |
-|---|---|
-| ID/version | Định danh và fencing action |
-| Account/destination | Tài khoản nguồn và người thụ hưởng |
-| Missing fields | Danh sách field Chat đang hỏi |
-| Status | PENDING_INPUT khi cần bổ sung/sửa; PENDING_CONFIRM khi đủ để kiểm tra |
-
-## 4. Response lịch sử
-
-### 4.1 Lịch sử cursor
-
-```json
-{
-  "items": [
-    {
-      "message_id": "server-001",
-      "sequence": 1,
-      "role": "USER",
-      "created_at": "2026-11-19T18:24:44.355718800Z",
-      "client_msg_id": "client-001",
-      "text": "Chuyển mẹ tiền chợ",
-      "blocks": null
-    },
-    {
-      "message_id": "server-002",
-      "sequence": 2,
-      "role": "SAMI",
-      "created_at": "2026-11-19T18:24:44.369710600Z",
-      "blocks": [],
-      "active_draft": {
-        "draft_id": "8442a53a-7e03-4cc2-ae5f-4bdc2675426d",
-        "version": 1
-      }
-    }
-  ],
-  "next_cursor": "eyJjaGF0SWQiOi...",
-  "has_more": true
-}
-```
-
-Lưu ý:
-
-- `items` trả theo thứ tự cũ → mới.
-- Cursor gắn với đúng `chatId` và sequence.
-- Cursor sai định dạng/sai phiên trả `400 INVALID_CURSOR`.
-- Đọc lịch sử của chủ khác trả `404` hoặc lỗi không tiết lộ phiên.
-- Cursor hết trang: `next_cursor = null`, `has_more = false`.
-
-## 5. Mã lỗi chính
-
-| HTTP | Code | Khi nào |
-|---:|---|---|
-| 400 | `INVALID_CURSOR` | Cursor sai hoặc thuộc phiên khác |
-| 400 | `VALIDATION_ERROR` | Field/type/payload không hợp lệ |
-| 404 | `CHAT_NOT_FOUND` | Session không tồn tại hoặc chủ khác |
-| 409 | `TURN_IN_PROGRESS` | Một lượt đang xử lý cho session |
-| 409 | `TURN_FAILED` | Lượt đã thất bại; gửi lượt mới với client ID mới |
-| 409 | `TURN_OBSOLETE` | Phiếu đã đổi ID/version so với lúc nhận lượt |
-| 409 | `IDEMPOTENCY_CONFLICT` | Cùng client ID nhưng payload khác |
-| 409 | `STALE_DRAFT_VERSION` | Action dùng version/draft không còn mới |
-| 413 | `IMAGE_TOO_LARGE` | Ảnh vượt giới hạn |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | Media type không hỗ trợ |
-
-## 6. Luồng xử lý một lượt
-
-```text
-POST message
-  -> xác thực owner/chat state
-  -> xác thực input và media
-  -> tạo payload hash
-  -> tìm (chat_id, client_message_id)
-       -> COMPLETE: trả replay_json
-       -> PENDING: trả 409 TURN_IN_PROGRESS
-       -> FAILED: trả 409 TURN_FAILED
-       -> cùng ID khác payload: trả 409 IDEMPOTENCY_CONFLICT
-       -> chưa có: tiếp tục
-  -> acquire Redis lease theo chatId
-  -> transaction 1:
-       ghi chat_message USER
-       ghi chat_turn PENDING
-       commit
-  -> ACTION: xử lý tại Chat
-     TEXT: gọi AI và kiểm chứng ứng viên
-     IMAGE: kiểm QR, luôn gọi AI (kể cả QR-only), kiểm chứng/lookup
-            nếu AI lỗi: chỉ fallback bằng QR đã xác minh
-  -> kiểm chứng ngân hàng, STK, tên, amount
-  -> transaction 2:
-       cập nhật transfer_draft bằng điều kiện draft ID + version nếu có thay đổi
-       ghi chat_message SAMI
-       ghi replay_json và COMPLETE turn
-       commit
-  -> release Redis lease
-  -> trả response
-```
-
-Không mở transaction xuyên lời gọi AI hoặc VietQR. Redis lease là serialization trong multi-instance; Oracle vẫn là authority cho dữ liệu và replay.
-
-### 6.1 Trạng thái lượt treo
-
-- `PENDING` có deadline.
-- Attempt hết hạn có thể được reclaim bởi attempt mới.
-- Attempt cũ không được ghi nếu token không còn ownership.
-- Draft completion và reclaim phải kiểm cả `base_draft_id` lẫn `base_version` với phiếu hiện hành; hai phiếu khác nhau có thể cùng version 1.
-- Process chết giữa hai transaction không tạo response đôi vì `(chat_id, client_message_id)` vẫn là unique key.
-
-## 7. Schema database
-
-### 7.1 Tổng quan
-
-```text
-chat_session
-  ├── chat_message
-  ├── chat_turn
-  └── transfer_draft
-```
-
-Bốn bảng không phải lưu dữ liệu trùng; mỗi bảng giữ một trách nhiệm.
-
-### 7.2 Bảng `chat_session`
-
-| Cột | Kiểu demo | Ý nghĩa | State/ràng buộc |
-|---|---|---|---|
-| `chat_id` | varchar64 | Khóa phiên | PK |
-| `owner_id` | varchar64 | Chủ phiên | Không null |
-| `state` | varchar16 | Trạng thái phiên | `ACTIVE`, `CLOSED` |
-| `next_seq` | bigint | Sequence tin tiếp theo | DB mặc định 1; ứng dụng đặt 2 sau tin chào |
-| `current_draft_id` | varchar64 | Phiếu hiện hành trong transfer_draft | Nullable; cùng chat_id |
-| `image_failures` | integer/NUMBER(10) | Số lần gửi ảnh thất bại liên tiếp | Mặc định 0; không null |
-
-State:
-
-- `ACTIVE`: nhận TEXT, IMAGE, ACTION.
-- `CLOSED`: không nhận lượt mới.
-
-Indexes/constraints:
-
-- PK `chat_id`.
-- `owner_id` dùng cho kiểm tra mọi endpoint.
-- Session lock dùng cập nhật/row lock khi mutation.
-
-### 7.3 Bảng `chat_message`
-
-| Cột | Kiểu demo | Ý nghĩa | Ràng buộc |
-|---|---|---|---|
-| `message_id` | varchar64 | ID tin server | PK |
-| `chat_id` | varchar64 | Phiên sở hữu | FK `chat_session` |
-| `seq` | bigint | Thứ tự tin trong phiên | Không null |
-| `created_at` | bigint | Thời gian tạo | Không null |
-| `body_json` | CLOB | Tin và snapshot block | Không null |
-
-Unique:
-
-```sql
-CONSTRAINT uq_message_seq UNIQUE(chat_id, seq)
-```
-
-Index lịch sử:
-
-```sql
-CREATE INDEX ix_chat_message_page
-ON chat_message(chat_id, seq DESC);
-```
-
-Mục đích:
-
-- USER lưu text, client message ID và metadata ảnh.
-- SAMI lưu blocks đã render, được snapshot tại thời điểm tạo.
-- `seq` làm keyset pagination ổn định.
-
-### 7.4 Bảng `chat_turn`
-
-| Cột | Kiểu demo | Ý nghĩa | State/ràng buộc |
-|---|---|---|---|
-| `turn_id` | varchar64 | ID lượt server | PK |
-| `chat_id` | varchar64 | Phiên sở hữu | FK session |
-| `client_message_id` | varchar128 | ID do client sinh | Không null |
-| `payload_hash` | varchar64 | Hash payload canonical | Không null |
-| `state` | varchar16 | Trạng thái lượt | `PENDING`, `COMPLETE`, `FAILED` |
-| `attempt_token` | varchar64 | Owner attempt hiện tại | Không null |
-| `deadline` | bigint | Hạn reclaim attempt | Không null |
-| `base_draft_id` | varchar64 | ID phiếu khi nhận lượt | Nullable khi chưa có phiếu |
-| `base_version` | integer | Phiên bản draft trước khi xử lý | Không null; 0 khi chưa có phiếu |
-| `user_message_id` | varchar64 | Tin user của lượt | FK message |
-| `replay_json` | CLOB | Response hoàn tất để replay | Nullable |
-
-Unique:
-
-```sql
-CONSTRAINT uq_turn_client UNIQUE(chat_id, client_message_id)
-```
-
-Index:
-
-```sql
-CREATE INDEX ix_turn_pending ON chat_turn(chat_id, state, deadline);
-```
-
-State lượt:
-
-```text
-PENDING -> COMPLETE
-PENDING -> FAILED
-PENDING -> PENDING khi reclaim bởi attempt mới
-```
-
-Rule:
-
-- Replay chỉ khi `state = COMPLETE` và payload hash trùng.
-- Payload hash khác tạo conflict.
-- PENDING đang trong deadline tạo TURN_IN_PROGRESS.
-- FAILED là trạng thái cuối: retry cùng ID trả 409 TURN_FAILED; client gửi lượt mới với ID mới.
-- Đóng phiên chuyển mọi lượt PENDING sang FAILED và chặn completion muộn.
-- Attempt cũ không được ghi nếu token không còn sở hữu.
-
-### 7.5 Bảng `transfer_draft`
-
-| Cột | Kiểu demo | Ý nghĩa | Ràng buộc |
-|---|---|---|---|
-| `draft_id` | varchar64 | ID phiếu | PK |
-| `chat_id` | varchar64 | Phiên sở hữu | FK session |
-| `version` | integer | Phiên bản hiện tại của phiếu | Tăng khi nội dung đổi |
-| `body_json` | CLOB | Nội dung hiện tại | Không null |
-
-Mỗi phiếu chỉ có một dòng hiện tại. Cập nhật dùng điều kiện `(draft_id, chat_id, version)`; phiếu mới bắt đầu ở version 1. `chat_message.body_json` giữ snapshot bất biến để đọc lịch sử; `chat_turn.replay_json` giữ response đúng lượt để retry. Không dựng lại tin cũ từ phiếu hiện tại.
-
-Phiếu bị hủy được lưu với trạng thái `CLOSED`, phiên bỏ `current_draft_id`. Phiếu mới có ID mới và version bắt đầu lại từ 1.
-
-### 7.6 Quan hệ dữ liệu
-
-```text
-chat_session
-  ├── chat_message(chat_id)
-  ├── chat_turn(chat_id)
-  └── transfer_draft(chat_id)
-
-chat_turn.user_message_id -> chat_message.message_id
-(chat_id, client_message_id) -> replay_turn
-draft_id -> mutable_current_draft
-chat_session.current_draft_id -> transfer_draft.draft_id (cùng chat_id)
-chat_message.body_json -> immutable_render_snapshot
-(chat_id, seq) -> history_keyset
-```
-
-## 8. Mẫu dữ liệu và luồng ví dụ
-
-Ví dụ hai lượt:
-
-```text
-Chuyển mẹ tiền chợ
-  -> session ACTIVE
-  -> turn PENDING
-  -> draft v1 PENDING_INPUT, amount=null
-  -> tin SAMI hỏi amount
-  -> turn COMPLETE
-
-500k
-  -> cùng session
-  -> turn PENDING
-  -> draft v2 PENDING_CONFIRM, amount=500000
-  -> tin SAMI trả phiếu đủ
-  -> turn COMPLETE
-```
-
-Ghi lại trong DB:
-
-| Bảng | Dòng được ghi |
-|---|---|
-| `chat_session` | ACTIVE, next_seq=6 (có tin chào), current_draft_id=draft-001 |
-| `chat_message` | USER và SAMI cho lượt 1 và lượt 2 |
-| `chat_turn` | Hai turn COMPLETE; mỗi turn có replay JSON |
-| `transfer_draft` | Một dòng draft-001, version=2, amount=500000 |
-
-## 9. Quản lý schema với Liquibase
-
-Liquibase quản lý schema Oracle; Hibernate chỉ validate. Không dùng `ddl-auto=create/update` để thay đổi cấu trúc bảng.
-
-| Bảng hệ thống | Vai trò |
+| Field | Ý nghĩa |
 | --- | --- |
-| `DATABASECHANGELOG` | Theo dõi changeset và checksum |
-| `DATABASECHANGELOGLOCK` | Điều phối để một migration chạy tại một thời điểm |
+| `message_id` | ID server ổn định, dùng để merge POST/history/replay |
+| `sequence` | Thứ tự duy nhất trong phiên, không dựa vào timestamp |
+| `role` | USER hoặc SAMI |
+| `created_at` | Thời điểm hiển thị |
+| `client_msg_id` | Liên hệ tin USER với request của client khi có |
+| `text` | Nội dung để render trực tiếp |
+| `attachment` | Metadata media_type khi có ảnh; không có ảnh gốc trong history |
+| `draft` | Luôn object/null trên SAMI; USER trả null |
 
-Changeset được quản lý phiên bản và không sửa sau khi đã áp dụng. Trước khi nâng schema cần sao lưu, kiểm tra dữ liệu và bảo đảm các instance không ghi đồng thời trong quá trình chuyển đổi. Không xóa hoặc khởi tạo lại dữ liệu để vượt lỗi migration. Dữ liệu phiên, phiếu, lịch sử tin nhắn và replay phải giữ nhất quán sau nâng cấp.
+Mỗi tin SAMI phản ánh phiếu hiện tại sau lượt đó. Tin SAMI có sequence mới nhất
+quyết định form đang mở; null đóng form dù history còn snapshot cũ. React chỉ cho
+sửa thẻ của tin SAMI mới nhất. Không có blocks, active_draft, phase hoặc turn_id
+ở response public.
 
-### Kiểu dữ liệu Oracle
+Hai loại phiếu cùng có `task_type`, `draft_id`, `version`, `status`,
+`missing_fields`, `source_account` và `amount`. Trạng thái là PENDING_INPUT hoặc
+PENDING_CONFIRM; đủ ô chưa đủ để bỏ qua kiểm hạn mức/số dư.
 
-| Trường | Kiểu |
+| task_type | Trường hiển thị riêng |
 | --- | --- |
-| ID | `VARCHAR2(64 CHAR)` |
-| Client message ID | `VARCHAR2(128 CHAR)` |
-| Sequence và thời gian epoch | `NUMBER(19)` |
-| Version và bộ đếm lỗi ảnh | `NUMBER(10)` |
-| JSON và snapshot | `CLOB` |
+| `transfer.domestic` | target_bank, target_account, beneficiary_name, transfer_content |
+| `mobile.topup` | phone_number, provider_code, provider_name, fee, total_amount |
 
-## 10. Quy tắc đồng bộ
+Tên người nhận lấy từ Name Inquiry. Nhà mạng/phí/tổng tiền lấy từ catalog và quy
+tắc nghiệp vụ. AI không sở hữu nguồn tiền, số dư, danh bạ hoặc kết quả lookup.
 
-- Redis lease serialize xử lý theo `chatId` trong multi-instance.
-- Oracle unique constraint là authority cuối của idempotency/history.
-- Redis key timeout không được dùng để quyết định completion của lượt.
-- Session closed làm invalidate tất cả completion/work attempt cũ.
-- Stale draft action phải kiểm ownership, chat active, draft ID và version.
+## Bốn bảng nghiệp vụ
 
-## 11. Ranh giới dữ liệu và hướng phát triển
+Oracle là DB của profile demo; local dùng H2 ở chế độ Oracle. Spring Data JPA giữ
+entity/repository; Liquibase quản lý schema và Hibernate chỉ validate. Các entity
+DB tách khỏi record AI/API.
 
-- `chat_session` giữ owner, trạng thái phiên, sequence và con trỏ `current_draft_id`.
-- `transfer_draft` giữ nội dung hiện tại của mỗi phiếu; không giữ lại mọi version trong bảng nghiệp vụ runtime.
-- `chat_message.body_json` giữ snapshot render bất biến, kể cả phiếu cũ.
-- `chat_turn.replay_json` giữ response nguyên lượt và idempotency; `base_draft_id`/`base_version` cùng attempt token bảo vệ completion.
-- Schema có đúng bốn bảng nghiệp vụ. Phiên bản cũ được đọc từ snapshot trong message/replay; phiếu hiện tại được đọc từ transfer_draft.
+| Bảng | Cột và vai trò chính |
+| --- | --- |
+| `chat_session` | chat_id, owner_id, state, next_seq, current_draft_id; điểm khóa dòng để điều phối phiên |
+| `chat_message` | message_id, chat_id, seq, created_at, body_json CLOB; snapshot tin bất biến |
+| `chat_turn` | turn_id, chat_id, client_message_id, payload_hash, state, attempt_token, deadline, base_draft_id, base_version, user_message_id, replay_json CLOB |
+| `transfer_draft` | draft_id, chat_id, version, task_type, body_json CLOB; một dòng hiện tại cho mỗi phiếu chuyển tiền hoặc nạp điện thoại |
 
-Khi cần audit riêng hoặc tìm kiếm field nghiệp vụ, bổ sung thiết kế phù hợp bằng changeset mới. Không gộp chat_turn vào chat_message vì vẫn cần reclaim attempt, deadline, replay và kiểm payload hash.
+Unique `(chat_id,seq)` giữ thứ tự tin; index `(chat_id,seq DESC)` phục vụ history.
+Unique `(chat_id,client_message_id)` chống trùng lượt; index
+`(chat_id,state,deadline)` hỗ trợ tìm lượt chờ. Session chỉ trỏ current_draft_id;
+lịch sử phiên bản nằm trong tin SAMI, kết quả retry nằm trong replay_json.
 
-## 12. Phạm vi chưa có trong demo
+Changelog đã áp dụng không bị sửa khi đơn giản hóa source. Cột image_failures cũ
+có thể còn vật lý nhưng không được map/dùng trong runtime. `StoredChatJson` chiếu
+snapshot/replay JSON cũ về model hiện tại khi đọc, không ghi lại lịch sử. Xem
+[database-liquibase.md](database-liquibase.md) về tiếp nhận DB cũ và migration.
 
-- Thực thi Fund Transfer.
-- MFA/OTP.
-- Trừ tiền và callback ngân hàng.
-- FAQ qua `/answer`.
-- Tóm tắt `/summarize`.
-- Handoff nhân viên.
-- Lưu danh bạ sau thành công.
-- Mở lại phiên đã đóng.
-- Oracle/Redis production thật.
-- Mở rộng AI answer/summarize khi triển khai các mốc tiếp theo.
+## Hai transaction, retry và cursor
 
-## 13. Quy ước cấu trúc remote/local
+1. Khóa dòng session, kiểm ownership/state và lượt trùng; ghi tin khách cùng lượt
+   PENDING. Commit trước lời gọi AI hoặc banking HTTP.
+2. Xử lý một lượt ở ngoài transaction. TEXT/IMAGE gọi AI một lần; ACTION sửa form
+   được xử lý cục bộ. Kiểm ứng viên, lookup và điều kiện nghiệp vụ.
+3. Transaction cuối khóa session, kiểm attempt token/deadline cùng base draft
+   ID/version; ghi snapshot SAMI, draft hiện tại và replay rồi chuyển COMPLETE.
 
-Chat remote/Azure có wire khác local:
+Không giữ transaction xuyên lời gọi ngoài, không dùng Redis/local lease. Cùng ID
+và payload replay kết quả COMPLETE với cùng ID tin và phiên bản phiếu. Payload
+khác trả IDEMPOTENCY_CONFLICT. PENDING còn hạn trả TURN_IN_PROGRESS; sau deadline,
+retry đúng ID/payload có thể tiếp quản nếu base còn khớp. Attempt cũ hoặc phiên đã
+đóng không được hoàn tất muộn. Lượt FAILED trả TURN_FAILED và cần tin mới.
 
-- `client_message_id` thay `client_msg_id`.
-- `type=text|action|quick_reply|image` viết thường.
-- `action=save|select_option` thay `EDIT_DRAFT|SELECT_OPTION`.
-- History dùng `after`, không có local cursor `before/limit`.
-- Không có `DELETE /chats/{chatId}` trong OpenAPI remote.
+History kiểm chủ phiên, cursor thuộc đúng chat và sequence có thật. Truy vấn
+sequence nhỏ hơn cursor, lấy limit+1 tin mới nhất rồi trả items theo thứ tự cũ →
+mới. `next_cursor` trỏ tin cũ nhất đã trả; hết trang là null/false. React merge ID,
+prepend và giữ vị trí cuộn; response đến sau khi đóng/đổi phiên bị bỏ qua.
 
-React dùng adapter riêng để chuẩn hóa remote về cùng model local trước khi render block và draft.
+Lỗi API dùng `{code,message,retryable}`. Các lỗi cần phân biệt gồm INVALID_REQUEST,
+CHAT_NOT_FOUND, STALE_DRAFT, IDEMPOTENCY_CONFLICT, TURN_IN_PROGRESS, TURN_FAILED và
+INVALID_CURSOR. HTTP status và giới hạn đầy đủ nằm trong OpenAPI.
 
-## Payload cơ bản cho FE
+## Adapter Chat từ xa
 
-Phiếu chỉ trả ID/version, status, tài khoản nguồn, ngân hàng/STK/tên người nhận, số tiền, nội dung và missing_fields. FE dùng status và thông báo để hiển thị; Chat vẫn giữ đầy đủ trạng thái kiểm chứng nội bộ. Lịch sử/replay được chiếu về cùng payload cơ bản khi đọc, không sửa JSON cũ trong DB. Danh mục tài khoản/số dư và metadata hiển thị nâng cao có thể bổ sung bằng API riêng khi cần.
+`frontend/src/remote-api.ts` là boundary riêng cho API Chat triển khai từ xa: wire
+gốc có blocks/multipart và envelope khác. Adapter chỉ xuất model compact ở trên
+cho UI. Remote history được chia trang từ danh sách server; không phải Oracle
+keyset của Chat local. Đóng popup chỉ dọn state adapter vì API remote không công
+bố DELETE. Xem [remote-chat-integration.md](remote-chat-integration.md).

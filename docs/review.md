@@ -1,5 +1,10 @@
 # Independent implementation review
 
+> Historical review record. Findings and validation below describe earlier
+> implementations, including features since removed. Current behavior is defined
+> in [the typed chat flow](typed-chat-flow.md) and
+> [API/database design](chatpay-api-db-design.md).
+
 ## Follow-up — 2026-11-16 SRS and Spring AI
 
 A fresh independent reviewer read the final source against the approved draft-stage design and plan; no Git baseline exists. Three P2 findings were returned:

@@ -7,10 +7,8 @@ import lombok.experimental.Accessors;
 import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.support.DraftField;
 import vn.sacompay.chat.support.DraftStatus;
-import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.support.TaskType;
 
-import java.util.List;
+import vn.sacompay.chat.support.TaskType;
 
 /** Verified transfer inputs and the workflow needed to continue the same draft. */
 @Data
@@ -47,40 +45,7 @@ public final class TransferDraft implements TaskDraft {
     @JsonProperty("transfer_content")
     private String reference;
 
-    @JsonProperty("_origin")
-    private String origin;
-
-    @JsonProperty("_recipient_in_contacts")
-    private Boolean recipientInContacts;
-
-    @JsonProperty("_amount_conflict")
-    private boolean amountConflict;
-
-    @JsonProperty("_ask_reference")
-    private boolean askReference;
-
-    @JsonProperty("_clarify_correction")
-    private boolean clarifyCorrection;
-
-    @JsonProperty("_candidate_choices")
-    @Builder.Default
-    private CandidateChoices candidateChoices = CandidateChoices.empty();
-
-    @JsonProperty("_options")
-    @Builder.Default
-    private List<DraftOption> options = List.of();
-
-    @JsonProperty("_option_field")
-    private String optionField;
-
     @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
-
-    static TransferDraft create() {
-        return builder()
-                .draftId(Json.id())
-                .sourceAccount(new SourceAccount("source-demo", "SacomPay •• 6789"))
-                .build();
-    }
 
     @Override
     public TaskType taskType() {
@@ -94,9 +59,6 @@ public final class TransferDraft implements TaskDraft {
     @Override
     public TransferDraft copy() {
         return toBuilder()
-                .options(options == null ? List.of() : List.copyOf(options))
-                .candidateChoices(
-                        candidateChoices == null ? CandidateChoices.empty() : candidateChoices)
                 .progress(progress == null ? new DraftProgress() : progress.copy())
                 .build();
     }
@@ -109,10 +71,5 @@ public final class TransferDraft implements TaskDraft {
     @Override
     public TransferDraft withStatus(String value) {
         return copy().status(value);
-    }
-
-    public void clearOptions() {
-        options = List.of();
-        optionField = null;
     }
 }

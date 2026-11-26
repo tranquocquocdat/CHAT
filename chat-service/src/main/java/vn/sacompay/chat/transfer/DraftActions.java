@@ -18,14 +18,7 @@ public final class DraftActions {
                 || !Objects.equals(draft.draftId(), action.draftId())
                 || action.version() == null
                 || action.version() != draft.version()) throw ApiException.stale();
-        if (action.effectiveType() == ActionType.EDIT_DRAFT) {
-            validateChanges(action.changes(), draft.taskType());
-            return;
-        }
-        if (!(draft instanceof TransferDraft transfer)
-                || transfer.options().stream()
-                        .noneMatch(o -> Objects.equals(o.ref(), action.optionRef())))
-            throw ApiException.stale();
+        validateChanges(action.changes(), draft.taskType());
     }
 
     public static void validateChanges(DraftChanges changes) {

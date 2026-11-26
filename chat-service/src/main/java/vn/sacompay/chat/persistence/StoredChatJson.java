@@ -2,82 +2,213 @@ package vn.sacompay.chat.persistence;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.*;
-import lombok.RequiredArgsConstructor;
-
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
-import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.model.TaskDraft;
-import vn.sacompay.chat.support.*;
-import vn.sacompay.chat.support.ChatProtocol;
-import vn.sacompay.chat.support.NoticeCode;
+import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.MessageRole;
+import vn.sacompay.chat.support.TaskType;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 import vn.sacompay.chat.transfer.TransferDraft;
 
 import java.time.Instant;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
-/** Tolerant, read-only normalization of historical CLOBs at the persistence boundary. */
+/** Read-only compatibility for saved drafts, block messages and completed-turn replays. */
 @Component
-@RequiredArgsConstructor
 public class StoredChatJson {
     private final Json json;
+    private final ChatMessageJpaRepository messages;
+    private final TaskDraftJpaRepository drafts;
+
+    @Autowired
+    public StoredChatJson(
+            Json json, ChatMessageJpaRepository messages, TaskDraftJpaRepository drafts) {
+        this.json = json;
+        this.messages = messages;
+        this.drafts = drafts;
+    }
+
+    public StoredChatJson(Json json) {
+        this(json, null, null);
+    }
 
     public TaskDraft draft(String stored) {
         if (stored == null) return null;
         JsonNode value = json.node(stored);
-        String task =
-                value.path("_task_type")
-                        .asText(value.path("task_type").asText(AiContract.INTENT_TRANSFER));
-        return switch (task) {
-            case AiContract.INTENT_TRANSFER -> bind(value, TransferDraft.class);
-            case AiContract.INTENT_TOPUP -> bind(value, MobileTopupDraft.class);
+        return switch (taskType(value, null)) {
+            case "transfer.domestic" -> bind(value, TransferDraft.class);
+            case "mobile.topup" -> bind(value, MobileTopupDraft.class);
             default -> throw new IllegalStateException("Unknown stored draft task type");
         };
     }
 
     public ChatMessage message(ChatMessageEntity row) {
-        JsonNode value = normalize(json.node(row.getBodyJson()));
-        if (value instanceof ObjectNode object) {
-            if (!object.hasNonNull("message_id")) object.put("message_id", row.getMessageId());
-            if (!object.hasNonNull("sequence")) object.put("sequence", row.getSeq());
-            if (!object.hasNonNull("created_at"))
-                object.put("created_at", Instant.ofEpochMilli(row.getCreatedAt()).toString());
-            if (!object.hasNonNull("role"))
-                object.put("role", object.has("blocks") ? "SAMI" : "USER");
-        }
-        return bind(value, ChatMessage.class);
+        ObjectNode value = object(json.node(row.getBodyJson())).deepCopy();
+        if (!value.hasNonNull("message_id")) value.put("message_id", row.getMessageId());
+        if (!value.hasNonNull("sequence")) value.put("sequence", row.getSeq());
+        if (!value.hasNonNull("created_at"))
+            value.put("created_at", Instant.ofEpochMilli(row.getCreatedAt()).toString());
+        return message(value, row.getChatId());
     }
 
     public ChatMessage message(String stored) {
-        return bind(normalize(json.node(stored)), ChatMessage.class);
+        return message(json.node(stored), null);
     }
 
     public SendResponse replay(String stored) {
-        JsonNode value = normalize(json.node(stored));
-        if (value instanceof ObjectNode object
-                && object.get("assistant_message") instanceof ObjectNode assistant) {
-            if (!assistant.has("active_draft") && object.has("active_draft"))
-                assistant.set("active_draft", object.get("active_draft"));
-            object.remove("blocks");
-            object.remove("active_draft");
-            object.remove("draft_status");
+        ObjectNode value = object(json.node(stored));
+        String chat = text(value, "chat_id");
+        List<ChatMessage> messages = new ArrayList<>();
+        if (value.path("messages").isArray()) {
+            value.path("messages").forEach(item -> messages.add(message(item, chat)));
+        } else {
+            if (value.hasNonNull("user_message"))
+                messages.add(message(value.get("user_message"), chat));
+            if (value.hasNonNull("assistant_message")) {
+                ObjectNode assistant = object(value.get("assistant_message")).deepCopy();
+                if (!assistant.has("blocks") && value.has("blocks"))
+                    assistant.set("blocks", value.get("blocks"));
+                if (!assistant.has("active_draft") && value.has("active_draft"))
+                    assistant.set("active_draft", value.get("active_draft"));
+                if (!assistant.hasNonNull("role")) assistant.put("role", MessageRole.SAMI.name());
+                messages.add(message(assistant, chat));
+            }
         }
-        // Old responses may carry retired outer properties; select the six stable fields
-        // explicitly.
-        ObjectNode response = json.mapper.createObjectNode();
-        for (String field :
-                new String[] {
-                    "chat_id",
-                    "turn_id",
-                    "phase",
-                    "user_message",
-                    "assistant_message",
-                    "image_enabled"
-                }) if (value.has(field)) response.set(field, value.get(field));
-        return bind(response, SendResponse.class);
+        return new SendResponse(chat, List.copyOf(messages));
+    }
+
+    private ChatMessage message(JsonNode source, String chat) {
+        ObjectNode value = object(source);
+        String role = text(value, "role");
+        MessageRole parsedRole =
+                role == null
+                        ? (value.has("blocks") || value.has("draft") || value.has("active_draft")
+                                ? MessageRole.SAMI
+                                : MessageRole.USER)
+                        : MessageRole.valueOf(role);
+        String content = value.has("text") ? text(value, "text") : legacyText(value.path("blocks"));
+        ChatMessage.Attachment attachment =
+                value.hasNonNull("attachment")
+                        ? bind(value.get("attachment"), ChatMessage.Attachment.class)
+                        : null;
+        return new ChatMessage(
+                text(value, "message_id"),
+                value.path("sequence").asLong(),
+                parsedRole,
+                text(value, "created_at"),
+                text(value, "client_msg_id"),
+                content,
+                attachment,
+                parsedRole == MessageRole.SAMI ? messageDraft(value, chat) : null);
+    }
+
+    private DraftView messageDraft(ObjectNode message, String chat) {
+        // An explicit null snapshot/marker is a close event, even when an old slip remains.
+        if (message.has("draft")) return publicDraft(message.get("draft"), null);
+        JsonNode active = message.get("active_draft");
+        if (active != null && active.isNull()) return null;
+        DraftView snapshot = embeddedDraft(message, active);
+        if (snapshot != null || active == null) return snapshot;
+        return resolveActiveDraft(chat, message.path("sequence").asLong(Long.MAX_VALUE), active);
+    }
+
+    private DraftView embeddedDraft(ObjectNode message, JsonNode active) {
+        JsonNode compact = message.get("draft");
+        if (compact != null && !compact.isNull() && matchesDraft(compact, active))
+            return publicDraft(compact, null);
+        DraftView snapshot = null;
+        for (JsonNode block : message.path("blocks")) {
+            String type = block.path("type").asText();
+            if (!type.equals("transfer_draft") && !type.equals("topup_draft")) continue;
+            JsonNode candidate = block.get("draft");
+            if (candidate == null || candidate.isNull()) continue;
+            if (!matchesDraft(candidate, active)) continue;
+            snapshot = publicDraft(candidate, type.equals("topup_draft") ? "mobile.topup" : null);
+        }
+        return snapshot;
+    }
+
+    private static boolean matchesDraft(JsonNode candidate, JsonNode active) {
+        return active == null
+                || Objects.equals(text(active, "draft_id"), text(candidate, "draft_id"))
+                        && active.path("version").asInt() == candidate.path("version").asInt();
+    }
+
+    private DraftView resolveActiveDraft(String chat, long before, JsonNode active) {
+        String id = text(active, "draft_id");
+        int version = active.path("version").asInt();
+        if (chat != null && id != null && version > 0 && drafts != null) {
+            var current = drafts.findByDraftIdAndChatId(id, chat).orElse(null);
+            if (current != null
+                    && current.getVersion() == version
+                    && chat.equals(current.getChatId())) {
+                JsonNode body = json.node(current.getBodyJson());
+                if (matchesDraft(body, active)) return publicDraft(body, current.getTaskType());
+            }
+        }
+        if (chat != null && id != null && version > 0 && messages != null) {
+            while (before > 0) {
+                var page =
+                        messages.findByChatIdAndSeqLessThanOrderBySeqDesc(
+                                chat, before, PageRequest.of(0, 100));
+                if (page.isEmpty()) break;
+                for (var row : page) {
+                    if (!chat.equals(row.getChatId())) continue;
+                    DraftView snapshot =
+                            embeddedDraft(object(json.node(row.getBodyJson())), active);
+                    if (snapshot != null) return snapshot;
+                }
+                before = page.getLast().getSeq();
+            }
+        }
+        // Null means closed in the compact API. Missing historical data must not become a close.
+        throw new IllegalStateException("Legacy active draft snapshot is unavailable");
+    }
+
+    private DraftView publicDraft(JsonNode value, String taskHint) {
+        if (value == null || value.isNull()) return null;
+        ObjectNode draft = object(value).deepCopy();
+        draft.put("task_type", taskType(draft, taskHint));
+        if (!draft.has("missing_fields")) draft.putArray("missing_fields");
+        return bind(draft, DraftView.class);
+    }
+
+    private static String legacyText(JsonNode blocks) {
+        List<String> contents = new ArrayList<>();
+        for (JsonNode block : blocks) {
+            String type = block.path("type").asText();
+            if (!type.equals("text") && !type.equals("notice")) continue;
+            if (type.equals("notice")
+                    && (block.path("tb_code").asText().equals("TB-30")
+                            || block.path("code").asText().equals("TB-30"))) continue;
+            String content = text(block, "content");
+            if (content != null && !content.isBlank()) contents.add(content);
+        }
+        return contents.isEmpty() ? null : String.join("\n", contents);
+    }
+
+    private static String taskType(JsonNode value, String taskHint) {
+        if (value.hasNonNull("task_type")) return value.get("task_type").asText();
+        if (value.hasNonNull("_task_type")) return value.get("_task_type").asText();
+        return taskHint == null ? TaskType.TRANSFER.code() : taskHint;
+    }
+
+    private static String text(JsonNode value, String field) {
+        JsonNode item = value.get(field);
+        return item == null || item.isNull() ? null : item.asText();
+    }
+
+    private static ObjectNode object(JsonNode value) {
+        if (!(value instanceof ObjectNode object))
+            throw new IllegalStateException("Invalid stored chat JSON object");
+        return object;
     }
 
     private <T> T bind(JsonNode value, Class<T> type) {
@@ -89,22 +220,5 @@ public class StoredChatJson {
         } catch (Exception e) {
             throw new IllegalStateException("Invalid stored chat JSON", e);
         }
-    }
-
-    private static JsonNode normalize(JsonNode value) {
-        if (value instanceof ObjectNode object) {
-            object.remove("bank_options");
-            object.elements().forEachRemaining(StoredChatJson::normalize);
-        } else if (value instanceof ArrayNode array) {
-            for (Iterator<JsonNode> items = array.elements(); items.hasNext(); ) {
-                JsonNode item = items.next();
-                if (ChatProtocol.BLOCK_NOTICE.equals(item.path("type").asText())
-                        && (NoticeCode.TB_30.equals(item.path("tb_code").asText())
-                                || NoticeCode.TB_30.equals(item.path("code").asText())))
-                    items.remove();
-                else normalize(item);
-            }
-        }
-        return value;
     }
 }

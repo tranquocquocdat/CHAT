@@ -52,13 +52,8 @@ public class MessageValidator {
                         || action.draftId().isBlank()
                         || action.version() == null
                         || action.version() < 1) bad("error.invalid_action");
-                if (action.effectiveType() == ActionType.EDIT_DRAFT) {
-                    if (action.changes() == null || action.optionRef() != null)
-                        bad("error.invalid_action");
-                    DraftActions.validateChanges(action.changes());
-                } else if (action.optionRef() == null
-                        || action.optionRef().isBlank()
-                        || action.changes() != null) bad("error.invalid_action");
+                if (action.changes() == null) bad("error.invalid_action");
+                DraftActions.validateChanges(action.changes());
                 yield null;
             }
             case IMAGE -> {

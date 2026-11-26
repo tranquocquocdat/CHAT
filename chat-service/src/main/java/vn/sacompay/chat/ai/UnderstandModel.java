@@ -268,8 +268,6 @@ public final class UnderstandModel
             normalizeOllamaFields(root, payload);
             if (!root.has(AiJsonField.SAFETY))
                 root.putObject(AiJsonField.SAFETY).put(AiJsonField.PROMPT_ATTACK, false);
-            if (!root.has(AiJsonField.SECONDARY)) root.putArray(AiJsonField.SECONDARY);
-            if (!root.has(AiJsonField.NEEDS)) root.putArray(AiJsonField.NEEDS);
             if (!root.has(AiJsonField.META))
                 root.putObject(AiJsonField.META)
                         .put(
@@ -392,13 +390,6 @@ public final class UnderstandModel
                                     AiContract.SOURCE_TEXT,
                                     AiJsonField.IMAGE));
         }
-        JsonNode objection = n.path(AiJsonField.OBJECTION);
-        if (!objection.isMissingNode() && !objection.isNull())
-            require(
-                    objection.isObject()
-                            && objection.path(AiJsonField.FIELD).isTextual()
-                            && objection.path(AiJsonField.CLAIM).isTextual()
-                            && objection.path(AiJsonField.EVIDENCE).isTextual());
         JsonNode image = n.path(AiJsonField.IMAGE);
         if (!image.isMissingNode() && !image.isNull()) {
             require(
@@ -413,14 +404,23 @@ public final class UnderstandModel
             require(
                     !image.hasNonNull(AiJsonField.DESCRIPTION)
                             || image.path(AiJsonField.DESCRIPTION).isTextual());
-        }
-        if (n.has(AiJsonField.SECONDARY)) {
-            require(n.path(AiJsonField.SECONDARY).isArray());
-            for (JsonNode s : n.path(AiJsonField.SECONDARY))
+            require(
+                    !image.hasNonNull(AiJsonField.QR_STATUS)
+                            || image.path(AiJsonField.QR_STATUS).isTextual());
+            JsonNode qr = image.path(AiJsonField.QR_TRANSFER);
+            if (!qr.isMissingNode() && !qr.isNull()) {
+                require(qr.isObject());
+                for (String field :
+                        List.of(AiJsonField.BANK_BIN, DraftField.ACCOUNT_NO, DraftField.REFERENCE))
+                    require(!qr.hasNonNull(field) || qr.path(field).isTextual());
+                JsonNode amount = qr.path(DraftField.AMOUNT);
                 require(
-                        s.isObject()
-                                && s.path(AiJsonField.INTENT).isTextual()
-                                && s.path(AiJsonField.QUERY).isTextual());
+                        amount.isMissingNode()
+                                || amount.isNull()
+                                || amount.isIntegralNumber()
+                                        && amount.canConvertToLong()
+                                        && amount.longValue() > 0);
+            }
         }
     }
 
@@ -432,8 +432,7 @@ public final class UnderstandModel
                             DraftField.BANK,
                             DraftField.ACCOUNT_NO,
                             DraftField.AMOUNT,
-                            DraftField.REFERENCE,
-                            DraftField.RECIPIENT_NAME_ON_IMAGE);
+                            DraftField.REFERENCE);
             default -> List.of();
         };
     }

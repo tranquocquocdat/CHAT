@@ -1,15 +1,48 @@
 {
   "type": "object",
   "properties": {
-    "schema_version": { "type": "integer", "enum": [1] },
-    "request_id": { "type": "string" },
-    "intent": { "type": "string", "enum": ["transfer.domestic", "mobile.topup", "unknown"] },
-    "relation": { "type": "string", "enum": ["new", "continue", "other"] },
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "transfer.domestic",
+        "mobile.topup",
+        "unknown"
+      ]
+    },
+    "relation": {
+      "type": "string",
+      "enum": [
+        "new",
+        "continue",
+        "other"
+      ]
+    },
     "change_type": {
       "type": "string",
-      "enum": ["fill", "correction", "new_recipient", "cancel", "none"]
+      "enum": [
+        "fill",
+        "correction",
+        "new_recipient",
+        "cancel",
+        "none"
+      ]
     },
-    "language": { "type": "string", "enum": ["vi", "en"] },
+    "language": {
+      "type": "string",
+      "enum": [
+        "vi",
+        "en"
+      ]
+    },
     "fields": {
       "type": "object",
       "properties": {
@@ -18,69 +51,145 @@
           "items": {
             "type": "object",
             "properties": {
-              "value": { "type": "integer", "minimum": 1 },
-              "evidence": { "type": "string", "minLength": 1 },
-              "from": { "type": "string", "enum": ["text", "image"] }
+              "value": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "image"
+                ]
+              }
             },
-            "required": ["value", "evidence", "from"],
+            "required": [
+              "value",
+              "evidence",
+              "from"
+            ],
             "additionalProperties": false
           }
         },
-        "bank": { "$ref": "#/$defs/text_candidates" },
-        "account_no": { "$ref": "#/$defs/text_candidates" },
-        "reference": { "$ref": "#/$defs/text_candidates" },
-        "recipient_name_on_image": { "$ref": "#/$defs/text_candidates" },
-        "phone_number": { "$ref": "#/$defs/text_candidates" }
+        "bank": {
+          "$ref": "#/$defs/text_candidates"
+        },
+        "account_no": {
+          "$ref": "#/$defs/text_candidates"
+        },
+        "reference": {
+          "$ref": "#/$defs/text_candidates"
+        },
+        "phone_number": {
+          "$ref": "#/$defs/text_candidates"
+        }
       },
       "additionalProperties": false
     },
     "meta": {
       "type": "object",
-      "properties": { "prompt_version": { "type": "string", "minLength": 1 } },
-      "required": ["prompt_version"],
+      "properties": {
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "prompt_version"
+      ],
       "additionalProperties": false
     },
     "safety": {
       "type": "object",
       "properties": {
-        "prompt_attack": { "type": "boolean" },
-        "location": { "type": "string", "enum": ["text", "image"] }
+        "prompt_attack": {
+          "type": "boolean"
+        },
+        "location": {
+          "type": "string",
+          "enum": [
+            "text",
+            "image"
+          ]
+        }
       },
-      "required": ["prompt_attack"],
+      "required": [
+        "prompt_attack"
+      ],
       "additionalProperties": false
     },
     "image": {
       "anyOf": [
-        { "type": "null" },
+        {
+          "type": "null"
+        },
         {
           "type": "object",
           "properties": {
-            "status": { "type": "string", "enum": ["OK", "TIMEOUT", "ERROR", "NOT_A_DOCUMENT"] },
-            "description": { "type": "string" }
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "TIMEOUT",
+                "ERROR",
+                "NOT_A_DOCUMENT"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "qr_status": {
+              "type": "string"
+            },
+            "qr_transfer": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "bank_bin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "account_no": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "amount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
           },
-          "required": ["status"],
+          "required": [
+            "status"
+          ],
           "additionalProperties": false
         }
       ]
-    },
-    "objection": {
-      "type": "object",
-      "properties": {
-        "field": { "type": "string" },
-        "claim": { "type": "string" },
-        "evidence": { "type": "string" }
-      },
-      "required": ["field", "claim", "evidence"],
-      "additionalProperties": false
-    },
-    "secondary": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": { "intent": { "type": "string" }, "query": { "type": "string" } },
-        "required": ["intent", "query"],
-        "additionalProperties": false
-      }
     }
   },
   "required": [
@@ -100,11 +209,26 @@
       "items": {
         "type": "object",
         "properties": {
-          "value": { "type": "string" },
-          "evidence": { "type": "string", "minLength": 1 },
-          "from": { "type": "string", "enum": ["text", "image"] }
+          "value": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image"
+            ]
+          }
         },
-        "required": ["value", "evidence", "from"],
+        "required": [
+          "value",
+          "evidence",
+          "from"
+        ],
         "additionalProperties": false
       }
     }

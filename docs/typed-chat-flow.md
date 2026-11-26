@@ -1,85 +1,103 @@
-# Luồng chat dùng DTO và record
+# Luồng chat tối giản
 
-Giữ hai nghiệp vụ chuyển tiền/nạp điện thoại tới phiếu kiểm tra, text/ảnh,
-bổ sung/sửa, lựa chọn ứng viên, hủy, retry và lịch sử. Azure vẫn mặc định;
-Ollama local vẫn cấu hình riêng. Không có lệnh thực thi giao dịch.
+Phạm vi chốt ngày 26/11/2026: chuyển tiền và nạp điện thoại đến phiếu kiểm tra;
+text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry cơ bản.
 
-## Đọc code theo luồng
+## Đọc source theo thứ tự
 
-1. `api/dto/InboundMessageDeserializer`: kiểm JSON đầu vào đúng kiểu và tính
-   hash trên nguyên request gốc. Kết quả là `InboundMessage(MessageRequest, hash)`.
-2. `ChatService`: kiểm dữ liệu, replay, khóa phiên và gọi processor; không giữ
-   transaction DB trong lúc gọi AI/banking.
-3. `ChatTurnProcessor`: gọi AI một lần rồi chọn transfer/topup; ACTION xử lý cục bộ.
-4. `ai/dto/UnderstandRequest` và `UnderstandResponse`: cấu trúc con có kiểu rõ ràng;
-   chuỗi dùng `Candidate<String>`, tiền dùng `Candidate<Long>`.
-5. `TransferDraft`/`MobileTopupDraft`: dữ liệu nghiệp vụ thật với Lombok builder;
-   `DraftProgress` chỉ giữ trạng thái cần để hỏi tiếp và kiểm điều kiện.
-6. `ProcessedTurn`: phiếu, phase, các `ChatBlock` có kiểu và cờ kết thúc lượt.
-7. `ChatRepository`: lưu tin/lượt/phiếu và final version trong transaction ngắn;
-   trả `SendResponse`. Lịch sử trả `HistoryPage` với cùng `ChatMessage` đã lưu.
+1. `api/dto/InboundMessageDeserializer` kiểm kiểu request và tính hash payload
+   gốc. `MessageValidator` kiểm giới hạn text/ảnh và loại request.
+2. `application/ChatService` kiểm chủ phiên, replay, đầu vào sửa phiếu; gọi
+   `ChatRepository.start`, xử lý lượt, rồi `ChatRepository.finish`.
+3. `application/ChatTurnProcessor` gọi AI một lần cho TEXT/IMAGE; chọn processor
+   theo `intent`. ACTION sửa form đi thẳng processor, không gọi AI.
+4. `ai/UnderstandRequestMapper` dựng request từ tin và phiếu hiện tại.
+   `AiClient` gọi Spring AI `UnderstandModel`, kiểm response trước khi bind vào
+   record `UnderstandResponse`.
+5. `AiIntentMapper.transfer/topup` lấy các ứng viên typed cho đúng nghiệp vụ.
+   `CandidateValues` kiểm evidence, chuẩn hóa và lấy một giá trị rõ ràng.
+6. `TransferProcessor` hoặc `MobileTopupProcessor` cập nhật draft, đối chiếu
+   banking/catalog, dùng form xác định ô thiếu, dựng câu hỏi kiểm tra.
+7. `ProcessedTurn` chỉ có draft, text và cờ đóng phiếu cũ. Repository lưu tin,
+   draft, replay rồi trả `SendResponse(chat_id,messages)`.
 
-Các response FE là record trong `api/dto`. `ChatBlock` tách text, notice, phiếu,
-lựa chọn và gợi ý tiền; public draft view không chứa workflow nội bộ.
-Không cần thư viện mapper hoặc các bước Map → DTO → Map.
+```mermaid
+flowchart LR
+  A[TEXT / IMAGE] --> B[UnderstandRequestMapper]
+  B --> C[AI Azure / Ollama]
+  C --> D[UnderstandResponse]
+  D --> E[AiIntentMapper]
+  E --> F[TransferProcessor / MobileTopupProcessor]
+  G[ACTION sửa form] --> F
+  F --> H[Form: ô thiếu + kiểm dữ liệu]
+  H --> I[DraftView + text]
+  I --> J[JPA: lưu tin / phiếu / replay]
+  J --> K[FE append messages]
+```
 
-## Những phần đã bỏ
+## Hai form và nguồn dữ liệu
 
-- Wrapper `TransferDraft` bọc map, `metadata()` và các thao tác get/put theo tên field.
-- `BasicChatPayload` lọc whitelist đệ quy sau khi dựng response.
-- `Json.map`, `Json.str`, reader không có kiểu và các helper không có người gọi.
-- State chỉ ghi nhưng không dùng: `sources`, `review_ready`, `is_new_recipient`,
-  `source_options`, `action_button`, `_settings_fallback`.
-- `_was_corrected` không còn lưu vào phiếu; thông báo sửa chỉ tồn tại trong lượt đó.
-- DTO của `/answer`, `/summarize` chưa có đường chạy.
-- Ba validator phụ; một `MessageValidator` xử lý các loại input đã được bind đúng kiểu.
-- Các field FE không có producer; tài khoản nguồn lấy từ API danh mục thay vì
-  nhét lại vào mỗi phiếu. Các hint riêng của Chat remote tách khỏi DTO local.
+| Intent | DTO AI | Form và dữ liệu chính |
+| --- | --- | --- |
+| transfer.domestic | TransferAiFields: bank, accountNo, amount, reference | TransferForm: nguồn, ngân hàng, STK, tên chính thức, tiền, nội dung |
+| mobile.topup | TopupAiFields: phoneNumber, amount | MobileTopupForm: nguồn, SĐT, nhà mạng, mệnh giá, phí, tổng tiền |
 
-`field_states`, danh sách ứng viên chưa chọn, options đang hỏi và version không
-phải field thừa: chúng giữ cho bổ sung nhiều lượt và lựa chọn đúng phiếu hoạt động.
+AI cung cấp intent, relation/change_type và ứng viên có value/evidence/from.
+Với ảnh QR, Azure còn trả `image.qr_transfer` gồm bank_bin, account_no, amount,
+reference. Chat gửi ảnh gốc, không tự đọc QR. Tên chủ tài khoản chính thức lấy
+từ Name Inquiry; nguồn/số dư, ngân hàng hỗ trợ, danh bạ và catalog lấy từ dữ liệu
+nghiệp vụ mock. Nhà mạng/phí/tổng tiền do quy tắc catalog tính.
 
-## DB và dữ liệu cũ
+`TransferForm.missingFields()` kiểm ngân hàng, STK, tiền, tên lookup
+và nguồn. Nội dung trống được điền mặc định demo. `MobileTopupForm.missingFields()`
+kiểm nguồn, SĐT, nhà mạng và mệnh giá hợp lệ. Phí/tổng tiền là dữ liệu tính toán.
+Sau kiểm ô thiếu, processor vẫn kiểm hạn mức/số dư trước PENDING_CONFIRM.
+Nếu nhiều ứng viên khác nhau, giữ ô chưa xác định và yêu cầu nhập rõ hơn.
 
-Không đổi entity, bốn bảng, cột hoặc changelog Liquibase. `StoredChatJson` là nơi
-duy nhất đọc/tương thích snapshot và replay cũ; không viết lại lịch sử khi đọc.
-Khóa chủ phiên, cursor, attempt/base/version và chống trùng giữ nguyên.
+## FE và response
 
-JSON tree chỉ dùng ở boundary: đọc request gốc để giữ hash, kiểm response AI trước
-bind để không ép kiểu sai, và đọc CLOB cũ. Các map còn lại là bảng tra có kiểu cụ
-thể (mã ngân hàng, tài khoản fixture, thông báo, khóa phiên), không phải payload
-nghiệp vụ. Migration lịch sử V3 giữ nguyên code xử lý schema cũ.
+POST chỉ trả `chat_id` và `messages` gồm tin USER/SAMI của lượt. Open thêm config;
+history trả items/next_cursor/has_more. Tin Sami luôn có `draft`: snapshot đầy đủ
+hoặc null. Phiếu có task_type, draft_id, version, status, missing_fields và dữ liệu
+hiển thị. Không cần tìm blocks hoặc ghép active_draft.
 
-Xem [kết quả kiểm chứng](verification.md) và [model AI](ai-api-models.md).
+React append tin mới, prepend history và merge theo server/client ID. Tin Sami
+có sequence mới nhất quyết định form đang mở; đọc trang cũ không phục hồi form cũ.
+Form gửi ACTION EDIT_DRAFT với draft_id/version/changes; version cũ trả STALE_DRAFT.
+Ảnh chỉ hiển thị local trong phiên; history chỉ giữ metadata đính kèm.
 
-## Điều phối lượt bằng DB
+## Retry và DB
 
-Không còn SessionLease hoặc Redis. Transaction nhận lượt khóa dòng chat_session,
-kiểm tra chat_turn, ghi PENDING rồi commit trước lời gọi AI. Transaction hoàn tất
-kiểm attempt token, deadline, draft ID/version trước khi lưu phiếu/tin/replay.
-Retry COMPLETE trả kết quả đã lưu; PENDING còn hạn trả409; cùng client ID/payload
-được tiếp quản sau deadline nếu base vẫn khớp. ID mới không vượt qua lượt PENDING.
-Không giữ transaction hoặc row lock trong suốt thời gian chờ AI.
+Giữ bốn bảng: chat_session (phiên/current_draft_id), chat_message (snapshot tin),
+chat_turn (idempotency/trạng thái/replay), transfer_draft (draft hiện tại của cả hai
+nghiệp vụ). JPA entity tách khỏi DTO AI/API; Liquibase quản lý schema.
 
-## Constants và cấu hình
+Transaction đầu nhận lượt và ghi tin khách. Commit trước lời gọi AI/banking.
+Transaction cuối kiểm attempt token, deadline và base draft/version, rồi lưu kết
+quả. Unique chat/client ID + hash ngăn cùng ID khác payload. COMPLETE replay kết
+quả cũ; PENDING còn hạn trả409, retry cùng payload sau deadline được tiếp quản khi
+base còn khớp. FAILED cần tin mới. Không distributed lock hoặc Redis.
 
-- `ai/AiContract`: intent, relation, change type, trạng thái ảnh, phiên bản schema,
-  provider và đường dẫn API AI. `AiJsonField` giữ tên property của envelope AI.
-- `support/DraftField`: tên field dùng chung khi kiểm chứng, bổ sung và sửa phiếu.
-- `support/ChatProtocol`: loại block, ngôn ngữ, trạng thái field, mức thông báo,
-  đường dẫn Chat và giới hạn đầu vào. Các trạng thái phiên/lượt/phiếu tiếp tục
-  dùng enum sẵn có.
-- `support/NoticeCode` và `ErrorCode`: mã thông báo và mã lỗi; không so sánh mã
-  bằng chuỗi tự nhập trong processor.
-- `support/IntegrationContract`: header nội bộ, route banking và mã setting.
-  Header/media type chuẩn HTTP dùng constants của Spring.
-- `demo/DemoDefaults`: mệnh giá gợi ý và giá trị mặc định của catalog demo.
-- `frontend/src/constants.ts`: giá trị giao thức và giới hạn chung của React;
-  kiểu dữ liệu và test vẫn có giá trị wire độc lập để phát hiện thay đổi contract.
+`StoredChatJson` là boundary tương thích JSON cũ: đọc snapshot/replay dạng blocks
+và chuyển về model mới; không ghi lại lịch sử. Changelog đã áp dụng không sửa.
+Cột image_failures cũ không còn mapped hoặc dùng trong runtime, giữ vật lý để
+không yêu cầu migration phá dữ liệu.
 
-Prompt Ollama nằm tại `resources/ai/ollama-understand-prompt.txt`; nội dung không
-đổi so với prompt trước refactor. URL, credential, provider, model và timeout vận
-hành vẫn cấu hình trong `application.yml`. Các default trong constructor phục vụ
-khởi tạo trực tiếp được đặt tên rõ ràng. Fixture, migration lịch sử, thông báo
-hiển thị và metadata schema không phải là mã điều khiển luồng để gom chung vào
-một lớp constants.
+## Package
+
+| Package | Trách nhiệm |
+| --- | --- |
+| api / api.dto | HTTP, request/response typed |
+| application | Điều phối một lượt |
+| ai / ai.dto | HTTP AI, schema, mapper và ứng viên typed |
+| transfer / topup | Form, draft, quy tắc và processor từng nghiệp vụ |
+| model | Contract nội bộ dùng chung cho draft |
+| persistence | JPA, hai transaction, lịch sử/replay |
+| demo | Fixture và banking HTTP adapter |
+| validation / security / config / support | Kiểm đầu vào, auth, cấu hình, kiểu/constant chung |
+
+JSON tree chỉ ở boundary kiểm kiểu request/AI và tương thích CLOB cũ. Không có
+bước chuyển DTO → Map → DTO trong nghiệp vụ. Không thêm engine form động hay
+strategy factory. Thêm nghiệp vụ sau này bằng DTO ứng viên, form, processor và
+đăng ký intent. Các phần đã bỏ: gợi ý tiền, chọn nhiều ứng viên, objection engine,
+QR decoder/fallback, kho ảnh tạm, blocks/phase/active_draft và bộ đếm ảnh lỗi.

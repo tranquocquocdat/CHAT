@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import vn.sacompay.chat.ai.AiContract;
 import vn.sacompay.chat.model.SourceAccount;
 import vn.sacompay.chat.topup.MobileTopupDraft;
+import vn.sacompay.chat.topup.MobileTopupForm;
 
 import java.util.List;
 
@@ -27,34 +28,19 @@ public record TopupDraftView(
         List<String> missingFields)
         implements DraftView {
     public static TopupDraftView from(MobileTopupDraft value) {
+        var form = MobileTopupForm.from(value);
         return new TopupDraftView(
                 value.draftId(),
                 value.version(),
                 value.status(),
                 AiContract.INTENT_TOPUP,
-                value.phoneNumber(),
-                value.providerCode(),
-                value.providerName(),
-                value.amount(),
-                value.sourceAccount(),
-                value.fee(),
-                value.totalAmount(),
+                form.phoneNumber(),
+                form.providerCode(),
+                form.providerName(),
+                form.amount(),
+                form.sourceAccount(),
+                form.fee(),
+                form.totalAmount(),
                 value.progress().missingFields());
-    }
-
-    public TopupDraftView withVersion(int version) {
-        return new TopupDraftView(
-                draftId,
-                version,
-                status,
-                taskType,
-                phoneNumber,
-                providerCode,
-                providerName,
-                amount,
-                sourceAccount,
-                fee,
-                totalAmount,
-                missingFields);
     }
 }

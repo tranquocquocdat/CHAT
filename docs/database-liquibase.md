@@ -1,5 +1,14 @@
 # Migration bằng Liquibase
 
+## Cập nhật happy case 26/11/2026
+
+Runtime giữ bốn bảng JPA: chat_session (phiên/current_draft_id), chat_message
+(snapshot tin), chat_turn (idempotency/attempt/replay), transfer_draft (phiếu hiện
+tại, gồm chuyển tiền và nạp điện thoại). Snapshot mới dùng text/draft typed;
+StoredChatJson đọc tương thích blocks/replay cũ, không ghi lại dữ liệu khi đọc.
+Cột image_failures của migration cũ không còn mapped hoặc được dùng bởi runtime;
+giữ vật lý và giữ changelog đã áp dụng. Không thêm bảng/khóa phân tán cho lần này.
+
 ## Chuẩn hiện tại
 
 Migration runtime dùng Liquibase4.31.1 theo Spring Boot3.5.7 BOM. JPA/Hibernate chỉ validate schema, open-in-view=false; không dùng ddl-auto update/create. Dependency và cấu hình Flyway đã gỡ. SQL V1/V2 trong db/migration được giữ nguyên làm payload legacy để tránh thay đổi schema, nhưng được Liquibase điều khiển hoàn toàn.

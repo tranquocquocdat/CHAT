@@ -1,5 +1,10 @@
 # Source audit for the ChatPay demo
 
+> Historical source audit, retained as evidence of earlier implementations. Its
+> blocks, selection, correction, local QR and infrastructure descriptions do not
+> define the current demo. See [the current typed flow](typed-chat-flow.md) and
+> [API/database design](chatpay-api-db-design.md) for the scope agreed on 26/11/2026.
+
 ## Recheck 2026-11-18: published documents and source readability
 
 Fetched the current pages through the connected Confluence API. The core requirement versions are unchanged from the previous review:

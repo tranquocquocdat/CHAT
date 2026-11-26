@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import vn.sacompay.chat.model.*;
+import vn.sacompay.chat.support.TaskType;
 import vn.sacompay.chat.transfer.TransferDraft;
+import vn.sacompay.chat.transfer.TransferForm;
 
 import java.util.List;
 
@@ -15,6 +17,7 @@ public record TransferDraftView(
         String draftId,
         int version,
         String status,
+        String taskType,
         SourceAccount sourceAccount,
         Bank targetBank,
         String targetAccount,
@@ -24,30 +27,18 @@ public record TransferDraftView(
         List<String> missingFields)
         implements DraftView {
     public static TransferDraftView from(TransferDraft value) {
+        var form = TransferForm.from(value);
         return new TransferDraftView(
                 value.draftId(),
                 value.version(),
                 value.status(),
-                value.sourceAccount(),
-                value.bank(),
-                value.account(),
-                value.beneficiaryName(),
-                value.amount(),
-                value.reference(),
+                TaskType.TRANSFER.code(),
+                form.sourceAccount(),
+                form.targetBank(),
+                form.targetAccount(),
+                form.beneficiaryName(),
+                form.amount(),
+                form.transferContent(),
                 value.progress().missingFields());
-    }
-
-    public TransferDraftView withVersion(int version) {
-        return new TransferDraftView(
-                draftId,
-                version,
-                status,
-                sourceAccount,
-                targetBank,
-                targetAccount,
-                beneficiaryName,
-                amount,
-                transferContent,
-                missingFields);
     }
 }

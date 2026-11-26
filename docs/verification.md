@@ -1,4 +1,89 @@
-# Verification record — 2026-11-15
+# Verification record
+
+## 2026-11-26: happy case tối giản — bản hiện hành
+
+- Phạm vi đã chốt: chuyển tiền + nạp điện thoại, text/ảnh, bổ sung/sửa form,
+  lịch sử và retry cơ bản. POST đổi sang chat_id/messages; Sami có text/draft.
+  Bỏ blocks/phase/active_draft, chọn ứng viên, gợi ý tiền, objection engine,
+  local QR decoder/fallback và bộ đếm ảnh lỗi. Những mục cũ bên dưới là lịch sử
+  kiểm chứng của các thiết kế trước, không mô tả contract hiện hành.
+- Java `scripts/mvn.ps1 verify`: **136 tests, 0 failures/errors**, đóng gói JAR
+  và format check thành công. Log `.local/simple-final-verify.log`.
+  Các kiểm tra giữ ownership, hash/replay, PENDING/FAILED, tiếp quản attempt,
+  worker muộn, version form, cursor và tương thích dữ liệu cũ.
+- FE **36 tests** và production build qua; Node runtime/banking/key-generator
+  **13 tests** qua. Secret scan **305 file**, không có key/JWT/private key.
+- Demo kiểm thử dùng cổng riêng Chat18080, banking18092, Vite15173 và DB tạm;
+  không dừng IntelliJ hoặc sửa DB đang dùng. Local Chat → banking HTTP → Azure
+  qua được chuyển mẹ/500k, sửa form, retry, cursor, QR có/thiếu tiền, ảnh chuyển
+  tiền và ảnh nạp điện thoại. Mọi ảnh gửi nguyên bản cho AI, không local fallback.
+- Chrome headless profile tạm: **8 ca câu hỏi/phiếu** trên desktop1440/mobile390
+  và **2 ca nạp điện thoại** với sửa SĐT/nguồn; không lỗi JS/tràn ngang.
+  Screenshot kiểm tra tại `.local/chat-*.png` và `.local/topup-*.png`.
+- Newman trực tiếp Azure: **12 request / 49 assertions / 0 failures**.
+  Newman ChatPay tuần tự: **39 / 119 / 0**; nạp riêng **13 / 43 / 0**.
+  Lần chạy đồng thời ban đầu có hai phản hồi draft:null (5 assertion lỗi);
+  chạy lại hai folder đạt10/24, rồi toàn bộ39 request tuần tự đạt119 kiểm tra.
+  Chưa xác định nguyên nhân hai lượt ban đầu; không tự gán là rate limit.
+  Bổ sung log lỗi AI chỉ gồm request_id/code, không ghi payload/credential.
+  Chạy lại đồng thời trên JAR cuối: ChatPay39/119 và nạp13/43 đều qua, không
+  có log lỗi AI mới; không tái hiện được hai phản hồi null ban đầu.
+- JPA/Liquibase và bốn bảng giữ nguyên, dữ liệu cũ không bị ghi lại khi đọc.
+  Oracle chưa được chạy ở đợt này; kiểm chứng DB local dùng H2 và các test
+  migration/persistence. Ollama transport/schema được test bằng HTTP stub,
+  không khẳng định model Ollama thực đã được chạy.
+
+## 2026-11-26: làm rõ điều phối Chat → AI → nghiệp vụ
+
+- ChatService tách rõ validate/replay/start/process/finish. ChatTurnProcessor
+  tách ACTION, lỗi AI, kết quả hiểu câu, đổi phiếu và dispatch processor.
+- UnderstandRequestMapper giữ phần dựng request/ảnh/QR/task_state; AiClient giữ
+  lời gọi model và lỗi transport. Request mapping vẫn ngoài try/catch transport.
+- Giữ thứ tự kiểm tra, một lời gọi AI, ACTION cục bộ, QR fallback, bảo toàn phiếu,
+  routing theo intent AI hiện tại, API JSON và DB/migration.
+- Bốn test mới kiểm payload/privacy/phase/QR và ranh giới lỗi. Test API sau hủy
+  còn kỳ vọng lexical guard cũ: tái hiện lỗi trên bản gốc trước refactor, rồi đổi
+  ca kiểm bảo toàn trạng thái đóng sang intent unknown. Không sửa production
+  để khôi phục lexical guard đã bỏ.
+- Maven verify: **172 tests, 0 failures/errors**, formatter qua. FE **47 tests**
+  và build qua; Node **13 tests** qua. Review độc lập không có vấn đề cần sửa.
+
+## 2026-11-26: form nghiệp vụ và DTO ứng viên theo intent
+
+- Thêm TransferAiFields/TopupAiFields và AiIntentMapper; processor đọc accessor
+  có kiểu sau routing, vẫn kiểm evidence trước khi sửa phiếu. Envelope Azure
+  tiếp tục dùng intent; không đổi contract thành intent_id.
+- TransferForm/MobileTopupForm định nghĩa dữ liệu và missingFields. Presenter
+  dùng form để kiểm đủ trường; public draft views dùng cùng snapshot để map dữ
+  liệu, giữ nguyên missing_fields đã lưu khi đọc lịch sử.
+- Giữ QR, lookup tên chính thức, số dư/hạn mức, correction, ambiguity và retry.
+  Không đổi API JSON, entity hoặc migration; không khởi động lại BE của người dùng.
+- Maven verify: **168 tests, 0 failures/errors**, formatter qua. FE **47 tests**
+  và build qua; Node **13 tests** qua. Bốn test mới kiểm DTO/evidence, STK có 0
+  đầu, form thiếu trường, lookup, nội dung đang hỏi lại và dữ liệu suy ra.
+
+## 2026-11-26: tinh gọn environment Postman AI
+
+- Chỉ giữ một environment dùng ngay: `postman/SAMI-AI-Azure.postman_environment.json`,
+  tên SAMI AI Azure - Ready, có key và bị Git ignore. Bỏ hai file `.private` trùng.
+  Mẫu key trống chuyển riêng vào `postman/templates`, tên có chữ TEMPLATE.
+- Generator mặc định tự nạp key; không cần flag. Khi nguồn key không có, giữ
+  nguyên environment đã có key thay vì ghi đè bằng rỗng.
+- Ba test generator tái hiện lỗi trước sửa và qua sau sửa, kiểm tạo key đúng,
+  cập nhật key và giữ key khi mất nguồn. Không in key trong output.
+- Kiểm tra Azure bằng file chính: request rỗng qua xác thực rồi trả
+  400 AI_BAD_REQUEST đúng kỳ vọng; không chạy model. Secret scan PASS.
+
+## 2026-11-25: collection AI Azure trực tiếp
+
+- Thêm `SAMI-AI-Azure.postman_collection.json` và environment public để trống key;
+  script sinh tùy chọn environment riêng có key chỉ trong `.local` bị ignore.
+- Newman gọi Azure: **8 requests, 29 assertions, 0 failures**. Bao phủ health,
+  understand chuyển tiền/bổ sung/nạp, answer đủ và thiếu dữ liệu, summarize
+  history/handoff. Các API nghiệp vụ đều trả 200 cho ví dụ hợp lệ.
+- Mỗi Send sinh request/turn ID; task_state/passages/turns là dữ liệu demo tường
+  minh. Không mở phiên Chat, không cập nhật DB và không tạo bàn giao thực tế.
+- Không đổi runtime Java; answer/summarize mới được đưa vào Postman để kiểm tra.
 
 ## 2026-11-25: tách YAML, mặc định local cho IntelliJ
 

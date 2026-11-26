@@ -1117,29 +1117,6 @@ h2 {
   font-size: 8px;
   line-height: 1.8;
 }
-.message-notice {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  background: #fbf8ed;
-  color: #978553;
-  padding: 8px;
-  border: 1px solid #eee6d0;
-  border-radius: 7px;
-  font-size: 8px;
-  line-height: 1.8;
-  margin: 9px 0;
-}
-.message-notice svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-.message-bubble > .message-notice:first-child {
-  margin-top: 0;
-}
-.message-bubble > .message-notice:last-child {
-  margin-bottom: 0;
-}
 .typing-state {
   display: flex;
   align-items: center;
@@ -1376,59 +1353,6 @@ h2 {
 }
 .transfer-slip.ready {
   border-color: #cce4cf;
-}
-.option-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 11px;
-}
-.option-list > button {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 9px;
-  background: #f8fbf5;
-  border: 1px solid #dfead8;
-  border-radius: 7px;
-  padding: 10px 9px;
-  line-height: 1.6;
-}
-.option-list > button:not(:disabled):hover {
-  background: #eaf5e4;
-  border-color: #9bc79d;
-}
-.option-avatar {
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #e5efde;
-  color: #6e9962;
-  font-size: 10px;
-  flex-shrink: 0;
-}
-.option-list strong {
-  font-size: 8px;
-  font-weight: 600;
-  display: block;
-  color: #557a46;
-}
-.option-list small {
-  font-size: 7px;
-  color: #94aa86;
-  display: block;
-  margin-top: 2px;
-}
-.option-list > button > svg {
-  margin-left: auto;
-  color: #8aa57c;
-}
-.expired-options {
-  font-size: 7px !important;
-  color: #a3b196 !important;
-  text-align: center;
 }
 .retry-card {
   display: flex;
@@ -2271,10 +2195,6 @@ h2 {
   .message-row > .sami-mark .sami-smile {
     top: 16px;
   }
-  .message-notice {
-    font-size: 9px;
-    padding: 9px;
-  }
   .slip-heading {
     padding: 12px 10px;
     gap: 7px;
@@ -2312,15 +2232,6 @@ h2 {
   }
   .missing-fields {
     font-size: 8px;
-  }
-  .option-list strong {
-    font-size: 10px;
-  }
-  .option-list small {
-    font-size: 8px;
-  }
-  .option-list > button {
-    padding: 12px 9px;
   }
   .retry-card strong {
     font-size: 10px;
@@ -2492,9 +2403,6 @@ h2 {
 .history-control > span {
   font-size: 9px;
 }
-.message-notice {
-  font-size: 11px;
-}
 .slip-heading strong {
   font-size: 11px;
 }
@@ -2518,12 +2426,6 @@ h2 {
   font-size: 9px;
 }
 .missing-fields {
-  font-size: 10px;
-}
-.option-list strong {
-  font-size: 12px;
-}
-.option-list small {
   font-size: 10px;
 }
 .starter-guide > span {
@@ -2661,36 +2563,6 @@ h2 {
     font-size: 8px;
   }
 }
-.field-source {
-  display: block;
-  font-size: 10px;
-  line-height: 1.5;
-  color: #54756e;
-  font-weight: 400;
-  margin-top: 3px;
-}
-.slip-details > .field-error,
-.slip-amount.field-error {
-  background: #fff3ef;
-  border-radius: 6px;
-  box-shadow: inset 3px 0 #ce644b;
-  padding: 8px;
-}
-.slip-details > .field-warning {
-  background: #fff9e8;
-  border-radius: 6px;
-  padding: 8px;
-}
-.message-notice.notice-warning {
-  background: #fff8e6;
-  color: #795318;
-  border: 1px solid #efd6a1;
-}
-.message-notice.notice-danger {
-  background: #fff0ec;
-  color: #9a392f;
-  border: 1px solid #e2aaa2;
-}
 .supplement-form {
   margin-top: 14px;
   padding: 12px;
@@ -2745,31 +2617,6 @@ h2 {
   font-size: 10px;
   line-height: 1.5;
   color: #6e8079;
-}
-.amount-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin: 10px 0;
-}
-.amount-suggestions > small {
-  flex-basis: 100%;
-  color: #617a70;
-  font-size: 11px;
-}
-.amount-suggestions button {
-  padding: 7px 10px;
-  border: 1px solid #bcd9cc;
-  background: #f6fcf8;
-  border-radius: 16px;
-  color: #21624b;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.amount-suggestions button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .demo-confirm {
   display: block;

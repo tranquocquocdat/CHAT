@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SAMI AI demo subset — locally authored",
-    "version": "0.1.0-demo",
-    "description": "Strict privacy-preserving subset reconstructed from readable Confluence. Not the upstream generated schema. Fields/customer_context/OCR history unsupported in this demo."
+    "version": "0.3.0-demo",
+    "description": "Local integration subset, not the upstream generated schema. Original images have no locally decoded qr field. image.qr_status and image.qr_transfer are AI-owned response extensions observed on Azure on 2026-11-26. Task state contains field states only, never field values or customer context."
   },
   "paths": {
     "/internal/ai/v1/understand": {
@@ -102,7 +102,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Mock is alive"
+            "description": "AI service is alive"
           }
         }
       }
@@ -185,70 +185,6 @@
                       "data_base64": {
                         "type": "string",
                         "minLength": 1
-                      },
-                      "qr": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "VIETQR_TRANSFER",
-                                "EMVCO_OTHER",
-                                "GENERIC"
-                              ]
-                            },
-                            "crc_valid": {
-                              "type": "boolean"
-                            },
-                            "index": {
-                              "type": "integer",
-                              "minimum": 1
-                            },
-                            "static": {
-                              "type": "boolean"
-                            },
-                            "account_type": {
-                              "type": "string",
-                              "enum": [
-                                "account",
-                                "card"
-                              ]
-                            },
-                            "parsed": {
-                              "type": "object",
-                              "properties": {
-                                "bank_bin": {
-                                  "type": "string"
-                                },
-                                "bank_name": {
-                                  "type": "string"
-                                },
-                                "account_no": {
-                                  "type": "string"
-                                },
-                                "amount": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                },
-                                "reference": {
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "crc_valid"
-                          ],
-                          "additionalProperties": false
-                        }
                       }
                     },
                     "required": [
@@ -293,9 +229,7 @@
                   "phase": {
                     "type": "string",
                     "enum": [
-                      "NEED_BENEFICIARY",
                       "NEED_INFORMATION",
-                      "NEED_SOURCE_ACCOUNT",
                       "NEED_CONFIRMATION"
                     ]
                   },
@@ -306,216 +240,85 @@
                         "type": "object",
                         "properties": {
                           "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "filled",
+                              "error"
                             ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
                           }
                         },
-                        "required": [],
+                        "required": [
+                          "state"
+                        ],
                         "additionalProperties": false
                       },
                       "account_no": {
                         "type": "object",
                         "properties": {
                           "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "filled",
+                              "error"
                             ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
                           }
                         },
-                        "required": [],
-                        "additionalProperties": false
-                      },
-                      "recipient_name": {
-                        "type": "object",
-                        "properties": {
-                          "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [],
+                        "required": [
+                          "state"
+                        ],
                         "additionalProperties": false
                       },
                       "amount": {
                         "type": "object",
                         "properties": {
                           "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "filled",
+                              "error"
                             ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
                           }
                         },
-                        "required": [],
+                        "required": [
+                          "state"
+                        ],
                         "additionalProperties": false
                       },
                       "reference": {
                         "type": "object",
                         "properties": {
                           "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "filled",
+                              "error"
                             ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
                           }
                         },
-                        "required": [],
+                        "required": [
+                          "state"
+                        ],
                         "additionalProperties": false
                       },
                       "phone_number": {
                         "type": "object",
                         "properties": {
                           "state": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "filled",
+                              "error"
                             ]
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "type": [
-                                  "string",
-                                  "integer"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "bank_code": {
-                            "type": "string"
                           }
                         },
-                        "required": [],
+                        "required": [
+                          "state"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -578,32 +381,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "rejected_candidates": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "field": {
-                          "type": "string"
-                        },
-                        "value": {
-                          "type": [
-                            "string",
-                            "integer"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "field",
-                        "value",
-                        "reason"
-                      ],
-                      "additionalProperties": false
-                    }
                   }
                 },
                 "required": [
@@ -861,63 +638,10 @@
                   ],
                   "additionalProperties": false
                 }
-              },
-              "recipient_name_on_image": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "value": {
-                      "type": "string"
-                    },
-                    "evidence": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "from": {
-                      "type": "string",
-                      "enum": [
-                        "text",
-                        "image"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "value",
-                    "evidence",
-                    "from"
-                  ],
-                  "additionalProperties": false
-                }
               }
             },
             "required": [],
             "additionalProperties": false
-          },
-          "secondary": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "intent": {
-                  "type": "string"
-                },
-                "query": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "intent",
-                "query"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "needs": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "safety": {
             "type": "object",
@@ -944,9 +668,6 @@
               "prompt_attack"
             ],
             "additionalProperties": false
-          },
-          "reason": {
-            "type": "string"
           },
           "meta": {
             "type": "object",
@@ -984,37 +705,81 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "image_id": {
+                    "type": "string"
+                  },
+                  "qr_status": {
+                    "type": "string"
+                  },
+                  "qr_transfer": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "bank_bin": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "account_no": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "amount": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reference": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bank_code_hint": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "status"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "objection": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "field": {
-                    "type": "string"
-                  },
-                  "claim": {
-                    "type": "string"
-                  },
-                  "evidence": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "field",
-                  "claim",
-                  "evidence"
                 ],
                 "additionalProperties": false
               },

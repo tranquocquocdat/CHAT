@@ -37,12 +37,9 @@
         }
       ]
     },
-    "secondary": [],
-    "needs": [],
     "safety": {
       "prompt_attack": false
     },
-    "reason": "",
     "meta": {
       "prompt_version": "understand.demo.v2"
     },

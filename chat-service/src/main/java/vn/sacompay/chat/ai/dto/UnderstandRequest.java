@@ -1,7 +1,7 @@
 package vn.sacompay.chat.ai.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
+
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
@@ -25,26 +25,11 @@ public record UnderstandRequest(
     public record Image(
             String imageId,
             String mediaType,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String dataBase64,
-            List<Qr> qr) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) String dataBase64) {
         public Image withoutData() {
-            return new Image(imageId, mediaType, null, qr);
+            return new Image(imageId, mediaType, null);
         }
     }
-
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record Qr(
-            String kind,
-            boolean crcValid,
-            int index,
-            @JsonProperty("static") boolean isStatic,
-            String accountType,
-            ParsedQr parsed) {}
-
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ParsedQr(
-            String bankBin, String bankName, String accountNo, Long amount, String reference) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record TaskState(

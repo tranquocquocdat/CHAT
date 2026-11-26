@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MobileTopupSlip, topupEditInput } from './MobileTopupSlip';
-import { MessageBlocks, amountSuggestionInput } from './ChatPanel';
+import { DraftCard } from './ChatPanel';
 import type { TopupDraft } from './types';
 
 const draft: TopupDraft = {
@@ -20,18 +20,7 @@ const draft: TopupDraft = {
 };
 
 describe('mobile topup review', () => {
-  it('fences quick topup amounts to their rendered draft and version', () => {
-    expect(
-      amountSuggestionInput(
-        { type: 'amount_suggestions', draft_id: 'old', version: 2, values: [50000] },
-        50000,
-        true,
-      ),
-    ).toEqual({
-      type: 'ACTION',
-      action: { type: 'EDIT_DRAFT', draft_id: 'old', version: 2, changes: { amount: 50000 } },
-    });
-  });
+
   it('renders topup data with no transfer fields or enabled payment action', () => {
     const html = renderToStaticMarkup(<MobileTopupSlip draft={draft} onSupplement={() => {}} />);
     expect(html).toContain('Phiếu nạp tiền');
@@ -77,14 +66,11 @@ describe('mobile topup review', () => {
       }),
     ).toBeNull();
   });
-  it('disables stale cards and suggestions using the shared active draft marker', () => {
+  it('disables stale cards using the latest Sami draft', () => {
     const html = renderToStaticMarkup(
-      <MessageBlocks
-        blocks={[
-          { type: 'topup_draft', draft },
-          { type: 'amount_suggestions', draft_id: 'topup-1', version: 1, values: [50000] },
-        ]}
-        latestDraft={{ draft_id: 'topup-1', version: 3 }}
+      <DraftCard
+        draft={draft}
+        latestDraft={{ ...draft, version: 3 }}
         disabled={false}
         onAction={() => {}}
       />,

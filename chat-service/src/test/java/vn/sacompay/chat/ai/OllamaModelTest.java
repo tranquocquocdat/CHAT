@@ -115,9 +115,7 @@ class OllamaModelTest {
 
     @Test
     void sendsImageBytesAsNativeImagesWithoutEmbeddingThemInText() throws Exception {
-        var image =
-                Map.<String, Object>of(
-                        "media_type", "image/png", "data_base64", "aW1hZ2U=", "qr", List.of());
+        var image = Map.<String, Object>of("media_type", "image/png", "data_base64", "aW1hZ2U=");
         call("", image);
         JsonNode user = received.get().path("messages").get(1);
         assertThat(user.path("images").path(0).asText()).isEqualTo("aW1hZ2U=");
@@ -126,6 +124,7 @@ class OllamaModelTest {
         assertThat(content.path("message").path("image").path("media_type").asText())
                 .isEqualTo("image/png");
         assertThat(image).containsEntry("data_base64", "aW1hZ2U=");
+        assertThat(content.path("message").path("image").has("qr")).isFalse();
     }
 
     @Test
@@ -142,13 +141,13 @@ class OllamaModelTest {
                 .put("value", 600000)
                 .put("evidence", "600k")
                 .put("from", "text");
-        var candidates = call("500k hay 600k", null).candidates("amount");
+        var candidates = call("500k hay 600k", null).fields().amount();
         assertThat(candidates).hasSize(2);
         assertThat(candidates)
                 .extracting(UnderstandResponse.Candidate::evidence)
                 .containsExactly("500k", "600k");
         assertThat(candidates)
-                .extracting(UnderstandResponse.Candidate::amountValue)
+                .extracting(UnderstandResponse.Candidate::value)
                 .containsExactly(500000L, 600000L);
     }
 
@@ -161,7 +160,7 @@ class OllamaModelTest {
                 .put("evidence", "500k")
                 .put("from", "image");
         output.putObject("image").put("status", "OK").put("description", "So tien 500k");
-        var candidate = call("", Map.of("data_base64", "aW1hZ2U=")).candidates("amount").getFirst();
+        var candidate = call("", Map.of("data_base64", "aW1hZ2U=")).fields().amount().getFirst();
         assertThat(candidate.evidence()).isEqualTo("500k");
         assertThat(candidate.from()).isEqualTo("image");
     }
@@ -174,26 +173,26 @@ class OllamaModelTest {
                 .put("value", 500000)
                 .put("evidence", "invented")
                 .put("from", "text");
-        assertThat(call("500k", null).candidates("amount").getFirst().evidence())
+        assertThat(call("500k", null).fields().amount().getFirst().evidence())
                 .isEqualTo("invented");
     }
 
     @Test
     void doesNotInventAnAmountForAnEmptyCandidateArray() {
         output.withObject("fields").putArray("amount");
-        assertThat(call("500k", null).candidates("amount")).isEmpty();
+        assertThat(call("500k", null).fields().amount()).isEmpty();
     }
 
     @Test
     void doesNotInventAnAmountForNullOutput() {
         output.withObject("fields").putNull("amount");
-        assertThat(call("500k", null).candidates("amount")).isEmpty();
+        assertThat(call("500k", null).fields().amount()).isEmpty();
     }
 
     @Test
     void doesNotInventAnAmountForUnparseableOutput() {
         output.withObject("fields").put("amount", "not a monetary value");
-        assertThat(call("500k", null).candidates("amount")).isEmpty();
+        assertThat(call("500k", null).fields().amount()).isEmpty();
     }
 
     @ParameterizedTest
@@ -201,8 +200,8 @@ class OllamaModelTest {
     void normalizesLegacyScalarAmountsExactly(String text, long amount) {
         output.withObject("fields").put("amount", text);
         output.putObject("evidence").put("amount", text);
-        var candidate = call(text, null).candidates("amount").getFirst();
-        assertThat(candidate.amountValue()).isEqualTo(amount);
+        var candidate = call(text, null).fields().amount().getFirst();
+        assertThat(candidate.value()).isEqualTo(amount);
         assertThat(candidate.evidence()).isEqualTo(text);
         assertThat(candidate.from()).isEqualTo("text");
     }
@@ -219,9 +218,8 @@ class OllamaModelTest {
         output.withObject("fields").put("amount", "100k");
         var result = call("nap 100k cho 0901234567", null);
         assertThat(result.intent()).isEqualTo("mobile.topup");
-        assertThat(result.candidates("phone_number").getFirst().textValue())
-                .isEqualTo("0901234567");
-        assertThat(result.candidates("amount").getFirst().amountValue()).isEqualTo(100000L);
+        assertThat(result.fields().phoneNumber().getFirst().value()).isEqualTo("0901234567");
+        assertThat(result.fields().amount().getFirst().value()).isEqualTo(100000L);
     }
 
     @ParameterizedTest

@@ -10,6 +10,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import vn.sacompay.chat.support.Json;
+import vn.sacompay.chat.support.ApiException;
+import vn.sacompay.chat.support.MessageType;
+import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.application.ProcessedTurn;
+import vn.sacompay.chat.transfer.TransferDraft;
 
 import java.util.concurrent.*;
 
@@ -25,6 +30,130 @@ class JpaPersistenceTest {
     @Autowired TaskDraftJpaRepository drafts;
     @Autowired ChatRepository repository;
     @Autowired Json json;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private MessageRequest text(String client, String value) {
+        return new MessageRequest(client, MessageType.TEXT, value, null, null, null);
+    }
+
+    @Test
+    void everySamiSnapshotReflectsThePersistedCurrentDraftIncludingFailureAndClosure() {
+        String chat = repository.open("owner").chatId();
+        var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
+        var draft = TransferDraft.builder().draftId(Json.id()).amount(500000L).build();
+        var response = repository.finish(chat, "owner", first, new ProcessedTurn(draft, "Review"));
+        var snapshot = response.messages().getLast().draft();
+        assertThat(snapshot.version()).isEqualTo(1);
+        assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
+                .isEqualTo(draft.draftId());
+
+        var failure = repository.start(chat, "owner", text("failure", "error"), "error-hash");
+        var retained =
+                repository.finish(chat, "owner", failure, new ProcessedTurn(null, "Try again"));
+        assertThat(retained.messages().getLast().draft()).isEqualTo(snapshot);
+        assertThat(drafts.findById(draft.draftId()).orElseThrow().getVersion()).isEqualTo(1);
+
+        var close = repository.start(chat, "owner", text("close", "cancel"), "close-hash");
+        var closed =
+                repository.finish(chat, "owner", close, new ProcessedTurn(null, "Cancelled", true));
+        assertThat(closed.messages().getLast().draft()).isNull();
+        assertThat(json.node(json.write(closed)).path("messages").get(1).has("draft")).isTrue();
+        assertThat(repository.replay(chat, "owner", "close", "close-hash")).isEqualTo(closed);
+        assertThat(repository.history(chat, "owner", 20, null).items().getLast().draft()).isNull();
+        assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId()).isNull();
+        var storedDraft = drafts.findById(draft.draftId()).orElseThrow();
+        assertThat(storedDraft.getVersion()).isEqualTo(2);
+        assertThat(json.node(storedDraft.getBodyJson()).path("status").asText())
+                .isEqualTo("CLOSED");
+    }
+
+    @Test
+    void expiredAttemptIsReclaimedOnceAndALateWorkerCannotWriteOrDuplicateHistory() {
+        String chat = repository.open("owner").chatId();
+        var payload = text("retry", "transfer");
+        var old = repository.start(chat, "owner", payload, "hash");
+        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turn());
+        var reclaimed = repository.start(chat, "owner", payload, "hash");
+        var result =
+                new ProcessedTurn(TransferDraft.builder().draftId(Json.id()).build(), "Review");
+        assertThatThrownBy(() -> repository.finish(chat, "owner", old, result))
+                .isInstanceOf(ApiException.class);
+        var response = repository.finish(chat, "owner", reclaimed, result);
+        assertThat(repository.replay(chat, "owner", "retry", "hash")).isEqualTo(response);
+        assertThat(repository.start(chat, "owner", payload, "hash").replay()).isEqualTo(response);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_message WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void replacementDraftWithSameVersionFencesBothCompletionAndTakeover() {
+        String chat = repository.open("owner").chatId();
+        var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
+        repository.finish(
+                chat,
+                "owner",
+                first,
+                new ProcessedTurn(TransferDraft.builder().draftId(Json.id()).build(), "Review"));
+        var payload = text("stale", "500k");
+        var stale = repository.start(chat, "owner", payload, "stale-hash");
+        var replacement = TransferDraft.builder().draftId(Json.id()).build();
+        drafts.saveAndFlush(
+                new TaskDraftEntity(
+                        replacement.draftId(),
+                        chat,
+                        1,
+                        json.write(replacement),
+                        "transfer.domestic"));
+        sessions.pointToDraft(chat, replacement.draftId());
+        assertThatThrownBy(
+                        () ->
+                                repository.finish(
+                                        chat,
+                                        "owner",
+                                        stale,
+                                        new ProcessedTurn(stale.draft(), "Late")))
+                .isInstanceOf(ApiException.class);
+        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", stale.turn());
+        assertThatThrownBy(() -> repository.start(chat, "owner", payload, "stale-hash"))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> assertThat(error.code).isEqualTo("TURN_OBSOLETE"));
+        assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
+                .isEqualTo(replacement.draftId());
+    }
+
+    @Test
+    void failedTurnCannotBeReclaimedAndPayloadReuseCannotChangeACompletedTurn() {
+        String chat = repository.open("owner").chatId();
+        var payload = text("failed", "transfer");
+        var started = repository.start(chat, "owner", payload, "hash");
+        jdbc.update(
+                "UPDATE chat_turn SET state='FAILED',deadline=0 WHERE turn_id=?", started.turn());
+        assertThatThrownBy(() -> repository.start(chat, "owner", payload, "hash"))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> assertThat(error.code).isEqualTo("TURN_FAILED"));
+        assertThatThrownBy(() -> repository.replay(chat, "owner", "failed", "hash"))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> assertThat(error.code).isEqualTo("TURN_FAILED"));
+        var complete = repository.start(chat, "owner", text("complete", "hello"), "complete-hash");
+        repository.finish(chat, "owner", complete, new ProcessedTurn(null, "Hello"));
+        assertThatThrownBy(() -> repository.replay(chat, "owner", "complete", "different-hash"))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        error -> assertThat(error.code).isEqualTo("IDEMPOTENCY_CONFLICT"));
+    }
 
     @Test
     void legacyHistoryAndReplayOmitEmbeddedBankCatalogWithoutRewritingStoredMessages() {
@@ -68,8 +197,9 @@ class JpaPersistenceTest {
                 .contains("Vietcombank");
         var projected = repository.replay(chat, "owner", "legacy-client", "hash");
         assertThat(json.node(json.write(projected)).has("blocks")).isFalse();
-        assertThat(projected.assistantMessage().blocks()).isNotEmpty();
-        assertThat(projected.assistantMessage().activeDraft().draftId()).isEqualTo("legacy-draft");
+        assertThat(projected.messages()).hasSize(1);
+        assertThat(projected.messages().getFirst().draft().draftId()).isEqualTo("legacy-draft");
+        assertThat(projected.messages().getFirst().draft().version()).isEqualTo(1);
         assertThat(json.write(projected))
                 .doesNotContain("\"bank_options\"")
                 .contains("Vietcombank");

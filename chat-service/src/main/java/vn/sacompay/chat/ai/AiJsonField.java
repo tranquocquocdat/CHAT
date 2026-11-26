@@ -2,6 +2,10 @@ package vn.sacompay.chat.ai;
 
 /** Property names in the external AI JSON envelope. */
 final class AiJsonField {
+    static final String QR_STATUS = "qr_status";
+    static final String QR_TRANSFER = "qr_transfer";
+    static final String BANK_BIN = "bank_bin";
+
     private AiJsonField() {}
 
     static final String SCHEMA_VERSION = "schema_version";
@@ -16,14 +20,8 @@ final class AiJsonField {
     static final String SAFETY = "safety";
     static final String PROMPT_ATTACK = "prompt_attack";
     static final String LOCATION = "location";
-    static final String SECONDARY = "secondary";
-    static final String QUERY = "query";
-    static final String NEEDS = "needs";
     static final String META = "meta";
     static final String PROMPT_VERSION = "prompt_version";
-    static final String OBJECTION = "objection";
-    static final String FIELD = "field";
-    static final String CLAIM = "claim";
     static final String EVIDENCE = "evidence";
     static final String FROM = "from";
     static final String VALUE = "value";

@@ -36,11 +36,11 @@ try {
       await page.getByRole('textbox', { name: 'Tin nhắn cho Sami' }).fill('Nạp cho số 0981234567');
       await page.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click();
     });
-    const suggestions = page.locator('.amount-suggestions').last();
-    const filled = await submit(() =>
-      suggestions.getByRole('button', { name: /50\.000/, exact: false }).click(),
-    );
-    assert.equal(filled.phase, 'ENOUGH_INFO');
+    const filled = await submit(async () => {
+      await page.getByRole('textbox', { name: 'Tin nhắn cho Sami' }).fill('50k');
+      await page.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click();
+    });
+    assert.equal(filled.messages[1].draft.status, 'PENDING_CONFIRM');
     const slip = page.locator('.topup-slip').last();
     await slip.getByText('Đủ thông tin', { exact: true }).waitFor();
     await slip.getByText('Chỉnh sửa thông tin', { exact: true }).click();
@@ -50,10 +50,10 @@ try {
       slip.getByRole('button', { name: 'Cập nhật phiếu', exact: true }).click(),
     );
     assert.equal(
-      edited.assistant_message.blocks.find((b) => b.type === 'topup_draft').draft.phone_number,
+      edited.messages[1].draft.phone_number,
       '0912345678',
     );
-    assert.equal(edited.phase, 'ENOUGH_INFO');
+    assert.equal(edited.messages[1].draft.status, 'PENDING_CONFIRM');
     const active = page.locator('.topup-slip').last();
     await active.getByText('VinaPhone', { exact: true }).waitFor();
     await active.scrollIntoViewIfNeeded();
@@ -70,7 +70,7 @@ try {
     await close;
     await page.close();
     console.log(
-      `Chrome ${viewport.width}: phone, quick amount, edit, source account and render passed`,
+      `Chrome ${viewport.width}: phone, text amount, edit, source account and render passed`,
     );
   }
 } finally {
