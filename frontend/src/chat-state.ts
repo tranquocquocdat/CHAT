@@ -1,4 +1,6 @@
 import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
+import { activeDraft } from './response-model';
+import { canConfirm } from './business-flow';
 import type {
   ChatConfig,
   ChatMessage,
@@ -7,6 +9,7 @@ import type {
   PostResponse,
   SendInput,
   SendPayload,
+  TaskDraft,
 } from './types';
 
 export class ApiError extends Error {
@@ -43,6 +46,7 @@ export type ChatState = {
   loadingHistory: boolean;
   error: string | null;
   config: ChatConfig;
+  confirmation: TaskDraft | null;
 };
 
 function initialState(): ChatState {
@@ -55,6 +59,7 @@ function initialState(): ChatState {
     nextCursor: null,
     hasMore: true,
     loadingHistory: false,
+    confirmation: null,
     error: null,
     config: {
       image_enabled: true,
@@ -96,6 +101,7 @@ const errorText = (error: unknown) =>
 export class ChatController {
   private state: ChatState = initialState();
   private generation = 0;
+  private handedOff = new Set<string>();
   private listeners = new Set<() => void>();
 
   constructor(private readonly api: ChatApi) {}
@@ -120,6 +126,7 @@ export class ChatController {
   async open(): Promise<void> {
     if (this.state.open && this.state.status !== 'error') return;
     const generation = ++this.generation;
+    this.handedOff.clear();
     this.state = { ...initialState(), open: true, status: 'opening' };
     this.update({});
     try {
@@ -150,6 +157,7 @@ export class ChatController {
   async close(): Promise<void> {
     const chatId = this.state.chatId;
     const generation = ++this.generation;
+    this.handedOff.clear();
     this.state = initialState();
     this.update({});
     if (chatId) {
@@ -199,10 +207,7 @@ export class ChatController {
       sequence: Number.MAX_SAFE_INTEGER,
       role: MESSAGE_ROLE.USER,
       created_at: new Date().toISOString(),
-      text:
-        input.type === MESSAGE_TYPE.ACTION
-          ? 'Cập nhật phiếu'
-          : input.text,
+      text: input.type === MESSAGE_TYPE.ACTION ? 'Cập nhật phiếu' : input.text,
       attachment: input.image ? { media_type: input.image.media_type } : undefined,
       local_image: localImage,
       delivery: 'sending',
@@ -214,6 +219,14 @@ export class ChatController {
     });
     await this.deliver(payload);
   }
+
+  returnToChat = () => this.update({ confirmation: null });
+
+  openConfirmation = () => {
+    const draft = activeDraft(this.state.messages);
+    if (this.state.open && !this.state.pending && canConfirm(draft))
+      this.update({ confirmation: structuredClone(draft) });
+  };
 
   async retry(): Promise<void> {
     const pending = this.state.pending;
@@ -237,8 +250,19 @@ export class ChatController {
     try {
       const result = await this.api.post(chatId, payload);
       if (!this.current(generation, chatId)) return;
+      const messages = mergeMessages(this.state.messages, result.messages);
+      const draft = activeDraft(messages);
+      const previous = activeDraft(this.state.messages);
+      const key = draft ? `${draft.draft_id}:${draft.version}` : '';
+      const previousKey = previous ? `${previous.draft_id}:${previous.version}` : '';
+      const handoff =
+        canConfirm(draft) &&
+        !this.handedOff.has(key) &&
+        (key !== previousKey || !canConfirm(previous));
+      if (handoff) this.handedOff.add(key);
       this.update({
-        messages: mergeMessages(this.state.messages, result.messages),
+        messages,
+        confirmation: handoff ? structuredClone(draft) : null,
         pending: null,
         error: null,
       });

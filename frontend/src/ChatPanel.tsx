@@ -1,20 +1,12 @@
-import {
-  CHAT_LIMITS,
-  MESSAGE_ROLE,
-  MESSAGE_TYPE,
-} from './constants';
+import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
 import { MobileTopupSlip } from './MobileTopupSlip';
-import type {
-  Bank,
-  ChatMessage,
-  Draft,
-  SendInput,
-  SourceAccountOption,
-  TaskDraft,
-} from './types';
+import { DraftRequirements } from './DraftRequirements';
+import { canConfirm } from './business-flow';
+import { useSpeechInput } from './useSpeechInput';
+import type { Bank, ChatMessage, Draft, SendInput, SourceAccountOption, TaskDraft } from './types';
 import { activeDraft, reviewReady, supplementInput, type DraftFormValues } from './response-model';
 
 const money = (value: number) =>
@@ -26,17 +18,6 @@ const money = (value: number) =>
 
 const time = (date: string) =>
   new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
-const fieldLabels: Record<string, string> = {
-  bank: 'ngân hàng',
-  bank_code: 'ngân hàng',
-  target_bank: 'ngân hàng',
-  account_no: 'số tài khoản',
-  target_account: 'số tài khoản',
-  amount: 'số tiền',
-  beneficiary_name: 'tên người nhận',
-  recipient: 'người nhận',
-  source_account: 'tài khoản nguồn',
-};
 
 export function TransferSlip({
   draft,
@@ -108,26 +89,13 @@ export function TransferSlip({
         </div>
         <div>
           <dt>Từ tài khoản</dt>
-          <dd>
-            {draft.source_account?.display || 'Chưa xác định'}
-          </dd>
+          <dd>{draft.source_account?.display || 'Chưa xác định'}</dd>
         </div>
         <div>
           <dt>Nội dung</dt>
-          <dd>
-            {draft.transfer_content || 'Chưa có nội dung'}
-          </dd>
+          <dd>{draft.transfer_content || 'Chưa có nội dung'}</dd>
         </div>
       </dl>
-      {draft.missing_fields.length > 0 && (
-        <div className="missing-fields">
-          Cần bổ sung:{' '}
-          {[...new Set(draft.missing_fields.map((field) => fieldLabels[field] || field))].join(
-            ', ',
-          )}
-          .
-        </div>
-      )}
       {onSupplement && (
         <form
           className="supplement-form"
@@ -224,11 +192,6 @@ export function TransferSlip({
           </small>
         </form>
       )}
-      {ready && (
-        <button type="button" className="demo-confirm" disabled>
-          Chưa hỗ trợ chuyển tiền trong demo
-        </button>
-      )}
       <div className="slip-footer">
         <Icon name="shield" size={14} />
         <span>
@@ -243,7 +206,12 @@ export function TransferSlip({
 }
 
 export function DraftCard({
-  draft, banks, sourceAccounts, latestDraft, disabled, onAction,
+  draft,
+  banks,
+  sourceAccounts,
+  latestDraft,
+  disabled,
+  onAction,
 }: {
   draft: TaskDraft;
   banks?: Bank[];
@@ -254,9 +222,20 @@ export function DraftCard({
 }) {
   const stale = latestDraft?.draft_id !== draft.draft_id || latestDraft?.version !== draft.version;
   return draft.task_type === 'mobile.topup' ? (
-    <MobileTopupSlip draft={draft} accounts={sourceAccounts} disabled={disabled || stale} onSupplement={onAction} />
+    <MobileTopupSlip
+      draft={draft}
+      accounts={sourceAccounts}
+      disabled={disabled || stale}
+      onSupplement={onAction}
+    />
   ) : (
-    <TransferSlip draft={draft} banks={banks} accounts={sourceAccounts} disabled={disabled || stale} onSupplement={onAction} />
+    <TransferSlip
+      draft={draft}
+      banks={banks}
+      accounts={sourceAccounts}
+      disabled={disabled || stale}
+      onSupplement={onAction}
+    />
   );
 }
 
@@ -267,6 +246,7 @@ function Message({
   latestDraft,
   disabled,
   onAction,
+  onContinue,
 }: {
   item: ChatMessage;
   banks?: Bank[];
@@ -274,6 +254,7 @@ function Message({
   latestDraft: TaskDraft | null;
   disabled: boolean;
   onAction: (input: SendInput) => void;
+  onContinue?: () => void;
 }) {
   const user = item.role === MESSAGE_ROLE.USER;
   return (
@@ -300,6 +281,7 @@ function Message({
             </span>
           )}
           {item.text && <p className="message-text">{item.text}</p>}
+          {!user && item.draft && <DraftRequirements draft={item.draft} />}
           {!user && item.draft && (
             <DraftCard
               key={`${item.draft.draft_id}-${item.draft.version}`}
@@ -310,6 +292,12 @@ function Message({
               disabled={disabled}
               onAction={onAction}
             />
+          )}
+          {!user && item.draft && !disabled && canConfirm(item.draft) && onContinue && (
+            <button type="button" className="continue-business" onClick={onContinue}>
+              Tiếp tục xác nhận{' '}
+              {item.draft.task_type === 'mobile.topup' ? 'nạp điện thoại' : 'chuyển tiền'}
+            </button>
           )}
         </div>
         <span className="message-time">
@@ -360,8 +348,11 @@ export function ChatPanel({
   const imageGeneration = useRef(0);
   const lastMessage = useRef<string | null>(null);
   const available = state.status === 'ready' && !state.pending;
+  const speech = useSpeechInput(available, setText, (transcript) => send(undefined, transcript));
   const latestDraft = activeDraft(state.messages);
-  const latestSamiId = state.messages.filter((item) => item.role === MESSAGE_ROLE.SAMI).at(-1)?.message_id;
+  const latestSamiId = state.messages
+    .filter((item) => item.role === MESSAGE_ROLE.SAMI)
+    .at(-1)?.message_id;
   const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.text_limit);
   const imageLimit = state.config.image_limit_bytes;
   const imageAvailable = available && state.config.image_enabled;
@@ -476,26 +467,28 @@ export function ChatPanel({
     }
   }
 
-  function send(event?: FormEvent) {
+  function send(event?: FormEvent, recognizedText?: string) {
     event?.preventDefault();
+    const outgoingText = recognizedText ?? text;
     if (
       !available ||
+      (speech.active && recognizedText === undefined) ||
       preparingImage ||
-      text.length > textLimit ||
+      outgoingText.length > textLimit ||
       (attachment && !state.config.image_enabled) ||
-      (!text.trim() && !attachment)
+      (!outgoingText.trim() && !attachment)
     )
       return;
     const payload: SendInput = attachment
       ? {
           type: MESSAGE_TYPE.IMAGE,
-          ...(text.trim() ? { text: text.trim() } : {}),
+          ...(outgoingText.trim() ? { text: outgoingText.trim() } : {}),
           image: {
             media_type: attachment.mediaType,
             data_base64: attachment.dataUrl.substring(attachment.dataUrl.indexOf(',') + 1),
           },
         }
-      : { type: MESSAGE_TYPE.TEXT, text: text.trim() };
+      : { type: MESSAGE_TYPE.TEXT, text: outgoingText.trim() };
     atBottom.current = true;
     void controller.send(payload, attachment?.dataUrl);
     setText('');
@@ -513,24 +506,50 @@ export function ChatPanel({
 
   return (
     <section className="chat-panel" role="dialog" aria-label="Trò chuyện với trợ lý Sami">
-      <header className="chat-header">
-        <SamiMark />
-        <div>
-          <h2>
-            Sami <span>CHATPAY</span>
-          </h2>
-          <p>
-            <i />
-            Sẵn sàng giúp bạn
-          </p>
+      <div className="sami-design-background" aria-hidden="true">
+        <div className="sami-shape sami-shape-main">
+          <img src="/assets/figma-sami/shape.png" alt="" />
         </div>
+        <div className="sami-shape sami-shape-soft">
+          <img src="/assets/figma-sami/shape-soft.png" alt="" />
+        </div>
+        <div className="sami-shape sami-shape-top">
+          <img src="/assets/figma-sami/shape-soft.png" alt="" />
+        </div>
+        <div className="sami-design-glow">
+          <img src="/assets/figma-sami/glow.svg" alt="" />
+        </div>
+        <div className="sami-design-ellipse">
+          <img src="/assets/figma-sami/ellipse.svg" alt="" />
+        </div>
+      </div>
+      <header className="chat-header">
         <button
           className="close-chat"
           onClick={() => void controller.close()}
           aria-label="Kết thúc và đóng phiên Sami"
           title="Kết thúc phiên"
         >
-          <Icon name="close" size={21} />
+          <img src="/assets/figma-sami/back.svg" alt="" />
+        </button>
+        <div className="sami-design-title">
+          <span className="sami-design-orb">
+            <img src="/assets/figma-sami/sami-orb.png" alt="" />
+          </span>
+          <h2>Sami</h2>
+        </div>
+        <button
+          type="button"
+          className="draft-shortcut"
+          aria-label="Xem phiếu hiện tại"
+          onClick={() => {
+            const cards = list.current?.querySelectorAll('.transfer-slip');
+            if (cards?.length)
+              cards[cards.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' });
+            else input.current?.focus();
+          }}
+        >
+          <img src="/assets/figma-sami/transfer.svg" alt="" />
         </button>
       </header>
       <div className="chat-security">
@@ -579,8 +598,11 @@ export function ChatPanel({
               banks={banks}
               sourceAccounts={sourceAccounts}
               latestDraft={latestDraft}
-              disabled={!available || (item.role === MESSAGE_ROLE.SAMI && item.message_id !== latestSamiId)}
+              disabled={
+                !available || (item.role === MESSAGE_ROLE.SAMI && item.message_id !== latestSamiId)
+              }
               onAction={action}
+              onContinue={controller.openConfirmation}
             />
           ))}
         </div>
@@ -630,44 +652,48 @@ export function ChatPanel({
             )}
           </div>
         )}
-        {state.status === 'ready' && state.messages.length < 4 && (
-          <div className="starter-guide">
-            <span>Bạn có thể thử</span>
-            <button
-              disabled={!available}
-              onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Chuyển mẹ tiền chợ' })}
-            >
-              Chuyển mẹ tiền chợ <Icon name="arrow" size={14} />
-            </button>
-            <button
-              disabled={!available}
-              onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Nạp tiền điện thoại' })}
-            >
-              Nạp điện thoại <Icon name="arrow" size={14} />
-            </button>
-          </div>
-        )}
+        {state.status === 'ready' &&
+          !state.messages.some((item) => item.role === MESSAGE_ROLE.USER) && (
+            <div className="starter-guide">
+              <span>Bạn có thể thử</span>
+              <button
+                disabled={!available}
+                onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Chuyển mẹ tiền chợ' })}
+              >
+                Chuyển mẹ tiền chợ <Icon name="arrow" size={14} />
+              </button>
+              <button
+                disabled={!available}
+                onClick={() => action({ type: MESSAGE_TYPE.TEXT, text: 'Nạp tiền điện thoại' })}
+              >
+                Nạp điện thoại <Icon name="arrow" size={14} />
+              </button>
+            </div>
+          )}
       </div>
 
       <div className="composer-area">
-        <div className="sample-bar">
-          <span>
-            <Icon name="qr" size={13} />
-            Ảnh mẫu
-          </span>
-          <button
-            disabled={!imageAvailable || preparingImage}
-            onClick={() => void chooseFixture('vietqr-amount')}
-          >
-            Có số tiền
-          </button>
-          <button
-            disabled={!imageAvailable || preparingImage}
-            onClick={() => void chooseFixture('vietqr-no-amount')}
-          >
-            Chưa có số tiền
-          </button>
-        </div>
+        <details className="sample-tools">
+          <summary>Ảnh mẫu demo</summary>
+          <div className="sample-bar">
+            <span>
+              <Icon name="qr" size={13} />
+              Ảnh mẫu
+            </span>
+            <button
+              disabled={!imageAvailable || preparingImage}
+              onClick={() => void chooseFixture('vietqr-amount')}
+            >
+              Có số tiền
+            </button>
+            <button
+              disabled={!imageAvailable || preparingImage}
+              onClick={() => void chooseFixture('vietqr-no-amount')}
+            >
+              Chưa có số tiền
+            </button>
+          </div>
+        </details>
         {attachment && (
           <div className="attachment-preview">
             <img src={attachment.dataUrl} alt="Ảnh chuẩn bị gửi" />
@@ -706,12 +732,12 @@ export function ChatPanel({
                 ? 'Đợi Sami xử lý lượt hiện tại...'
                 : attachment
                   ? 'Thêm lời nhắn cho ảnh (không bắt buộc)'
-                  : 'Nhắn cho Sami, ví dụ “chuyển mẹ 500k”'
+                  : 'Hãy hỏi SAMI nhé'
             }
             value={text}
             maxLength={textLimit}
             rows={2}
-            disabled={state.status !== 'ready' || !!state.pending}
+            disabled={state.status !== 'ready' || !!state.pending || speech.active}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -740,20 +766,52 @@ export function ChatPanel({
               aria-label={`Đính kèm ảnh PNG hoặc JPEG, tối đa ${imageLimitLabel}`}
               title={`PNG / JPEG · Tối đa ${imageLimitLabel}`}
             >
-              <Icon name="image" size={21} />
-              <span>Gửi ảnh</span>
+              <img src="/assets/figma-sami/plus.svg" alt="" />
             </button>
             <span className="enter-hint">Enter để gửi</span>
             <button
+              type="button"
+              className={`voice-button ${speech.active ? 'listening' : ''}`}
+              aria-label={speech.active ? 'Kết thúc và gửi giọng nói' : 'Nhập bằng giọng nói'}
+              aria-pressed={speech.active}
+              disabled={!available || preparingImage}
+              onClick={() => (speech.active ? speech.stop() : speech.start(text, textLimit))}
+            >
+              {speech.active ? (
+                <span className="voice-stop" />
+              ) : (
+                <img src="/assets/figma-sami/mic.svg" alt="" />
+              )}
+            </button>
+            <button
               className="send-button"
               type="submit"
-              disabled={!available || preparingImage || (!text.trim() && !attachment)}
+              disabled={
+                !available ||
+                speech.active ||
+                preparingImage ||
+                text.length > textLimit ||
+                (!text.trim() && !attachment)
+              }
               aria-label="Gửi tin nhắn"
+              title={
+                text.trim() || attachment ? 'Gửi tin nhắn' : 'Nhập tin nhắn hoặc chọn ảnh để gửi'
+              }
             >
               <Icon name="send" size={19} />
             </button>
           </div>
         </form>
+        <p className="voice-guidance" role="status">
+          {speech.active
+            ? 'Đang nghe… Tin nhắn sẽ tự gửi khi bạn nói xong. Bạn cũng có thể bấm dừng để gửi ngay.'
+            : 'Bấm mic để nói tiếng Việt. Tin nhắn sẽ tự gửi khi nhận dạng kết thúc; bạn vẫn có thể nhập và gửi bằng bàn phím. Giọng nói có thể được xử lý qua dịch vụ của trình duyệt.'}
+        </p>
+        {speech.error && (
+          <p className="voice-error" role="alert">
+            {speech.error}
+          </p>
+        )}
         <p className="composer-footnote">
           <Icon name="shield" size={11} />
           Sami hỗ trợ chuẩn bị phiếu. Chưa thực hiện giao dịch thật.

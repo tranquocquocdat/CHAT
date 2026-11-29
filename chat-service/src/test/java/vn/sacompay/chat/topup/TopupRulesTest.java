@@ -2,7 +2,7 @@ package vn.sacompay.chat.topup;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +40,7 @@ class TopupRulesTest {
         assertThat(catalog.amounts()).containsExactly(10000L, 20000L, 50000L);
         assertThat(catalog.defaultAmount()).isNull();
         assertThat(catalog.fallback()).isFalse();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) data.get(0)).put("status", "INACTIVE");
+        ((tools.jackson.databind.node.ObjectNode) data.get(0)).put("status", "INACTIVE");
         assertThat(TopupCatalog.parse(data).fallback()).isTrue();
         assertThat(TopupCatalog.parse(data).amounts())
                 .containsExactly(30000L, 50000L, 100000L, 200000L, 500000L);

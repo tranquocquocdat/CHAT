@@ -2,7 +2,7 @@ package vn.sacompay.chat.topup;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.api.dto.*;
@@ -14,6 +14,26 @@ import vn.sacompay.chat.support.*;
 import java.util.*;
 
 class MobileTopupProcessorTest {
+    @Test
+    void staleSourceRefIsClearedWhenExternalServiceNoLongerReturnsIt() throws Exception {
+        var original = ready();
+        var unavailable =
+                new Fixtures("sacompay") {
+                    @Override
+                    public List<SourceAccountOption> sources(String owner) {
+                        return List.of();
+                    }
+                };
+        var changes = new DraftChanges(null, null, 100000L, null, "source-demo", null);
+        var result =
+                draft(
+                        new MobileTopupProcessor(unavailable)
+                                .process("demo-alice", edit(original, changes), original, null));
+        assertThat(result.sourceAccount()).isNull();
+        assertThat(result.progress().missingFields()).contains("source_account");
+        assertThat(result.status()).isEqualTo("PENDING_INPUT");
+    }
+
     private final ObjectMapper json = new ObjectMapper();
     private final MobileTopupProcessor processor =
             new MobileTopupProcessor(new Fixtures("sacompay"));

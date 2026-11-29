@@ -1,22 +1,21 @@
 package vn.sacompay.chat.api.dto;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.*;
 
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.support.ChatProtocol;
 import vn.sacompay.chat.support.DraftField;
 import vn.sacompay.chat.support.ErrorCode;
 
-import java.io.IOException;
 import java.util.Set;
 
 /** Strict wire adapter: JSON coercion is never used for customer supplied values. */
-public final class InboundMessageDeserializer extends JsonDeserializer<InboundMessage> {
+public final class InboundMessageDeserializer extends ValueDeserializer<InboundMessage> {
     @Override
     public InboundMessage deserialize(JsonParser parser, DeserializationContext context)
-            throws IOException {
-        JsonNode root = parser.getCodec().readTree(parser);
+            throws tools.jackson.core.JacksonException {
+        JsonNode root = context.readTree(parser);
         fields(
                 root,
                 Set.of(
@@ -42,7 +41,8 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
                         image(root.get(ChatProtocol.IMAGE_PROPERTY)),
                         action(root.get("action")));
         return new InboundMessage(
-                request, CanonicalPayload.hash(root, (ObjectMapper) parser.getCodec()));
+                request,
+                CanonicalPayload.hash(root, tools.jackson.databind.json.JsonMapper.shared()));
     }
 
     private static ImageInput image(JsonNode value) {
@@ -93,7 +93,8 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
                         DraftField.REFERENCE,
                         DraftField.SOURCE_ACCOUNT_REF,
                         DraftField.PHONE_NUMBER));
-        value.fields()
+        value.properties()
+                .iterator()
                 .forEachRemaining(
                         entry -> {
                             if (entry.getValue().isNull())
@@ -127,7 +128,8 @@ public final class InboundMessageDeserializer extends JsonDeserializer<InboundMe
 
     private static void fields(JsonNode value, Set<String> allowed) {
         if (value == null || !value.isObject()) throw ApiException.bad("JSON không hợp lệ.");
-        value.fieldNames()
+        value.propertyNames()
+                .iterator()
                 .forEachRemaining(
                         field -> {
                             if (!allowed.contains(field))

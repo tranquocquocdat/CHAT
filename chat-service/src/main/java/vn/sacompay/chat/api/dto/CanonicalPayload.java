@@ -1,7 +1,7 @@
 package vn.sacompay.chat.api.dto;
 
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.*;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -28,7 +28,7 @@ public final class CanonicalPayload {
         if (value.isObject()) {
             ObjectNode sorted = JsonNodeFactory.instance.objectNode();
             List<String> fields = new ArrayList<>();
-            value.fieldNames().forEachRemaining(fields::add);
+            value.propertyNames().iterator().forEachRemaining(fields::add);
             Collections.sort(fields);
             fields.forEach(field -> sorted.set(field, canonical(value.get(field))));
             return sorted;

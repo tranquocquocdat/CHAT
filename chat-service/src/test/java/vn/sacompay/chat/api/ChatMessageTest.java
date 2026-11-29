@@ -3,7 +3,7 @@ package vn.sacompay.chat.api;
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.api.dto.*;
 import vn.sacompay.chat.support.MessageRole;
@@ -12,7 +12,10 @@ import java.util.List;
 
 class ChatMessageTest {
     private final ObjectMapper json =
-            new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            tools.jackson.databind.json.JsonMapper.builder()
+                    .changeDefaultPropertyInclusion(
+                            v -> v.withValueInclusion(JsonInclude.Include.NON_NULL))
+                    .build();
 
     @Test
     void sendContainsOnlyChatIdAndOrderedMessagesAndAnExplicitEmptyDraft() throws Exception {

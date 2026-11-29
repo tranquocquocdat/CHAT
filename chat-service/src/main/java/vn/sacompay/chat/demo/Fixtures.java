@@ -1,5 +1,7 @@
 package vn.sacompay.chat.demo;
 
+import vn.sacompay.chat.banking.*;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +15,7 @@ import java.util.regex.Pattern;
 
 @Component
 @Profile({"demo", "local"})
-public class Fixtures {
+public class Fixtures implements BankingData {
     @org.springframework.beans.factory.annotation.Value("${chat.policy.minimum-amount:2000}")
     long minimumAmount = 2000;
 
@@ -36,11 +38,11 @@ public class Fixtures {
         return dailyLimit;
     }
 
-    public record Recipient(String bank, String account, String name) {}
-
     private final SacompayCatalog catalog;
     private final String dataset;
     private BankingClient banking;
+    private BankInfoClient bankInfo;
+    private BeneClient bene;
     final Recipient mother;
     final Recipient second;
 
@@ -73,10 +75,15 @@ public class Fixtures {
     public Fixtures(
             @org.springframework.beans.factory.annotation.Value("${chat.fixture-dataset:sacompay}")
                     String dataset,
-            BankingClient banking) {
+            BankingClient banking,
+            BankInfoClient bankInfo,
+            BeneClient bene) {
         this(dataset);
         this.banking = banking;
-        if (banking.enabled() && !dataset.equals("sacompay"))
+        this.bankInfo = bankInfo;
+        this.bene = bene;
+        if ((banking.enabled() || bankInfo.enabled() || bene.enabled())
+                && !dataset.equals("sacompay"))
             throw new IllegalArgumentException("Banking HTTP mock requires sacompay dataset");
     }
 
@@ -92,18 +99,16 @@ public class Fixtures {
         return usesHttp() ? banking.bank(value) : catalog.bank(value);
     }
 
-    private List<SacompayCatalog.Saved> saved(String owner) {
-        if (usesHttp()) return banking.beneficiaries(owner);
+    private List<Beneficiary> saved(String owner) {
+        if (bene != null && bene.enabled()) return bene.beneficiaries(owner);
         if ("demo-empty".equals(owner)) return List.of();
         if (catalog == null)
             return "demo-duplicate".equals(owner)
-                    ? List.of(
-                            new SacompayCatalog.Saved("Mẹ", mother),
-                            new SacompayCatalog.Saved("Mẹ", second))
-                    : List.of(new SacompayCatalog.Saved("Mẹ", mother));
+                    ? List.of(new Beneficiary("Mẹ", mother), new Beneficiary("Mẹ", second))
+                    : List.of(new Beneficiary("Mẹ", mother));
         if (!"demo-duplicate".equals(owner)) return catalog.saved;
         var result = new ArrayList<>(catalog.saved);
-        result.add(new SacompayCatalog.Saved("Mẹ", second));
+        result.add(new Beneficiary("Mẹ", second));
         return result;
     }
 
@@ -146,8 +151,11 @@ public class Fixtures {
 
     public List<Recipient> matchingRecipients(String owner, String text) {
         return saved(owner).stream()
-                .filter(s -> aliasMatches(text, s.alias()))
-                .map(SacompayCatalog.Saved::recipient)
+                .filter(
+                        s ->
+                                aliasMatches(text, s.alias())
+                                        || officialNameMatches(text, s.recipient().name()))
+                .map(Beneficiary::recipient)
                 .distinct()
                 .toList();
     }
@@ -175,6 +183,15 @@ public class Fixtures {
         return false;
     }
 
+    private static boolean officialNameMatches(String text, String name) {
+        String normalized = normalize(name);
+        if (normalized.isBlank()) return false;
+        return Pattern.compile(
+                        "(?<![\\p{L}\\p{N}])" + Pattern.quote(normalized) + "(?![\\p{L}\\p{N}])")
+                .matcher(normalize(text))
+                .find();
+    }
+
     public Recipient lookup(String bank, String account) {
         if (usesHttp()) return banking.lookup(bank, account);
         return catalog == null
@@ -183,7 +200,7 @@ public class Fixtures {
                                 second,
                                 new Recipient("970436", "0999999998", "DEMO RISK ACCOUNT"))
                         .stream()
-                        .filter(r -> r.bank.equals(bank) && r.account.equals(account))
+                        .filter(r -> r.bank().equals(bank) && r.account().equals(account))
                         .findFirst()
                         .orElse(null)
                 : bankName(bank) == null
@@ -198,7 +215,7 @@ public class Fixtures {
     }
 
     public List<SourceAccountOption> sources(String owner) {
-        if (usesHttp()) return banking.accounts(owner);
+        if (bankInfo != null && bankInfo.enabled()) return bankInfo.accounts(owner);
         return List.of(
                 new SourceAccountOption("source-demo", "SacomPay •• 6789", 20000000L),
                 new SourceAccountOption("source-reserve", "SacomPay •• 4321", 200000000L));
@@ -253,9 +270,6 @@ public class Fixtures {
     }
 
     public static String normalize(String s) {
-        return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .replace('đ', 'd')
-                .strip();
+        return vn.sacompay.chat.support.TextValues.normalize(s);
     }
 }

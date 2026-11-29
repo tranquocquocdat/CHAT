@@ -1,5 +1,10 @@
 # Mock API nghiệp vụ SacomPay
 
+Từ lần tách BankInfo/Bene, tài khoản nguồn và danh bạ dùng hai client có
+URL/key/timeout riêng. Mock API và collection giữ nguyên; xem
+[ranh giới tích hợp và DTO](bankinfo-bene.md). `BANKING_BASE_URL` vẫn cấu hình
+chung cho demo; có thể override bằng `BANK_INFO_BASE_URL` và `BENE_BASE_URL`.
+
 Chat dùng AI hiện tại để phân tích; bốn nhóm thông tin nghiệp vụ được cung cấp bởi
 HTTP mock riêng. Dữ liệu ngân hàng, người nhận và tên tài khoản lấy từ snapshot
 SacomPay đang có. Tài khoản nguồn và số dư là dữ liệu giả phục vụ demo.

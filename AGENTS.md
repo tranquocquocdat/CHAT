@@ -2,6 +2,12 @@
 
 ## Phạm vi hiện hành — chốt với chủ dự án ngày 26/11/2026
 
+**Mở rộng UI đã duyệt:** khi thiếu dữ liệu, React hiển thị hướng dẫn từ
+missing_fields; khi POST mới trả phiếu PENDING_CONFIRM hợp lệ, tự mở màn xác
+nhận demo tương ứng chuyển tiền/nạp điện thoại. Có thể quay lại chat để sửa;
+history/replay không tự mở lại cùng phiên bản. Xác nhận chỉ ghi nhận trên UI,
+không gọi API thực thi, không MFA và không mô phỏng tiền đã chuyển thành công.
+
 Phần này thay thế các chỉ dẫn cũ bên dưới khi có khác biệt. Chủ dự án yêu cầu
 happy case đơn giản cho **chuyển tiền và nạp điện thoại**, có text/ảnh, bổ sung
 thông tin, sửa bằng form, lịch sử và retry cơ bản. Mốc kết thúc vẫn là phiếu
@@ -36,7 +42,20 @@ kiểm tra, chưa có giao dịch thật/MFA.
 Thiết kế hiện hành: [luồng source](docs/typed-chat-flow.md),
 [contract](docs/team-contract.md), [Postman](postman/README.md).
 
+Tách BankInfo/Bene ngày 29/11/2026: processor phụ thuộc `BankingData`;
+adapter local/demo `Fixtures` gọi `BankInfoClient` cho nguồn tiền/số dư và
+`BeneClient` cho danh bạ. Hai URL/key/timeout độc lập, vẫn dùng contract mock;
+chưa có contract thật. Directory/Name Inquiry giữ ở `BankingClient` cũ.
+Xem [tích hợp BankInfo/Bene](docs/bankinfo-bene.md).
+
 ## Ngữ cảnh và tài liệu tham chiếu trước khi tinh gọn
+
+Build công khai ngày 30/11/2026: Spring Boot 4.1.1, Java 21, Spring AI 2.0.3,
+springdoc 3.1.1, Jackson 3; H2 local giữ 2.3.232 để tương thích DB/test cũ.
+OpenAPI sinh từ controller/DTO, không nạp JSON contract để ghi đè runtime.
+Metadata `api.*` lấy từ POM qua resource được filter riêng. Không có starter
+nội bộ hoặc dependency bảo mật Sacombank. Xem [build](docs/service-build.md).
+Khi IDE đang compile `target`, test với `-Dservice.build.directory=<output riêng>`.
 
 ## Nhiệm vụ
 

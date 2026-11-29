@@ -1,7 +1,7 @@
 package vn.sacompay.chat.api.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record ImageInput(String mediaType, String dataBase64) {}
+public record ImageInput(
+        @JsonProperty("media_type") String mediaType,
+        @JsonProperty("data_base64") String dataBase64) {}

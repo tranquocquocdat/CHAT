@@ -28,6 +28,12 @@ public class MessageValidator {
     private final ChatConfiguration config;
 
     public byte[] validate(MessageRequest payload) {
+        validateFields(payload);
+        return payload.type() == MessageType.IMAGE ? decodeImage(payload.image()) : null;
+    }
+
+    /** Cheap field checks shared with the generated HTTP binding boundary. */
+    public void validateFields(MessageRequest payload) {
         if (payload.clientMsgId() == null
                 || !payload.clientMsgId().matches(CLIENT_MESSAGE_ID_PATTERN))
             bad("error.invalid_client_msg_id");
@@ -36,13 +42,12 @@ public class MessageValidator {
             bad("error.invalid_language");
         if (payload.text() != null && payload.text().length() > ChatProtocol.TEXT_LIMIT)
             bad("error.text_too_long");
-        return switch (payload.type()) {
+        switch (payload.type()) {
             case TEXT -> {
                 if (payload.text() == null
                         || payload.text().isBlank()
                         || payload.image() != null
                         || payload.action() != null) bad("error.text_required");
-                yield null;
             }
             case ACTION -> {
                 if (payload.image() != null || payload.text() != null || payload.action() == null)
@@ -54,17 +59,17 @@ public class MessageValidator {
                         || action.version() < 1) bad("error.invalid_action");
                 if (action.changes() == null) bad("error.invalid_action");
                 DraftActions.validateChanges(action.changes());
-                yield null;
             }
             case IMAGE -> {
                 if (payload.action() != null || payload.image() == null)
                     bad("error.image_required");
-                yield decodeImage(payload.image());
+                validateImageFields(payload.image());
             }
-        };
+        }
+        ;
     }
 
-    private byte[] decodeImage(ImageInput image) {
+    private void validateImageFields(ImageInput image) {
         if (!config.isImageEnabled())
             throw error(
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
@@ -84,6 +89,15 @@ public class MessageValidator {
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
                     "error.image_too_large");
+        if (encoded.isEmpty())
+            throw error(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    ErrorCode.IMAGE_TOO_LARGE,
+                    "error.image_empty_or_large");
+    }
+
+    private byte[] decodeImage(ImageInput image) {
+        String encoded = image.dataBase64();
         byte[] bytes;
         try {
             bytes = Base64.getDecoder().decode(encoded);

@@ -2,7 +2,8 @@ package vn.sacompay.chat.ai;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.dto.UnderstandResponse.Candidate;
-import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.banking.BankingData;
+import vn.sacompay.chat.support.TextValues;
 import vn.sacompay.chat.support.AccountIdentifier;
 import vn.sacompay.chat.topup.PhoneNumbers;
 import vn.sacompay.chat.transfer.AmountParser;
@@ -46,17 +47,17 @@ public final class CandidateValues {
             List<Candidate<String>> candidates,
             String text,
             UnderstandResponse ai,
-            Fixtures fixtures) {
+            BankingData banking) {
         return one(
                 candidates,
                 text,
                 ai,
                 c -> {
-                    String code = fixtures.bankCode(c.value());
+                    String code = banking.bankCode(c.value());
                     if (code == null) return null;
-                    return code.equals(fixtures.bankCode(c.evidence()))
-                                    || Fixtures.normalize(c.evidence())
-                                            .contains(Fixtures.normalize(c.value()))
+                    return code.equals(banking.bankCode(c.evidence()))
+                                    || TextValues.normalize(c.evidence())
+                                            .contains(TextValues.normalize(c.value()))
                             ? code
                             : null;
                 });

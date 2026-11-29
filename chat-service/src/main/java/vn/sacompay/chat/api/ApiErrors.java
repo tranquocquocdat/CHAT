@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.ErrorCode;
+import vn.sacompay.chat.generated.model.ErrorResponse;
 
 @RestControllerAdvice
 public class ApiErrors {
@@ -17,6 +18,8 @@ public class ApiErrors {
 
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
+        org.springframework.web.bind.MethodArgumentNotValidException.class,
+        org.springframework.web.method.annotation.HandlerMethodValidationException.class,
         org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
     })
     ResponseEntity<ErrorResponse> invalid(Exception e) {
@@ -34,6 +37,4 @@ public class ApiErrors {
                         "Dữ liệu tạm thời không khả dụng. Hãy thử lại cùng mã tin nhắn.",
                         true));
     }
-
-    record ErrorResponse(String code, String message, boolean retryable) {}
 }

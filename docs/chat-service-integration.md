@@ -1,6 +1,7 @@
 # Tích hợp React với Chat Service local
 
-Contract local hiện tại được sinh từ `scripts/generate-contracts.mjs` tại
+Contract Chat được sinh từ controller/DTO bằng springdoc và xuất bằng
+`scripts/export-chat-openapi.mjs` tại
 [chat-service.openapi.json](../contracts/chat-service.openapi.json). Mốc demo là
 text/ảnh qua Azure AI đến phiếu chuyển tiền hoặc nạp điện thoại để khách kiểm tra.
 Form chỉnh sửa trực tiếp, lịch sử và retry cơ bản được giữ lại.

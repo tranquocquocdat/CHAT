@@ -6,7 +6,8 @@ import vn.sacompay.chat.ai.*;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.api.dto.MessageRequest;
 import vn.sacompay.chat.application.ProcessedTurn;
-import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.banking.BankingData;
+import vn.sacompay.chat.support.TextValues;
 import vn.sacompay.chat.model.Bank;
 import vn.sacompay.chat.support.*;
 import java.text.Normalizer;
@@ -17,7 +18,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class TransferProcessor {
     private static final String DEFAULT_CONTENT = "Chuyen tien Sami";
-    private final Fixtures fixtures;
+    private final BankingData banking;
 
     public ProcessedTurn process(
             String owner, MessageRequest input, TransferDraft previous, UnderstandResponse ai) {
@@ -28,7 +29,7 @@ public class TransferProcessor {
                         || (!edit
                                 && AiContract.RELATION_NEW.equals(ai.relation())
                                 && !AiContract.CHANGE_CORRECTION.equals(ai.change_type()));
-        var accounts = fixtures.sources(owner);
+        var accounts = banking.sources(owner);
         var draft =
                 fresh
                         ? TransferDraft.builder()
@@ -39,17 +40,22 @@ public class TransferProcessor {
                         : previous.copy();
         if (edit) {
             var changes = input.action().changes();
-            if (changes.bankCode() != null) draft.bank(bank(fixtures.bankCode(changes.bankCode())));
+            if (changes.bankCode() != null) draft.bank(bank(banking.bankCode(changes.bankCode())));
             if (changes.accountNo() != null) draft.account(changes.accountNo());
             if (changes.amount() != null) draft.amount(changes.amount());
             if (changes.reference() != null) draft.reference(changes.reference());
             if (changes.sourceAccountRef() != null)
-                draft.sourceAccount(fixtures.source(owner, changes.sourceAccountRef()).summary());
+                draft.sourceAccount(
+                        accounts.stream()
+                                .filter(a -> a.ref().equals(changes.sourceAccountRef()))
+                                .findFirst()
+                                .map(a -> a.summary())
+                                .orElse(null));
         } else {
             applyAi(draft, input, ai);
             if (draft.bank() == null && draft.account() == null) {
                 var recipients =
-                        fixtures.matchingRecipients(owner, Objects.toString(input.text(), ""));
+                        banking.matchingRecipients(owner, Objects.toString(input.text(), ""));
                 if (recipients.size() == 1) {
                     var recipient = recipients.getFirst();
                     draft.bank(bank(recipient.bank())).account(recipient.account());
@@ -59,20 +65,27 @@ public class TransferProcessor {
         draft.reference(content(draft.reference()));
         draft.beneficiaryName(null);
         if (draft.bank() != null && draft.account() != null) {
-            var official = fixtures.lookup(draft.bankCode(), draft.account());
+            var official = banking.lookup(draft.bankCode(), draft.account());
             if (official != null) draft.beneficiaryName(official.name());
         }
+        var source =
+                draft.sourceAccount() == null
+                        ? null
+                        : accounts.stream()
+                                .filter(a -> a.ref().equals(draft.sourceAccount().ref()))
+                                .findFirst()
+                                .orElse(null);
+        draft.sourceAccount(source == null ? null : source.summary());
         var form = TransferForm.from(draft);
         var missing = form.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
-            var source = fixtures.source(owner, draft.sourceAccount().ref());
             if (source == null)
                 policy = "Tài khoản nguồn không khả dụng. Bạn hãy chọn tài khoản khác.";
-            else if (draft.amount() < fixtures.minimumAmount())
+            else if (draft.amount() < banking.minimumAmount())
                 policy = "Số tiền thấp hơn mức tối thiểu. Bạn hãy sửa số tiền.";
-            else if (draft.amount() > fixtures.perTransferLimit()
-                    || draft.amount() > fixtures.dailyLimit() - fixtures.dailyUsed(owner))
+            else if (draft.amount() > banking.perTransferLimit()
+                    || draft.amount() > banking.dailyLimit() - banking.dailyUsed(owner))
                 policy = "Số tiền vượt hạn mức. Bạn hãy sửa số tiền.";
             else if (draft.amount() > source.balance())
                 policy = "Tài khoản không đủ số dư. Bạn hãy sửa số tiền hoặc nguồn tiền.";
@@ -97,13 +110,13 @@ public class TransferProcessor {
                         ? image.qrTransfer()
                         : null;
         if (qr != null) {
-            draft.bank(bank(fixtures.bankCode(qr.bankBin())));
+            draft.bank(bank(banking.bankCode(qr.bankBin())));
             draft.account(AccountIdentifier.valid(qr.accountNo()) ? qr.accountNo() : null);
             draft.amount(qr.amount() != null && qr.amount() > 0 ? qr.amount() : null);
             draft.reference(qr.reference());
         } else {
             if (!fields.bank().isEmpty())
-                draft.bank(bank(CandidateValues.bank(fields.bank(), input.text(), ai, fixtures)));
+                draft.bank(bank(CandidateValues.bank(fields.bank(), input.text(), ai, banking)));
             if (!fields.accountNo().isEmpty())
                 draft.account(CandidateValues.account(fields.accountNo(), input.text(), ai));
         }
@@ -114,7 +127,7 @@ public class TransferProcessor {
     }
 
     private Bank bank(String code) {
-        return code == null ? null : new Bank(code, fixtures.bankName(code));
+        return code == null ? null : new Bank(code, banking.bankName(code));
     }
 
     private static String content(String value) {

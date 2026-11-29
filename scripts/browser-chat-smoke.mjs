@@ -48,13 +48,18 @@ try {
       await action();
       const result = await response;
       assert.equal(result.status(), 200);
+      const body = await result.json();
+      if (body.messages[1]?.draft?.status === 'PENDING_CONFIRM') {
+        await page.locator('.business-confirmation').waitFor();
+        await page.getByRole('button', { name: 'Quay lại chat để sửa', exact: true }).click();
+      }
       await page.waitForFunction(
         (previous) =>
           document.querySelector('.composer textarea')?.disabled === false &&
           document.querySelectorAll('.sami-row').length > previous,
         count,
       );
-      return result.json();
+      return body;
     }
     async function send(text) {
       return submit(async () => {

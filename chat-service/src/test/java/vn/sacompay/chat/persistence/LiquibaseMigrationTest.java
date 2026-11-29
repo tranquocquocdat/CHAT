@@ -162,7 +162,7 @@ class LiquibaseMigrationTest {
                 first.substring(0, first.length() - 1)
                         + ",\"_options\":[\"private\"],\"bank_options\":[]}";
         for (String body : new String[] {firstInternal, latest, nextDraft}) {
-            var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            var parsed = new tools.jackson.databind.ObjectMapper().readTree(body);
             jdbc.update(
                     "INSERT INTO transfer_draft_version(draft_id,version,chat_id,body_json) VALUES(?,?,'old',?)",
                     parsed.get("draft_id").asText(),

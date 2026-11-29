@@ -1,9 +1,10 @@
 package vn.sacompay.chat.api.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record HistoryPage(List<ChatMessage> items, String nextCursor, boolean hasMore) {}
+public record HistoryPage(
+        List<ChatMessage> items,
+        @JsonProperty("next_cursor") String nextCursor,
+        @JsonProperty("has_more") boolean hasMore) {}

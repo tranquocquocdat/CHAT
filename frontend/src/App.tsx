@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { createApi } from './api';
 import { ChatController } from './chat-state';
 import { ChatPanel } from './ChatPanel';
+import { BusinessConfirmation } from './BusinessConfirmation';
 import { Icon, SamiMark } from './icons';
 import { DemoDirectory } from './DemoDirectory';
 import type { DemoCatalog } from './demo-directory';
@@ -201,7 +202,8 @@ export function App() {
                 <span>Để Sami giúp bạn.</span>
               </h2>
               <p>
-                Nhắn người nhận, số tiền hoặc gửi ảnh có thông tin chuyển tiền. Sami chuẩn bị phiếu để bạn kiểm tra.
+                Nhắn người nhận, số tiền hoặc gửi ảnh có thông tin chuyển tiền. Sami chuẩn bị phiếu
+                để bạn kiểm tra.
               </p>
               <button className="primary-button" onClick={() => void controller.open()}>
                 Trò chuyện với Sami <Icon name="arrow" size={18} />
@@ -228,7 +230,10 @@ export function App() {
                 <div>
                   <span>01</span>
                   <strong>Bắt đầu bằng lời nhắn</strong>
-                  <p>Thử “Chuyển mẹ tiền chợ”, “Nạp điện thoại 50k” hoặc gửi ảnh thông tin người nhận.</p>
+                  <p>
+                    Thử “Chuyển mẹ tiền chợ”, “Nạp điện thoại 50k” hoặc gửi ảnh thông tin người
+                    nhận.
+                  </p>
                 </div>
                 <div>
                   <span>02</span>
@@ -237,15 +242,15 @@ export function App() {
                 </div>
                 <div>
                   <span>03</span>
-                  <strong>Kiểm tra phiếu chuyển tiền</strong>
-                  <p>Xem tên, số tài khoản và số tiền trước bước tiếp theo.</p>
+                  <strong>Xác nhận thông tin nghiệp vụ</strong>
+                  <p>Đủ thông tin, Sami mở màn xác nhận demo. Bạn có thể quay lại chat để sửa.</p>
                 </div>
               </div>
               <div className="demo-notice">
                 <Icon name="shield" size={17} />
                 <span>
-                  Bản demo dừng ở phiếu kiểm tra. Toàn bộ tài khoản và người dùng là dữ liệu giả
-                  lập.
+                  Bản demo có màn xác nhận thông tin, chưa thực hiện giao dịch. Toàn bộ tài khoản
+                  và người dùng là dữ liệu giả lập.
                 </span>
               </div>
             </section>
@@ -303,7 +308,18 @@ export function App() {
           <Icon name="chat" size={21} />
         </button>
       )}
-      {state.open && (
+      {state.open && state.confirmation && (
+        <BusinessConfirmation
+          key={`${state.confirmation.draft_id}:${state.confirmation.version}`}
+          draft={state.confirmation}
+          banks={banks}
+          accounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}
+          disabled={!!state.pending}
+          onBack={controller.returnToChat}
+          onEdit={(input) => void controller.send(input)}
+        />
+      )}
+      {state.open && !state.confirmation && (
         <ChatPanel
           key={`${identity}-${state.chatId || 'opening'}`}
           controller={controller}

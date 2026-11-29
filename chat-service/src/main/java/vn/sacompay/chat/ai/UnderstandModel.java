@@ -1,8 +1,8 @@
 package vn.sacompay.chat.ai;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.springframework.ai.model.*;
 import org.springframework.http.HttpHeaders;
@@ -165,7 +165,7 @@ public final class UnderstandModel
             }
             var cleaned = node.deepCopy();
             if (cleaned.path(AiJsonField.FIELDS).isObject())
-                ((com.fasterxml.jackson.databind.node.ObjectNode) cleaned.path(AiJsonField.FIELDS))
+                ((tools.jackson.databind.node.ObjectNode) cleaned.path(AiJsonField.FIELDS))
                         .retain(supportedFields(node.path(AiJsonField.INTENT).asText()));
             UnderstandResponse output;
             try {

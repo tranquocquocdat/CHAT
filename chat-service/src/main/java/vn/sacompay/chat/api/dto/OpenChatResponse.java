@@ -1,12 +1,13 @@
 package vn.sacompay.chat.api.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record OpenChatResponse(String chatId, List<ChatMessage> messages, Config config) {
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record Config(boolean imageEnabled, int imageLimitBytes, int textLimit) {}
+public record OpenChatResponse(
+        @JsonProperty("chat_id") String chatId, List<ChatMessage> messages, Config config) {
+    public record Config(
+            @JsonProperty("image_enabled") boolean imageEnabled,
+            @JsonProperty("image_limit_bytes") int imageLimitBytes,
+            @JsonProperty("text_limit") int textLimit) {}
 }

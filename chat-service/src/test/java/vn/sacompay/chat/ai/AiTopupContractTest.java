@@ -2,7 +2,7 @@ package vn.sacompay.chat.ai;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class AiTopupContractTest {
                    "amount":[{"value":50000,"evidence":"50k","from":"text"}]},
                  "secondary":[],"meta":{"prompt_version":"understand.v5"}}
                 """);
-                    ((com.fasterxml.jackson.databind.node.ObjectNode) response)
+                    ((tools.jackson.databind.node.ObjectNode) response)
                             .put("request_id", request.path("request_id").asText());
                     byte[] bytes = mapper.writeValueAsBytes(response);
                     exchange.sendResponseHeaders(200, bytes.length);

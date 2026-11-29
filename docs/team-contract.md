@@ -2,7 +2,8 @@
 
 Nguồn wire local: [Chat OpenAPI](../contracts/chat-service.openapi.json) và
 [AI integration subset](../contracts/ai-service.openapi.json), sinh bởi
-`scripts/generate-contracts.mjs`. Quyết định đơn giản hóa mới nhất thay thế các
+`scripts/export-chat-openapi.mjs` (Chat từ BE đang chạy) và
+`scripts/generate-contracts.mjs` (AI/fixtures). Quyết định đơn giản hóa mới nhất thay thế các
 ví dụ response nhiều blocks/options trong tài liệu cũ.
 
 - Mở phiên: `{chat_id,messages,config}`. Config chứa giới hạn ảnh/text.

@@ -1,6 +1,8 @@
 package vn.sacompay.chat.demo;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import vn.sacompay.chat.banking.Recipient;
+
+import tools.jackson.databind.JsonNode;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -8,7 +10,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
-import vn.sacompay.chat.model.SourceAccountOption;
 import vn.sacompay.chat.support.DraftField;
 import vn.sacompay.chat.support.IntegrationContract;
 import vn.sacompay.chat.support.Json;
@@ -23,7 +24,9 @@ import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
 
-/** HTTP boundary for the four demo banking APIs. It never sends AI credentials. */
+/**
+ * HTTP boundary for demo directory, name inquiry and topup settings. It never sends AI credentials.
+ */
 @Component
 @Profile({"local", "demo"})
 public class BankingClient {
@@ -74,30 +77,14 @@ public class BankingClient {
                 .orElse(null);
     }
 
-    List<SacompayCatalog.Saved> beneficiaries(String owner) {
-        return request(
-                IntegrationContract.BENEFICIARIES_QUERY + encode(owner),
-                null,
-                false,
-                BankingClient::readBeneficiaries);
-    }
-
-    List<SourceAccountOption> accounts(String owner) {
-        return request(
-                IntegrationContract.ACCOUNTS_QUERY + encode(owner),
-                null,
-                false,
-                BankingClient::readAccounts);
-    }
-
-    Fixtures.Recipient lookup(String bank, String account) {
-        Fixtures.Recipient result =
+    Recipient lookup(String bank, String account) {
+        Recipient result =
                 request(
                         IntegrationContract.NAME_INQUIRY_PATH,
                         new NameInquiryRequest(bank, account),
                         true,
                         node ->
-                                new Fixtures.Recipient(
+                                new Recipient(
                                         text(node, DraftField.BANK_CODE),
                                         text(node, DraftField.ACCOUNT_NO),
                                         text(node, "name")));
@@ -198,32 +185,6 @@ public class BankingClient {
                             item.path("supported").booleanValue()));
         }
         return List.copyOf(banks);
-    }
-
-    private static List<SacompayCatalog.Saved> readBeneficiaries(JsonNode data) {
-        List<SacompayCatalog.Saved> saved = new ArrayList<>();
-        for (JsonNode item : array(data))
-            saved.add(
-                    new SacompayCatalog.Saved(
-                            text(item, "display_name"),
-                            new Fixtures.Recipient(
-                                    text(item, DraftField.BANK_CODE),
-                                    text(item, DraftField.ACCOUNT_NO),
-                                    text(item, "name"))));
-        return List.copyOf(saved);
-    }
-
-    private static List<SourceAccountOption> readAccounts(JsonNode data) {
-        List<SourceAccountOption> accounts = new ArrayList<>();
-        for (JsonNode item : array(data)) {
-            JsonNode balance = item.path("available_balance");
-            if (!balance.isIntegralNumber() || !balance.canConvertToLong())
-                throw new Failure("Invalid banking balance");
-            accounts.add(
-                    new SourceAccountOption(
-                            text(item, "ref"), text(item, "display"), balance.longValue()));
-        }
-        return List.copyOf(accounts);
     }
 
     private static String text(JsonNode node, String name) {

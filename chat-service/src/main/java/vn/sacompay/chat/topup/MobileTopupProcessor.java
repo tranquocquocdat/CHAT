@@ -6,7 +6,8 @@ import vn.sacompay.chat.ai.*;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.api.dto.MessageRequest;
 import vn.sacompay.chat.application.ProcessedTurn;
-import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.banking.BankingData;
+import vn.sacompay.chat.support.TextValues;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.DraftActions;
 import java.util.*;
@@ -15,13 +16,13 @@ import java.util.*;
 @Component
 @RequiredArgsConstructor
 public class MobileTopupProcessor {
-    private final Fixtures fixtures;
+    private final BankingData banking;
 
     public ProcessedTurn process(
             String owner, MessageRequest input, MobileTopupDraft previous, UnderstandResponse ai) {
         boolean edit = input.type() == MessageType.ACTION;
         if (edit) DraftActions.validateAction(previous, input.action());
-        var accounts = fixtures.sources(owner);
+        var accounts = banking.sources(owner);
         boolean fresh =
                 previous == null
                         || (!edit
@@ -41,7 +42,12 @@ public class MobileTopupProcessor {
                 draft.phoneNumber(PhoneNumbers.normalize(changes.phoneNumber()));
             if (changes.amount() != null) draft.amount(changes.amount());
             if (changes.sourceAccountRef() != null)
-                draft.sourceAccount(fixtures.source(owner, changes.sourceAccountRef()).summary());
+                draft.sourceAccount(
+                        accounts.stream()
+                                .filter(a -> a.ref().equals(changes.sourceAccountRef()))
+                                .findFirst()
+                                .map(a -> a.summary())
+                                .orElse(null));
         } else {
             var fields = AiIntentMapper.topup(ai);
             if (!fields.phoneNumber().isEmpty())
@@ -49,14 +55,17 @@ public class MobileTopupProcessor {
             if (!fields.amount().isEmpty())
                 draft.amount(CandidateValues.amount(fields.amount(), input.text(), ai));
         }
-        var catalog = fixtures.topupCatalog();
+        var catalog = banking.topupCatalog();
         if (draft.amount() != null && !catalog.amounts().contains(draft.amount()))
             draft.amount(null);
         var provider = PhoneNumbers.provider(draft.phoneNumber());
         var source =
                 draft.sourceAccount() == null
                         ? null
-                        : fixtures.source(owner, draft.sourceAccount().ref());
+                        : accounts.stream()
+                                .filter(a -> a.ref().equals(draft.sourceAccount().ref()))
+                                .findFirst()
+                                .orElse(null);
         Long total = draft.amount() == null ? null : Math.addExact(draft.amount(), catalog.fee());
         draft.providerCode(provider == null ? null : provider.code())
                 .providerName(provider == null ? null : provider.name())
@@ -67,7 +76,7 @@ public class MobileTopupProcessor {
         var missing = form.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
-            var limits = fixtures.topupLimits(owner);
+            var limits = banking.topupLimits(owner);
             if (total > source.balance())
                 policy = "Tài khoản không đủ số dư. Bạn hãy sửa mệnh giá hoặc nguồn tiền.";
             else if (draft.amount() > limits.perTransaction() || total > limits.remainingDaily())

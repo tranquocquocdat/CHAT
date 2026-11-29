@@ -1,8 +1,10 @@
 package vn.sacompay.chat.demo;
 
+import vn.sacompay.chat.banking.*;
+
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ class BankingClientTest {
     @ValueSource(strings = {"\"123456\"", "123456.5", "9223372036854775808", "null"})
     void rejectsNonIntegralOrOutOfRangeBalancesWithoutUsingFixtureAccounts(String balance)
             throws Exception {
+        var mapper = new ObjectMapper();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/mock/banking/v1/accounts",
@@ -42,8 +45,25 @@ class BankingClientTest {
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             1000);
-            assertThatThrownBy(() -> new Fixtures("sacompay", client).sources("demo-alice"))
-                    .isInstanceOf(BankingClient.Failure.class)
+            assertThatThrownBy(
+                            () ->
+                                    new Fixtures(
+                                                    "sacompay",
+                                                    client,
+                                                    new BankInfoClient(
+                                                            new Json(mapper),
+                                                            "http://127.0.0.1:"
+                                                                    + server.getAddress().getPort(),
+                                                            "test-key",
+                                                            1000),
+                                                    new BeneClient(
+                                                            new Json(mapper),
+                                                            "http://127.0.0.1:"
+                                                                    + server.getAddress().getPort(),
+                                                            "test-key",
+                                                            1000))
+                                            .sources("demo-alice"))
+                    .isInstanceOf(BankingFailure.class)
                     .hasMessage("Invalid banking balance");
         } finally {
             server.stop(0);
@@ -129,12 +149,25 @@ class BankingClientTest {
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             1000);
-            var fixtures = new Fixtures("sacompay", client);
+            var fixtures =
+                    new Fixtures(
+                            "sacompay",
+                            client,
+                            new BankInfoClient(
+                                    new Json(mapper),
+                                    "http://127.0.0.1:" + server.getAddress().getPort(),
+                                    "test-key",
+                                    1000),
+                            new BeneClient(
+                                    new Json(mapper),
+                                    "http://127.0.0.1:" + server.getAddress().getPort(),
+                                    "test-key",
+                                    1000));
             assertThat(fixtures.bankName("VCB")).isEqualTo("HTTP BANK");
             assertThat(fixtures.bankCode("vcb")).isEqualTo("970436");
             assertThat(fixtures.sources("demo-alice").getFirst().balance()).isEqualTo(123456L);
             assertThat(fixtures.matchingRecipients("demo-alice", "chuyển mẹ"))
-                    .extracting(Fixtures.Recipient::account)
+                    .extracting(Recipient::account)
                     .containsExactly("001234");
             assertThat(fixtures.matchingRecipients("demo-empty", "mẹ")).isEmpty();
             assertThat(fixtures.lookup("970436", "001234").name()).isEqualTo("HTTP VERIFIED NAME");
@@ -143,7 +176,7 @@ class BankingClientTest {
             assertThatThrownBy(() -> fixtures.lookup("970436", "001234"))
                     .isInstanceOf(BankingClient.Failure.class);
             assertThatThrownBy(() -> fixtures.sources("demo-alice"))
-                    .isInstanceOf(BankingClient.Failure.class);
+                    .isInstanceOf(BankingFailure.class);
             assertThat(calls)
                     .anyMatch(path -> path.endsWith("/accounts"))
                     .anyMatch(path -> path.endsWith("/banks"))

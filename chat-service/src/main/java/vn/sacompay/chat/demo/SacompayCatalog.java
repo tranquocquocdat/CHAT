@@ -1,7 +1,10 @@
 package vn.sacompay.chat.demo;
 
+import vn.sacompay.chat.banking.Recipient;
+import vn.sacompay.chat.banking.Beneficiary;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import vn.sacompay.chat.support.AccountIdentifier;
 
@@ -17,8 +20,6 @@ final class SacompayCatalog {
             String description,
             Set<String> aliases,
             boolean supported) {}
-
-    record Saved(String alias, Fixtures.Recipient recipient) {}
 
     record AccountKey(String bank, String account) {}
 
@@ -51,8 +52,8 @@ final class SacompayCatalog {
             String providerCode, String identification, String displayName, String scenario) {}
 
     final List<Bank> banks = new ArrayList<>();
-    final List<Saved> saved = new ArrayList<>();
-    final Map<AccountKey, Fixtures.Recipient> accounts = new HashMap<>();
+    final List<Beneficiary> saved = new ArrayList<>();
+    final Map<AccountKey, Recipient> accounts = new HashMap<>();
     final Set<AccountKey> unsafe = new HashSet<>();
 
     SacompayCatalog() {
@@ -92,8 +93,8 @@ final class SacompayCatalog {
             if (bank == null || !AccountIdentifier.valid(account))
                 throw new IllegalStateException("Invalid mock inquiry account");
             AccountKey key = new AccountKey(bank, account);
-            if (accounts.put(key, new Fixtures.Recipient(bank, account, item.displayName()))
-                    != null) throw new IllegalStateException("Duplicate mock inquiry account");
+            if (accounts.put(key, new Recipient(bank, account, item.displayName())) != null)
+                throw new IllegalStateException("Duplicate mock inquiry account");
             if (Set.of("BLOCKED", "RISK_WARNING").contains(item.scenario())) unsafe.add(key);
         }
         for (BeneficiarySnapshot item : read("beneficiaries", BeneficiarySnapshot.class)) {
@@ -104,9 +105,7 @@ final class SacompayCatalog {
             if (bank == null || !AccountIdentifier.valid(account))
                 throw new IllegalStateException("Invalid mock saved beneficiary");
             saved.add(
-                    new Saved(
-                            item.displayName(),
-                            new Fixtures.Recipient(bank, account, item.name())));
+                    new Beneficiary(item.displayName(), new Recipient(bank, account, item.name())));
         }
     }
 

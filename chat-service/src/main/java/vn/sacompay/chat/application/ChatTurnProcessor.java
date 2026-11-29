@@ -4,7 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import vn.sacompay.chat.ai.*;
 import vn.sacompay.chat.api.dto.*;
-import vn.sacompay.chat.demo.Fixtures;
+import vn.sacompay.chat.banking.BankingData;
+import vn.sacompay.chat.support.TextValues;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.*;
@@ -14,7 +15,7 @@ import vn.sacompay.chat.topup.*;
 @Component
 @RequiredArgsConstructor
 public class ChatTurnProcessor {
-    private final Fixtures fixtures;
+    private final BankingData banking;
     private final AiClient ai;
     private final TransferProcessor transfer;
     private final MobileTopupProcessor topup;
@@ -84,10 +85,10 @@ public class ChatTurnProcessor {
 
     public void validateEdit(String owner, DraftChanges changes) {
         DraftActions.validateChanges(changes);
-        if (changes.bankCode() != null && fixtures.bankCode(changes.bankCode()) == null)
+        if (changes.bankCode() != null && banking.bankCode(changes.bankCode()) == null)
             throw ApiException.bad("Ngân hàng không được hỗ trợ.");
         if (changes.sourceAccountRef() != null
-                && fixtures.source(owner, changes.sourceAccountRef()) == null)
+                && banking.source(owner, changes.sourceAccountRef()) == null)
             throw ApiException.bad("Tài khoản nguồn không hợp lệ.");
     }
 }

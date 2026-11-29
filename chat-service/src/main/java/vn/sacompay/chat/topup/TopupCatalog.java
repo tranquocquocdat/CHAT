@@ -1,7 +1,7 @@
 package vn.sacompay.chat.topup;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import vn.sacompay.chat.demo.DemoDefaults;
 import vn.sacompay.chat.support.IntegrationContract;

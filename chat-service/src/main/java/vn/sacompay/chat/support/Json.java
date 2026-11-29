@@ -1,6 +1,6 @@
 package vn.sacompay.chat.support;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 
 import org.springframework.stereotype.Component;
 

@@ -2,7 +2,7 @@ package vn.sacompay.chat.transfer;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.UnderstandRequestMapper;
@@ -18,6 +18,27 @@ class TransferProcessorTest {
     private final ObjectMapper json = new ObjectMapper();
     private final Fixtures fixtures = new Fixtures("legacy");
     private final TransferProcessor processor = new TransferProcessor(fixtures);
+
+    @Test
+    void sourceRemovedAfterValidationCannotLeaveTheDraftReadyOrCrashTheFormEdit() throws Exception {
+        var original = ready();
+        var unavailable =
+                new Fixtures("legacy") {
+                    @Override
+                    public List<SourceAccountOption> sources(String owner) {
+                        return List.of();
+                    }
+                };
+        var changes = new DraftChanges(null, null, 600000L, null, "source-demo", null);
+        var result =
+                draft(
+                        new TransferProcessor(unavailable)
+                                .process("demo-alice", edit(original, changes), original, null));
+        assertThat(result.sourceAccount()).isNull();
+        assertThat(result.progress().missingFields()).contains("source_account");
+        assertThat(result.status()).isEqualTo("PENDING_INPUT");
+        assertThat(original.sourceAccount()).isNotNull();
+    }
 
     @Test
     void lookupQuestionAndNextAiContextUseTheSameMissingFieldPriority() throws Exception {

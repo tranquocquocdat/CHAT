@@ -2,8 +2,8 @@ package vn.sacompay.chat.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
@@ -74,7 +74,7 @@ class AiClientTest {
             assertThat(received.get().path("message").path("image").path("image_id").asText())
                     .isNotBlank();
             assertThat(received.get().path("message").path("image").has("qr")).isFalse();
-            assertThat(received.get().path("message").path("image").fieldNames())
+            assertThat(received.get().path("message").path("image").propertyNames().iterator())
                     .toIterable()
                     .containsExactlyInAnyOrder("image_id", "media_type", "data_base64");
 

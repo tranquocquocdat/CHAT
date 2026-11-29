@@ -1,5 +1,23 @@
 # Verification record
 
+## 2026-11-27: hỏi ô thiếu và bàn giao màn xác nhận demo
+
+- React hiển thị missing_fields thành hướng dẫn khách bổ sung; phiếu approved
+  chuyển sang BusinessConfirmation một lần theo draft_id/version. Lịch sử và
+  replay không tự mở lại; quay về chat giữ đúng phiên và phiếu để sửa.
+- Xác nhận demo chỉ cập nhật UI, không gọi API tài chính và không giả lập
+  trạng thái chuyển tiền/nạp điện thoại thành công.
+- Maven verify:136 tests,0 failures/errors, JAR/formatter qua
+  (`.local/handoff-be-verify.log`). FE42 tests và production build qua
+  (`.local/handoff-tests-final.log`, `.local/handoff-build-final.log`).
+- Browser live4 luồng chuyển tiền/nạp ở375px và1440px qua: thiếu trường,
+  tự bàn giao, xác nhận local, quay lại và mở lại. Các regression8 ca chat ở
+ 1440/390px và2 ca nạp/sửa phiếu qua. Asset gốc được load và kiểm kích thước;
+  screenshot `.local/confirmation-*.png` đã được kiểm tra trực quan.
+- Demo restart qua scripts/start-banking-demo.ps1, UI5173/Chat8080/banking8092,
+  Azure mặc định; phiên mở/đóng qua UI proxy đã kiểm tra sau restart.
+- Không đổi API/DB, chưa gọi giao dịch thật/MFA. Source giao diện chưa commit.
+
 ## 2026-11-26: happy case tối giản — bản hiện hành
 
 - Phạm vi đã chốt: chuyển tiền + nạp điện thoại, text/ảnh, bổ sung/sửa form,
@@ -542,3 +560,18 @@ During development, failure-first regressions exposed and fixed amount ambiguity
   (.local/banking-chat-postman.json). The default start-banking-demo command also
   rebuilt successfully with all 106 tests while BANKING_BASE_URL was set; test
   profile explicitly disables the banking URL to isolate legacy fixture tests.
+
+## BankInfo/Bene ? 29/11/2026
+
+- Split mock-backed HTTP clients with independent URL/key/timeout and typed response mapping. Processors now depend on BankingData; FE contract and DB migrations unchanged.
+- Maven verify: 149 tests passed (`.local/banking-split-verify.log`). Banking mock: 7 tests passed.
+- Standalone Spring application with an isolated in-memory DB and two mock servers using different keys: catalog calls passed for demo-alice, demo-empty and demo-duplicate. Temporary processes stopped (`.local/bankinfo-bene-smoke-result.log`). AI was not invoked by this catalog smoke.
+- Read-only review: no actionable findings. Secret scan353 files PASS; git diff --check PASS. Production endpoint/auth/schema integration remains pending actual BankInfo/Bene contracts.
+
+## Public build / generated OpenAPI ?30/11/2026
+
+- Boot4.1.1, SpringAI2.0.3, springdoc3.1.1 and Jackson3 compile/run with public Maven dependencies. H2 local pinned2.3.232 after reproducing2.4.240 closed-session constraint errors in migration tests. Applied Liquibase files unchanged.
+- Full Maven verify:149 tests passed (`.local/public-build-final-verify.log`); final Swagger-only verify after adding413/415 documentation:3 tests passed (`.local/public-build-release-verify.log`). Executable/source jars produced.
+- Isolated application smoke: Swagger UI/JSON/YAML/grouped docs and exported spec, open/history/close chat and two independent BankInfo/Bene mock endpoints passed for three owners (`.local/public-build-final-smoke-result.log`). Temporary processes stopped. AI inference was not called by this application smoke; adapter/API test suites passed.
+- Final exported OpenAPI validated with Ajv2020 against9 greeting/pending/ready/invalid draft cases. Review found and verified fixes for nullable refs and recursive polymorphic schema. No schema validator added to runtime dependencies.
+- YAML placeholders preserved; secret scan358 files PASS; git diff --check PASS. Existing IntelliJ/demo processes and unrelated user changes preserved. Oracle integration remains unverified on live Oracle.

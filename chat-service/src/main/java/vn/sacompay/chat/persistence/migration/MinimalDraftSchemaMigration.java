@@ -1,8 +1,8 @@
 package vn.sacompay.chat.persistence.migration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -249,9 +249,9 @@ public final class MinimalDraftSchemaMigration implements CustomTaskChange {
         if (json.isObject()) {
             if (json.hasNonNull("draft_id") && json.hasNonNull("version") && json.size() > 2)
                 drafts.add(publicDraft(json));
-            json.elements().forEachRemaining(child -> collectDrafts(child, drafts));
+            json.values().iterator().forEachRemaining(child -> collectDrafts(child, drafts));
         } else if (json.isArray())
-            json.elements().forEachRemaining(child -> collectDrafts(child, drafts));
+            json.values().iterator().forEachRemaining(child -> collectDrafts(child, drafts));
     }
 
     private JsonNode publicDraft(JsonNode json) {
@@ -264,15 +264,17 @@ public final class MinimalDraftSchemaMigration implements CustomTaskChange {
         if (json.isObject()) {
             ObjectNode object = (ObjectNode) json;
             List<String> removed = new ArrayList<>();
-            object.fieldNames()
+            object.propertyNames()
+                    .iterator()
                     .forEachRemaining(
                             name -> {
                                 if (name.startsWith("_") || name.equals("bank_options"))
                                     removed.add(name);
                             });
             object.remove(removed);
-            object.elements().forEachRemaining(this::stripTransientFields);
-        } else if (json.isArray()) json.elements().forEachRemaining(this::stripTransientFields);
+            object.values().iterator().forEachRemaining(this::stripTransientFields);
+        } else if (json.isArray())
+            json.values().iterator().forEachRemaining(this::stripTransientFields);
     }
 
     private static void require(boolean valid, String message) throws SQLException {

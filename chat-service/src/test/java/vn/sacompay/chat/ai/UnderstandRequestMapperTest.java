@@ -2,7 +2,7 @@ package vn.sacompay.chat.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
@@ -82,7 +82,7 @@ class UnderstandRequestMapperTest {
         assertThat(request.message().image().dataBase64()).isEqualTo("aW1hZ2U=");
         var image = new ObjectMapper().valueToTree(request).path("message").path("image");
         assertThat(image.has("qr")).isFalse();
-        assertThat(image.fieldNames())
+        assertThat(image.propertyNames().iterator())
                 .toIterable()
                 .containsExactlyInAnyOrder("image_id", "media_type", "data_base64");
     }

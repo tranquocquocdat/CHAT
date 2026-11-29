@@ -23,10 +23,20 @@ springdoc:
   api-docs:
     version: OPENAPI_3_1
   swagger-ui:
+    url: /api.yaml
     disable-swagger-default-url: true
     validator-url: none
 chat:
   fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
+  # Mock-backed contracts for now; endpoints and credentials are independent.
+  bank-info:
+    base-url: ${BANK_INFO_BASE_URL:${BANKING_BASE_URL:}}
+    key: ${BANK_INFO_KEY:${BANKING_MOCK_KEY:demo-banking-key}}
+    timeout-ms: ${BANK_INFO_TIMEOUT_MS:${BANKING_TIMEOUT_MS:2000}}
+  bene:
+    base-url: ${BENE_BASE_URL:${BANKING_BASE_URL:}}
+    key: ${BENE_KEY:${BANKING_MOCK_KEY:demo-banking-key}}
+    timeout-ms: ${BENE_TIMEOUT_MS:${BANKING_TIMEOUT_MS:2000}}
   enabled: ${SAMI_ENABLED:true}
   image-enabled: ${IMAGE_ENABLED:true}
   ai:

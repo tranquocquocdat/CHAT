@@ -2,7 +2,7 @@ package vn.sacompay.chat.api;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 
 import org.junit.jupiter.api.Test;
 

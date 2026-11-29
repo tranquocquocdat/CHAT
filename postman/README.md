@@ -1,5 +1,10 @@
 # Postman cho demo ChatPay local
 
+BankInfo và Bene đã có HTTP client/cấu hình riêng trong BE, hiện dùng contract
+mock cũ nên các request Postman không đổi. Cấu hình `BANK_INFO_BASE_URL` và
+`BENE_BASE_URL` ở BE, không ở environment Chat của Postman. Xem
+[tích hợp BankInfo/Bene](../docs/bankinfo-bene.md).
+
 Import [SAMI-ChatPay.postman_collection.json](SAMI-ChatPay.postman_collection.json)
 và [SAMI-Local.postman_environment.json](SAMI-Local.postman_environment.json).
 Chọn **SAMI Local**, giữ `samiBaseUrl=http://127.0.0.1:8080` và

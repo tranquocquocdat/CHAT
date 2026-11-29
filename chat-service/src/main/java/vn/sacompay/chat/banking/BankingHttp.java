@@ -1,0 +1,71 @@
+package vn.sacompay.chat.banking;
+
+import tools.jackson.databind.JsonNode;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import vn.sacompay.chat.support.IntegrationContract;
+import vn.sacompay.chat.support.Json;
+
+/** Transport for mock-backed BankInfo/Bene adapters; no cross-service credential sharing. */
+final class BankingHttp {
+    private final Json json;
+    private final String baseUrl;
+    private final String key;
+    private final Duration timeout;
+    private final HttpClient http;
+
+    BankingHttp(Json json, String baseUrl, String key, long timeoutMs) {
+        this.json = json;
+        this.baseUrl = baseUrl.strip().replaceAll("/+$", "");
+        this.key = key;
+        this.timeout = Duration.ofMillis(timeoutMs);
+        this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
+    }
+
+    boolean enabled() {
+        return !baseUrl.isBlank();
+    }
+
+    JsonNode list(String query, String owner) {
+        if (!enabled()) throw new BankingFailure("Banking endpoint is not configured");
+        if (owner == null || owner.isBlank()) throw new BankingFailure("Missing banking owner");
+        try {
+            var request =
+                    HttpRequest.newBuilder(
+                                    URI.create(
+                                            baseUrl
+                                                    + IntegrationContract.BANKING_PREFIX
+                                                    + query
+                                                    + URLEncoder.encode(
+                                                            owner, StandardCharsets.UTF_8)))
+                            .timeout(timeout)
+                            .header(IntegrationContract.INTERNAL_KEY_HEADER, key)
+                            .header("Accept", "application/json")
+                            .GET()
+                            .build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200)
+                throw new BankingFailure("Banking HTTP " + response.statusCode());
+            var data = json.node(response.body()).path("data");
+            if (!data.isArray()) throw new BankingFailure("Invalid banking list");
+            return data;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BankingFailure("Banking request interrupted");
+        } catch (BankingFailure e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BankingFailure("Banking request failed");
+        }
+    }
+
+    static String text(JsonNode node, String name) {
+        var value = node.path(name);
+        if (!value.isTextual() || value.textValue().isBlank())
+            throw new BankingFailure("Invalid banking field " + name);
+        return value.textValue();
+    }
+}

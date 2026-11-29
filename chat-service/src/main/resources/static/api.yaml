@@ -1,0 +1,747 @@
+# Source of truth: edit here, then run mvn clean compile. Do not edit generated Java.
+openapi: "3.1.0"
+info:
+  title: "SAMI Chat Service"
+  version: "1.0.0"
+  description: "Transfer and mobile topup review drafts; no real transaction or MFA. This file is the authoritative HTTP contract."
+  x-api-group-name: "Platform Services"
+  x-api-icon-name: "chat"
+  x-api-tags:
+    - "chat-service"
+    - "Platform"
+  x-is-api: true
+servers:
+  -
+    url: "/"
+security:
+  -
+    bearerAuth: []
+tags:
+  -
+    name: "Chat"
+    description: "Chat sessions, messages and review drafts"
+  -
+    name: "Demo"
+    description: "Local/demo banking catalog"
+paths:
+  "/sami/v1/chats":
+    post:
+      tags:
+        - "Chat"
+      operationId: "openChat"
+      summary: "Open a chat session"
+      responses:
+        "201":
+          description: "Chat opened"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/OpenChatResponse"
+        "400":
+          description: "Invalid JSON or input"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Chat not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Turn conflict or stale draft"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Temporarily unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/sami/v1/chats/{chat}":
+    delete:
+      tags:
+        - "Chat"
+      operationId: "closeChat"
+      summary: "Close a chat session"
+      parameters:
+        -
+          name: "chat"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "Chat closed"
+        "400":
+          description: "Invalid JSON or input"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Chat not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Turn conflict or stale draft"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Temporarily unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/sami/v1/chats/{chat}/messages":
+    post:
+      tags:
+        - "Chat"
+      operationId: "sendMessage"
+      summary: "Send text/image or edit a draft"
+      description: "TEXT requires text; IMAGE requires image and optional text; ACTION requires action. Retry must keep the original client_msg_id and JSON payload."
+      parameters:
+        -
+          name: "chat"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/MessageRequest"
+            examples:
+              transfer:
+                value:
+                  client_msg_id: "example-transfer-1"
+                  type: "TEXT"
+                  text: "Chuy?n m? ti?n ch?"
+                  language: "vi"
+              topup:
+                value:
+                  client_msg_id: "example-topup-1"
+                  type: "TEXT"
+                  text: "N?p 50k cho 0981234567"
+                  language: "vi"
+      responses:
+        "200":
+          description: "User and Sami messages"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SendResponse"
+        "400":
+          description: "Invalid JSON or input"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Chat not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Turn conflict or stale draft"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "413":
+          description: "Image exceeds configured limit"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "415":
+          description: "Unsupported or disabled image"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Temporarily unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      tags:
+        - "Chat"
+      operationId: "chatHistory"
+      summary: "Read chat history using a cursor"
+      parameters:
+        -
+          name: "chat"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            format: "int32"
+            default: 20
+          description: "1 to 100; messages returned in chronological order"
+        -
+          name: "before"
+          in: "query"
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "History page"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HistoryPage"
+        "400":
+          description: "Invalid JSON or input"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Chat not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Turn conflict or stale draft"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Temporarily unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/sami/v1/demo/catalog":
+    get:
+      tags:
+        - "Demo"
+      operationId: "demoCatalog"
+      summary: "Read demo banks, beneficiaries and source accounts"
+      responses:
+        "200":
+          description: "Demo catalog"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DemoCatalog"
+        "401":
+          description: "Authentication required"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Banking unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      description: "Local/demo tokens: demo-alice, demo-bob, demo-empty, demo-duplicate."
+  schemas:
+    MessageRequest:
+      type: "object"
+      properties:
+        client_msg_id:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+          pattern: "^[A-Za-z0-9._:-]+$"
+        type:
+          type: "string"
+          enum:
+            - "TEXT"
+            - "IMAGE"
+            - "ACTION"
+        text:
+          type:
+            - "string"
+            - "null"
+          maxLength: 500
+        language:
+          type:
+            - "string"
+            - "null"
+          description: "vi or en; defaults to vi"
+        image:
+          anyOf:
+            -
+              "$ref": "#/components/schemas/ImageInput"
+            -
+              type: "null"
+        action:
+          anyOf:
+            -
+              "$ref": "#/components/schemas/ActionInput"
+            -
+              type: "null"
+      required:
+        - "client_msg_id"
+        - "type"
+      additionalProperties: false
+    ImageInput:
+      type: "object"
+      properties:
+        media_type:
+          type: "string"
+          enum:
+            - "image/png"
+            - "image/jpeg"
+        data_base64:
+          type: "string"
+          minLength: 1
+      required:
+        - "media_type"
+        - "data_base64"
+      additionalProperties: false
+    ActionInput:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "EDIT_DRAFT"
+          description: "Omit to use EDIT_DRAFT"
+        draft_id:
+          type: "string"
+        version:
+          type: "integer"
+          format: "int32"
+          minimum: 1
+        changes:
+          "$ref": "#/components/schemas/DraftChanges"
+      required:
+        - "draft_id"
+        - "version"
+        - "changes"
+      additionalProperties: false
+    DraftChanges:
+      type: "object"
+      properties:
+        bank_code:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+        account_no:
+          type: "string"
+          pattern: "^(?=.*[0-9])[A-Za-z0-9]{6,34}$"
+        amount:
+          type: "integer"
+          format: "int64"
+          minimum: 1
+          maximum: 999999999999
+        reference:
+          type: "string"
+          maxLength: 190
+        source_account_ref:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+        phone_number:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+      additionalProperties: false
+      minProperties: 1
+    SourceAccount:
+      type: "object"
+      properties:
+        ref:
+          type: "string"
+        display:
+          type: "string"
+      required:
+        - "ref"
+        - "display"
+      additionalProperties: false
+    Bank:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        name:
+          type: "string"
+      required:
+        - "code"
+        - "name"
+      additionalProperties: false
+    DraftView:
+      oneOf:
+        -
+          "$ref": "#/components/schemas/TransferDraft"
+        -
+          "$ref": "#/components/schemas/TopupDraft"
+      discriminator:
+        propertyName: "task_type"
+        mapping:
+          "transfer.domestic": "#/components/schemas/TransferDraft"
+          "mobile.topup": "#/components/schemas/TopupDraft"
+    TransferDraft:
+      type: "object"
+      properties:
+        draft_id:
+          type: "string"
+        version:
+          type: "integer"
+          format: "int32"
+          minimum: 1
+        status:
+          type: "string"
+        task_type:
+          type: "string"
+          pattern: "^transfer\\.domestic$"
+          default: "transfer.domestic"
+        source_account:
+          anyOf:
+            -
+              "$ref": "#/components/schemas/SourceAccount"
+            -
+              type: "null"
+        target_bank:
+          anyOf:
+            -
+              "$ref": "#/components/schemas/Bank"
+            -
+              type: "null"
+        target_account:
+          type:
+            - "string"
+            - "null"
+        beneficiary_name:
+          type:
+            - "string"
+            - "null"
+        amount:
+          type:
+            - "integer"
+            - "null"
+          format: "int64"
+        transfer_content:
+          type:
+            - "string"
+            - "null"
+        missing_fields:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "draft_id"
+        - "version"
+        - "status"
+        - "task_type"
+        - "missing_fields"
+      additionalProperties: false
+      x-discriminator-value: "transfer.domestic"
+    TopupDraft:
+      type: "object"
+      properties:
+        draft_id:
+          type: "string"
+        version:
+          type: "integer"
+          format: "int32"
+          minimum: 1
+        status:
+          type: "string"
+        task_type:
+          type: "string"
+          pattern: "^mobile\\.topup$"
+          default: "mobile.topup"
+        phone_number:
+          type:
+            - "string"
+            - "null"
+        provider_code:
+          type:
+            - "string"
+            - "null"
+        provider_name:
+          type:
+            - "string"
+            - "null"
+        amount:
+          type:
+            - "integer"
+            - "null"
+          format: "int64"
+        source_account:
+          anyOf:
+            -
+              "$ref": "#/components/schemas/SourceAccount"
+            -
+              type: "null"
+        fee:
+          type: "integer"
+          format: "int64"
+        total_amount:
+          type:
+            - "integer"
+            - "null"
+          format: "int64"
+        missing_fields:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "draft_id"
+        - "version"
+        - "status"
+        - "task_type"
+        - "fee"
+        - "missing_fields"
+      additionalProperties: false
+      x-discriminator-value: "mobile.topup"
+    ChatMessage:
+      type: "object"
+      properties:
+        message_id:
+          type: "string"
+        sequence:
+          type: "integer"
+          format: "int64"
+        role:
+          type: "string"
+          enum:
+            - "USER"
+            - "SAMI"
+        created_at:
+          type: "string"
+        client_msg_id:
+          type: "string"
+        text:
+          type: "string"
+        attachment:
+          "$ref": "#/components/schemas/Attachment"
+        draft:
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)"
+          allOf:
+            -
+              anyOf:
+                -
+                  "$ref": "#/components/schemas/DraftView"
+                -
+                  type: "null"
+      required:
+        - "message_id"
+        - "sequence"
+        - "role"
+        - "created_at"
+        - "draft"
+      additionalProperties: false
+      x-class-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)"
+    Attachment:
+      type: "object"
+      properties:
+        media_type:
+          type: "string"
+      required:
+        - "media_type"
+      additionalProperties: false
+    Config:
+      type: "object"
+      properties:
+        image_enabled:
+          type: "boolean"
+        image_limit_bytes:
+          type: "integer"
+          format: "int32"
+        text_limit:
+          type: "integer"
+          format: "int32"
+      required:
+        - "image_enabled"
+        - "image_limit_bytes"
+        - "text_limit"
+      additionalProperties: false
+    OpenChatResponse:
+      type: "object"
+      properties:
+        chat_id:
+          type: "string"
+        messages:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ChatMessage"
+        config:
+          "$ref": "#/components/schemas/Config"
+      required:
+        - "chat_id"
+        - "messages"
+        - "config"
+      additionalProperties: false
+    SendResponse:
+      type: "object"
+      properties:
+        chat_id:
+          type: "string"
+        messages:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ChatMessage"
+      required:
+        - "chat_id"
+        - "messages"
+      additionalProperties: false
+    HistoryPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ChatMessage"
+        next_cursor:
+          type:
+            - "string"
+            - "null"
+        has_more:
+          type: "boolean"
+      required:
+        - "items"
+        - "next_cursor"
+        - "has_more"
+      additionalProperties: false
+    ErrorResponse:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        message:
+          type: "string"
+        retryable:
+          type: "boolean"
+      required:
+        - "code"
+        - "message"
+        - "retryable"
+      additionalProperties: false
+    DemoBank:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        provider_code:
+          type: "string"
+        name:
+          type: "string"
+        description:
+          type: "string"
+        supported:
+          type: "boolean"
+      required:
+        - "code"
+        - "provider_code"
+        - "name"
+        - "description"
+        - "supported"
+      additionalProperties: false
+    DemoBeneficiary:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        display_name:
+          type: "string"
+        name:
+          type: "string"
+        bank_code:
+          type: "string"
+        bank_name:
+          type: "string"
+        account_no:
+          type: "string"
+      required:
+        - "id"
+        - "display_name"
+        - "name"
+        - "bank_code"
+        - "bank_name"
+        - "account_no"
+      additionalProperties: false
+    SourceAccountOption:
+      type: "object"
+      properties:
+        ref:
+          type: "string"
+        display:
+          type: "string"
+        balance:
+          type: "integer"
+          format: "int64"
+      required:
+        - "ref"
+        - "display"
+        - "balance"
+      additionalProperties: false
+    DemoCatalog:
+      type: "object"
+      properties:
+        dataset:
+          type: "string"
+        banks:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/DemoBank"
+        beneficiaries:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/DemoBeneficiary"
+        accounts:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/SourceAccountOption"
+      required:
+        - "dataset"
+        - "banks"
+        - "beneficiaries"
+        - "accounts"
+      additionalProperties: false

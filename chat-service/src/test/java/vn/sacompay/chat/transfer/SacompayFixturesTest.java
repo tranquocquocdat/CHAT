@@ -2,7 +2,7 @@ package vn.sacompay.chat.transfer;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
@@ -130,6 +130,20 @@ class SacompayFixturesTest {
         assertThat(duplicate.draft().progress().missingFields())
                 .containsExactly("bank", "account_no");
         assertThat(((TransferDraft) duplicate.draft()).account()).isNull();
+    }
+
+    @Test
+    void fullOfficialNameWithVietnameseAccentsResolvesSavedRecipient() {
+        var result =
+                text(
+                        "demo-alice",
+                        "Chuyển cho Phạm Văn Tú 500k",
+                        Map.of("amount", List.of(candidate(500000, "500k"))));
+        var draft = (TransferDraft) result.draft();
+        assertThat(draft.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(draft.bankCode()).isEqualTo("970422");
+        assertThat(draft.account()).isEqualTo("0911223344");
+        assertThat(draft.beneficiaryName()).isEqualTo("PHAM VAN TU");
     }
 
     @Test

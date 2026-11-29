@@ -2,7 +2,7 @@ package vn.sacompay.chat.application;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,6 +51,8 @@ class ChatTurnProcessorTest {
         var body =
                 json.mapper.convertValue(
                         Map.of(
+                                "schema_version",
+                                1,
                                 "intent",
                                 intent,
                                 "relation",
@@ -148,6 +150,8 @@ class ChatTurnProcessorTest {
         var body =
                 json.mapper.convertValue(
                         Map.of(
+                                "schema_version",
+                                1,
                                 "intent",
                                 "transfer.domestic",
                                 "relation",

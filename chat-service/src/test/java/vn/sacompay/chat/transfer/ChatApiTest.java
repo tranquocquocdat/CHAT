@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
@@ -254,6 +254,43 @@ class ChatApiTest {
                                 .content(json.writeValueAsString(text("second", "different"))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+    }
+
+    @Test
+    void generatedRequestBindingDoesNotEraseRawPresenceForIdempotency() throws Exception {
+        String chat = open();
+        var payload = text("raw-presence", "VCB STK 0123456789 500k");
+        var original = send(chat, payload);
+        var changed = new java.util.HashMap<String, Object>(payload);
+        changed.put("language", null);
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(json.writeValueAsString(changed)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        assertThat(send(chat, payload)).isEqualTo(original);
+    }
+
+    @Test
+    void generatedBeanValidationKeepsTheChatErrorEnvelopeAndCreatesNoTurn() throws Exception {
+        String chat = open();
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(
+                                        json.writeValueAsString(text("too-long", "a".repeat(501)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.retryable").value(false));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isZero();
     }
 
     @Test

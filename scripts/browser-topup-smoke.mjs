@@ -27,10 +27,15 @@ try {
       await action();
       const r = await response;
       assert.equal(r.status(), 200);
+      const body = await r.json();
+      if (body.messages[1]?.draft?.status === 'PENDING_CONFIRM') {
+        await page.locator('.business-confirmation').waitFor();
+        await page.getByRole('button', { name: 'Quay lại chat để sửa', exact: true }).click();
+      }
       await page.waitForFunction(
         () => document.querySelector('.composer textarea')?.disabled === false,
       );
-      return r.json();
+      return body;
     }
     await submit(async () => {
       await page.getByRole('textbox', { name: 'Tin nhắn cho Sami' }).fill('Nạp cho số 0981234567');
@@ -49,10 +54,7 @@ try {
     const edited = await submit(() =>
       slip.getByRole('button', { name: 'Cập nhật phiếu', exact: true }).click(),
     );
-    assert.equal(
-      edited.messages[1].draft.phone_number,
-      '0912345678',
-    );
+    assert.equal(edited.messages[1].draft.phone_number, '0912345678');
     assert.equal(edited.messages[1].draft.status, 'PENDING_CONFIRM');
     const active = page.locator('.topup-slip').last();
     await active.getByText('VinaPhone', { exact: true }).waitFor();
