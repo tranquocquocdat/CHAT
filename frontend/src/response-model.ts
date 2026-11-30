@@ -10,14 +10,14 @@ import type { ChatMessage, Draft, DraftChanges, SendInput, TaskDraft } from './t
 export function reviewReady(draft: Draft): boolean {
   return (
     draft.status === DRAFT_STATUS.CONFIRM &&
-    draft.missing_fields.length === 0 &&
+    draft.missingFields.length === 0 &&
     typeof draft.amount === 'number' &&
     draft.amount > 0 &&
-    !!draft.target_bank &&
-    !!draft.target_account &&
-    !!draft.beneficiary_name &&
-    !!draft.source_account?.ref &&
-    !!draft.source_account?.display
+    !!draft.targetBank &&
+    !!draft.targetAccount &&
+    !!draft.beneficiaryName &&
+    !!draft.sourceAccount?.ref &&
+    !!draft.sourceAccount?.display
   );
 }
 
@@ -25,11 +25,11 @@ export type DraftFormValues = Partial<Record<keyof DraftChanges, string>>;
 
 export function supplementInput(draft: Draft, values: DraftFormValues): SendInput | null {
   const original: DraftFormValues = {
-    bank_code: draft.target_bank?.code || '',
-    account_no: draft.target_account || '',
+    bankCode: draft.targetBank?.code || '',
+    accountNo: draft.targetAccount || '',
     amount: draft.amount === null ? '' : String(draft.amount),
-    reference: draft.transfer_content || '',
-    source_account_ref: draft.source_account?.ref || '',
+    reference: draft.transferContent || '',
+    sourceAccountRef: draft.sourceAccount?.ref || '',
   };
   const changes: DraftChanges = {};
   for (const key of Object.keys(values) as (keyof DraftChanges)[]) {
@@ -39,14 +39,14 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0)
         return null;
       if (Number(value) !== draft.amount) changes.amount = Number(value);
-    } else if (key === 'account_no') {
+    } else if (key === 'accountNo') {
       if (!/^(?=.*[0-9])[A-Za-z0-9]{6,34}$/.test(value)) return null;
-      changes.account_no = value;
+      changes.accountNo = value;
     } else if (key === 'reference') {
       if (value.length > CHAT_LIMITS.REFERENCE) return null;
       changes.reference = value;
     } else {
-      if (!value || (key === 'bank_code' && !/^[A-Za-z0-9_-]{1,32}$/.test(value))) return null;
+      if (!value || (key === 'bankCode' && !/^[A-Za-z0-9_-]{1,32}$/.test(value))) return null;
       changes[key] = value;
     }
   }
@@ -55,7 +55,7 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
         type: MESSAGE_TYPE.ACTION,
         action: {
           type: ACTION_TYPE.EDIT,
-          draft_id: draft.draft_id,
+          draftId: draft.draftId,
           version: draft.version,
           changes,
         },
@@ -67,6 +67,6 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
 export function activeDraft(messages: ChatMessage[]): TaskDraft | null {
   const latest = messages
     .filter((item) => item.role === MESSAGE_ROLE.SAMI)
-    .sort((a, b) => b.sequence - a.sequence || b.message_id.localeCompare(a.message_id))[0];
+    .sort((a, b) => b.sequence - a.sequence || b.messageId.localeCompare(a.messageId))[0];
   return latest?.draft ?? null;
 }

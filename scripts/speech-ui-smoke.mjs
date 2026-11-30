@@ -29,15 +29,15 @@ try {
       route.fulfill({
         status: 201,
         json: {
-          chat_id: 'voice-demo',
+          chatId: 'voice-demo',
           messages: [
             {
-              message_id: 'welcome',
+              messageId: 'welcome',
               sequence: 1,
               role: 'SAMI',
               text: 'Xin chào',
               draft: null,
-              created_at: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
             },
           ],
         },
@@ -46,28 +46,28 @@ try {
     await page.route('**/sami/v1/chats/voice-demo', (route) => route.fulfill({ status: 204 }));
     await page.route('**/sami/v1/chats/voice-demo/messages', async (route) => {
       if (route.request().method() !== 'POST')
-        return route.fulfill({ json: { items: [], has_more: false, next_cursor: null } });
+        return route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } });
       const body = route.request().postDataJSON();
       posted.push(body);
       await route.fulfill({
         json: {
-          chat_id: 'voice-demo',
+          chatId: 'voice-demo',
           messages: [
             {
-              message_id: 'user',
+              messageId: 'user',
               sequence: 2,
               role: 'USER',
-              client_msg_id: body.client_msg_id,
+              clientMessageId: body.clientMessageId,
               text: body.text,
-              created_at: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
             },
             {
-              message_id: 'reply',
+              messageId: 'reply',
               sequence: 3,
               role: 'SAMI',
               text: 'Đã nhận',
               draft: null,
-              created_at: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
             },
           ],
         },

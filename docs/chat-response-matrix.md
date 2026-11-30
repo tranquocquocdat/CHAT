@@ -1,13 +1,13 @@
-# Nội dung Chat trả cho React
+# Nội dung Chat trả cho Mobile
 
-Contract happy case ngày 26/11/2026 thay thế model blocks/phase trước đây.
-POST trả `chat_id` và `messages` của một lượt, không trả lại toàn bộ hội thoại.
+Contract camelCase thay thế model blocks/phase trước đây.
+POST trả `chatId` và `messages` của một lượt, không trả lại toàn bộ hội thoại.
 GET lịch sử mới trả các tin cũ theo cursor.
 
 | Tình huống | Tin Sami | draft |
 | --- | --- | --- |
 | Mở phiên | Lời chào | null |
-| Chuyển tiền thiếu ngân hàng | Hỏi ngân hàng nhận | Phiếu PENDING_INPUT, missing_fields tương ứng |
+| Chuyển tiền thiếu ngân hàng | Hỏi ngân hàng nhận | Phiếu PENDING_INPUT, missingFields tương ứng |
 | Thiếu STK | Hỏi STK | Phiếu giữ thông tin đã có |
 | Thiếu tiền | Hỏi số tiền | Phiếu giữ thông tin đã có |
 | Tra cứu người nhận chưa có kết quả | Hỏi kiểm tra ngân hàng/STK | Phiếu chưa đủ điều kiện kiểm tra |
@@ -21,13 +21,17 @@ GET lịch sử mới trả các tin cũ theo cursor.
 | AI xác định hủy phiếu | Xác nhận đã hủy | null |
 | Retry lượt COMPLETE | Tin đã lưu, cùng ID | Snapshot đã lưu |
 
-Mỗi tin Sami luôn có `text` và `draft` object/null. React render text trước, rồi
-form theo `draft.task_type`. Chỉ form trên tin Sami mới nhất được sửa. History
-có thể chứa snapshot cũ chỉ đọc. Đóng phiếu qua draft:null làm form cũ vô hiệu.
+Tin Sami có nội dung `text` và `draft` object/null. Mobile hiển thị tin nhắn và
+hướng dẫn từ `missingFields`, không render form trong chat. Tin Sami mới nhất
+quyết định phiếu hiện tại; snapshot cũ không ghi đè trạng thái mới.
+Chỉ điều hướng theo `draft.taskType` khi PENDING_CONFIRM, missingFields rỗng và
+dữ liệu hợp lệ. Điều hướng không đồng nghĩa giao dịch đã thực thi hoặc thành công.
 
 Ảnh/QR luôn gọi AI. Chat không giải mã QR, không xử lý fallback. Không có block
 notice, amount_suggestions, option_list hoặc bộ máy phản đối thông tin. Trường
-cần sửa được nhập trực tiếp trên form; version cũ trả409 STALE_DRAFT.
+cần sửa được nhập trên màn nghiệp vụ qua ACTION; version cũ trả 409 STALE_DRAFT.
+
+Ngôn ngữ lấy từ `X-LanguageCode` theo [chuẩn header](mobile-headers.md).
 
 Xem [schema](../contracts/chat-service.openapi.json) và
 [luồng source](typed-chat-flow.md).

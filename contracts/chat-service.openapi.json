@@ -101,7 +101,39 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestTime"
+          },
+          {
+            "$ref": "#/components/parameters/XDeviceId"
+          },
+          {
+            "$ref": "#/components/parameters/XTraceId"
+          },
+          {
+            "$ref": "#/components/parameters/XNonce"
+          },
+          {
+            "$ref": "#/components/parameters/XAppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/XDevicePlatform"
+          },
+          {
+            "$ref": "#/components/parameters/XLanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/XForwardedFor"
+          },
+          {
+            "$ref": "#/components/parameters/UserAgent"
+          }
+        ]
       }
     },
     "/sami/v1/chats/{chat}": {
@@ -119,6 +151,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestTime"
+          },
+          {
+            "$ref": "#/components/parameters/XDeviceId"
+          },
+          {
+            "$ref": "#/components/parameters/XTraceId"
+          },
+          {
+            "$ref": "#/components/parameters/XNonce"
+          },
+          {
+            "$ref": "#/components/parameters/XAppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/XDevicePlatform"
+          },
+          {
+            "$ref": "#/components/parameters/XLanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/XForwardedFor"
+          },
+          {
+            "$ref": "#/components/parameters/UserAgent"
           }
         ],
         "responses": {
@@ -194,6 +256,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestTime"
+          },
+          {
+            "$ref": "#/components/parameters/XDeviceId"
+          },
+          {
+            "$ref": "#/components/parameters/XTraceId"
+          },
+          {
+            "$ref": "#/components/parameters/XNonce"
+          },
+          {
+            "$ref": "#/components/parameters/XAppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/XDevicePlatform"
+          },
+          {
+            "$ref": "#/components/parameters/XLanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/XForwardedFor"
+          },
+          {
+            "$ref": "#/components/parameters/UserAgent"
           }
         ],
         "requestBody": {
@@ -338,6 +430,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestTime"
+          },
+          {
+            "$ref": "#/components/parameters/XDeviceId"
+          },
+          {
+            "$ref": "#/components/parameters/XTraceId"
+          },
+          {
+            "$ref": "#/components/parameters/XNonce"
+          },
+          {
+            "$ref": "#/components/parameters/XAppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/XDevicePlatform"
+          },
+          {
+            "$ref": "#/components/parameters/XLanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/XForwardedFor"
+          },
+          {
+            "$ref": "#/components/parameters/UserAgent"
           }
         ],
         "responses": {
@@ -442,7 +564,39 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Signature"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestTime"
+          },
+          {
+            "$ref": "#/components/parameters/XDeviceId"
+          },
+          {
+            "$ref": "#/components/parameters/XTraceId"
+          },
+          {
+            "$ref": "#/components/parameters/XNonce"
+          },
+          {
+            "$ref": "#/components/parameters/XAppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/XDevicePlatform"
+          },
+          {
+            "$ref": "#/components/parameters/XLanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/XForwardedFor"
+          },
+          {
+            "$ref": "#/components/parameters/UserAgent"
+          }
+        ]
       }
     }
   },
@@ -484,7 +638,8 @@
               "string",
               "null"
             ],
-            "description": "vi or en; defaults to vi"
+            "description": "Deprecated compatibility input, ignored. Send X-LanguageCode header instead.",
+            "deprecated": true
           },
           "image": {
             "anyOf": [
@@ -516,21 +671,21 @@
       "ImageInput": {
         "type": "object",
         "properties": {
-          "media_type": {
+          "mediaType": {
             "type": "string",
             "enum": [
               "image/png",
               "image/jpeg"
             ]
           },
-          "data_base64": {
+          "dataBase64": {
             "type": "string",
             "minLength": 1
           }
         },
         "required": [
-          "media_type",
-          "data_base64"
+          "mediaType",
+          "dataBase64"
         ],
         "additionalProperties": false
       },
@@ -544,7 +699,7 @@
             ],
             "description": "Omit to use EDIT_DRAFT"
           },
-          "draft_id": {
+          "draftId": {
             "type": "string"
           },
           "version": {
@@ -557,7 +712,7 @@
           }
         },
         "required": [
-          "draft_id",
+          "draftId",
           "version",
           "changes"
         ],
@@ -566,12 +721,12 @@
       "DraftChanges": {
         "type": "object",
         "properties": {
-          "bank_code": {
+          "bankCode": {
             "type": "string",
             "minLength": 1,
             "maxLength": 128
           },
-          "account_no": {
+          "accountNo": {
             "type": "string",
             "pattern": "^(?=.*[0-9])[A-Za-z0-9]{6,34}$"
           },
@@ -585,12 +740,12 @@
             "type": "string",
             "maxLength": 190
           },
-          "source_account_ref": {
+          "sourceAccountRef": {
             "type": "string",
             "minLength": 1,
             "maxLength": 128
           },
-          "phone_number": {
+          "phoneNumber": {
             "type": "string",
             "minLength": 1,
             "maxLength": 128
@@ -641,7 +796,7 @@
           }
         ],
         "discriminator": {
-          "propertyName": "task_type",
+          "propertyName": "taskType",
           "mapping": {
             "transfer.domestic": "#/components/schemas/TransferDraft",
             "mobile.topup": "#/components/schemas/TopupDraft"
@@ -651,7 +806,7 @@
       "TransferDraft": {
         "type": "object",
         "properties": {
-          "draft_id": {
+          "draftId": {
             "type": "string"
           },
           "version": {
@@ -662,12 +817,12 @@
           "status": {
             "type": "string"
           },
-          "task_type": {
+          "taskType": {
             "type": "string",
             "pattern": "^transfer\\.domestic$",
             "default": "transfer.domestic"
           },
-          "source_account": {
+          "sourceAccount": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SourceAccount"
@@ -677,7 +832,7 @@
               }
             ]
           },
-          "target_bank": {
+          "targetBank": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Bank"
@@ -687,13 +842,13 @@
               }
             ]
           },
-          "target_account": {
+          "targetAccount": {
             "type": [
               "string",
               "null"
             ]
           },
-          "beneficiary_name": {
+          "beneficiaryName": {
             "type": [
               "string",
               "null"
@@ -706,13 +861,13 @@
             ],
             "format": "int64"
           },
-          "transfer_content": {
+          "transferContent": {
             "type": [
               "string",
               "null"
             ]
           },
-          "missing_fields": {
+          "missingFields": {
             "type": "array",
             "items": {
               "type": "string"
@@ -720,11 +875,11 @@
           }
         },
         "required": [
-          "draft_id",
+          "draftId",
           "version",
           "status",
-          "task_type",
-          "missing_fields"
+          "taskType",
+          "missingFields"
         ],
         "additionalProperties": false,
         "x-discriminator-value": "transfer.domestic"
@@ -732,7 +887,7 @@
       "TopupDraft": {
         "type": "object",
         "properties": {
-          "draft_id": {
+          "draftId": {
             "type": "string"
           },
           "version": {
@@ -743,24 +898,24 @@
           "status": {
             "type": "string"
           },
-          "task_type": {
+          "taskType": {
             "type": "string",
             "pattern": "^mobile\\.topup$",
             "default": "mobile.topup"
           },
-          "phone_number": {
+          "phoneNumber": {
             "type": [
               "string",
               "null"
             ]
           },
-          "provider_code": {
+          "providerCode": {
             "type": [
               "string",
               "null"
             ]
           },
-          "provider_name": {
+          "providerName": {
             "type": [
               "string",
               "null"
@@ -773,7 +928,7 @@
             ],
             "format": "int64"
           },
-          "source_account": {
+          "sourceAccount": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SourceAccount"
@@ -787,14 +942,14 @@
             "type": "integer",
             "format": "int64"
           },
-          "total_amount": {
+          "totalAmount": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64"
           },
-          "missing_fields": {
+          "missingFields": {
             "type": "array",
             "items": {
               "type": "string"
@@ -802,12 +957,12 @@
           }
         },
         "required": [
-          "draft_id",
+          "draftId",
           "version",
           "status",
-          "task_type",
+          "taskType",
           "fee",
-          "missing_fields"
+          "missingFields"
         ],
         "additionalProperties": false,
         "x-discriminator-value": "mobile.topup"
@@ -815,7 +970,7 @@
       "ChatMessage": {
         "type": "object",
         "properties": {
-          "message_id": {
+          "messageId": {
             "type": "string"
           },
           "sequence": {
@@ -829,7 +984,7 @@
               "SAMI"
             ]
           },
-          "created_at": {
+          "createdAt": {
             "type": "string"
           },
           "clientMessageId": {
@@ -858,10 +1013,10 @@
           }
         },
         "required": [
-          "message_id",
+          "messageId",
           "sequence",
           "role",
-          "created_at",
+          "createdAt",
           "draft"
         ],
         "additionalProperties": false,
@@ -870,41 +1025,41 @@
       "Attachment": {
         "type": "object",
         "properties": {
-          "media_type": {
+          "mediaType": {
             "type": "string"
           }
         },
         "required": [
-          "media_type"
+          "mediaType"
         ],
         "additionalProperties": false
       },
       "Config": {
         "type": "object",
         "properties": {
-          "image_enabled": {
+          "imageEnabled": {
             "type": "boolean"
           },
-          "image_limit_bytes": {
+          "imageLimitBytes": {
             "type": "integer",
             "format": "int32"
           },
-          "text_limit": {
+          "textLimit": {
             "type": "integer",
             "format": "int32"
           }
         },
         "required": [
-          "image_enabled",
-          "image_limit_bytes",
-          "text_limit"
+          "imageEnabled",
+          "imageLimitBytes",
+          "textLimit"
         ],
         "additionalProperties": false
       },
       "OpenChatResponse": {
         "type": "object",
         "properties": {
-          "chat_id": {
+          "chatId": {
             "type": "string"
           },
           "messages": {
@@ -918,7 +1073,7 @@
           }
         },
         "required": [
-          "chat_id",
+          "chatId",
           "messages",
           "config"
         ],
@@ -927,7 +1082,7 @@
       "SendResponse": {
         "type": "object",
         "properties": {
-          "chat_id": {
+          "chatId": {
             "type": "string"
           },
           "messages": {
@@ -938,7 +1093,7 @@
           }
         },
         "required": [
-          "chat_id",
+          "chatId",
           "messages"
         ],
         "additionalProperties": false
@@ -952,20 +1107,20 @@
               "$ref": "#/components/schemas/ChatMessage"
             }
           },
-          "next_cursor": {
+          "nextCursor": {
             "type": [
               "string",
               "null"
             ]
           },
-          "has_more": {
+          "hasMore": {
             "type": "boolean"
           }
         },
         "required": [
           "items",
-          "next_cursor",
-          "has_more"
+          "nextCursor",
+          "hasMore"
         ],
         "additionalProperties": false
       },
@@ -995,7 +1150,7 @@
           "code": {
             "type": "string"
           },
-          "provider_code": {
+          "providerCode": {
             "type": "string"
           },
           "name": {
@@ -1010,7 +1165,7 @@
         },
         "required": [
           "code",
-          "provider_code",
+          "providerCode",
           "name",
           "description",
           "supported"
@@ -1023,29 +1178,29 @@
           "id": {
             "type": "string"
           },
-          "display_name": {
+          "displayName": {
             "type": "string"
           },
           "name": {
             "type": "string"
           },
-          "bank_code": {
+          "bankCode": {
             "type": "string"
           },
-          "bank_name": {
+          "bankName": {
             "type": "string"
           },
-          "account_no": {
+          "accountNo": {
             "type": "string"
           }
         },
         "required": [
           "id",
-          "display_name",
+          "displayName",
           "name",
-          "bank_code",
-          "bank_name",
-          "account_no"
+          "bankCode",
+          "bankName",
+          "accountNo"
         ],
         "additionalProperties": false
       },
@@ -1103,7 +1258,108 @@
         ],
         "additionalProperties": false
       }
+    },
+    "parameters": {
+      "Signature": {
+        "name": "Signature",
+        "in": "header",
+        "required": false,
+        "description": "Client signature; demo only checks presence when metadata is required. Cryptographic validation is not implemented.",
+        "schema": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      },
+      "XRequestTime": {
+        "name": "X-RequestTime",
+        "in": "header",
+        "required": false,
+        "description": "Request timestamp. Demo uses ISO-8601 UTC; production format and signing rules must be agreed.",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XDeviceId": {
+        "name": "X-DeviceId",
+        "in": "header",
+        "required": false,
+        "description": "Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XTraceId": {
+        "name": "X-TraceId",
+        "in": "header",
+        "required": false,
+        "description": "HTTP trace ID, distinct from clientMessageId. Echoed in response; generated if omitted in demo.",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XNonce": {
+        "name": "X-Nonce",
+        "in": "header",
+        "required": false,
+        "description": "Per HTTP attempt nonce. Not the idempotency/clientMessageId key.",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XAppVersion": {
+        "name": "X-AppVersion",
+        "in": "header",
+        "required": false,
+        "description": "Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XDevicePlatform": {
+        "name": "X-Device-Platform",
+        "in": "header",
+        "required": false,
+        "description": "Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XLanguageCode": {
+        "name": "X-LanguageCode",
+        "in": "header",
+        "required": false,
+        "description": "Authoritative request language: vi/en, accepts vi-VN/en-US and normalizes to vi/en. Missing defaults to vi in local/demo. Legacy body language is ignored.",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "XForwardedFor": {
+        "name": "X-Forwarded-For",
+        "in": "header",
+        "required": false,
+        "description": "Proxy-supplied network metadata; untrusted without a configured trusted-proxy boundary. Never used as customer identity.",
+        "schema": {
+          "type": "string",
+          "maxLength": 512
+        }
+      },
+      "UserAgent": {
+        "name": "User-Agent",
+        "in": "header",
+        "required": false,
+        "description": "Native client or browser-supplied client information.",
+        "schema": {
+          "type": "string",
+          "maxLength": 512
+        }
+      }
     }
   }
 }
-

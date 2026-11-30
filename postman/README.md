@@ -11,8 +11,15 @@ mock cũ nên các request Postman không đổi. Cấu hình `BANK_INFO_BASE_UR
 Import [SAMI-ChatPay.postman_collection.json](SAMI-ChatPay.postman_collection.json)
 và [SAMI-Local.postman_environment.json](SAMI-Local.postman_environment.json).
 Chọn **SAMI Local**, giữ `samiBaseUrl=http://127.0.0.1:8080` và
-`samiToken=demo-alice`. Chạy từng folder theo thứ tự hoặc Run collection một iteration.
+`AccessToken=demo-alice`. Chạy từng folder theo thứ tự hoặc Run collection một iteration.
 Mỗi folder tự mở và đóng phiên; khi chạy lại, bắt đầu từ bước mở phiên.
+
+Import lại environment SAMI Local để có bộ header chuẩn (Authorization, Signature,
+X-RequestTime, X-DeviceId, X-TraceId, X-Nonce, X-AppVersion, X-Device-Platform,
+X-LanguageCode, X-Forwarded-For, User-Agent và Content-Type). Timestamp/trace/nonce
+tự tạo cho mỗi lần gọi; UUID tin giữ nguyên khi retry. Ngôn ngữ lấy từ
+`X-LanguageCode`, body mới không có `language`. Signature demo chưa được ký/xác minh.
+Xem [quy tắc header, bảo mật và retry](../docs/mobile-headers.md).
 
 | Folder | Luồng |
 | --- | --- |
@@ -30,15 +37,23 @@ Collection có **39 request trong 8 folder**. Collection riêng
 dùng cùng environment, chứa **13 request**, tương ứng folder 05–07.
 PNG fixture đã nhúng base64; không cần chọn file trên máy.
 
-POST tin trả `{chat_id,messages:[USER,SAMI]}`. Tin Sami chứa `text` và `draft`
-là object hiện tại hoặc `null`. Phiếu có `task_type`, `draft_id`, `version`,
-`status`, `missing_fields` cùng các trường nghiệp vụ. Không có blocks, phase,
+POST tin trả `{chatId,messages:[USER,SAMI]}`. Tin Sami chứa `text` và `draft`
+là object hiện tại hoặc `null`. Phiếu có `taskType`, `draftId`, `version`,
+`status`, `missingFields` cùng các trường nghiệp vụ. Không có blocks, phase,
 active_draft hoặc nút lựa chọn. Form gửi ACTION chỉnh sửa theo draft ID/version.
 
-Các biến `samiChatId`, `samiRunId`, `samiDraftId`, `samiDraftVersion` và
+Các biến `samiChatId`, `samiDraftId`, `samiDraftVersion` và
 `samiCursor` được lưu ở collection scope. Không tạo biến trùng tên ở environment
 hoặc data file. Retry giữ nguyên client ID và toàn bộ payload, kể cả version gốc
 của ACTION. Các 409/404/400 trong folder 08 là kết quả mong đợi.
+
+`clientMessageId` là UUID thuần do client tạo, không gắn hậu tố và không phụ thuộc
+tenant/chat ID. FE dùng `crypto.randomUUID()`. Postman sinh UUID trong pre-request
+script của từng request gửi mới, lưu vào biến collection `samiMessageId_*`.
+Tên biến chỉ phân biệt bước demo; giá trị gửi đến BE chỉ là UUID.
+Hai bước Retry và ca kiểm tra trùng ID dùng lại UUID của request gốc;
+nếu chưa chạy request gốc thì script báo lỗi thay vì gửi ID rỗng.
+Không dùng request gửi mới để thử retry; hãy chọn request Retry tương ứng.
 
 Mọi lượt text/ảnh mới đi qua Azure AI, kể cả ảnh chỉ có QR. Chat gửi ảnh gốc;
 Azure tự đọc QR/OCR. AI lỗi thì báo lỗi lượt, không có giải mã QR hoặc fallback
@@ -72,3 +87,17 @@ node scripts/generate-ai-postman.mjs
 Các số kiểm thử trước 26/11/2026 áp dụng contract cũ. Việc sinh collection mới
 không xác nhận đã chạy toàn bộ request live; xem [verification](../docs/verification.md)
 cho kết quả thực tế theo ngày.
+
+## CamelCase Mobile–Chat — 30/11/2026
+
+API local dùng camelCase ở mọi cấp: chatId, clientMessageId, messageId,
+draftId, taskType, missingFields, image.mediaType/dataBase64, nextCursor/hasMore.
+OpenAPI YAML là nguồn chuẩn; không sửa generated Java. Import lại hai collection
+ChatPay/Mobile-Topup để cập nhật body và test script; environment SAMI Local giữ nguyên.
+
+Giá trị trong missingFields là mã nghiệp vụ hiện hành (ví dụ account_no,
+phone_number, source_account); tên property JSON đổi nhưng các mã này không đổi.
+AI, banking upstream và bộ Remote Chat có contract riêng, vẫn giữ wire của chúng.
+StoredChatJson đọc snapshot/replay snake_case cũ thành DTO camelCase, không cập nhật DB
+khi đọc. Request live chỉ nhận camelCase; request cũ phải dùng đúng phiên bản service
+tương ứng. Không đổi payload của cùng clientMessageId khi retry, kể cả sau nâng cấp.

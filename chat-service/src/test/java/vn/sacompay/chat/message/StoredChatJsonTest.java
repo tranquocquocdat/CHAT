@@ -137,7 +137,7 @@ class StoredChatJsonTest {
         assertThat(message.draft().version()).isEqualTo(2);
         assertThat(message.draft().taskType()).isEqualTo("transfer.domestic");
         assertThat(json.write(message))
-                .contains("0012345", "missing_fields")
+                .contains("0012345", "missingFields")
                 .doesNotContain(
                         "blocks",
                         "active_draft",
@@ -165,7 +165,7 @@ class StoredChatJsonTest {
         assertThat(message.draft()).isInstanceOf(TopupDraftView.class);
         assertThat(message.draft().taskType()).isEqualTo("mobile.topup");
         assertThat(json.write(message))
-                .contains("0981234567", "total_amount")
+                .contains("0981234567", "totalAmount")
                 .doesNotContain("_last_question", "target_account", "blocks");
     }
 
@@ -256,5 +256,28 @@ class StoredChatJsonTest {
         assertThat(draft.version()).isEqualTo(4);
         assertThat(draft.progress().lastQuestion()).isEqualTo("How much?");
         assertThat(source).contains("_candidate_choices", "_origin");
+    }
+
+    @Test
+    void oldCompactReplayPreservesMessageIdentityAndBecomesCamelCaseWithoutWriting() {
+        String legacy =
+                """
+            {"chat_id":"chat-1","messages":[
+              {"message_id":"user-1","sequence":2,"role":"USER","created_at":"2026-11-30T00:00:00Z",
+               "client_msg_id":"client-1","attachment":{"media_type":"image/png"},"draft":null},
+              {"message_id":"sami-1","sequence":3,"role":"SAMI","created_at":"2026-11-30T00:00:01Z",
+               "draft":{"draft_id":"draft-1","version":1,"task_type":"mobile.topup","status":"PENDING_INPUT",
+                 "phone_number":"0981234567","fee":0,"missing_fields":["amount"]}}]}
+            """;
+        var replay = stored.replay(legacy);
+        assertThat(replay.chatId()).isEqualTo("chat-1");
+        assertThat(replay.messages().getFirst().messageId()).isEqualTo("user-1");
+        assertThat(replay.messages().getFirst().clientMessageId()).isEqualTo("client-1");
+        assertThat(replay.messages().getFirst().attachment().mediaType()).isEqualTo("image/png");
+        assertThat(replay.messages().getLast().draft().draftId()).isEqualTo("draft-1");
+        assertThat(json.write(replay))
+                .contains("chatId", "messageId", "phoneNumber")
+                .doesNotContain("chat_id", "message_id", "phone_number");
+        assertThat(stored.replay(json.write(replay))).isEqualTo(replay);
     }
 }

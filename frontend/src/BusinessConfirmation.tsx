@@ -29,14 +29,14 @@ export function BusinessConfirmation({
   const [acknowledged, setAcknowledged] = useState(false);
   const [editing, setEditing] = useState(true);
   const [values, setValues] = useState<DraftFormValues>({
-    bank_code: draft.task_type === 'transfer.domestic' ? draft.target_bank?.code || '' : '',
-    account_no: draft.task_type === 'transfer.domestic' ? draft.target_account || '' : '',
+    bankCode: draft.taskType === 'transfer.domestic' ? draft.targetBank?.code || '' : '',
+    accountNo: draft.taskType === 'transfer.domestic' ? draft.targetAccount || '' : '',
     amount: draft.amount === null ? '' : String(draft.amount),
-    reference: draft.task_type === 'transfer.domestic' ? draft.transfer_content || '' : '',
-    source_account_ref: draft.source_account?.ref || '',
+    reference: draft.taskType === 'transfer.domestic' ? draft.transferContent || '' : '',
+    sourceAccountRef: draft.sourceAccount?.ref || '',
   });
   const heading = useRef<HTMLHeadingElement>(null);
-  const transfer = draft.task_type === 'transfer.domestic';
+  const transfer = draft.taskType === 'transfer.domestic';
   const missing = missingFieldHints(draft);
   const changes = transfer ? supplementInput(draft, values) : null;
   const update = (key: keyof DraftFormValues, value: string) =>
@@ -92,20 +92,20 @@ export function BusinessConfirmation({
         <dl className="business-details">
           <div>
             <dt>Từ tài khoản</dt>
-            <dd>{draft.source_account?.display}</dd>
+            <dd>{draft.sourceAccount?.display}</dd>
           </div>
           {transfer ? (
             <>
               <div>
                 <dt>Đến tài khoản</dt>
-                <dd>{draft.beneficiary_name}</dd>
+                <dd>{draft.beneficiaryName}</dd>
                 <dd className="business-secondary">
-                  {draft.target_account} · {draft.target_bank?.name}
+                  {draft.targetAccount} · {draft.targetBank?.name}
                 </dd>
               </div>
               <div>
                 <dt>Nội dung</dt>
-                <dd>{draft.transfer_content || '—'}</dd>
+                <dd>{draft.transferContent || '—'}</dd>
               </div>
               <div>
                 <dt>Loại giao dịch</dt>
@@ -116,8 +116,8 @@ export function BusinessConfirmation({
             <>
               <div>
                 <dt>Số điện thoại</dt>
-                <dd>{draft.phone_number}</dd>
-                <dd className="business-secondary">{draft.provider_name}</dd>
+                <dd>{draft.phoneNumber}</dd>
+                <dd className="business-secondary">{draft.providerName}</dd>
               </div>
               <div>
                 <dt>Phí</dt>
@@ -125,7 +125,7 @@ export function BusinessConfirmation({
               </div>
               <div>
                 <dt>Tổng tiền</dt>
-                <dd>{draft.total_amount === null ? '—' : money(draft.total_amount)} VND</dd>
+                <dd>{draft.totalAmount === null ? '—' : money(draft.totalAmount)} VND</dd>
               </div>
             </>
           )}
@@ -165,13 +165,13 @@ export function BusinessConfirmation({
                 <label>
                   Tài khoản nguồn
                   <select
-                    value={values.source_account_ref}
+                    value={values.sourceAccountRef}
                     disabled={disabled}
-                    onChange={(event) => update('source_account_ref', event.target.value)}
+                    onChange={(event) => update('sourceAccountRef', event.target.value)}
                   >
-                    {draft.source_account &&
-                      !accounts.some((account) => account.ref === draft.source_account?.ref) && (
-                        <option value={draft.source_account.ref}>{draft.source_account.display}</option>
+                    {draft.sourceAccount &&
+                      !accounts.some((account) => account.ref === draft.sourceAccount?.ref) && (
+                        <option value={draft.sourceAccount.ref}>{draft.sourceAccount.display}</option>
                       )}
                     {accounts.map((account) => (
                       <option key={account.ref} value={account.ref}>
@@ -184,14 +184,14 @@ export function BusinessConfirmation({
                   Ngân hàng thụ hưởng
                   {banks.length ? (
                     <select
-                      value={values.bank_code}
+                      value={values.bankCode}
                       disabled={disabled}
-                      onChange={(event) => update('bank_code', event.target.value)}
+                      onChange={(event) => update('bankCode', event.target.value)}
                     >
                       <option value="">Chọn ngân hàng</option>
-                      {draft.target_bank &&
-                        !banks.some((bank) => bank.code === draft.target_bank?.code) && (
-                          <option value={draft.target_bank.code}>{draft.target_bank.name}</option>
+                      {draft.targetBank &&
+                        !banks.some((bank) => bank.code === draft.targetBank?.code) && (
+                          <option value={draft.targetBank.code}>{draft.targetBank.name}</option>
                         )}
                       {banks.map((bank) => (
                         <option key={bank.code} value={bank.code}>
@@ -201,22 +201,22 @@ export function BusinessConfirmation({
                     </select>
                   ) : (
                     <input
-                      value={values.bank_code}
+                      value={values.bankCode}
                       maxLength={32}
                       placeholder="Mã ngân hàng, ví dụ VCB"
                       disabled={disabled}
-                      onChange={(event) => update('bank_code', event.target.value)}
+                      onChange={(event) => update('bankCode', event.target.value)}
                     />
                   )}
                 </label>
                 <label>
                   Số tài khoản người nhận
                   <input
-                    value={values.account_no}
+                    value={values.accountNo}
                     inputMode="text"
                     maxLength={34}
                     disabled={disabled}
-                    onChange={(event) => update('account_no', event.target.value)}
+                    onChange={(event) => update('accountNo', event.target.value)}
                   />
                 </label>
                 <label>
@@ -228,7 +228,7 @@ export function BusinessConfirmation({
                     onChange={(event) => update('amount', event.target.value)}
                   />
                 </label>
-                {draft.beneficiary_name && (
+                {draft.beneficiaryName && (
                   <small className="business-edit-note">
                     Tên thụ hưởng được tra cứu lại theo ngân hàng và số tài khoản; không sửa tên
                     trực tiếp.

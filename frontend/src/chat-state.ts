@@ -62,9 +62,9 @@ function initialState(): ChatState {
     confirmation: null,
     error: null,
     config: {
-      image_enabled: true,
-      image_limit_bytes: CHAT_LIMITS.IMAGE_BYTES,
-      text_limit: CHAT_LIMITS.TEXT,
+      imageEnabled: true,
+      imageLimitBytes: CHAT_LIMITS.IMAGE_BYTES,
+      textLimit: CHAT_LIMITS.TEXT,
     },
   };
 }
@@ -74,22 +74,22 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
   for (const item of incoming) {
     const index = merged.findIndex(
       (existing) =>
-        existing.message_id === item.message_id ||
+        existing.messageId === item.messageId ||
         (item.role === MESSAGE_ROLE.USER &&
-          item.client_msg_id &&
+          item.clientMessageId &&
           existing.role === MESSAGE_ROLE.USER &&
-          existing.client_msg_id === item.client_msg_id),
+          existing.clientMessageId === item.clientMessageId),
     );
     const prior = index >= 0 ? merged[index] : undefined;
     const updated: ChatMessage = {
       ...item,
       delivery: 'sent',
-      local_image: item.local_image || prior?.local_image,
+      localImage: item.localImage || prior?.localImage,
     };
     if (index >= 0) merged[index] = updated;
     else merged.push(updated);
   }
-  return merged.sort((a, b) => a.sequence - b.sequence || a.message_id.localeCompare(b.message_id));
+  return merged.sort((a, b) => a.sequence - b.sequence || a.messageId.localeCompare(b.messageId));
 }
 
 const errorText = (error: unknown) =>
@@ -133,11 +133,11 @@ export class ChatController {
       const result = await this.api.create();
       if (!this.current(generation)) {
         // A closed popup must not leave a newly created late session active.
-        await this.api.close(result.chat_id).catch(() => undefined);
+        await this.api.close(result.chatId).catch(() => undefined);
         return;
       }
       this.update({
-        chatId: result.chat_id,
+        chatId: result.chatId,
         status: 'ready',
         messages: mergeMessages([], result.messages),
         config: { ...this.state.config, ...result.config },
@@ -176,14 +176,14 @@ export class ChatController {
     if (!this.state.chatId || this.state.status !== 'ready' || this.state.pending) return;
     if (
       input.type !== MESSAGE_TYPE.ACTION &&
-      (input.text?.length || 0) > Math.min(CHAT_LIMITS.TEXT, this.state.config.text_limit)
+      (input.text?.length || 0) > Math.min(CHAT_LIMITS.TEXT, this.state.config.textLimit)
     ) {
       this.update({
-        error: `Tin nhắn tối đa ${Math.min(CHAT_LIMITS.TEXT, this.state.config.text_limit)} ký tự.`,
+        error: `Tin nhắn tối đa ${Math.min(CHAT_LIMITS.TEXT, this.state.config.textLimit)} ký tự.`,
       });
       return;
     }
-    if (input.type === MESSAGE_TYPE.IMAGE && !this.state.config.image_enabled) {
+    if (input.type === MESSAGE_TYPE.IMAGE && !this.state.config.imageEnabled) {
       this.update({ error: 'Phiên này chưa hỗ trợ gửi ảnh.' });
       return;
     }
@@ -194,22 +194,21 @@ export class ChatController {
         : input;
     const payload = structuredClone({
       ...wireInput,
-      client_msg_id: crypto.randomUUID(),
-      language: 'vi' as const,
+      clientMessageId: crypto.randomUUID(),
     });
     if (payload.image) Object.freeze(payload.image);
     if (payload.action) Object.freeze(payload.action.changes);
     if (payload.action) Object.freeze(payload.action);
     Object.freeze(payload);
     const optimistic: ChatMessage = {
-      message_id: `local-${payload.client_msg_id}`,
-      client_msg_id: payload.client_msg_id,
+      messageId: `local-${payload.clientMessageId}`,
+      clientMessageId: payload.clientMessageId,
       sequence: Number.MAX_SAFE_INTEGER,
       role: MESSAGE_ROLE.USER,
-      created_at: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
       text: input.type === MESSAGE_TYPE.ACTION ? 'Cập nhật phiếu' : input.text,
-      attachment: input.image ? { media_type: input.image.media_type } : undefined,
-      local_image: localImage,
+      attachment: input.image ? { mediaType: input.image.mediaType } : undefined,
+      localImage: localImage,
       delivery: 'sending',
     };
     this.update({
@@ -235,7 +234,7 @@ export class ChatController {
       pending: { payload: pending.payload, status: 'sending' },
       error: null,
       messages: this.state.messages.map((item) =>
-        item.client_msg_id === pending.payload.client_msg_id
+        item.clientMessageId === pending.payload.clientMessageId
           ? { ...item, delivery: 'sending' }
           : item,
       ),
@@ -253,8 +252,8 @@ export class ChatController {
       const messages = mergeMessages(this.state.messages, result.messages);
       const draft = activeDraft(messages);
       const previous = activeDraft(this.state.messages);
-      const key = draft ? `${draft.draft_id}:${draft.version}` : '';
-      const previousKey = previous ? `${previous.draft_id}:${previous.version}` : '';
+      const key = draft ? `${draft.draftId}:${draft.version}` : '';
+      const previousKey = previous ? `${previous.draftId}:${previous.version}` : '';
       const handoff =
         canConfirm(draft) &&
         !this.handedOff.has(key) &&
@@ -262,9 +261,9 @@ export class ChatController {
       if (handoff) this.handedOff.add(key);
       const editingTransfer =
         payload.type === MESSAGE_TYPE.ACTION &&
-        this.state.confirmation?.task_type === 'transfer.domestic' &&
-        draft?.task_type === 'transfer.domestic' &&
-        draft.draft_id === this.state.confirmation.draft_id;
+        this.state.confirmation?.taskType === 'transfer.domestic' &&
+        draft?.taskType === 'transfer.domestic' &&
+        draft.draftId === this.state.confirmation.draftId;
       this.update({
         messages,
         confirmation: handoff || editingTransfer ? structuredClone(draft) : null,
@@ -279,7 +278,7 @@ export class ChatController {
       const status = waiting ? 'waiting' : 'failed';
       this.update({
         messages: this.state.messages.map((item) =>
-          item.client_msg_id === payload.client_msg_id ? { ...item, delivery: status } : item,
+          item.clientMessageId === payload.clientMessageId ? { ...item, delivery: status } : item,
         ),
         pending: retryable ? { payload, status, error: errorText(error) } : null,
         error: retryable ? null : errorText(error),
@@ -297,8 +296,8 @@ export class ChatController {
       if (!this.current(generation, chatId)) return;
       this.update({
         messages: mergeMessages(this.state.messages, result.items),
-        nextCursor: result.next_cursor,
-        hasMore: result.has_more,
+        nextCursor: result.nextCursor,
+        hasMore: result.hasMore,
         loadingHistory: false,
       });
     } catch (error) {
@@ -311,3 +310,4 @@ export class ChatController {
     }
   }
 }
+

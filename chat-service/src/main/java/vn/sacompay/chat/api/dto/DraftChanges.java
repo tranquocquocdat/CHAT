@@ -3,12 +3,12 @@ package vn.sacompay.chat.api.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record DraftChanges(
-        @JsonProperty("bank_code") String bankCode,
-        @JsonProperty("account_no") String accountNo,
+        @JsonProperty("bankCode") String bankCode,
+        @JsonProperty("accountNo") String accountNo,
         Long amount,
         String reference,
-        @JsonProperty("source_account_ref") String sourceAccountRef,
-        @JsonProperty("phone_number") String phoneNumber) {
+        @JsonProperty("sourceAccountRef") String sourceAccountRef,
+        @JsonProperty("phoneNumber") String phoneNumber) {
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isEmpty() {
         return bankCode == null

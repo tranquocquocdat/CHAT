@@ -53,13 +53,14 @@ try {
         .last()
         .getByText(task.missing, { exact: true })
         .waitFor();
+      assert.equal(await page.locator('.topup-slip, .supplement-form').count(), 0);
       if (task.name === 'transfer') {
         assert.equal(await page.locator('.transfer-slip').count(), 0);
         assert.equal(await page.locator('.business-confirmation').count(), 0);
       }
       const filled = await send(task.fill);
       assert.equal(filled.messages[1].draft.amount, task.amount);
-      assert.equal(filled.messages[1].draft.draft_id, first.messages[1].draft.draft_id);
+      assert.equal(filled.messages[1].draft.draftId, first.messages[1].draft.draftId);
       const destination = page.locator('.business-confirmation');
       await destination.waitFor();
       if (task.name === 'transfer') {

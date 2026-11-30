@@ -310,7 +310,7 @@ export function App() {
       )}
       {state.open && state.confirmation && (
         <BusinessConfirmation
-          key={`${state.confirmation.draft_id}:${state.confirmation.version}`}
+          key={`${state.confirmation.draftId}:${state.confirmation.version}`}
           draft={state.confirmation}
           banks={banks}
           accounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}

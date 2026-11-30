@@ -37,17 +37,17 @@ export function DemoDirectory({
   const beneficiaries =
     catalog?.beneficiaries.filter((item) =>
       matches(
-        item.display_name,
+        item.displayName,
         item.name,
-        item.account_no,
-        item.bank_name,
-        item.bank_code,
-        catalog.banks.find((bank) => bank.code === item.bank_code)?.provider_code || '',
+        item.accountNo,
+        item.bankName,
+        item.bankCode,
+        catalog.banks.find((bank) => bank.code === item.bankCode)?.providerCode || '',
       ),
     ) || [];
   const banks =
     catalog?.banks.filter((item) =>
-      matches(item.name, item.description, item.provider_code, item.code),
+      matches(item.name, item.description, item.providerCode, item.code),
     ) || [];
   function selectView(next: typeof view) {
     setView(next);
@@ -143,28 +143,28 @@ export function DemoDirectory({
                     <li className="directory-recipient" key={item.id}>
                       <div className="directory-recipient-heading">
                         <span className="directory-avatar" aria-hidden="true">
-                          {item.display_name.slice(0, 1)}
+                          {item.displayName.slice(0, 1)}
                         </span>
                         <div>
-                          <h3>{item.display_name}</h3>
+                          <h3>{item.displayName}</h3>
                           <p>{item.name}</p>
                         </div>
                       </div>
                       {catalog.beneficiaries.filter(
                         (other) =>
-                          directorySearch(other.display_name) ===
-                          directorySearch(item.display_name),
+                          directorySearch(other.displayName) ===
+                          directorySearch(item.displayName),
                       ).length > 1 && (
                         <span className="directory-duplicate">Trùng tên gợi nhớ</span>
                       )}
                       <div className="directory-account">
                         <div>
-                          <span>{item.bank_name}</span>
-                          <code>{item.account_no}</code>
+                          <span>{item.bankName}</span>
+                          <code>{item.accountNo}</code>
                         </div>
                         <button
-                          aria-label={`Sao chép STK của ${item.display_name} tại ${item.bank_name}`}
-                          onClick={() => void copy(item.account_no, 'account')}
+                          aria-label={`Sao chép STK của ${item.displayName} tại ${item.bankName}`}
+                          onClick={() => void copy(item.accountNo, 'account')}
                         >
                           Sao chép STK
                         </button>
@@ -177,7 +177,7 @@ export function DemoDirectory({
                       key={item.code}
                     >
                       <div className="directory-bank-heading">
-                        <span className="directory-bank-code">{item.provider_code}</span>
+                        <span className="directory-bank-code">{item.providerCode}</span>
                         <div>
                           <h3>{item.name}</h3>
                           <p>{item.description}</p>
@@ -194,7 +194,7 @@ export function DemoDirectory({
                         </div>
                         <button
                           aria-label={`Sao chép mã ${item.name}`}
-                          onClick={() => void copy(item.provider_code, 'bank')}
+                          onClick={() => void copy(item.providerCode, 'bank')}
                         >
                           Sao chép mã
                         </button>

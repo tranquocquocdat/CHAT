@@ -1,18 +1,19 @@
 import type { SourceAccountOption } from './types';
+import { demoRequestHeaders } from './request-headers';
 export type DemoBank = {
   code: string;
-  provider_code: string;
+  providerCode: string;
   name: string;
   description: string;
   supported: boolean;
 };
 export type DemoBeneficiary = {
   id: string;
-  display_name: string;
+  displayName: string;
   name: string;
-  bank_code: string;
-  bank_name: string;
-  account_no: string;
+  bankCode: string;
+  bankName: string;
+  accountNo: string;
 };
 export type DemoCatalog = {
   accounts?: SourceAccountOption[];
@@ -23,7 +24,7 @@ export type DemoCatalog = {
 
 export async function loadDemoCatalog(identity: string, signal: AbortSignal): Promise<DemoCatalog> {
   const response = await fetch('/sami/v1/demo/catalog', {
-    headers: { Authorization: `Bearer demo-${identity}` },
+    headers: demoRequestHeaders(identity),
     cache: 'no-store',
     signal,
   });

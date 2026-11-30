@@ -3,17 +3,10 @@
     "_postman_id": "f92d482e-2a4c-4d30-9f85-b5a285691f9a",
     "name": "SAMI ChatPay - Local demo (ordered)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Local Java Chat Service with Azure AI and fake banking data. Run each folder in order; each opens and closes its session. Responses are chat_id/messages; SAMI messages carry text and draft object/null. Text and original images go to AI, including QR images. Form edits, replay and history remain local. Ends at the review draft. Import SAMI-Local environment; no internal AI key in this collection."
+    "description": "Local Java Chat Service with Azure AI and fake banking data. Run each folder in order; each opens and closes its session. Responses are chatId/messages; SAMI messages carry text and draft object/null. Text and original images go to AI, including QR images. Form edits, replay and history remain local. Ends at the review draft. Import SAMI-Local environment; no internal AI key in this collection."
   },
   "auth": {
-    "type": "bearer",
-    "bearer": [
-      {
-        "key": "token",
-        "value": "{{samiToken}}",
-        "type": "string"
-      }
-    ]
+    "type": "noauth"
   },
   "variable": [
     {
@@ -22,8 +15,58 @@
       "type": "string"
     },
     {
-      "key": "samiToken",
+      "key": "X-RequestTime",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "X-TraceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "X-Nonce",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "AccessToken",
       "value": "demo-alice",
+      "type": "string"
+    },
+    {
+      "key": "Signature",
+      "value": "demo-not-signed",
+      "type": "string"
+    },
+    {
+      "key": "X-DeviceId",
+      "value": "demo-postman-device",
+      "type": "string"
+    },
+    {
+      "key": "X-AppVersion",
+      "value": "1.0.0-demo",
+      "type": "string"
+    },
+    {
+      "key": "X-Device-Platform",
+      "value": "POSTMAN",
+      "type": "string"
+    },
+    {
+      "key": "X-LanguageCode",
+      "value": "vi",
+      "type": "string"
+    },
+    {
+      "key": "X-Forwarded-For",
+      "value": "127.0.0.1",
+      "type": "string"
+    },
+    {
+      "key": "User-Agent",
+      "value": "SAMI-Postman-Demo",
       "type": "string"
     },
     {
@@ -49,6 +92,22 @@
   ],
   "event": [
     {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(() => {",
+          "",
+          "pm.variables.set('X-RequestTime', new Date().toISOString());",
+          "pm.variables.set('X-TraceId', pm.variables.replaceIn('{{$guid}}'));",
+          "pm.variables.set('X-Nonce', pm.variables.replaceIn('{{$guid}}'));",
+          "// Signature must be provided by the real platform signer. Demo does not sign requests.",
+          "",
+          "})();"
+        ]
+      }
+    },
+    {
       "listen": "test",
       "script": {
         "type": "text/javascript",
@@ -58,7 +117,7 @@
           "if(pm.response.code === 200 && pm.request.method === 'POST' && pm.request.url.toString().includes('/messages')) {",
           "  const data = pm.response.json();",
           "  pm.test('Fixed message envelope', () => {",
-          "    pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages'].sort());",
+          "    pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages'].sort());",
           "    pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER','SAMI']);",
           "    for(const message of data.messages) {",
           "      pm.expect(message).to.not.have.property('blocks');",
@@ -80,7 +139,56 @@
           "name": "01 - Demo directory",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/demo/catalog",
               "host": [
@@ -93,7 +201,10 @@
                 "catalog"
               ]
             },
-            "description": "Fake banks, source accounts and saved beneficiaries."
+            "description": "Fake banks, source accounts and saved beneficiaries.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -116,7 +227,56 @@
           "name": "02 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -128,7 +288,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -148,7 +311,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -162,13 +325,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -182,8 +345,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -200,9 +407,12 @@
               ]
             },
             "description": "Azure interprets text. Chat resolves mother and asks for the missing amount.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-transfer\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ tiền chợ\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_transfer}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ tiền chợ\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -211,6 +421,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_transfer', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -226,23 +448,23 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "pm.test('Mother found, amount missing', () => {",
-                  "        pm.expect(draft.task_type).to.eql('transfer.domestic');",
-                  "        pm.expect(draft.beneficiary_name).to.eql('NGUYEN THI MAI');",
+                  "        pm.expect(draft.taskType).to.eql('transfer.domestic');",
+                  "        pm.expect(draft.beneficiaryName).to.eql('NGUYEN THI MAI');",
                   "        pm.expect(draft.amount).to.eql(null);",
-                  "        pm.expect(draft.missing_fields).to.include('amount');",
+                  "        pm.expect(draft.missingFields).to.include('amount');",
                   "      });",
-                  "      pm.collectionVariables.set('samiFirstDraftId', draft.draft_id);",
+                  "      pm.collectionVariables.set('samiFirstDraftId', draft.draftId);",
                   "      pm.collectionVariables.set('samiFirstVersion', draft.version);",
                   "})();"
                 ]
@@ -257,8 +479,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -275,9 +541,12 @@
               ]
             },
             "description": "Supplements the same draft.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-amount\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_amount}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -286,6 +555,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_amount', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -301,25 +582,25 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(500000);",
                   "});",
                   "        pm.test('Same draft, newer version', () => {",
-                  "          pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiFirstDraftId'));",
+                  "          pm.expect(draft.draftId).to.eql(pm.collectionVariables.get('samiFirstDraftId'));",
                   "          pm.expect(draft.version).to.be.above(Number(pm.collectionVariables.get('samiFirstVersion')));",
                   "        });",
                   "        pm.collectionVariables.set('samiReplay', pm.response.text());",
@@ -336,8 +617,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -354,9 +679,12 @@
               ]
             },
             "description": "Same client ID and payload; no new messages or draft update.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-amount\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_amount}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -365,6 +693,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "if (!pm.collectionVariables.get('samiMessageId_amount')) throw new Error('Run the original message request before retrying.');",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -386,8 +726,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -404,9 +788,12 @@
               ]
             },
             "description": "Uses current draft ID/version. Form edit does not call AI.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-edit-amount\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"changes\": {\n      \"amount\": 600000\n    }\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_edit-amount}}\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draftId\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"changes\": {\n      \"amount\": 600000\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -421,6 +808,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_edit-amount', pm.variables.replaceIn('{{$guid}}'));",
                   "pm.collectionVariables.set('samiFirstVersion', pm.collectionVariables.get('samiDraftVersion'));",
                   "})();"
                 ]
@@ -441,21 +829,21 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(600000);",
                   "});",
                   "pm.test('Edit increases version', () => pm.expect(draft.version).to.be.above(Number(pm.collectionVariables.get('samiFirstVersion'))));",
@@ -470,7 +858,56 @@
           "name": "07 - Newest history, limit 2",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2",
               "host": [
@@ -490,7 +927,10 @@
                 }
               ]
             },
-            "description": "Keyset history, chronological items. POST and GET share message IDs."
+            "description": "Keyset history, chronological items. POST and GET share message IDs.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -502,13 +942,13 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
                   "pm.test('Cursor page', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','next_cursor','has_more'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','nextCursor','hasMore'].sort());",
                   "  pm.expect(data.items).to.have.length(2);",
                   "  pm.expect(data.items[0].sequence).to.be.below(data.items[1].sequence);",
                   "  ",
                   "  for(const message of data.items) if(message.role === 'SAMI') pm.expect(message).to.have.property('draft');",
                   "});",
-                  "pm.collectionVariables.set('samiCursor', data.next_cursor || '');",
+                  "pm.collectionVariables.set('samiCursor', data.nextCursor || '');",
                   "pm.collectionVariables.set('samiOldestSequence', data.items[0].sequence);",
                   "})();"
                 ]
@@ -521,7 +961,56 @@
           "name": "08 - Older history",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2",
               "host": [
@@ -541,7 +1030,10 @@
                 }
               ]
             },
-            "description": "Keyset history, chronological items. POST and GET share message IDs."
+            "description": "Keyset history, chronological items. POST and GET share message IDs.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -553,13 +1045,13 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
                   "pm.test('Cursor page', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','next_cursor','has_more'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','nextCursor','hasMore'].sort());",
                   "  pm.expect(data.items).to.have.length(2);",
                   "  pm.expect(data.items[0].sequence).to.be.below(data.items[1].sequence);",
                   "  ",
                   "  for(const message of data.items) if(message.role === 'SAMI') pm.expect(message).to.have.property('draft');",
                   "});",
-                  "pm.collectionVariables.set('samiCursor', data.next_cursor || '');",
+                  "pm.collectionVariables.set('samiCursor', data.nextCursor || '');",
                   "pm.collectionVariables.set('samiOldestSequence', data.items[0].sequence);",
                   "})();"
                 ]
@@ -572,7 +1064,56 @@
           "name": "09 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -585,7 +1126,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -605,7 +1149,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -622,7 +1167,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -634,7 +1228,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -654,7 +1251,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -668,13 +1265,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -688,8 +1285,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -706,9 +1347,12 @@
               ]
             },
             "description": "Azure owns QR decoding; Chat consumes the typed AI qr_transfer result. No local QR decoding or fallback.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-qr-amount\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{samiVietqrAmountBase64}}\"\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_qr-amount}}\",\n  \"type\": \"IMAGE\",\n  \"image\": {\n    \"mediaType\": \"image/png\",\n    \"dataBase64\": \"{{samiVietqrAmountBase64}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -717,6 +1361,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_qr-amount', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -732,24 +1388,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(500000);",
                   "});",
-                  "pm.test('QR recipient lookup', () => { pm.expect(draft.target_account).to.eql('0123456789'); pm.expect(draft.beneficiary_name).to.eql('NGUYEN VAN CUONG'); });",
+                  "pm.test('QR recipient lookup', () => { pm.expect(draft.targetAccount).to.eql('0123456789'); pm.expect(draft.beneficiaryName).to.eql('NGUYEN VAN CUONG'); });",
                   "})();"
                 ]
               }
@@ -761,7 +1417,56 @@
           "name": "03 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -774,7 +1479,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -794,7 +1502,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -811,7 +1520,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -823,7 +1581,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -843,7 +1604,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -857,13 +1618,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -877,8 +1638,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -895,9 +1700,12 @@
               ]
             },
             "description": "The QR does not supply an amount. The returned draft keeps amount null.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-qr-no-amount\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{samiVietqrNoAmountBase64}}\"\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_qr-no-amount}}\",\n  \"type\": \"IMAGE\",\n  \"image\": {\n    \"mediaType\": \"image/png\",\n    \"dataBase64\": \"{{samiVietqrNoAmountBase64}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -906,6 +1714,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_qr-no-amount', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -921,18 +1741,18 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('Amount remains missing', () => { pm.expect(draft.target_account).to.eql('0123456789'); pm.expect(draft.amount).to.eql(null); pm.expect(draft.missing_fields).to.include('amount'); });",
-                  "    pm.collectionVariables.set('samiFirstDraftId', draft.draft_id);",
+                  "pm.test('Amount remains missing', () => { pm.expect(draft.targetAccount).to.eql('0123456789'); pm.expect(draft.amount).to.eql(null); pm.expect(draft.missingFields).to.include('amount'); });",
+                  "    pm.collectionVariables.set('samiFirstDraftId', draft.draftId);",
                   "})();"
                 ]
               }
@@ -946,8 +1766,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -964,9 +1828,12 @@
               ]
             },
             "description": "Text is sent to Azure and fills the same draft.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-qr-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_qr-fill}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"500k\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -975,6 +1842,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_qr-fill', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -990,24 +1869,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(500000);",
                   "});",
-                  "pm.test('Same QR draft', () => pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiFirstDraftId')));",
+                  "pm.test('Same QR draft', () => pm.expect(draft.draftId).to.eql(pm.collectionVariables.get('samiFirstDraftId')));",
                   "})();"
                 ]
               }
@@ -1019,7 +1898,56 @@
           "name": "04 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -1032,7 +1960,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1052,7 +1983,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -1069,7 +2001,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -1081,7 +2062,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1101,7 +2085,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -1115,13 +2099,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -1135,8 +2119,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1153,9 +2181,12 @@
               ]
             },
             "description": "Original image is interpreted by Azure. Chat validates image candidates and performs name inquiry.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-printed\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{samiPrintedTransferBase64}}\"\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_printed}}\",\n  \"type\": \"IMAGE\",\n  \"image\": {\n    \"mediaType\": \"image/png\",\n    \"dataBase64\": \"{{samiPrintedTransferBase64}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1164,6 +2195,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_printed', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1179,24 +2222,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(500000);",
                   "});",
-                  "pm.test('Printed account', () => pm.expect(draft.target_account).to.eql('0123456789'));",
+                  "pm.test('Printed account', () => pm.expect(draft.targetAccount).to.eql('0123456789'));",
                   "})();"
                 ]
               }
@@ -1208,7 +2251,56 @@
           "name": "03 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -1221,7 +2313,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1241,7 +2336,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -1258,7 +2354,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -1270,7 +2415,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1290,7 +2438,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -1304,13 +2452,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -1324,8 +2472,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1342,9 +2534,12 @@
               ]
             },
             "description": "Creates a mobile.topup draft with missing amount.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-phone\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp cho số 0981234567\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-phone}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp cho số 0981234567\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1353,6 +2548,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_topup-phone', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1368,18 +2575,18 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
-                  "pm.test('Phone preserved; amount missing', () => { pm.expect(draft.task_type).to.eql('mobile.topup'); pm.expect(draft.phone_number).to.eql('0981234567'); pm.expect(draft.amount).to.eql(null); });",
-                  "pm.collectionVariables.set('samiFirstDraftId', draft.draft_id);",
+                  "pm.test('Phone preserved; amount missing', () => { pm.expect(draft.taskType).to.eql('mobile.topup'); pm.expect(draft.phoneNumber).to.eql('0981234567'); pm.expect(draft.amount).to.eql(null); });",
+                  "pm.collectionVariables.set('samiFirstDraftId', draft.draftId);",
                   "})();"
                 ]
               }
@@ -1393,8 +2600,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1411,9 +2662,12 @@
               ]
             },
             "description": "Completes the same topup review draft.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-fill}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1422,6 +2676,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_topup-fill', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1437,24 +2703,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete mobile.topup review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.taskType).to.eql('mobile.topup');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(50000);",
                   "});",
-                  "pm.test('Same topup draft', () => pm.expect(draft.draft_id).to.eql(pm.collectionVariables.get('samiFirstDraftId')));",
+                  "pm.test('Same topup draft', () => pm.expect(draft.draftId).to.eql(pm.collectionVariables.get('samiFirstDraftId')));",
                   "pm.collectionVariables.set('samiReplay', pm.response.text());",
                   "})();"
                 ]
@@ -1469,8 +2735,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1487,9 +2797,12 @@
               ]
             },
             "description": "No new messages or version.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-fill\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-fill}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"50k\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1498,6 +2811,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "if (!pm.collectionVariables.get('samiMessageId_topup-fill')) throw new Error('Run the original message request before retrying.');",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1519,8 +2844,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1537,9 +2906,12 @@
               ]
             },
             "description": "Direct form edit, no correction heuristics.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-edit\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"changes\": {\n      \"phone_number\": \"0912345678\",\n      \"amount\": 100000\n    }\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-edit}}\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draftId\": \"{{samiDraftId}}\",\n    \"version\": {{samiDraftVersion}},\n    \"changes\": {\n      \"phoneNumber\": \"0912345678\",\n      \"amount\": 100000\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1548,6 +2920,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_topup-edit', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1563,24 +2947,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete mobile.topup review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.taskType).to.eql('mobile.topup');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(100000);",
                   "});",
-                  "pm.test('Edited phone and provider', () => { pm.expect(draft.phone_number).to.eql('0912345678'); pm.expect(draft.provider_code).to.eql('VINAPHONE'); });",
+                  "pm.test('Edited phone and provider', () => { pm.expect(draft.phoneNumber).to.eql('0912345678'); pm.expect(draft.providerCode).to.eql('VINAPHONE'); });",
                   "})();"
                 ]
               }
@@ -1592,7 +2976,56 @@
           "name": "06 - Topup history, limit 2",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2",
               "host": [
@@ -1612,7 +3045,10 @@
                 }
               ]
             },
-            "description": "Keyset history, chronological items. POST and GET share message IDs."
+            "description": "Keyset history, chronological items. POST and GET share message IDs.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1624,13 +3060,13 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const data = pm.response.json();",
                   "pm.test('Cursor page', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','next_cursor','has_more'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['items','nextCursor','hasMore'].sort());",
                   "  pm.expect(data.items).to.have.length(2);",
                   "  pm.expect(data.items[0].sequence).to.be.below(data.items[1].sequence);",
                   "  ",
                   "  for(const message of data.items) if(message.role === 'SAMI') pm.expect(message).to.have.property('draft');",
                   "});",
-                  "pm.collectionVariables.set('samiCursor', data.next_cursor || '');",
+                  "pm.collectionVariables.set('samiCursor', data.nextCursor || '');",
                   "pm.collectionVariables.set('samiOldestSequence', data.items[0].sequence);",
                   "})();"
                 ]
@@ -1643,7 +3079,56 @@
           "name": "07 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -1656,7 +3141,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1676,7 +3164,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -1693,7 +3182,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -1705,7 +3243,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1725,7 +3266,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -1739,13 +3280,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -1759,8 +3300,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1777,9 +3362,12 @@
               ]
             },
             "description": "One Azure request yields phone and denomination; Chat applies fixture provider, fee and limits.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-one-shot\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp 50k cho số 0981234567\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-one-shot}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp 50k cho số 0981234567\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1788,6 +3376,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_topup-one-shot', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1803,24 +3403,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete mobile.topup review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.taskType).to.eql('mobile.topup');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(50000);",
                   "});",
-                  "pm.test('Phone', () => pm.expect(draft.phone_number).to.eql('0981234567'));",
+                  "pm.test('Phone', () => pm.expect(draft.phoneNumber).to.eql('0981234567'));",
                   "})();"
                 ]
               }
@@ -1832,7 +3432,56 @@
           "name": "03 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -1845,7 +3494,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1865,7 +3517,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -1882,7 +3535,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -1894,7 +3596,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -1914,7 +3619,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -1928,13 +3633,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -1948,8 +3653,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -1966,9 +3715,12 @@
               ]
             },
             "description": "Azure extracts phone and denomination from the printed fixture. No local OCR or image fallback.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-topup-image\",\n  \"type\": \"IMAGE\",\n  \"language\": \"vi\",\n  \"image\": {\n    \"media_type\": \"image/png\",\n    \"data_base64\": \"{{samiPrintedTopupBase64}}\"\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_topup-image}}\",\n  \"type\": \"IMAGE\",\n  \"image\": {\n    \"mediaType\": \"image/png\",\n    \"dataBase64\": \"{{samiPrintedTopupBase64}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1977,6 +3729,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_topup-image', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1992,24 +3756,24 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete mobile.topup review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('mobile.topup');",
+                  "  pm.expect(draft.taskType).to.eql('mobile.topup');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(50000);",
                   "});",
-                  "pm.test('Image phone', () => pm.expect(draft.phone_number).to.eql('0981234567'));",
+                  "pm.test('Image phone', () => pm.expect(draft.phoneNumber).to.eql('0981234567'));",
                   "})();"
                 ]
               }
@@ -2021,7 +3785,56 @@
           "name": "03 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -2034,7 +3847,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -2054,7 +3870,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -2071,7 +3888,56 @@
           "name": "01 - Open session",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats",
               "host": [
@@ -2083,7 +3949,10 @@
                 "chats"
               ]
             },
-            "description": "Creates a new session. Run each folder in order."
+            "description": "Creates a new session. Run each folder in order.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -2103,7 +3972,7 @@
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
                   "].forEach(key => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set('samiRunId', pm.variables.replaceIn('{{$guid}}'));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));",
                   "})();"
                 ]
               }
@@ -2117,13 +3986,13 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
                   "pm.test('Open envelope and greeting', () => {",
-                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chat_id','messages','config'].sort());",
+                  "  pm.expect(Object.keys(data).sort()).to.deep.eql(['chatId','messages','config'].sort());",
                   "  pm.expect(data.messages).to.be.an('array').and.not.empty;",
                   "  pm.expect(data.messages[0].role).to.eql('SAMI');",
                   "  pm.expect(data.messages[0].draft).to.eql(null);",
-                  "  pm.expect(data.config.image_enabled).to.eql(true);",
+                  "  pm.expect(data.config.imageEnabled).to.eql(true);",
                   "});",
-                  "if (data.chat_id) pm.collectionVariables.set('samiChatId', data.chat_id);",
+                  "if (data.chatId) pm.collectionVariables.set('samiChatId', data.chatId);",
                   "})();"
                 ]
               }
@@ -2137,8 +4006,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -2155,9 +4068,12 @@
               ]
             },
             "description": "Base state for negative checks.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-negative-original\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k tiền chợ\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_negative-original}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k tiền chợ\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2166,6 +4082,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_negative-original', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2181,21 +4109,21 @@
                   "pm.test('Saved user and Sami messages', () => {",
                   "  pm.expect(data.messages).to.have.length(2);",
                   "  pm.expect(data.messages.map(m => m.role)).to.deep.eql(['USER', 'SAMI']);",
-                  "  pm.expect(user.message_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(sami.message_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(user.messageId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(sami.messageId).to.be.a('string').and.not.empty;",
                   "  pm.expect(sami).to.have.property('draft');",
                   "});",
                   "pm.test('Current review draft', () => pm.expect(draft).to.be.an('object'));",
                   "if (draft) {",
-                  "  pm.collectionVariables.set('samiDraftId', draft.draft_id);",
+                  "  pm.collectionVariables.set('samiDraftId', draft.draftId);",
                   "  pm.collectionVariables.set('samiDraftVersion', draft.version);",
                   "}",
                   "",
                   "",
                   "pm.test('Complete transfer.domestic review', () => {",
-                  "  pm.expect(draft.task_type).to.eql('transfer.domestic');",
+                  "  pm.expect(draft.taskType).to.eql('transfer.domestic');",
                   "  pm.expect(draft.status).to.eql('PENDING_CONFIRM');",
-                  "  pm.expect(draft.missing_fields).to.deep.eql([]);",
+                  "  pm.expect(draft.missingFields).to.deep.eql([]);",
                   "  pm.expect(draft.amount).to.eql(500000);",
                   "});",
                   "})();"
@@ -2211,8 +4139,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -2229,9 +4201,12 @@
               ]
             },
             "description": "Expected conflict.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-negative-original\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 600k tiền chợ\",\n  \"language\": \"vi\"\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_negative-original}}\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 600k tiền chợ\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2240,6 +4215,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "if (!pm.collectionVariables.get('samiMessageId_negative-original')) throw new Error('Run the original message request before retrying.');",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2262,8 +4249,52 @@
             "method": "POST",
             "header": [
               {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
               }
             ],
             "url": {
@@ -2280,9 +4311,12 @@
               ]
             },
             "description": "Expected conflict; current draft remains unchanged.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"client_msg_id\": \"{{samiRunId}}-stale\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draft_id\": \"{{samiDraftId}}\",\n    \"version\": 999999,\n    \"changes\": {\n      \"amount\": 600000\n    }\n  }\n}",
+              "raw": "{\n  \"clientMessageId\": \"{{samiMessageId_stale}}\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draftId\": \"{{samiDraftId}}\",\n    \"version\": 999999,\n    \"changes\": {\n      \"amount\": 600000\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2291,6 +4325,18 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "pm.collectionVariables.set('samiMessageId_stale', pm.variables.replaceIn('{{$guid}}'));",
+                  "",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2311,7 +4357,56 @@
           "name": "05 - Other owner reads this session",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer demo-bob"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2",
               "host": [
@@ -2333,14 +4428,7 @@
             },
             "description": "Expected 404 for demo-bob.",
             "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "demo-bob",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             }
           },
           "event": [
@@ -2362,7 +4450,56 @@
           "name": "06 - Invalid history cursor",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}/messages?limit=2&before=invalid-cursor",
               "host": [
@@ -2386,7 +4523,10 @@
                 }
               ]
             },
-            "description": "Expected 400."
+            "description": "Expected 400.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -2409,7 +4549,56 @@
           "name": "07 - Close session",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
             "url": {
               "raw": "{{samiBaseUrl}}/sami/v1/chats/{{samiChatId}}",
               "host": [
@@ -2422,7 +4611,10 @@
                 "{{samiChatId}}"
               ]
             },
-            "description": "Ends this folder’s session."
+            "description": "Ends this folder’s session.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -2442,7 +4634,8 @@
                   "  \"samiFirstVersion\",",
                   "  \"samiReplay\",",
                   "  \"samiEditBaseVersion\"",
-                  "].forEach(key => pm.collectionVariables.unset(key));}",
+                  "].forEach(key => pm.collectionVariables.unset(key));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(key => key.startsWith('samiMessageId_')).forEach(key => pm.collectionVariables.unset(key));}",
                   "})();"
                 ]
               }
@@ -2454,4 +4647,3 @@
     }
   ]
 }
-

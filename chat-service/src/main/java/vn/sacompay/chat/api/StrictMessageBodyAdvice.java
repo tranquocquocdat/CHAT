@@ -13,9 +13,6 @@ import vn.sacompay.chat.api.dto.InboundMessage;
 import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.validation.MessageValidator;
-import vn.sacompay.chat.support.ChatProtocol;
-import org.springframework.context.i18n.LocaleContextHolder;
-import java.util.Locale;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,16 +50,19 @@ public class StrictMessageBodyAdvice extends RequestBodyAdviceAdapter {
             throws IOException {
         byte[] body = input.getBody().readAllBytes();
         try {
-            var inbound = json.mapper.readValue(body, InboundMessage.class);
-            var locale = LocaleContextHolder.getLocale();
-            try {
-                String language = inbound.message().language();
-                if (language != null && ChatProtocol.LANGUAGES.contains(language))
-                    LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
-                validator.validateFields(inbound.message());
-            } finally {
-                LocaleContextHolder.setLocale(locale);
-            }
+            var decoded = json.mapper.readValue(body, InboundMessage.class);
+            var value = decoded.message();
+            var message =
+                    new vn.sacompay.chat.api.dto.MessageRequest(
+                            value.clientMessageId(),
+                            value.type(),
+                            value.text(),
+                            RequestContext.from(request).languageCode(),
+                            value.image(),
+                            value.action());
+            // Hash only the original JSON body. Transport metadata can change on retry.
+            var inbound = new InboundMessage(message, decoded.payloadHash());
+            validator.validateFields(message);
             request.setAttribute(INBOUND, inbound);
         } catch (JacksonException e) {
             throw new HttpMessageNotReadableException("Invalid chat request", e, input);

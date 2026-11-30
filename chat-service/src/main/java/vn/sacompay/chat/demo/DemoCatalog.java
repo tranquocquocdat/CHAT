@@ -3,6 +3,7 @@ package vn.sacompay.chat.demo;
 import vn.sacompay.chat.model.SourceAccountOption;
 
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** Display-only fixture data; these IDs are not draft selection refs. */
 public record DemoCatalog(
@@ -12,16 +13,16 @@ public record DemoCatalog(
         List<SourceAccountOption> accounts) {
     public record Bank(
             String code,
-            String provider_code,
+            @JsonProperty("providerCode") String provider_code,
             String name,
             String description,
             boolean supported) {}
 
     public record Beneficiary(
             String id,
-            String display_name,
+            @JsonProperty("displayName") String display_name,
             String name,
-            String bank_code,
-            String bank_name,
-            String account_no) {}
+            @JsonProperty("bankCode") String bank_code,
+            @JsonProperty("bankName") String bank_name,
+            @JsonProperty("accountNo") String account_no) {}
 }

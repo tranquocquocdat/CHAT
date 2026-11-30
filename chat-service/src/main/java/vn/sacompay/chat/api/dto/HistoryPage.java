@@ -6,5 +6,5 @@ import java.util.List;
 
 public record HistoryPage(
         List<ChatMessage> items,
-        @JsonProperty("next_cursor") String nextCursor,
-        @JsonProperty("has_more") boolean hasMore) {}
+        @JsonProperty("nextCursor") String nextCursor,
+        @JsonProperty("hasMore") boolean hasMore) {}

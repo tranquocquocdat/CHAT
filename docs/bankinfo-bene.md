@@ -31,7 +31,7 @@ STK là chuỗi để giữ số 0 đầu. Số dư phải là số nguyên khô
 không chuyển chuỗi tiền, số thập phân hoặc dữ liệu thiếu thành 0.
 
 `displayName` được dùng làm biệt danh để khớp câu chat; Chat cũng nhận diện
-chính xác tên chính thức đầy đủ trong câu, không dò gần đúng theo một phần tên.
+chính xác tên chính thức đầy đủ trong c âu, không dò gần đúng theo một phần tên.
 Biệt danh trùng không được tự chọn người nhận. Tên lưu trong Bene chỉ là thông
 tin danh bạ; khi dựng phiếu, Chat vẫn tra tên chính thức bằng Name Inquiry theo
 cặp ngân hàng + STK. API này và Bank Directory giữ ở adapter mock cũ cho tới

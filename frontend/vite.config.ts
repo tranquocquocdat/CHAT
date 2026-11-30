@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => {
             ...(env.REMOTE_CHAT_DEVICE_ID ? { 'x-deviceid': env.REMOTE_CHAT_DEVICE_ID } : {}),
           },
         },
-        '/sami': { target: env.BACKEND_URL || 'http://localhost:8080', changeOrigin: true },
+        '/sami': { target: env.BACKEND_URL || 'http://localhost:8080', changeOrigin: true, xfwd: true },
       },
     },
   };

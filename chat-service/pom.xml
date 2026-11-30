@@ -136,7 +136,8 @@
                                 <sourceFolder>src/main/java</sourceFolder>
                                 <delegatePattern>true</delegatePattern>
                                 <useTags>true</useTags>
-                                <useSpringBoot4>true</useSpringBoot4>
+                        <useSpringBoot4>true</useSpringBoot4>
+                        <implicitHeaders>true</implicitHeaders>
                                 <useJackson3>true</useJackson3>
                                 <useOneOfInterfaces>true</useOneOfInterfaces>
                                 <openApiNullable>false</openApiNullable>

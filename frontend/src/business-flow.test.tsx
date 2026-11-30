@@ -7,32 +7,32 @@ import { DraftRequirements } from './DraftRequirements';
 import type { ChatMessage, Draft, TaskDraft } from './types';
 
 const transfer: Draft = {
-  task_type: 'transfer.domestic',
-  draft_id: 'd1',
+  taskType: 'transfer.domestic',
+  draftId: 'd1',
   version: 1,
   status: 'PENDING_CONFIRM',
-  source_account: { ref: 'source-demo', display: 'SacomPay 6789' },
-  target_bank: { code: '970436', name: 'VCB' },
-  target_account: '0012345678',
-  beneficiary_name: 'OFFICIAL NAME',
+  sourceAccount: { ref: 'source-demo', display: 'SacomPay 6789' },
+  targetBank: { code: '970436', name: 'VCB' },
+  targetAccount: '0012345678',
+  beneficiaryName: 'OFFICIAL NAME',
   amount: 500000,
-  transfer_content: 'tien cho',
-  missing_fields: [],
+  transferContent: 'tien cho',
+  missingFields: [],
 };
 const message = (draft: TaskDraft | null, sequence = 3): ChatMessage => ({
-  message_id: `s${sequence}`,
+  messageId: `s${sequence}`,
   role: 'SAMI',
   sequence,
-  created_at: '2026-11-26T10:00:00Z',
+  createdAt: '2026-11-26T10:00:00Z',
   text: 'Kiểm tra phiếu',
   draft,
 });
 function setup(initial: TaskDraft | null = null) {
   let next: TaskDraft = transfer;
   const api: ChatApi = {
-    create: async () => ({ chat_id: 'c1', messages: [message(initial, 1)] }),
-    post: async () => ({ chat_id: 'c1', messages: [message(next)] }),
-    history: async () => ({ items: [message(transfer, 0)], has_more: false, next_cursor: null }),
+    create: async () => ({ chatId: 'c1', messages: [message(initial, 1)] }),
+    post: async () => ({ chatId: 'c1', messages: [message(next)] }),
+    history: async () => ({ items: [message(transfer, 0)], hasMore: false, nextCursor: null }),
     close: async () => {},
   };
   return {
@@ -48,34 +48,34 @@ describe('business handoff', () => {
   it('requires server approval and complete typed data for both tasks', () => {
     expect(canConfirm(transfer)).toBe(true);
     expect(canConfirm({ ...transfer, status: 'PENDING_INPUT' })).toBe(false);
-    expect(canConfirm({ ...transfer, target_account: null })).toBe(false);
-    expect(canConfirm({ ...transfer, missing_fields: ['amount'] })).toBe(false);
+    expect(canConfirm({ ...transfer, targetAccount: null })).toBe(false);
+    expect(canConfirm({ ...transfer, missingFields: ['amount'] })).toBe(false);
     expect(canConfirm({ ...transfer, amount: 0 })).toBe(false);
     expect(canConfirm({ ...transfer, amount: Infinity })).toBe(false);
     expect(canConfirm(null)).toBe(false);
     const topup: TaskDraft = {
-      task_type: 'mobile.topup',
-      draft_id: 'p1',
+      taskType: 'mobile.topup',
+      draftId: 'p1',
       version: 2,
       status: 'PENDING_CONFIRM',
-      missing_fields: [],
-      source_account: transfer.source_account,
-      phone_number: '0981234567',
-      provider_code: 'VIETTEL',
-      provider_name: 'Viettel',
+      missingFields: [],
+      sourceAccount: transfer.sourceAccount,
+      phoneNumber: '0981234567',
+      providerCode: 'VIETTEL',
+      providerName: 'Viettel',
       amount: 50000,
       fee: 0,
-      total_amount: 50000,
+      totalAmount: 50000,
     };
     expect(canConfirm(topup)).toBe(true);
-    expect(canConfirm({ ...topup, total_amount: null })).toBe(false);
-    expect(canConfirm({ ...topup, provider_code: null })).toBe(false);
+    expect(canConfirm({ ...topup, totalAmount: null })).toBe(false);
+    expect(canConfirm({ ...topup, providerCode: null })).toBe(false);
   });
 
   it('explains all missing inputs without asking for an invented official name', () => {
     const draft = {
       ...transfer,
-      missing_fields: ['bank', 'account_no', 'amount', 'beneficiary_name'],
+      missingFields: ['bank', 'accountNo', 'amount', 'beneficiaryName'],
     };
     const hints = missingFieldHints(draft);
     expect(hints).toContain('Ngân hàng thụ hưởng');
@@ -147,7 +147,7 @@ describe('business handoff', () => {
     next({ ...transfer, version: 2, amount: 600000 });
     await controller.send({
       type: 'ACTION',
-      action: { draft_id: 'd1', version: 1, changes: { amount: 600000 } },
+      action: { draftId: 'd1', version: 1, changes: { amount: 600000 } },
     });
     expect(controller.getSnapshot().confirmation?.version).toBe(2);
     controller.returnToChat();
@@ -160,7 +160,7 @@ describe('business handoff', () => {
 
   it('stays in chat until a new transfer response is complete and approved', async () => {
     const { controller, next } = setup();
-    next({ ...transfer, status: 'PENDING_INPUT', amount: null, missing_fields: ['amount'] });
+    next({ ...transfer, status: 'PENDING_INPUT', amount: null, missingFields: ['amount'] });
     await controller.open();
     await controller.send({ type: 'TEXT', text: 'Chuyển mẹ tiền chợ' });
     expect(controller.getSnapshot().confirmation).toBeNull();
@@ -173,8 +173,8 @@ describe('business handoff', () => {
     const { controller, next } = setup();
     await controller.open();
     await controller.send({ type: 'TEXT', text: '500k' });
-    const edit = { type: 'ACTION' as const, action: { draft_id: 'd1', version: 1, changes: { account_no: '0012340000' } } };
-    next({ ...transfer, version: 2, status: 'PENDING_INPUT', beneficiary_name: null, missing_fields: ['beneficiary_name'] });
+    const edit = { type: 'ACTION' as const, action: { draftId: 'd1', version: 1, changes: { accountNo: '0012340000' } } };
+    next({ ...transfer, version: 2, status: 'PENDING_INPUT', beneficiaryName: null, missingFields: ['beneficiaryName'] });
     await controller.send(edit);
     expect(controller.getSnapshot().confirmation?.version).toBe(2);
     expect(controller.getSnapshot().confirmation?.status).toBe('PENDING_INPUT');
@@ -187,7 +187,7 @@ describe('business handoff', () => {
     const { controller } = setup();
     await controller.open();
     await controller.send({ type: 'TEXT', text: '500k' });
-    await controller.send({ type: 'ACTION', action: { draft_id: 'd1', version: 1, changes: { amount: 600000 } } });
+    await controller.send({ type: 'ACTION', action: { draftId: 'd1', version: 1, changes: { amount: 600000 } } });
     expect(controller.getSnapshot().confirmation).toEqual(transfer);
   });
 
@@ -201,12 +201,12 @@ describe('business handoff', () => {
     };
     await controller.open();
     await controller.send({ type: 'TEXT', text: '500k' });
-    const clientId = controller.getSnapshot().pending?.payload.client_msg_id;
+    const clientId = controller.getSnapshot().pending?.payload.clientMessageId;
     expect(controller.getSnapshot().confirmation).toBeNull();
     await controller.retry();
     expect(controller.getSnapshot().confirmation).toEqual(transfer);
     expect(
-      controller.getSnapshot().messages.filter((m) => m.client_msg_id === clientId),
+      controller.getSnapshot().messages.filter((m) => m.clientMessageId === clientId),
     ).toHaveLength(1);
   });
 
@@ -221,3 +221,4 @@ describe('business handoff', () => {
     expect(controller.getSnapshot().confirmation).toEqual(transfer);
   });
 });
+

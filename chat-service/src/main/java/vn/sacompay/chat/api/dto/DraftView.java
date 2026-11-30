@@ -8,18 +8,18 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonTypeInfo(
         use = JsonTypeInfo.Id.NAME,
         include = JsonTypeInfo.As.EXISTING_PROPERTY,
-        property = "task_type",
+        property = "taskType",
         visible = true)
 @JsonSubTypes({
     @JsonSubTypes.Type(value = TransferDraftView.class, name = "transfer.domestic"),
     @JsonSubTypes.Type(value = TopupDraftView.class, name = "mobile.topup")
 })
 public sealed interface DraftView permits TransferDraftView, TopupDraftView {
-    @JsonProperty("draft_id")
+    @JsonProperty("draftId")
     String draftId();
 
     int version();
 
-    @JsonProperty("task_type")
+    @JsonProperty("taskType")
     String taskType();
 }

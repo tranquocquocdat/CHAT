@@ -21,7 +21,7 @@ try {
         banks: [
           {
             code: '970436',
-            provider_code: 'VCB',
+            providerCode: 'VCB',
             name: 'Vietcombank',
             description: 'VCB',
             supported: true,
@@ -36,15 +36,15 @@ try {
     route.fulfill({
       status: 201,
       json: {
-        chat_id: 'edit-demo',
+        chatId: 'edit-demo',
         messages: [
           {
-            message_id: 'welcome',
+            messageId: 'welcome',
             sequence: 1,
             role: 'SAMI',
             text: 'Xin chào',
             draft: null,
-            created_at: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
           },
         ],
       },
@@ -55,39 +55,39 @@ try {
     posted.push(body);
     const changed = posted.length > 1;
     const draft = {
-      task_type: 'transfer.domestic',
-      draft_id: 'draft-edit',
+      taskType: 'transfer.domestic',
+      draftId: 'draft-edit',
       version: changed ? 2 : 1,
       status: 'PENDING_CONFIRM',
-      source_account: { ref: 'source-demo', display: 'SacomPay 6789' },
-      target_bank: { code: changed ? '970436' : '970422', name: changed ? 'Vietcombank' : 'MB' },
-      target_account: changed ? '0601000888999' : '0000123456',
-      beneficiary_name: changed ? 'TRUONG DAI HOC ABC' : 'TRAN THI MAI',
+      sourceAccount: { ref: 'source-demo', display: 'SacomPay 6789' },
+      targetBank: { code: changed ? '970436' : '970422', name: changed ? 'Vietcombank' : 'MB' },
+      targetAccount: changed ? '0601000888999' : '0000123456',
+      beneficiaryName: changed ? 'TRUONG DAI HOC ABC' : 'TRAN THI MAI',
       amount: changed ? 600000 : 500000,
-      transfer_content: 'Tien cho',
-      missing_fields: [],
+      transferContent: 'Tien cho',
+      missingFields: [],
     };
     const id = posted.length;
     await route.fulfill({
       status: 200,
       json: {
-        chat_id: 'edit-demo',
+        chatId: 'edit-demo',
         messages: [
           {
-            message_id: `user-${id}`,
+            messageId: `user-${id}`,
             sequence: id * 2,
             role: 'USER',
-            client_msg_id: body.client_msg_id,
+            clientMessageId: body.clientMessageId,
             text: body.type === 'ACTION' ? 'Cập nhật phiếu' : body.text,
-            created_at: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
           },
           {
-            message_id: `sami-${id}`,
+            messageId: `sami-${id}`,
             sequence: id * 2 + 1,
             role: 'SAMI',
             text: 'Bạn kiểm tra phiếu nhé.',
             draft,
-            created_at: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
           },
         ],
       },
@@ -115,8 +115,8 @@ try {
   assert.equal(posted.length, 2);
   assert.equal(posted[1].type, 'ACTION');
   assert.deepEqual(posted[1].action.changes, {
-    bank_code: '970436',
-    account_no: '0601000888999',
+    bankCode: '970436',
+    accountNo: '0601000888999',
     amount: 600000,
   });
   await page.getByText('TRUONG DAI HOC ABC', { exact: true }).waitFor();

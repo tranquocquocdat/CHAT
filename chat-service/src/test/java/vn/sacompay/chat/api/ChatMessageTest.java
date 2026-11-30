@@ -27,11 +27,11 @@ class ChatMessageTest {
                         json.writeValueAsString(new SendResponse("chat", List.of(user, sami))));
         assertThat(output.properties())
                 .extracting(java.util.Map.Entry::getKey)
-                .containsExactlyInAnyOrder("chat_id", "messages");
+                .containsExactlyInAnyOrder("chatId", "messages");
         assertThat(output.path("messages").get(1).has("draft")).isTrue();
         assertThat(output.path("messages").get(1).path("draft").isNull()).isTrue();
         assertThat(output.toString()).doesNotContain("blocks", "active_draft", "turn_id", "phase");
-        assertThat(output.path("messages").get(0).path("client_msg_id").asText())
+        assertThat(output.path("messages").get(0).path("clientMessageId").asText())
                 .isEqualTo("client");
     }
 
@@ -72,7 +72,7 @@ class ChatMessageTest {
             String encoded = json.writeValueAsString(original);
             var decoded = json.readValue(encoded, ChatMessage.class);
             assertThat(decoded).isEqualTo(original);
-            assertThat(json.readTree(encoded).path("draft").path("task_type").asText())
+            assertThat(json.readTree(encoded).path("draft").path("taskType").asText())
                     .isEqualTo(draft.taskType());
         }
     }

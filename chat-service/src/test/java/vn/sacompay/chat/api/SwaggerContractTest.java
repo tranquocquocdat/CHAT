@@ -26,6 +26,23 @@ class SwaggerContractTest {
     org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings;
 
     @Test
+    void mobileSchemaUsesCamelCaseAtEveryLevel() throws Exception {
+        var yaml =
+                mvc.perform(get("/api.yaml"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(yaml)
+                .contains(
+                        "clientMessageId:",
+                        "draftId:",
+                        "missingFields:",
+                        "mediaType:",
+                        "nextCursor:");
+        assertThat(yaml).doesNotContain("client_msg_id:", "draft_id:");
+    }
+
+    @Test
     void messageRoutesAreOwnedOnlyByTheGeneratedController() {
         var handlers =
                 mappings.getHandlerMethods().entrySet().stream()

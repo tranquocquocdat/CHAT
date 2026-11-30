@@ -584,3 +584,23 @@ During development, failure-first regressions exposed and fixed amount ambiguity
 - Real Chrome + Azure + generated BE + independent BankInfo/Bene mock URLs passed4 flows: transfer/topup at375/1440. Transfer editing to600000 stayed on the business screen; returning to chat and reopening worked; demo confirmation sent no payment command. Swagger/source YAML and generated open/history/close/catalog routes passed (.local/openapi-first-e2e-verified.log). Test app/mock/browser/Vite processes were stopped; user IntelliJ untouched.
 - JSON snapshot now comes directly from source YAML using a dev-only parser;9 JSON Schema positive/negative cases passed. It is not exported through the OpenAPI3.0 documentation generator. No runtime parser dependency was added to React/Java.
 - Private credentials remain outside source/artifact filtering; secret scan and git diff --check passed. Oracle remains untested live; applied migrations and schema were unchanged.
+
+## CamelCase Mobile?Chat ? 30/11/2026
+
+- BE: 157 tests passed (0 failures/errors), isolated build at .local/camel-build; format check and package passed after formatting. Default generate-sources passed.
+- FE: build passed, 50 tests passed.
+- Postman: ChatPay 17 message bodies / 49 scripts and Topup 6 bodies / 17 scripts validated against current YAML snapshot / JavaScript compilation. Collections contain 39 and 13 total requests, including lifecycle/history.
+- Chrome + real Azure + independent banking mock URLs on isolated ports/DB: transfer and topup passed at 375/1440 px, no chat form, missing hints, handoff, edit, demo confirmation, return/reopen. Temporary processes cleaned up.
+- Restarted only recorded demo processes; confirmed camelCase open/close and banking catalog through FE proxy. Existing DB retained.
+- Confluence SRS MOBILE version 15 updated; all 16 existing images retained.
+- missingFields entries remain stable domain codes; upstream AI/banking/remote wire contracts remain separate.
+
+## Standard Mobile headers — 30/11/2026
+
+- BE: 161 tests passed, format/package verified in `.local/headers-build`.
+- Header-specific replay regression: 15 targeted tests passed; changed trace/nonce/language headers preserve the original completed response for the same UUID/body.
+- FE: production build and 51 tests passed. Postman UUID/transport tests passed for both collections.
+- Chrome with real Azure: transfer/topup passed at 375/1440 px using isolated ports and in-memory DB; processes cleaned up.
+- Header locale reaches AI; sensitive transport metadata is excluded. Required metadata mode and unsupported language errors tested.
+- OpenAPI/generated sources and SRS MOBILE version 17 updated; 16 existing images retained.
+- Signature cryptography, nonce replay protection, trusted proxy handling and production token validation remain integration work; demo presence checks are not security verification.

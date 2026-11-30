@@ -35,7 +35,7 @@ try {
   await open.getByRole('button', { name: 'Execute', exact: true }).click();
   const response = await responsePromise;
   assert.equal(response.status(), 201);
-  chat = (await response.json()).chat_id;
+  chat = (await response.json()).chatId;
   assert.ok(chat);
   assert.deepEqual(errors, []);
   await mkdir(new URL('../.local', import.meta.url), { recursive: true });

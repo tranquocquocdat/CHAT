@@ -31,14 +31,14 @@ export function Message({
           </span>
         )}
         <div className={`message-bubble ${user ? 'user-bubble' : ''}`}>
-          {item.local_image && (
+          {item.localImage && (
             <img
               className="message-image"
-              src={item.local_image}
+              src={item.localImage}
               alt="Ảnh bạn đã gửi trong phiên này"
             />
           )}
-          {!item.local_image && item.attachment && (
+          {!item.localImage && item.attachment && (
             <span className="attachment-marker">
               <Icon name="image" size={16} />
               Ảnh đính kèm · Không lưu bản xem trước
@@ -46,14 +46,14 @@ export function Message({
           )}
           {item.text && <p className="message-text">{item.text}</p>}
           {!user && item.draft && <DraftRequirements draft={item.draft} />}
-          {!user && item.draft?.task_type === 'mobile.topup' && !disabled && canConfirm(item.draft) && onContinue && (
+          {!user && item.draft?.taskType === 'mobile.topup' && !disabled && canConfirm(item.draft) && onContinue && (
             <button type="button" className="continue-business" onClick={onContinue}>
               Tiếp tục xác nhận nạp điện thoại
             </button>
           )}
         </div>
         <span className="message-time">
-          {time(item.created_at)}
+          {time(item.createdAt)}
           {user && (
             <>
               {item.delivery === 'sending' ? (
@@ -101,10 +101,10 @@ export function ChatPanel({
   const latestDraft = activeDraft(state.messages);
   const latestSamiId = state.messages
     .filter((item) => item.role === MESSAGE_ROLE.SAMI)
-    .at(-1)?.message_id;
-  const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.text_limit);
-  const imageLimit = state.config.image_limit_bytes;
-  const imageAvailable = available && state.config.image_enabled;
+    .at(-1)?.messageId;
+  const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.textLimit);
+  const imageLimit = state.config.imageLimitBytes;
+  const imageAvailable = available && state.config.imageEnabled;
   const imageLimitLabel = `${Number((imageLimit / (1024 * 1024)).toFixed(2))} MiB`;
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export function ChatPanel({
         element.scrollTop = anchor.top + element.scrollHeight - anchor.height;
         scrollAnchor.current = null;
       }
-    } else if (atBottom.current && state.messages.at(-1)?.message_id !== lastMessage.current) {
+    } else if (atBottom.current && state.messages.at(-1)?.messageId !== lastMessage.current) {
       const newest = state.messages.at(-1);
       const row = element.querySelector('.messages-flow')?.lastElementChild;
       if (newest?.role === MESSAGE_ROLE.SAMI && row) {
@@ -141,7 +141,7 @@ export function ChatPanel({
         );
       } else element.scrollTop = element.scrollHeight;
     }
-    lastMessage.current = state.messages.at(-1)?.message_id || null;
+    lastMessage.current = state.messages.at(-1)?.messageId || null;
   }, [state.messages, state.loadingHistory]);
 
   async function loadOlder() {
@@ -231,7 +231,7 @@ export function ChatPanel({
       (speech.active && recognizedText === undefined) ||
       preparingImage ||
       outgoingText.length > textLimit ||
-      (attachment && !state.config.image_enabled) ||
+      (attachment && !state.config.imageEnabled) ||
       (!outgoingText.trim() && !attachment)
     )
       return;
@@ -240,8 +240,8 @@ export function ChatPanel({
           type: MESSAGE_TYPE.IMAGE,
           ...(outgoingText.trim() ? { text: outgoingText.trim() } : {}),
           image: {
-            media_type: attachment.mediaType,
-            data_base64: attachment.dataUrl.substring(attachment.dataUrl.indexOf(',') + 1),
+            mediaType: attachment.mediaType,
+            dataBase64: attachment.dataUrl.substring(attachment.dataUrl.indexOf(',') + 1),
           },
         }
       : { type: MESSAGE_TYPE.TEXT, text: outgoingText.trim() };
@@ -291,10 +291,10 @@ export function ChatPanel({
         <button
           type="button"
           className="draft-shortcut"
-          aria-label={latestDraft?.task_type === 'transfer.domestic' ? 'Mở màn chuyển tiền' : 'Xem phiếu hiện tại'}
-          disabled={latestDraft?.task_type === 'transfer.domestic' && (!available || !canConfirm(latestDraft))}
+          aria-label={latestDraft?.taskType === 'transfer.domestic' ? 'Mở màn chuyển tiền' : 'Xem phiếu hiện tại'}
+          disabled={latestDraft?.taskType === 'transfer.domestic' && (!available || !canConfirm(latestDraft))}
           onClick={() => {
-            if (latestDraft?.task_type === 'transfer.domestic') {
+            if (latestDraft?.taskType === 'transfer.domestic') {
               controller.openConfirmation();
               return;
             }
@@ -348,10 +348,10 @@ export function ChatPanel({
         <div className="messages-flow" role="log" aria-live="polite" aria-relevant="additions text">
           {state.messages.map((item) => (
             <Message
-              key={item.message_id}
+              key={item.messageId}
               item={item}
               disabled={
-                !available || (item.role === MESSAGE_ROLE.SAMI && item.message_id !== latestSamiId)
+                !available || (item.role === MESSAGE_ROLE.SAMI && item.messageId !== latestSamiId)
               }
               onContinue={controller.openConfirmation}
             />

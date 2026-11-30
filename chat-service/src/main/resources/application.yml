@@ -27,6 +27,9 @@ springdoc:
     disable-swagger-default-url: true
     validator-url: none
 chat:
+  headers:
+    # Presence checks only. Real signature/nonce/token validation belongs to the platform integration.
+    require-metadata: ${CHAT_REQUIRE_METADATA_HEADERS:false}
   fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
   # Mock-backed contracts for now; endpoints and credentials are independent.
   bank-info:

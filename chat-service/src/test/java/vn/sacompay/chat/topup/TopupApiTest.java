@@ -126,13 +126,13 @@ class TopupApiTest {
                                 .andReturn()
                                 .getResponse()
                                 .getContentAsString())
-                .path("chat_id")
+                .path("chatId")
                 .asText();
     }
 
     Map<String, Object> text(String text) {
         return Map.of(
-                "client_msg_id",
+                "clientMessageId",
                 UUID.randomUUID().toString(),
                 "type",
                 "TEXT",
@@ -161,7 +161,7 @@ class TopupApiTest {
 
     Map<String, Object> edit(JsonNode draft, Map<String, Object> changes) {
         return Map.of(
-                "client_msg_id",
+                "clientMessageId",
                 UUID.randomUUID().toString(),
                 "type",
                 "ACTION",
@@ -169,8 +169,8 @@ class TopupApiTest {
                 Map.of(
                         "type",
                         "EDIT_DRAFT",
-                        "draft_id",
-                        draft.path("draft_id").asText(),
+                        "draftId",
+                        draft.path("draftId").asText(),
                         "version",
                         draft.path("version").asInt(),
                         "changes",
@@ -184,17 +184,17 @@ class TopupApiTest {
         var first = send(chat, text("Nạp cho số 0981234567"), 200);
         var initial = draft(first);
         assertThat(first.size()).isEqualTo(2);
-        assertThat(initial.path("phone_number").asText()).isEqualTo("0981234567");
+        assertThat(initial.path("phoneNumber").asText()).isEqualTo("0981234567");
         assertThat(initial.has("_task_type")).isFalse();
-        assertThat(initial.path("task_type").asText()).isEqualTo("mobile.topup");
+        assertThat(initial.path("taskType").asText()).isEqualTo("mobile.topup");
         assertThat(initial.path("status").asText()).isEqualTo("PENDING_INPUT");
         var payload = text("50k");
         var complete = send(chat, payload, 200);
         var ready = draft(complete);
-        assertThat(ready.path("draft_id").asText()).isEqualTo(initial.path("draft_id").asText());
+        assertThat(ready.path("draftId").asText()).isEqualTo(initial.path("draftId").asText());
         assertThat(ready.path("version").asInt()).isEqualTo(2);
         assertThat(ready.path("amount").asLong()).isEqualTo(50000);
-        assertThat(ready.path("total_amount").asLong()).isEqualTo(50000);
+        assertThat(ready.path("totalAmount").asLong()).isEqualTo(50000);
         assertThat(ready.path("status").asText()).isEqualTo("PENDING_CONFIRM");
         assertThat(send(chat, payload, 200)).isEqualTo(complete);
         assertThat(calls.get() - before).isEqualTo(2);
@@ -202,7 +202,7 @@ class TopupApiTest {
                         jdbc.queryForObject(
                                 "SELECT task_type FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                ready.path("draft_id").asText()))
+                                ready.path("draftId").asText()))
                 .isEqualTo("mobile.topup");
         String history =
                 mvc.perform(
@@ -213,7 +213,7 @@ class TopupApiTest {
                         .getResponse()
                         .getContentAsString();
         assertThat(history)
-                .contains("mobile.topup", "0981234567", "total_amount")
+                .contains("mobile.topup", "0981234567", "totalAmount")
                 .doesNotContain("_task_type", "blocks", "active_draft");
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
@@ -230,8 +230,8 @@ class TopupApiTest {
         assertThat(updated.path("version").asInt()).isEqualTo(2);
         assertThat(calls).hasValue(before);
         send(chat, edit(ready, Map.of("amount", 100000)), 409);
-        send(chat, edit(updated, Map.of("bank_code", "VCB")), 400);
-        send(chat, edit(updated, Map.of("phone_number", "invalid")), 400);
+        send(chat, edit(updated, Map.of("bankCode", "VCB")), 400);
+        send(chat, edit(updated, Map.of("phoneNumber", "invalid")), 400);
     }
 
     @Test
@@ -241,19 +241,19 @@ class TopupApiTest {
         var transfer = send(chat, payload, 200);
         var old = draft(transfer);
         var topup = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
-        assertThat(topup.path("draft_id").asText()).isNotEqualTo(old.path("draft_id").asText());
+        assertThat(topup.path("draftId").asText()).isNotEqualTo(old.path("draftId").asText());
         var stored =
                 JSON.readTree(
                         jdbc.queryForObject(
                                 "SELECT body_json FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                old.path("draft_id").asText()));
+                                old.path("draftId").asText()));
         assertThat(stored.path("status").asText()).isEqualTo("CLOSED");
         send(chat, edit(old, Map.of("amount", 100000)), 409);
         assertThat(send(chat, payload, 200)).isEqualTo(transfer);
         var back = draft(send(chat, text("Chuyển mẹ 50k"), 200));
-        assertThat(back.has("target_account")).isTrue();
-        assertThat(back.has("phone_number")).isFalse();
+        assertThat(back.has("targetAccount")).isTrue();
+        assertThat(back.has("phoneNumber")).isFalse();
     }
 
     @Test

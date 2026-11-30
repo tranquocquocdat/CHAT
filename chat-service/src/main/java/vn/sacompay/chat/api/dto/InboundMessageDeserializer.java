@@ -48,21 +48,21 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
     private static ImageInput image(JsonNode value) {
         if (value == null || value.isNull()) return null;
         if (!value.isObject()) throw ApiException.bad("Ảnh không hợp lệ.");
-        if (!exactFields(value, Set.of("media_type", "data_base64"))
-                || !value.path("media_type").isTextual()
-                || !value.path("data_base64").isTextual())
+        if (!exactFields(value, Set.of("mediaType", "dataBase64"))
+                || !value.path("mediaType").isTextual()
+                || !value.path("dataBase64").isTextual())
             throw new ApiException(
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.UNSUPPORTED_IMAGE,
                     "Ảnh không được hỗ trợ.",
                     false);
         return new ImageInput(
-                value.get("media_type").textValue(), value.get("data_base64").textValue());
+                value.get("mediaType").textValue(), value.get("dataBase64").textValue());
     }
 
     private static ActionInput action(JsonNode value) {
         if (value == null || value.isNull()) return null;
-        fields(value, Set.of("type", "draft_id", "version", "changes"));
+        fields(value, Set.of("type", "draftId", "version", "changes"));
         String type = string(value, "type", false);
         ActionType actionType = null;
         if (type != null) {
@@ -77,7 +77,7 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
             throw ApiException.bad("Phiên bản phiếu không hợp lệ.");
         return new ActionInput(
                 actionType,
-                string(value, "draft_id", true),
+                string(value, "draftId", true),
                 version.intValue(),
                 changes(value.get("changes")));
     }
@@ -87,12 +87,12 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
         fields(
                 value,
                 Set.of(
-                        DraftField.BANK_CODE,
-                        DraftField.ACCOUNT_NO,
+                        "bankCode",
+                        "accountNo",
                         DraftField.AMOUNT,
                         DraftField.REFERENCE,
-                        DraftField.SOURCE_ACCOUNT_REF,
-                        DraftField.PHONE_NUMBER));
+                        "sourceAccountRef",
+                        "phoneNumber"));
         value.properties()
                 .iterator()
                 .forEachRemaining(
@@ -108,12 +108,12 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
             amount = number.longValue();
         }
         return new DraftChanges(
-                string(value, DraftField.BANK_CODE, false),
-                string(value, DraftField.ACCOUNT_NO, false),
+                string(value, "bankCode", false),
+                string(value, "accountNo", false),
                 amount,
                 string(value, DraftField.REFERENCE, false),
-                string(value, DraftField.SOURCE_ACCOUNT_REF, false),
-                string(value, DraftField.PHONE_NUMBER, false));
+                string(value, "sourceAccountRef", false),
+                string(value, "phoneNumber", false));
     }
 
     private static String string(JsonNode value, String field, boolean required) {

@@ -6,7 +6,7 @@ import vn.sacompay.chat.support.ActionType;
 
 public record ActionInput(
         ActionType type,
-        @JsonProperty("draft_id") String draftId,
+        @JsonProperty("draftId") String draftId,
         Integer version,
         DraftChanges changes) {
     public ActionType effectiveType() {

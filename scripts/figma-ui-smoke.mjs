@@ -16,21 +16,21 @@ try {
       await route.fulfill({
         status: 201,
         json: {
-          chat_id: 'figma-visual-fixture',
-          config: { image_enabled: true, image_limit_bytes: 2097152, text_limit: 500 },
+          chatId: 'figma-visual-fixture',
+          config: { imageEnabled: true, imageLimitBytes: 2097152, textLimit: 500 },
           messages: [
             {
-              message_id: 'u',
+              messageId: 'u',
               sequence: 1,
               role: 'USER',
-              created_at: '2026-11-26T10:00:00Z',
+              createdAt: '2026-11-26T10:00:00Z',
               text: 'Chuyển tiền giúp tôi',
             },
             {
-              message_id: 's',
+              messageId: 's',
               sequence: 2,
               role: 'SAMI',
-              created_at: '2026-11-26T10:00:01Z',
+              createdAt: '2026-11-26T10:00:01Z',
               draft: null,
               text: 'Sami cần thêm thông tin:\n\n• Số tiền cần chuyển\n• Số tài khoản thụ hưởng\n• Tên ngân hàng thụ hưởng\n\nQuý khách cũng có thể chụp ảnh, gửi ảnh, dán thông tin chuyển tiền vào khung chat. Hoặc nhập thông tin chuyển tiền bên dưới.',
             },

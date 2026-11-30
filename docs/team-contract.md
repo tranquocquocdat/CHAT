@@ -1,38 +1,51 @@
-# Contract demo hiện tại — 26/11/2026
+# Contract tích hợp Mobile–Chat
 
-Nguồn wire local: [api.yaml](../chat-service/src/main/resources/static/api.yaml),
-[Chat JSON snapshot](../contracts/chat-service.openapi.json) và
-[AI integration subset](../contracts/ai-service.openapi.json), sinh bởi
-`scripts/export-chat-openapi.mjs` (Chat đọc trực tiếp YAML) và
-`scripts/generate-contracts.mjs` (AI/fixtures). Quyết định đơn giản hóa mới nhất thay thế các
-ví dụ response nhiều blocks/options trong tài liệu cũ.
+Nguồn chuẩn: [OpenAPI YAML](../chat-service/src/main/resources/static/api.yaml),
+[JSON snapshot](../contracts/chat-service.openapi.json). HTTP request–response đồng
+bộ, JSON camelCase; contract với AI và các dịch vụ nghiệp vụ được quản lý riêng.
 
-- Mở phiên: `{chat_id,messages,config}`. Config chứa giới hạn ảnh/text.
-- POST tin: `{chat_id,messages:[USER,SAMI]}`. Message có ID, sequence, role,
-  created_at, text; tin khách có client ID/attachment khi có. Tin Sami luôn có
-  draft object/null. Không tri-state, blocks, phase hoặc active_draft.
-- GET: `{items,next_cursor,has_more}`, cùng message shape và ID. Mỗi trang theo
-  thứ tự cũ→mới, cursor gắn đúng phiên. Đóng phiên trả 204.
-- Hai draft đều có task_type, draft_id/version/status/missing_fields và trường
-  nghiệp vụ tương ứng. Transfer dùng target_bank/target_account/beneficiary_name;
-  topup dùng phone_number/provider_code/provider_name/fee/total_amount.
-- ACTION chỉ sửa phiếu theo draft_id/version/changes, type tùy chọn EDIT_DRAFT.
-  Không SELECT_OPTION, quick reply hoặc gợi ý lựa chọn/mệnh giá. Sửa form không gọi AI.
-- Text/ảnh mới đều gọi Azure một lần. Image request AI chỉ có image_id,
-  media_type và data_base64. Chat không giải mã QR hoặc fallback. Azure trả
-  image.qr_status/qr_transfer; Chat kiểm kiểu, chuẩn hóa và lookup ngân hàng/tên.
-- AI task_state chỉ chứa trạng thái field, không có giá trị phiếu, JWT, owner,
-  danh bạ, tài khoản nguồn hoặc số dư. AI độc lập từng request.
-- Retry cùng client_msg_id và payload replay kết quả DB. Payload khác trả
-  IDEMPOTENCY_CONFLICT; lượt đang xử lý TURN_IN_PROGRESS; sửa version cũ
-  STALE_DRAFT. Cả ba dùng HTTP 409. Sai chủ phiên trả 404.
-- Lưu DB giữ JPA/Liquibase và bốn bảng hiện tại, hai transaction ngắn, khóa session
-  và fencing attempt/base/version. Không mở transaction qua AI hoặc xóa dữ liệu cũ.
+| API | Request | Response |
+| --- | --- | --- |
+| POST /sami/v1/chats | Không cần body | 201 `{chatId,messages,config}` |
+| POST /sami/v1/chats/{chatId}/messages | TEXT, IMAGE hoặc ACTION | 200 `{chatId,messages:[USER,SAMI]}` |
+| GET /sami/v1/chats/{chatId}/messages | limit, before | 200 `{items,nextCursor,hasMore}` |
+| DELETE /sami/v1/chats/{chatId} | Không cần body | 204, body rỗng |
 
-Happy case: “Chuyển mẹ tiền chợ” → “500k”; topup một lượt hoặc SĐT → mệnh giá;
-ảnh QR có/không tiền, ảnh chữ chuyển tiền/nạp. Mốc cuối là phiếu kiểm tra.
-Fund Transfer, MFA, nạp thực tế, FAQ và bàn giao ngoài phạm vi.
+Header theo [chuẩn Mobile–Chat](mobile-headers.md). Authorization dùng AccessToken;
+ngôn ngữ lấy từ X-LanguageCode, không gửi language trong body mới.
+clientMessageId là UUID thuần, tạo mới cho mỗi lượt, không phụ thuộc tenant/chatId.
 
-[Postman](../postman/README.md) giữ các happy case, retry/history và lỗi cơ bản.
-[Remote Chat](remote-chat-integration.md) có wire contract riêng, không đổi theo
-đợt đơn giản hóa local này.
+Tin có messageId, sequence, role, createdAt và text/attachment khi có. draft luôn
+là object typed hoặc null. Tin Sami mới nhất quyết định phiếu hiện tại; lịch sử
+giữ snapshot từng thời điểm. Không có blocks, phase hoặc active_draft.
+
+Hai DTO phân biệt bằng taskType: transfer.domestic và mobile.topup; cùng có
+draftId, version, status, missingFields và dữ liệu nghiệp vụ tương ứng.
+Giá trị trong missingFields là mã nghiệp vụ, giữ quy ước hiện hành
+(ví dụ account_no, phone_number, source_account).
+
+Mobile hiển thị tin và hướng dẫn thiếu dữ liệu, không hiện form trong chat.
+Khi PENDING_CONFIRM, missingFields=[] và đủ dữ liệu hợp lệ, Mobile bàn giao sang
+chức năng tương ứng. Trạng thái này không xác nhận đã thực thi hoặc thành công.
+ACTION EDIT_DRAFT sửa trên màn nghiệp vụ bằng draftId/version/changes, không gọi AI.
+
+Mỗi TEXT/IMAGE mới gọi AI một lần. Ảnh gốc gửi trực tiếp; Chat không giải mã QR cục
+bộ hoặc fallback. Contract AI giữ riêng: image_id, media_type, data_base64,
+image.qr_status/qr_transfer. Không gửi token, chủ phiên, thiết bị, IP, danh bạ,
+tài khoản nguồn hoặc số dư sang AI.
+
+Retry giữ nguyên clientMessageId/body; metadata HTTP đổi theo quy tắc ký.
+COMPLETE replay đúng kết quả lưu. Payload khác cùng ID: 409 IDEMPOTENCY_CONFLICT;
+lượt đang xử lý: 409 TURN_IN_PROGRESS; version cũ: 409 STALE_DRAFT.
+GET trả mỗi trang cũ → mới; Mobile merge theo messageId, prepend và giữ vị trí cuộn.
+StoredChatJson đọc lịch sử/replay cũ mà không sửa dữ liệu DB khi đọc.
+
+## Điều kiện tích hợp còn phải hoàn tất
+
+- Xác minh AccessToken, chữ ký, cửa sổ thời gian/nonce và trusted proxy với nền tảng.
+- Endpoint, xác thực và schema chính thức của BankInfo/Bene/tra cứu tên.
+- API thực thi chuyển tiền/nạp điện thoại, MFA và callback/tra cứu kết quả theo
+  contract nghiệp vụ riêng. Các API này chưa thuộc contract Chat hiện tại.
+
+Endpoint hỗ trợ phát triển, cấu hình khởi động và kết quả kiểm thử được quản lý
+trong tài liệu vận hành, không phải API tích hợp của Mobile.

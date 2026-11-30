@@ -79,3 +79,4 @@ describe('server-side remote demo authentication', () => {
     ).rejects.toMatchObject({ code: 'REMOTE_TOKEN_EXPIRED', status: 401 });
   });
 });
+

@@ -51,9 +51,9 @@ public class StoredChatJson {
 
     public ChatMessage message(ChatMessageEntity row) {
         ObjectNode value = object(json.node(row.getBodyJson())).deepCopy();
-        if (!value.hasNonNull("messageId")) value.put("messageId", row.getMessageId());
+        if (text(value, "messageId") == null) value.put("messageId", row.getMessageId());
         if (!value.hasNonNull("sequence")) value.put("sequence", row.getSeq());
-        if (!value.hasNonNull("createdAt"))
+        if (text(value, "createdAt") == null)
             value.put("createdAt", Instant.ofEpochMilli(row.getCreatedAt()).toString());
         return message(value, row.getChatId());
     }
@@ -96,7 +96,7 @@ public class StoredChatJson {
         String content = value.has("text") ? text(value, "text") : legacyText(value.path("blocks"));
         ChatMessage.Attachment attachment =
                 value.hasNonNull("attachment")
-                        ? bind(value.get("attachment"), ChatMessage.Attachment.class)
+                        ? bind(publicKeys(value.get("attachment")), ChatMessage.Attachment.class)
                         : null;
         return new ChatMessage(
                 text(value, "messageId"),
@@ -174,9 +174,9 @@ public class StoredChatJson {
 
     private DraftView publicDraft(JsonNode value, String taskHint) {
         if (value == null || value.isNull()) return null;
-        ObjectNode draft = object(value).deepCopy();
-        draft.put("task_type", taskType(draft, taskHint));
-        if (!draft.has("missing_fields")) draft.putArray("missing_fields");
+        ObjectNode draft = publicKeys(value);
+        draft.put("taskType", taskType(value, taskHint));
+        if (!draft.has("missingFields")) draft.putArray("missingFields");
         return bind(draft, DraftView.class);
     }
 
@@ -195,6 +195,7 @@ public class StoredChatJson {
     }
 
     private static String taskType(JsonNode value, String taskHint) {
+        if (value.hasNonNull("taskType")) return value.get("taskType").asText();
         if (value.hasNonNull("task_type")) return value.get("task_type").asText();
         if (value.hasNonNull("_task_type")) return value.get("_task_type").asText();
         return taskHint == null ? TaskType.TRANSFER.code() : taskHint;
@@ -202,7 +203,36 @@ public class StoredChatJson {
 
     private static String text(JsonNode value, String field) {
         JsonNode item = value.get(field);
+        if (item == null) {
+            String alternate =
+                    field.contains("_")
+                            ? camelKey(field)
+                            : field.replaceAll("([A-Z])", "_$1").toLowerCase(java.util.Locale.ROOT);
+            if (field.equals("clientMessageId")) alternate = "client_msg_id";
+            item = value.get(alternate);
+        }
         return item == null || item.isNull() ? null : item.asText();
+    }
+
+    /** Normalize saved wire snapshots only; never rewrite rows or domain draft JSON. */
+    private static ObjectNode publicKeys(JsonNode value) {
+        ObjectNode result = object(value).deepCopy();
+        for (var entry : object(value).properties()) {
+            String key = entry.getKey();
+            String camel = camelKey(key);
+            if (!key.equals(camel)) {
+                if (!result.has(camel)) result.set(camel, entry.getValue());
+                result.remove(key);
+            }
+        }
+        return result;
+    }
+
+    private static String camelKey(String key) {
+        if (key.equals("client_msg_id")) return "clientMessageId";
+        return java.util.regex.Pattern.compile("_([a-z])")
+                .matcher(key)
+                .replaceAll(match -> match.group(1).toUpperCase(java.util.Locale.ROOT));
     }
 
     private static ObjectNode object(JsonNode value) {

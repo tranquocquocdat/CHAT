@@ -19,10 +19,10 @@ class InboundMessageTest {
     @Test
     void canonicalHashMatchesLegacyRawObjectHashAndPreservesPresence() throws Exception {
         String[] bodies = {
-            "{\"client_msg_id\":\"a\",\"type\":\"TEXT\",\"text\":\"500k\"}",
-            "{\"text\":\"500k\",\"type\":\"TEXT\",\"client_msg_id\":\"a\",\"image\":null}",
-            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}",
-            "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}"
+            "{\"clientMessageId\":\"a\",\"type\":\"TEXT\",\"text\":\"500k\"}",
+            "{\"text\":\"500k\",\"type\":\"TEXT\",\"clientMessageId\":\"a\",\"image\":null}",
+            "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}",
+            "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}"
         };
         Set<String> hashes = new HashSet<>();
         for (String body : bodies) {
@@ -46,7 +46,7 @@ class InboundMessageTest {
         InboundMessage result =
                 mapper.readValue(
                         """
-            {"client_msg_id":"a","type":"ACTION","action":{"draft_id":"d","version":1,"changes":{"amount":500000}}}
+            {"clientMessageId":"a","type":"ACTION","action":{"draftId":"d","version":1,"changes":{"amount":500000}}}
             """,
                         InboundMessage.class);
         assertThat(result.message().action().type()).isNull();
@@ -80,24 +80,25 @@ class InboundMessageTest {
     void rejectsCoercionUnknownFieldsAndNullEditValues() {
         for (String action :
                 new String[] {
-                    "{\"draft_id\":\"d\",\"version\":\"1\",\"option_ref\":\"r\"}",
-                    "{\"draft_id\":\"d\",\"version\":1.5,\"option_ref\":\"r\"}",
-                    "{\"type\":0,\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
-                    "{\"type\":\"SELECT_OPTION\",\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
-                    "{\"draft_id\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
-                    "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}",
-                    "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"amount\":1.5}}",
-                    "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"reference\":null}}",
-                    "{\"type\":\"EDIT_DRAFT\",\"draft_id\":\"d\",\"version\":1,\"changes\":{\"unknown\":\"x\"}}"
+                    "{\"draftId\":\"d\",\"version\":\"1\",\"option_ref\":\"r\"}",
+                    "{\"draftId\":\"d\",\"version\":1.5,\"option_ref\":\"r\"}",
+                    "{\"type\":0,\"draftId\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
+                    "{\"type\":\"SELECT_OPTION\",\"draftId\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
+                    "{\"draftId\":\"d\",\"version\":1,\"option_ref\":\"r\"}",
+                    "{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}",
+                    "{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":1.5}}",
+                    "{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"reference\":null}}",
+                    "{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"unknown\":\"x\"}}"
                 }) {
-            String body = "{\"client_msg_id\":\"a\",\"type\":\"ACTION\",\"action\":" + action + "}";
+            String body =
+                    "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":" + action + "}";
             assertThatThrownBy(() -> mapper.readValue(body, InboundMessage.class))
                     .isInstanceOf(Exception.class);
         }
         assertThatThrownBy(
                         () ->
                                 mapper.readValue(
-                                        "{\"client_msg_id\":1,\"type\":\"TEXT\",\"text\":\"x\"}",
+                                        "{\"clientMessageId\":1,\"type\":\"TEXT\",\"text\":\"x\"}",
                                         InboundMessage.class))
                 .isInstanceOf(Exception.class);
     }

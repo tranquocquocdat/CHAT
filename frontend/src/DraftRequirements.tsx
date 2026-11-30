@@ -14,7 +14,7 @@ export function DraftRequirements({ draft }: { draft: TaskDraft }) {
       </ul>
       <p>
         Quý khách có thể <strong>nhắn lại hoặc gửi ảnh</strong>
-        {draft.task_type === 'mobile.topup' ? ' hoặc bổ sung vào form bên dưới.' : ' để bổ sung thông tin.'}
+        {draft.taskType === 'mobile.topup' ? ' hoặc bổ sung vào form bên dưới.' : ' để bổ sung thông tin.'}
       </p>
     </div>
   );

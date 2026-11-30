@@ -127,3 +127,4 @@ describe('speech input', () => {
     expect(f.native.started).toBe(1);
   });
 });
+
