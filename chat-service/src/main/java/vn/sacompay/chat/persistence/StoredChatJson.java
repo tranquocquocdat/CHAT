@@ -51,10 +51,10 @@ public class StoredChatJson {
 
     public ChatMessage message(ChatMessageEntity row) {
         ObjectNode value = object(json.node(row.getBodyJson())).deepCopy();
-        if (!value.hasNonNull("message_id")) value.put("message_id", row.getMessageId());
+        if (!value.hasNonNull("messageId")) value.put("messageId", row.getMessageId());
         if (!value.hasNonNull("sequence")) value.put("sequence", row.getSeq());
-        if (!value.hasNonNull("created_at"))
-            value.put("created_at", Instant.ofEpochMilli(row.getCreatedAt()).toString());
+        if (!value.hasNonNull("createdAt"))
+            value.put("createdAt", Instant.ofEpochMilli(row.getCreatedAt()).toString());
         return message(value, row.getChatId());
     }
 
@@ -99,11 +99,11 @@ public class StoredChatJson {
                         ? bind(value.get("attachment"), ChatMessage.Attachment.class)
                         : null;
         return new ChatMessage(
-                text(value, "message_id"),
+                text(value, "messageId"),
                 value.path("sequence").asLong(),
                 parsedRole,
-                text(value, "created_at"),
-                text(value, "client_msg_id"),
+                text(value, "createdAt"),
+                text(value, "clientMessageId"),
                 content,
                 attachment,
                 parsedRole == MessageRole.SAMI ? messageDraft(value, chat) : null);

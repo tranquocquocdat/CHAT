@@ -47,7 +47,7 @@ class SwaggerContractTest {
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
-                        .getContentAsString();
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         Map<?, ?> spec = Yaml.mapper().readValue(yaml, Map.class);
         assertThat(map(spec.get("info")).get("title")).isEqualTo("SAMI Chat Service");
         Map<?, ?> paths = map(spec.get("paths"));
@@ -76,6 +76,8 @@ class SwaggerContractTest {
         Map<?, ?> requestSchema = map(map(content.get("application/json")).get("schema"));
         assertThat(requestSchema.get("$ref").toString()).endsWith("/MessageRequest");
         assertThat(yaml).doesNotContain("payload_hash", "InboundMessage");
+        for (Object schema : map(components.get("schemas")).keySet())
+            assertThat(Class.forName("vn.sacompay.chat.generated.model." + schema)).isNotNull();
         mvc.perform(get("/sami/v1/demo/catalog")).andExpect(status().isUnauthorized());
     }
 

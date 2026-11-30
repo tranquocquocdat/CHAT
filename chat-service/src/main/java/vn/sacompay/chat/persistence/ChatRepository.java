@@ -141,7 +141,7 @@ public class ChatRepository {
         return tx.execute(
                 status -> {
                     Chat row = owned(chat, owner, true);
-                    String client = payload.clientMsgId(), attempt = Json.id();
+                    String client = payload.clientMessageId(), attempt = Json.id();
                     long now = System.currentTimeMillis();
                     ChatTurnEntity old =
                             turns.findByChatIdAndClientMessageId(chat, client).orElse(null);

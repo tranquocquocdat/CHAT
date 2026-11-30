@@ -1,17 +1,14 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
-// The source YAML is authoritative. Maven exports JSON during generate-resources.
-const build = process.env.CHAT_BUILD_DIRECTORY || fileURLToPath(new URL('../chat-service/target/', import.meta.url));
-const source = resolve(build, 'generated-resources/openapi/openapi.json');
-let document;
-try {
-  document = JSON.parse(await readFile(source, 'utf8'));
-} catch (error) {
-  throw new Error('Run mvn clean compile first; missing generated OpenAPI JSON: ' + source, { cause: error });
-}
+// Parse the raw source so OpenAPI Generator's Java normalization cannot alter 3.1 null unions.
+// YAML is a development tool only; it is not included in the React application bundle.
+const require = createRequire(new URL('../frontend/package.json', import.meta.url));
+const { parse } = require('yaml');
+const source = new URL('../chat-service/src/main/resources/static/api.yaml', import.meta.url);
+const document = parse(await readFile(source, 'utf8'), { uniqueKeys: true });
 if (!document.openapi?.startsWith('3.') || !document.paths?.['/sami/v1/chats'])
-  throw new Error('The build did not produce the Chat OpenAPI document');
+  throw new Error('The source is not the Chat OpenAPI document');
 await writeFile(fileURLToPath(new URL('../contracts/chat-service.openapi.json', import.meta.url)), `${JSON.stringify(document, null, 2)}\n`);
-console.log('Exported Chat OpenAPI JSON from the Maven build; source is static/api.yaml');
+console.log('Exported Chat OpenAPI JSON directly from static/api.yaml');

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SAMI Chat Service",
-    "description": "Chat orchestration for transfer and mobile topup review drafts. No real financial execution.",
     "version": "1.0.0",
+    "description": "Transfer and mobile topup review drafts; no real transaction or MFA. This file is the authoritative HTTP contract.",
     "x-api-group-name": "Platform Services",
     "x-api-icon-name": "chat",
     "x-api-tags": [
@@ -14,8 +14,7 @@
   },
   "servers": [
     {
-      "url": "/",
-      "description": "Current Chat Service origin"
+      "url": "/"
     }
   ],
   "security": [
@@ -26,7 +25,11 @@
   "tags": [
     {
       "name": "Chat",
-      "description": "Transfer and mobile topup chat sessions"
+      "description": "Chat sessions, messages and review drafts"
+    },
+    {
+      "name": "Demo",
+      "description": "Local/demo banking catalog"
     }
   ],
   "paths": {
@@ -35,13 +38,13 @@
         "tags": [
           "Chat"
         ],
-        "summary": "Open a chat session",
         "operationId": "openChat",
+        "summary": "Open a chat session",
         "responses": {
           "201": {
             "description": "Chat opened",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpenChatResponse"
                 }
@@ -49,9 +52,9 @@
             }
           },
           "400": {
-            "description": "Invalid input",
+            "description": "Invalid JSON or input",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -61,7 +64,7 @@
           "401": {
             "description": "Authentication required",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -71,7 +74,7 @@
           "404": {
             "description": "Chat not found",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -81,7 +84,7 @@
           "409": {
             "description": "Turn conflict or stale draft",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -91,237 +94,9 @@
           "503": {
             "description": "Temporarily unavailable",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/sami/v1/chats/{chat}/messages": {
-      "get": {
-        "tags": [
-          "Chat"
-        ],
-        "summary": "Read history using a cursor",
-        "operationId": "chatHistory",
-        "parameters": [
-          {
-            "name": "chat",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          },
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Messages in chronological order",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/HistoryPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Chat not found",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Turn conflict or stale draft",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Temporarily unavailable",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Chat"
-        ],
-        "summary": "Send text/image or edit a draft",
-        "operationId": "sendMessage",
-        "parameters": [
-          {
-            "name": "chat",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MessageRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "User and Sami messages",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/SendResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Chat not found",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Turn conflict or stale draft",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Image exceeds configured limit",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Unsupported or disabled image",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Temporarily unavailable",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/sami/v1/demo/catalog": {
-      "get": {
-        "tags": [
-          "demo-catalog-controller"
-        ],
-        "operationId": "catalog",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json;charset=UTF-8": {
-                "schema": {
-                  "$ref": "#/components/schemas/DemoCatalog"
                 }
               }
             }
@@ -334,8 +109,8 @@
         "tags": [
           "Chat"
         ],
-        "summary": "Close a chat session",
         "operationId": "closeChat",
+        "summary": "Close a chat session",
         "parameters": [
           {
             "name": "chat",
@@ -351,9 +126,9 @@
             "description": "Chat closed"
           },
           "400": {
-            "description": "Invalid input",
+            "description": "Invalid JSON or input",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -363,7 +138,7 @@
           "401": {
             "description": "Authentication required",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -373,7 +148,7 @@
           "404": {
             "description": "Chat not found",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -383,7 +158,7 @@
           "409": {
             "description": "Turn conflict or stale draft",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -393,7 +168,274 @@
           "503": {
             "description": "Temporarily unavailable",
             "content": {
-              "application/json;charset=UTF-8": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sami/v1/chats/{chat}/messages": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "sendMessage",
+        "summary": "Send text/image or edit a draft",
+        "description": "TEXT requires text; IMAGE requires image and optional text; ACTION requires action. Retry must keep the original clientMessageId and JSON payload.",
+        "parameters": [
+          {
+            "name": "chat",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageRequest"
+              },
+              "examples": {
+                "transfer": {
+                  "value": {
+                    "clientMessageId": "example-transfer-1",
+                    "type": "TEXT",
+                    "text": "Chuyển mẹ tiền chợ",
+                    "language": "vi"
+                  }
+                },
+                "topup": {
+                  "value": {
+                    "clientMessageId": "example-topup-1",
+                    "type": "TEXT",
+                    "text": "Nạp 50k cho 0981234567",
+                    "language": "vi"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User and Sami messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chat not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Turn conflict or stale draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Image exceeds configured limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported or disabled image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Chat"
+        ],
+        "operationId": "chatHistory",
+        "summary": "Read chat history using a cursor",
+        "parameters": [
+          {
+            "name": "chat",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            },
+            "description": "1 to 100; messages returned in chronological order"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chat not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Turn conflict or stale draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sami/v1/demo/catalog": {
+      "get": {
+        "tags": [
+          "Demo"
+        ],
+        "operationId": "demoCatalog",
+        "summary": "Read demo banks, beneficiaries and source accounts",
+        "responses": {
+          "200": {
+            "description": "Demo catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoCatalog"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banking unavailable",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -405,28 +447,173 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Local/demo tokens: demo-alice, demo-bob, demo-empty, demo-duplicate."
+      }
+    },
     "schemas": {
-      "ErrorResponse": {
+      "MessageRequest": {
         "type": "object",
         "properties": {
-          "code": {
-            "type": "string"
+          "clientMessageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
           },
-          "message": {
-            "type": "string"
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "IMAGE",
+              "ACTION"
+            ]
           },
-          "retryable": {
-            "type": "boolean"
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "vi or en; defaults to vi"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "clientMessageId",
+          "type"
+        ],
+        "additionalProperties": false
       },
-      "Attachment": {
+      "ImageInput": {
         "type": "object",
         "properties": {
           "media_type": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg"
+            ]
+          },
+          "data_base64": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "media_type",
+          "data_base64"
+        ],
+        "additionalProperties": false
+      },
+      "ActionInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "EDIT_DRAFT"
+            ],
+            "description": "Omit to use EDIT_DRAFT"
+          },
+          "draft_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "changes": {
+            "$ref": "#/components/schemas/DraftChanges"
+          }
+        },
+        "required": [
+          "draft_id",
+          "version",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "DraftChanges": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "account_no": {
+            "type": "string",
+            "pattern": "^(?=.*[0-9])[A-Za-z0-9]{6,34}$"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "source_account_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "phone_number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "SourceAccount": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "display": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "ref",
+          "display"
+        ],
+        "additionalProperties": false
       },
       "Bank": {
         "type": "object",
@@ -437,7 +624,193 @@
           "name": {
             "type": "string"
           }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "DraftView": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TransferDraft"
+          },
+          {
+            "$ref": "#/components/schemas/TopupDraft"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "task_type",
+          "mapping": {
+            "transfer.domestic": "#/components/schemas/TransferDraft",
+            "mobile.topup": "#/components/schemas/TopupDraft"
+          }
         }
+      },
+      "TransferDraft": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "task_type": {
+            "type": "string",
+            "pattern": "^transfer\\.domestic$",
+            "default": "transfer.domestic"
+          },
+          "source_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_bank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "beneficiary_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "transfer_content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "draft_id",
+          "version",
+          "status",
+          "task_type",
+          "missing_fields"
+        ],
+        "additionalProperties": false,
+        "x-discriminator-value": "transfer.domestic"
+      },
+      "TopupDraft": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "task_type": {
+            "type": "string",
+            "pattern": "^mobile\\.topup$",
+            "default": "mobile.topup"
+          },
+          "phone_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "source_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fee": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "draft_id",
+          "version",
+          "status",
+          "task_type",
+          "fee",
+          "missing_fields"
+        ],
+        "additionalProperties": false,
+        "x-discriminator-value": "mobile.topup"
       },
       "ChatMessage": {
         "type": "object",
@@ -459,7 +832,7 @@
           "created_at": {
             "type": "string"
           },
-          "client_msg_id": {
+          "clientMessageId": {
             "type": "string"
           },
           "text": {
@@ -469,41 +842,64 @@
             "$ref": "#/components/schemas/Attachment"
           },
           "draft": {
-            "anyOf": [
+            "x-field-extra-annotation": "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)",
+            "allOf": [
               {
-                "oneOf": [
+                "anyOf": [
                   {
-                    "$ref": "#/components/schemas/TransferDraftView"
+                    "$ref": "#/components/schemas/DraftView"
                   },
                   {
-                    "$ref": "#/components/schemas/TopupDraftView"
+                    "type": "null"
                   }
                 ]
-              },
-              {
-                "type": "null"
               }
             ]
           }
-        }
+        },
+        "required": [
+          "message_id",
+          "sequence",
+          "role",
+          "created_at",
+          "draft"
+        ],
+        "additionalProperties": false,
+        "x-class-extra-annotation": "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)"
       },
-      "DraftView": {
+      "Attachment": {
         "type": "object",
-        "discriminator": {
-          "propertyName": "task_type",
-          "mapping": {
-            "transfer.domestic": "#/components/schemas/TransferDraftView",
-            "mobile.topup": "#/components/schemas/TopupDraftView"
+        "properties": {
+          "media_type": {
+            "type": "string"
           }
         },
+        "required": [
+          "media_type"
+        ],
+        "additionalProperties": false
+      },
+      "Config": {
+        "type": "object",
         "properties": {
-          "draft_id": {
-            "type": "string"
+          "image_enabled": {
+            "type": "boolean"
           },
-          "task_type": {
-            "type": "string"
+          "image_limit_bytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text_limit": {
+            "type": "integer",
+            "format": "int32"
           }
-        }
+        },
+        "required": [
+          "image_enabled",
+          "image_limit_bytes",
+          "text_limit"
+        ],
+        "additionalProperties": false
       },
       "OpenChatResponse": {
         "type": "object",
@@ -520,286 +916,13 @@
           "config": {
             "$ref": "#/components/schemas/Config"
           }
-        }
-      },
-      "SourceAccount": {
-        "type": "object",
-        "properties": {
-          "ref": {
-            "type": "string"
-          },
-          "display": {
-            "type": "string"
-          }
-        }
-      },
-      "TopupDraftView": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/DraftView"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "version": {
-                "type": "integer",
-                "format": "int32"
-              },
-              "status": {
-                "type": "string"
-              },
-              "task_type": {
-                "type": "string",
-                "enum": [
-                  "mobile.topup"
-                ]
-              },
-              "phone_number": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "provider_code": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "provider_name": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "amount": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int64"
-              },
-              "source_account": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/SourceAccount"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "fee": {
-                "type": "integer",
-                "format": "int64"
-              },
-              "total_amount": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int64"
-              },
-              "missing_fields": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        ],
-        "required": [
-          "draft_id",
-          "task_type",
-          "version"
-        ]
-      },
-      "TransferDraftView": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/DraftView"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "version": {
-                "type": "integer",
-                "format": "int32"
-              },
-              "status": {
-                "type": "string"
-              },
-              "task_type": {
-                "type": "string",
-                "enum": [
-                  "transfer.domestic"
-                ]
-              },
-              "source_account": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/SourceAccount"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "target_bank": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Bank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "target_account": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "beneficiary_name": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "amount": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int64"
-              },
-              "transfer_content": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "missing_fields": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        ],
-        "required": [
-          "draft_id",
-          "task_type",
-          "version"
-        ]
-      },
-      "Config": {
-        "type": "object",
-        "properties": {
-          "image_enabled": {
-            "type": "boolean"
-          },
-          "image_limit_bytes": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "text_limit": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "ActionInput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "EDIT_DRAFT"
-            ]
-          },
-          "draft_id": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "changes": {
-            "$ref": "#/components/schemas/DraftChanges"
-          }
-        }
-      },
-      "DraftChanges": {
-        "type": "object",
-        "properties": {
-          "bank_code": {
-            "type": "string"
-          },
-          "account_no": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "source_account_ref": {
-            "type": "string"
-          },
-          "phone_number": {
-            "type": "string"
-          }
-        }
-      },
-      "ImageInput": {
-        "type": "object",
-        "properties": {
-          "media_type": {
-            "type": "string"
-          },
-          "data_base64": {
-            "type": "string"
-          }
-        }
-      },
-      "MessageRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "client_msg_id": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "TEXT",
-              "IMAGE",
-              "ACTION"
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "language": {
-            "type": "string"
-          },
-          "image": {
-            "$ref": "#/components/schemas/ImageInput"
-          },
-          "action": {
-            "$ref": "#/components/schemas/ActionInput"
-          }
         },
         "required": [
-          "client_msg_id",
-          "type"
-        ]
+          "chat_id",
+          "messages",
+          "config"
+        ],
+        "additionalProperties": false
       },
       "SendResponse": {
         "type": "object",
@@ -813,9 +936,88 @@
               "$ref": "#/components/schemas/ChatMessage"
             }
           }
-        }
+        },
+        "required": [
+          "chat_id",
+          "messages"
+        ],
+        "additionalProperties": false
       },
-      "Beneficiary": {
+      "HistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false
+      },
+      "DemoBank": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "provider_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "provider_code",
+          "name",
+          "description",
+          "supported"
+        ],
+        "additionalProperties": false
+      },
+      "DemoBeneficiary": {
         "type": "object",
         "properties": {
           "id": {
@@ -836,33 +1038,16 @@
           "account_no": {
             "type": "string"
           }
-        }
-      },
-      "DemoCatalog": {
-        "type": "object",
-        "properties": {
-          "dataset": {
-            "type": "string"
-          },
-          "banks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Bank"
-            }
-          },
-          "beneficiaries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Beneficiary"
-            }
-          },
-          "accounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SourceAccountOption"
-            }
-          }
-        }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "name",
+          "bank_code",
+          "bank_name",
+          "account_no"
+        ],
+        "additionalProperties": false
       },
       "SourceAccountOption": {
         "type": "object",
@@ -877,32 +1062,48 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "required": [
+          "ref",
+          "display",
+          "balance"
+        ],
+        "additionalProperties": false
       },
-      "HistoryPage": {
+      "DemoCatalog": {
         "type": "object",
         "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChatMessage"
-            }
-          },
-          "next_cursor": {
+          "dataset": {
             "type": "string"
           },
-          "has_more": {
-            "type": "boolean"
+          "banks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoBank"
+            }
+          },
+          "beneficiaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoBeneficiary"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceAccountOption"
+            }
           }
-        }
-      }
-    },
-    "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "description": "Local/demo: demo-alice, demo-bob, demo-empty or demo-duplicate.",
-        "scheme": "bearer"
+        },
+        "required": [
+          "dataset",
+          "banks",
+          "beneficiaries",
+          "accounts"
+        ],
+        "additionalProperties": false
       }
     }
   }
 }
+

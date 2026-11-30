@@ -52,10 +52,17 @@ Xem [tích hợp BankInfo/Bene](docs/bankinfo-bene.md).
 
 Build công khai ngày 30/11/2026: Spring Boot 4.1.1, Java 21, Spring AI 2.0.3,
 springdoc 3.1.1, Jackson 3; H2 local giữ 2.3.232 để tương thích DB/test cũ.
-OpenAPI sinh từ controller/DTO, không nạp JSON contract để ghi đè runtime.
+OpenAPI-first: `static/api.yaml` là nguồn chính; Maven sinh controller/delegate/model
+vào `target/generated-sources/openapi/src/main/java`. Không sửa Java sinh tự động.
+`ChatApiDelegateImpl`/`DemoApiDelegateImpl` nối vào service hiện hành; advice giữ JSON
+gốc/hash và kiểm field trước bind. Swagger UI đọc `/api.yaml`.
 Metadata `api.*` lấy từ POM qua resource được filter riêng. Không có starter
 nội bộ hoặc dependency bảo mật Sacombank. Xem [build](docs/service-build.md).
 Khi IDE đang compile `target`, test với `-Dservice.build.directory=<output riêng>`.
+
+UI chuyển tiền ngày 30/11/2026: không render phiếu/form chuyển tiền trong chat.
+Thiếu field thì nhắn/hướng dẫn bổ sung; đủ thông tin thì mở màn xác nhận chuyển
+tiền hiện có. Sửa và retry ở màn nghiệp vụ. Phiếu nạp điện thoại giữ UI hiện hành.
 
 ## Nhiệm vụ
 

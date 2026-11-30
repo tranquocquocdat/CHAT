@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import vn.sacompay.chat.support.MessageType;
 
 public record MessageRequest(
-        @JsonProperty("client_msg_id") String clientMsgId,
+        String clientMessageId,
         MessageType type,
         String text,
         String language,

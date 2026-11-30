@@ -1,5 +1,8 @@
 # Postman cho demo ChatPay local
 
+Controller và model BE được Maven sinh từ `static/api.yaml`; collection giữ nguyên
+URL/payload. Sau khi sửa spec, chạy `mvn clean compile` rồi reload Maven trong IDE.
+
 BankInfo và Bene đã có HTTP client/cấu hình riêng trong BE, hiện dùng contract
 mock cũ nên các request Postman không đổi. Cấu hình `BANK_INFO_BASE_URL` và
 `BENE_BASE_URL` ở BE, không ở environment Chat của Postman. Xem

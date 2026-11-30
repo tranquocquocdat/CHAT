@@ -5,7 +5,8 @@ Demo React → Java 21 / Spring Boot → AI Azure → phiếu kiểm tra cho hai
 lịch sử và retry. Chưa có giao dịch thật hoặc MFA.
 
 Khi thiếu dữ liệu, khung chat liệt kê các ô cần bổ sung. Khi phiếu đủ điều kiện,
-React tự mở màn xác nhận demo tương ứng; có thể quay lại chat để sửa. Nút xác
+React tự mở màn xác nhận demo tương ứng. Phiếu chuyển tiền không hiện trong
+chat; khách sửa thông tin ngay trên màn chuyển tiền. Nút xác
 nhận chỉ xác nhận thông tin trên UI, không gửi lệnh chuyển tiền/nạp điện thoại.
 
 Có thể bấm **mic** trong Sami để nói tiếng Việt, xem/sửa văn bản rồi bấm gửi.
@@ -15,7 +16,8 @@ xem [nhập giọng nói](docs/speech-input.md).
 ## Chạy local
 
 BE dùng Spring Boot 4.1.1 và Java 21, build bằng dependency công khai.
-OpenAPI sinh từ controller/DTO; cấu trúc POM và metadata theo mẫu service.
+Maven sinh controller, delegate và model từ `src/main/resources/static/api.yaml`;
+cấu trúc POM và metadata theo mẫu service.
 Xem [build và Swagger](docs/service-build.md).
 
 Cần JDK 21, Maven 3.9+ và Node 22. Tạo file riêng `.local/ai-remote.env`:

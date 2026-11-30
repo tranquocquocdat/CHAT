@@ -13,18 +13,18 @@ import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TopupDraftView(
-        @JsonProperty("draft_id") String draftId,
+        String draftId,
         int version,
         String status,
-        @JsonProperty("task_type") String taskType,
-        @JsonProperty("phone_number") String phoneNumber,
-        @JsonProperty("provider_code") String providerCode,
-        @JsonProperty("provider_name") String providerName,
+        String taskType,
+        String phoneNumber,
+        String providerCode,
+        String providerName,
         Long amount,
-        @JsonProperty("source_account") SourceAccount sourceAccount,
+        SourceAccount sourceAccount,
         long fee,
-        @JsonProperty("total_amount") Long totalAmount,
-        @JsonProperty("missing_fields") List<String> missingFields)
+        Long totalAmount,
+        List<String> missingFields)
         implements DraftView {
     public static TopupDraftView from(MobileTopupDraft value) {
         var form = MobileTopupForm.from(value);

@@ -23,7 +23,7 @@ public class ChatService {
     public SendResponse send(String chat, String owner, InboundMessage incoming) {
         var request = incoming.message();
         validator.validate(request);
-        var replay = repository.replay(chat, owner, request.clientMsgId(), incoming.payloadHash());
+        var replay = repository.replay(chat, owner, request.clientMessageId(), incoming.payloadHash());
         if (replay != null) return replay;
         if (!config.isEnabled())
             throw new ApiException(

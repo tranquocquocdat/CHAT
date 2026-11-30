@@ -53,11 +53,25 @@ try {
         .last()
         .getByText(task.missing, { exact: true })
         .waitFor();
+      if (task.name === 'transfer') {
+        assert.equal(await page.locator('.transfer-slip').count(), 0);
+        assert.equal(await page.locator('.business-confirmation').count(), 0);
+      }
       const filled = await send(task.fill);
       assert.equal(filled.messages[1].draft.amount, task.amount);
       assert.equal(filled.messages[1].draft.draft_id, first.messages[1].draft.draft_id);
       const destination = page.locator('.business-confirmation');
       await destination.waitFor();
+      if (task.name === 'transfer') {
+        await page.getByLabel('Số tiền (VND)', { exact: true }).fill('600000');
+        const edited = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/messages'));
+        await page.getByRole('button', { name: 'Kiểm tra thay đổi', exact: true }).click();
+        const result = await edited;
+        assert.equal(result.status(), 200);
+        assert.equal((await result.json()).messages[1].draft.amount, 600000);
+        await page.getByText('600.000', { exact: false }).waitFor();
+        await destination.waitFor();
+      }
       await page.evaluate(() => document.fonts.ready);
       await destination
         .locator('img')
@@ -89,9 +103,12 @@ try {
         beforeConfirm,
         'Demo confirm must not call Chat or execute a payment',
       );
-      await page.getByRole('button', { name: 'Quay lại chat để sửa', exact: true }).click();
+      await page.getByRole('button', { name: 'Quay lại chat', exact: true }).click();
       await page.locator('.composer textarea:not(:disabled)').waitFor();
-      await page.locator('.continue-business').last().click();
+      if (task.name === 'transfer') assert.equal(await page.locator('.transfer-slip').count(), 0);
+      if (task.name === 'transfer')
+        await page.getByRole('button', { name: 'Mở màn chuyển tiền', exact: true }).click();
+      else await page.locator('.continue-business').last().click();
       await destination.waitFor();
       assert.equal(messagePosts, beforeConfirm, 'Reopening confirmation is local navigation');
       await page.getByRole('button', { name: 'Đóng màn xác nhận', exact: true }).click();

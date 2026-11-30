@@ -2,258 +2,22 @@ import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
-import { MobileTopupSlip } from './MobileTopupSlip';
 import { DraftRequirements } from './DraftRequirements';
 import { canConfirm } from './business-flow';
 import { useSpeechInput } from './useSpeechInput';
-import type { Bank, ChatMessage, Draft, SendInput, SourceAccountOption, TaskDraft } from './types';
-import { activeDraft, reviewReady, supplementInput, type DraftFormValues } from './response-model';
-
-const money = (value: number) =>
-  new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(value);
+import type { ChatMessage, SendInput, SourceAccountOption } from './types';
+import { activeDraft } from './response-model';
 
 const time = (date: string) =>
   new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
 
-export function TransferSlip({
-  draft,
-  banks = [],
-  accounts = [],
-  disabled = false,
-  onSupplement,
-}: {
-  draft: Draft;
-  banks?: Bank[];
-  accounts?: SourceAccountOption[];
-  disabled?: boolean;
-  onSupplement?: (input: SendInput) => void;
-}) {
-  const ready = reviewReady(draft);
-  const [values, setValues] = useState<DraftFormValues>({
-    bank_code: draft.target_bank?.code || '',
-    account_no: draft.target_account || '',
-    amount: draft.amount === null ? '' : String(draft.amount),
-    reference: draft.transfer_content || '',
-    source_account_ref: draft.source_account?.ref || '',
-  });
-  const supplement = supplementInput(draft, values);
-  const change = (field: keyof DraftFormValues, value: string) =>
-    setValues((previous) => ({ ...previous, [field]: value }));
-  const sources = accounts;
-  return (
-    <article
-      className={`transfer-slip ${ready ? 'ready' : ''}`}
-      aria-label={`Phiếu chuyển tiền phiên bản ${draft.version}`}
-    >
-      <div className="slip-heading">
-        <span className="slip-icon">
-          <Icon name="arrow" size={19} />
-        </span>
-        <div>
-          <strong>Phiếu chuyển tiền</strong>
-          <small>Phiếu kiểm tra</small>
-        </div>
-        <span className={`draft-badge ${ready ? 'complete' : ''}`}>
-          {ready ? <Icon name="check" size={12} /> : <Icon name="clock" size={12} />}
-          {ready ? 'Đủ thông tin' : 'Chờ bổ sung'}
-        </span>
-      </div>
-      <div className="slip-amount">
-        <span>Số tiền chuyển</span>
-        <strong className={draft.amount === null ? 'missing-value' : ''}>
-          {draft.amount === null ? 'Chưa có số tiền' : money(draft.amount)}
-        </strong>
-      </div>
-      <dl className="slip-details">
-        <div>
-          <dt>Người nhận</dt>
-          <dd className={!draft.beneficiary_name ? 'missing-value' : ''}>
-            {draft.beneficiary_name || 'Chờ xác định'}
-          </dd>
-        </div>
-        <div>
-          <dt>Ngân hàng</dt>
-          <dd className={!draft.target_bank ? 'missing-value' : ''}>
-            {draft.target_bank?.name || 'Chưa cung cấp'}
-          </dd>
-        </div>
-        <div>
-          <dt>Số tài khoản</dt>
-          <dd className={`account-number ${!draft.target_account ? 'missing-value' : ''}`}>
-            {draft.target_account || 'Chưa cung cấp'}
-          </dd>
-        </div>
-        <div>
-          <dt>Từ tài khoản</dt>
-          <dd>{draft.source_account?.display || 'Chưa xác định'}</dd>
-        </div>
-        <div>
-          <dt>Nội dung</dt>
-          <dd>{draft.transfer_content || 'Chưa có nội dung'}</dd>
-        </div>
-      </dl>
-      {onSupplement && (
-        <form
-          className="supplement-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (supplement && !disabled) onSupplement(supplement);
-          }}
-        >
-          <strong>{ready ? 'Chỉnh sửa thông tin' : 'Bổ sung thông tin'}</strong>
-          <label>
-            Tài khoản nguồn
-            <select
-              value={values.source_account_ref}
-              onChange={(event) => change('source_account_ref', event.target.value)}
-              disabled={disabled}
-            >
-              <option value="">Chọn tài khoản nguồn</option>
-              {draft.source_account &&
-                !sources.some((item) => item.ref === draft.source_account?.ref) && (
-                  <option value={draft.source_account.ref}>{draft.source_account.display}</option>
-                )}
-              {sources.map((item) => (
-                <option key={item.ref} value={item.ref}>
-                  {item.display} · Số dư {money(item.balance)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Ngân hàng nhận
-            {banks.length === 0 ? (
-              <input
-                value={values.bank_code}
-                onChange={(event) => change('bank_code', event.target.value)}
-                maxLength={32}
-                placeholder="Mã ngân hàng, ví dụ VCB"
-                disabled={disabled}
-              />
-            ) : (
-              <select
-                value={values.bank_code}
-                onChange={(event) => change('bank_code', event.target.value)}
-                disabled={disabled}
-              >
-                <option value="">Chọn ngân hàng</option>
-                {draft.target_bank &&
-                  !banks.some((item) => item.code === draft.target_bank?.code) && (
-                    <option value={draft.target_bank.code}>{draft.target_bank.name}</option>
-                  )}
-                {banks.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </label>
-          <label>
-            Số tài khoản người nhận
-            <input
-              inputMode="text"
-              pattern="(?=.*[0-9])[A-Za-z0-9]{6,34}"
-              maxLength={34}
-              value={values.account_no}
-              onChange={(event) => change('account_no', event.target.value)}
-              disabled={disabled}
-            />
-          </label>
-          <label>
-            Số tiền (VND)
-            <input
-              inputMode="numeric"
-              pattern="[0-9]+"
-              value={values.amount}
-              onChange={(event) => change('amount', event.target.value)}
-              disabled={disabled}
-            />
-          </label>
-          <label>
-            Nội dung chuyển tiền
-            <input
-              maxLength={CHAT_LIMITS.REFERENCE}
-              value={values.reference}
-              onChange={(event) => change('reference', event.target.value)}
-              disabled={disabled}
-            />
-          </label>
-          <button type="submit" disabled={disabled || !supplement}>
-            {ready ? 'Gửi thay đổi' : 'Gửi thông tin bổ sung'}
-          </button>
-          <small>
-            Sami sẽ kiểm tra lại sau khi nhận thông tin. Số tiền là số nguyên VND lớn hơn 0; số tài
-            khoản gồm 6–34 ký tự chữ/số và có ít nhất một chữ số.
-          </small>
-        </form>
-      )}
-      <div className="slip-footer">
-        <Icon name="shield" size={14} />
-        <span>
-          {ready
-            ? 'Bạn hãy kiểm tra lại thông tin trên phiếu.'
-            : 'Sami đang cùng bạn hoàn thiện thông tin.'}
-          <small>Phiếu demo · Chưa thực hiện chuyển tiền</small>
-        </span>
-      </div>
-    </article>
-  );
-}
-
-export function DraftCard({
-  draft,
-  banks,
-  sourceAccounts,
-  latestDraft,
-  disabled,
-  onAction,
-}: {
-  draft: TaskDraft;
-  banks?: Bank[];
-  sourceAccounts?: SourceAccountOption[];
-  latestDraft: TaskDraft | null;
-  disabled: boolean;
-  onAction: (input: SendInput) => void;
-}) {
-  const stale = latestDraft?.draft_id !== draft.draft_id || latestDraft?.version !== draft.version;
-  return draft.task_type === 'mobile.topup' ? (
-    <MobileTopupSlip
-      draft={draft}
-      accounts={sourceAccounts}
-      disabled={disabled || stale}
-      onSupplement={onAction}
-    />
-  ) : (
-    <TransferSlip
-      draft={draft}
-      banks={banks}
-      accounts={sourceAccounts}
-      disabled={disabled || stale}
-      onSupplement={onAction}
-    />
-  );
-}
-
-function Message({
+export function Message({
   item,
-  banks,
-  sourceAccounts,
-  latestDraft,
   disabled,
-  onAction,
   onContinue,
 }: {
   item: ChatMessage;
-  banks?: Bank[];
-  sourceAccounts?: SourceAccountOption[];
-  latestDraft: TaskDraft | null;
   disabled: boolean;
-  onAction: (input: SendInput) => void;
   onContinue?: () => void;
 }) {
   const user = item.role === MESSAGE_ROLE.USER;
@@ -282,21 +46,9 @@ function Message({
           )}
           {item.text && <p className="message-text">{item.text}</p>}
           {!user && item.draft && <DraftRequirements draft={item.draft} />}
-          {!user && item.draft && (
-            <DraftCard
-              key={`${item.draft.draft_id}-${item.draft.version}`}
-              draft={item.draft}
-              banks={banks}
-              sourceAccounts={sourceAccounts}
-              latestDraft={latestDraft}
-              disabled={disabled}
-              onAction={onAction}
-            />
-          )}
-          {!user && item.draft && !disabled && canConfirm(item.draft) && onContinue && (
+          {!user && item.draft?.task_type === 'mobile.topup' && !disabled && canConfirm(item.draft) && onContinue && (
             <button type="button" className="continue-business" onClick={onContinue}>
-              Tiếp tục xác nhận{' '}
-              {item.draft.task_type === 'mobile.topup' ? 'nạp điện thoại' : 'chuyển tiền'}
+              Tiếp tục xác nhận nạp điện thoại
             </button>
           )}
         </div>
@@ -324,12 +76,9 @@ function Message({
 export function ChatPanel({
   controller,
   state,
-  banks,
-  sourceAccounts,
 }: {
   controller: ChatController;
   state: ChatState;
-  banks?: Bank[];
   sourceAccounts?: SourceAccountOption[];
 }) {
   const [text, setText] = useState('');
@@ -467,6 +216,13 @@ export function ChatPanel({
     }
   }
 
+  function action(payload: SendInput) {
+    if (available) {
+      atBottom.current = true;
+      void controller.send(payload);
+    }
+  }
+
   function send(event?: FormEvent, recognizedText?: string) {
     event?.preventDefault();
     const outgoingText = recognizedText ?? text;
@@ -497,12 +253,6 @@ export function ChatPanel({
     input.current?.focus();
   }
 
-  function action(payload: SendInput) {
-    if (available) {
-      atBottom.current = true;
-      void controller.send(payload);
-    }
-  }
 
   return (
     <section className="chat-panel" role="dialog" aria-label="Trò chuyện với trợ lý Sami">
@@ -541,8 +291,13 @@ export function ChatPanel({
         <button
           type="button"
           className="draft-shortcut"
-          aria-label="Xem phiếu hiện tại"
+          aria-label={latestDraft?.task_type === 'transfer.domestic' ? 'Mở màn chuyển tiền' : 'Xem phiếu hiện tại'}
+          disabled={latestDraft?.task_type === 'transfer.domestic' && (!available || !canConfirm(latestDraft))}
           onClick={() => {
+            if (latestDraft?.task_type === 'transfer.domestic') {
+              controller.openConfirmation();
+              return;
+            }
             const cards = list.current?.querySelectorAll('.transfer-slip');
             if (cards?.length)
               cards[cards.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -595,13 +350,9 @@ export function ChatPanel({
             <Message
               key={item.message_id}
               item={item}
-              banks={banks}
-              sourceAccounts={sourceAccounts}
-              latestDraft={latestDraft}
               disabled={
                 !available || (item.role === MESSAGE_ROLE.SAMI && item.message_id !== latestSamiId)
               }
-              onAction={action}
               onContinue={controller.openConfirmation}
             />
           ))}

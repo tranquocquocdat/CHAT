@@ -248,6 +248,15 @@
 .business-edit-submit:disabled {
   opacity: 0.6;
 }
+.business-feedback {
+  margin: 16px 0;
+  color: #e6d7b6;
+  font-size: 13px;
+  line-height: 20px;
+}
+.business-feedback .business-edit-submit {
+  padding: 8px 18px;
+}
 .chat-panel .draft-requirements {
   margin: 16px 0;
   font-size: 14px;

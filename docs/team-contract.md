@@ -1,8 +1,9 @@
 # Contract demo hiện tại — 26/11/2026
 
-Nguồn wire local: [Chat OpenAPI](../contracts/chat-service.openapi.json) và
+Nguồn wire local: [api.yaml](../chat-service/src/main/resources/static/api.yaml),
+[Chat JSON snapshot](../contracts/chat-service.openapi.json) và
 [AI integration subset](../contracts/ai-service.openapi.json), sinh bởi
-`scripts/export-chat-openapi.mjs` (Chat từ BE đang chạy) và
+`scripts/export-chat-openapi.mjs` (Chat đọc trực tiếp YAML) và
 `scripts/generate-contracts.mjs` (AI/fixtures). Quyết định đơn giản hóa mới nhất thay thế các
 ví dụ response nhiều blocks/options trong tài liệu cũ.
 

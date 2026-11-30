@@ -34,8 +34,8 @@ public class MessageValidator {
 
     /** Cheap field checks shared with the generated HTTP binding boundary. */
     public void validateFields(MessageRequest payload) {
-        if (payload.clientMsgId() == null
-                || !payload.clientMsgId().matches(CLIENT_MESSAGE_ID_PATTERN))
+        if (payload.clientMessageId() == null
+                || !payload.clientMessageId().matches(CLIENT_MESSAGE_ID_PATTERN))
             bad("error.invalid_client_msg_id");
         if (payload.type() == null) bad("error.invalid_message_type");
         if (payload.language() != null && !ChatProtocol.LANGUAGES.contains(payload.language()))
@@ -66,7 +66,6 @@ public class MessageValidator {
                 validateImageFields(payload.image());
             }
         }
-        ;
     }
 
     private void validateImageFields(ImageInput image) {

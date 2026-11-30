@@ -13,17 +13,17 @@ import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TransferDraftView(
-        @JsonProperty("draft_id") String draftId,
+        String draftId,
         int version,
         String status,
-        @JsonProperty("task_type") String taskType,
-        @JsonProperty("source_account") SourceAccount sourceAccount,
-        @JsonProperty("target_bank") Bank targetBank,
-        @JsonProperty("target_account") String targetAccount,
-        @JsonProperty("beneficiary_name") String beneficiaryName,
+        String taskType,
+        SourceAccount sourceAccount,
+        Bank targetBank,
+        String targetAccount,
+        String beneficiaryName,
         Long amount,
-        @JsonProperty("transfer_content") String transferContent,
-        @JsonProperty("missing_fields") List<String> missingFields)
+        String transferContent,
+        List<String> missingFields)
         implements DraftView {
     public static TransferDraftView from(TransferDraft value) {
         var form = TransferForm.from(value);

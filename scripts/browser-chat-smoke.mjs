@@ -51,7 +51,7 @@ try {
       const body = await result.json();
       if (body.messages[1]?.draft?.status === 'PENDING_CONFIRM') {
         await page.locator('.business-confirmation').waitFor();
-        await page.getByRole('button', { name: 'Quay lại chat để sửa', exact: true }).click();
+        await page.getByRole('button', { name: 'Quay lại chat', exact: true }).click();
       }
       await page.waitForFunction(
         (previous) =>
@@ -97,8 +97,8 @@ try {
     await visibleReply('missing-amount', 'chuyển bao nhiêu');
     assert.equal(
       await page.locator('.sami-row').last().locator('.supplement-form').count(),
-      1,
-      'Amount can be supplied through chat or the draft form',
+      0,
+      'Transfer details are collected in chat without rendering a draft form',
     );
     const ready = await send('500k');
     assert.equal(ready.messages[1].draft.status, 'PENDING_CONFIRM');
@@ -107,11 +107,7 @@ try {
     await open('empty');
     await send('Chuyển tiền');
     await visibleReply('missing-bank', 'ngân hàng nào');
-    await submit(async () => {
-      const form = page.locator('.sami-row').last().locator('.supplement-form');
-      await form.getByLabel('Ngân hàng nhận').selectOption('970436');
-      await form.getByRole('button', { name: 'Gửi thông tin bổ sung' }).click();
-    });
+    await send('Ngân hàng Vietcombank');
     await visibleReply('missing-account', 'số tài khoản');
     assert.deepEqual(errors, []);
     await closeChat(page);

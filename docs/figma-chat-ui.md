@@ -25,7 +25,8 @@ Nguồn: [màn chat Figma](https://www.figma.com/design/EAPNrzLwFFoyEuvZKk813U/3
 bao quanh Body8238:61623 do chủ dự án cung cấp. Đọc bằng MCP design context và
 screenshot gốc. Không sửa file Figma.
 
-React tiếp tục dùng ChatPanel, TransferSlip, MobileTopupSlip và ChatController.
+React dùng ChatPanel, MobileTopupSlip và ChatController. Chuyển tiền không render
+phiếu/form trong chat; khi đủ thông tin mở BusinessConfirmation và sửa tại màn đó.
 `frontend/src/figma-chat.css` chứa theme riêng: nền nâu/vàng, font Be Vietnam Pro,
 tin khách trong suốt, phản hồi trắng, header và ô nhập bo24px với glow gốc.
 Asset nằm tại `frontend/public/assets/figma-sami/`; SVG giữ kích thước gốc,

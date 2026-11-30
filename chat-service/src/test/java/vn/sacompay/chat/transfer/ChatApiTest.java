@@ -274,7 +274,7 @@ class ChatApiTest {
     }
 
     @Test
-    void generatedBeanValidationKeepsTheChatErrorEnvelopeAndCreatesNoTurn() throws Exception {
+    void oversizedTextKeepsTheChatErrorEnvelopeAndCreatesNoTurn() throws Exception {
         String chat = open();
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
@@ -285,6 +285,33 @@ class ChatApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.retryable").value(false));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
+                                Integer.class,
+                                chat))
+                .isZero();
+    }
+
+    @Test
+    void generatedImageBindingPreservesUnsupportedAndEmptyImageErrors() throws Exception {
+        String chat = open();
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(
+                                        "{\"client_msg_id\":\"gif\",\"type\":\"IMAGE\",\"image\":{\"media_type\":\"image/gif\",\"data_base64\":\"AA==\"}}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_IMAGE"));
+        mvc.perform(
+                        post("/sami/v1/chats/" + chat + "/messages")
+                                .header("Authorization", "Bearer demo-alice")
+                                .contentType("application/json")
+                                .content(
+                                        "{\"client_msg_id\":\"empty\",\"type\":\"IMAGE\",\"image\":{\"media_type\":\"image/png\",\"data_base64\":\"\"}}"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("IMAGE_TOO_LARGE"));
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",

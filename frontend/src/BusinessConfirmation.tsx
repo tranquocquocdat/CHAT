@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canConfirm } from './business-flow';
+import { canConfirm, missingFieldHints } from './business-flow';
 import { supplementInput, type DraftFormValues } from './response-model';
 import type { Bank, SendInput, SourceAccountOption, TaskDraft } from './types';
 import './business-confirmation.css';
@@ -12,6 +12,8 @@ export function BusinessConfirmation({
   banks = [],
   accounts = [],
   disabled = false,
+  feedback,
+  onRetry,
   onBack,
   onEdit,
 }: {
@@ -19,6 +21,8 @@ export function BusinessConfirmation({
   banks?: Bank[];
   accounts?: SourceAccountOption[];
   disabled?: boolean;
+  feedback?: string | null;
+  onRetry?: () => void;
   onBack: () => void;
   onEdit: (input: SendInput) => void;
 }) {
@@ -33,6 +37,7 @@ export function BusinessConfirmation({
   });
   const heading = useRef<HTMLHeadingElement>(null);
   const transfer = draft.task_type === 'transfer.domestic';
+  const missing = missingFieldHints(draft);
   const changes = transfer ? supplementInput(draft, values) : null;
   const update = (key: keyof DraftFormValues, value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
@@ -68,6 +73,22 @@ export function BusinessConfirmation({
             <small>VND</small>
           </strong>
         </div>
+        {transfer && missing.length > 0 && (
+          <div className="business-feedback" role="note" aria-label="Thông tin cần bổ sung">
+            <p>Quý khách chỉnh sửa thông tin bên dưới để Sami kiểm tra lại:</p>
+            <ul>{missing.map((hint) => <li key={hint}>{hint}</li>)}</ul>
+          </div>
+        )}
+        {feedback && (
+          <div className="business-feedback" role="status">
+            <p>{feedback}</p>
+            {onRetry && (
+              <button className="business-edit-submit" type="button" onClick={onRetry}>
+                Thử lại kiểm tra
+              </button>
+            )}
+          </div>
+        )}
         <dl className="business-details">
           <div>
             <dt>Từ tài khoản</dt>
@@ -235,13 +256,13 @@ export function BusinessConfirmation({
         <button
           className="business-confirm-button"
           type="button"
-          disabled={!canConfirm(draft) || acknowledged}
+          disabled={disabled || !!changes || !canConfirm(draft) || acknowledged}
           onClick={() => setAcknowledged(true)}
         >
           Xác nhận thông tin (demo)
         </button>
         <button className="business-back-button" type="button" onClick={onBack}>
-          Quay lại chat để sửa
+          Quay lại chat
         </button>
       </footer>
     </section>

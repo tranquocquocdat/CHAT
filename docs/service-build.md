@@ -1,98 +1,122 @@
-# Build service theo cấu trúc mẫu Sacombank
+﻿# Build service theo OpenAPI-first
 
-Project dùng thư viện công khai để build độc lập, không cần source, credential
-hoặc repository nội bộ. Đây là bản thay thế cho cách build và tài liệu API;
-không mô phỏng các chức năng bảo mật/đăng ký dịch vụ của starter nội bộ.
+Nguồn chính là `chat-service/src/main/resources/static/api.yaml`. Maven đọc YAML
+để sinh Java, giống luồng Identity đã chốt. Không sinh contract ngược từ code.
 
-## POM
+## Build
 
-| Thành phần | Cấu hình |
-| --- | --- |
-| Parent | `spring-boot-starter-parent:4.1.1` |
-| Java | 21 |
-| Maven coordinates | `io.marketplace.services:chat-service:0.1.0` |
-| Packaging/name | `jar` / `SAMI Chat Service` |
-| AI | Spring AI BOM `2.0.3`, `spring-ai-model` |
-| Web/API docs | Boot WebMVC, springdoc WebMVC UI `3.1.1` |
-| JSON | Jackson 3 do Boot quản lý; annotation dùng package chính thức `com.fasterxml.jackson.annotation` |
-| Persistence | Boot Data JPA + Liquibase starter; JDBC Oracle do Boot quản lý |
-| Local DB | H2 `2.3.232`, giữ phiên bản demo cũ |
-| Build plugins | Compiler `3.16.0`, Source `3.4.0`, Boot repackage, Surefire và format check |
+Trong thư mục chứa POM:
 
-H2 `2.4.240` từ BOM gây lỗi check constraint với connection đã đóng trong test
-migration hiện hành; giữ `2.3.232` để bảo toàn đường chạy local và DB cũ. Không
-thay các changelog đã áp dụng để né lỗi dependency. Oracle vẫn cần kiểm thử trên
-môi trường Oracle thực tế khi tích hợp.
-
-Không thêm Kafka, Netty, ModelMapper hoặc MapStruct khi code chưa dùng. Các
-phiên bản Spring/Jackson/Hibernate/validator được lấy từ Boot BOM. Không chép
-các override lặp của mẫu. Chưa có cơ sở để giả lập auto-configuration của
-`sacompay-marketplace-starter`, nên không đưa dependency/profile rỗng cho nó.
-
-Giữ version artifact `0.1.0` và tên jar để các script local/Docker tiếp tục
-hoạt động. Package Java vẫn là `vn.sacompay.chat`.
-
-## OpenAPI từ controller/DTO
-
-Thay cơ chế đọc JSON rồi ghi đè toàn bộ OpenAPI. Springdoc đọc route, DTO và
-annotation trong Java; DTO wire khai báo `@JsonProperty` tường minh cho các
-trường snake_case. `InboundMessage` và `payloadHash` là chi tiết nội bộ, request
-Swagger hiển thị `MessageRequest`. Hai loại phiếu dùng `oneOf` và discriminator
-`task_type`. Response lỗi và các mã thành công được khai báo tại controller.
-
-`OpenApiConfiguration` chỉ cấu hình metadata, bearer scheme và nhóm API.
-`OpenApiNullability` chuẩn hóa annotation nullable trên reference/union thành
-`anyOf` hợp lệ cho OpenAPI 3.1. Hai loại phiếu có `task_type` khác nhau; union
-đặt trên `ChatMessage.draft` để tránh vòng tham chiếu `oneOf`/`allOf`.
-Các thuộc tính giống mẫu được đặt trong POM:
-
-```xml
-<api.name>SAMI Chat Service</api.name>
-<api.groupName>Platform Services</api.groupName>
-<api.iconName>chat</api.iconName>
-<api.tags>chat-service,Platform</api.tags>
-<is.api>true</is.api>
-<api.version>1.0.0</api.version>
+```powershell
+cd chat-service
+mvn clean compile
 ```
 
-Maven chỉ filter `META-INF/sami-api.properties` bằng delimiter `@...@`; không
-filter YAML hoặc chèn secret vào artifact. `api.name`/`api.version` thành
-title/version; nhóm/icon/tags/is-api thành các extension `x-api-*` và `x-is-api`
-trong `info`. Chúng là metadata tài liệu, không tự đăng ký vào gateway nội bộ.
+Hoặc từ gốc repo, dùng Maven wrapper hiện có:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean compile
+powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify
+```
+
+`generate-sources` chạy trước `compile`; không cần gọi generator bằng tay.
+`package`/`verify` tạo thêm executable JAR và sources JAR trong `target`.
+
+## File đầu vào và code sinh ra
+
+POM dùng `openapi-generator-maven-plugin:7.26.0`, generator `spring`, library
+`spring-boot`, `delegatePattern=true`, `useSpringBoot4=true`, `useJackson3=true`.
+Không khai báo `templateDirectory`: bộ template công khai đã đủ, không cần
+source/template riêng của Sacombank.
+
+```text
+src/main/resources/static/api.yaml
+  → target/generated-sources/openapi/src/main/java/
+      vn/sacompay/chat/generated/api/
+        ChatApi.java
+        ChatApiController.java
+        ChatApiDelegate.java
+        DemoApi.java / DemoApiController.java / DemoApiDelegate.java
+        ApiUtil.java
+      vn/sacompay/chat/generated/model/
+        MessageRequest.java / ImageInput.java / ActionInput.java / DraftChanges.java
+        OpenChatResponse.java / SendResponse.java / HistoryPage.java
+        ChatMessage.java / DraftView.java / TransferDraft.java / TopupDraft.java
+        ErrorResponse.java / DemoCatalog.java / các model con
+  → target/classes/vn/sacompay/chat/generated/...
+```
+
+Các controller sinh ra là controller thực sự nhận request. Hai controller viết
+ tay cũ đã được bỏ để không trùng route. Không sửa hoặc commit file trong `target`.
+
+## Nghiệp vụ viết ở đâu
+
+- `api/delegate/ChatApiDelegateImpl`: mở phiên, gửi tin, lịch sử và đóng phiên.
+- `api/delegate/DemoApiDelegateImpl`: catalog demo, giữ `Cache-Control: no-store`.
+- `api/mapper/ApiResponseMapper`: chuyển DTO snapshot nội bộ sang model response
+  sinh tự động bằng mapping typed, không dùng Map cho payload nghiệp vụ.
+- `api/StrictMessageBodyAdvice`: đọc JSON gốc, kiểm kiểu/field và giữ payload hash
+  theo request. Sau đó Spring bind vào request model sinh tự động. JSON gốc không
+  bị ghi vào schema/response và không được lưu thêm vào DB.
+
+Phân biệt field bị bỏ qua với field `null` là bắt buộc để phát hiện retry cùng ID
+nhưng khác payload. Không băm lại DTO sau khi generator đã chuẩn hóa giá trị.
+`MessageValidator.validateFields` giữ mã lỗi nghiệp vụ trước bước bind; ảnh vẫn
+được kiểm nội dung một lần tại service, không có giải mã QR hoặc fallback.
+
+Các record trong `api/dto` còn dùng cho service, lịch sử và replay được giữ để
+không buộc dữ liệu DB cũ phụ thuộc vào class mutable sinh tự động. JPA entity,
+bốn bảng, migration và logic chuyển/nạp giữ riêng khỏi generated models.
+
+YAML dùng OpenAPI 3.1 để biểu diễn chính xác các ô `null` và hai loại phiếu. POM
+có một schema mapping cho wrapper `ChatMessage_draft` sang interface `DraftView`
+cũng được sinh từ YAML, tránh generator gộp trường chuyển tiền/nạp điện thoại
+thành một model. Annotation trong YAML giữ `draft: null` nhưng vẫn bỏ các key
+optional null khác của message. Test đối chiếu JSON bảo vệ hình dạng này.
+
+## Swagger và bản JSON
+
+Sau khi chạy BE:
 
 - Swagger UI: `http://127.0.0.1:8080/swagger-ui/index.html`
-- OpenAPI JSON/YAML: `/v3/api-docs`, `/v3/api-docs.yaml`
-- Nhóm Chat: `/v3/api-docs/chat-service`
+- YAML đóng gói: `http://127.0.0.1:8080/api.yaml`
 
-`contracts/chat-service.openapi.json` là snapshot xuất từ ứng dụng, không còn
-được nạp vào runtime. Khi sửa endpoint/DTO, build và chạy BE rồi xuất lại:
+Swagger UI đọc `/api.yaml` trực tiếp. `/v3/api-docs` chỉ là tài liệu introspection
+của springdoc; không phải nguồn để sinh code. Group URL cũ
+`/v3/api-docs/chat-service` không còn được dùng.
+
+Cập nhật JSON snapshot cho công cụ ngoài từ gốc repo:
 
 ```powershell
 node scripts/export-chat-openapi.mjs
 ```
 
-Có thể đặt `CHAT_BASE_URL` để xuất từ một cổng khác. Script
-`generate-contracts.mjs` chỉ còn sinh contract/fixture AI, không ghi đè Chat spec.
-Postman Chat hiện có tiếp tục gọi cùng endpoint và payload.
+Script đọc trực tiếp YAML bằng thư viện `yaml` trong devDependencies của frontend,
+ghi `contracts/chat-service.openapi.json`; không cần BE đang chạy. Chạy
+`npm ci --prefix frontend` trước nếu chưa cài công cụ frontend. Parser này không
+được đưa vào bundle React hoặc dependency Java. Đọc raw YAML giữ đúng union/null
+của OpenAPI 3.1, không dùng bản đã được Java generator chuẩn hóa.
+Không sửa snapshot JSON để thay API: sửa YAML rồi build và export lại.
+Postman hiện có giữ nguyên URL, payload và thứ tự gọi.
 
-## Build và chạy
+## Nền tảng và IDE
+
+Dùng Java 21, Boot 4.1.1, Spring AI 2.0.3, springdoc 3.1.1 và Jackson 3 bằng
+dependency công khai. H2 local giữ 2.3.232 vì 2.4.240 gây lỗi closed-session
+constraint trong test migration cũ; Oracle/JPA/Liquibase vẫn theo cấu hình hiện
+có. Chưa kiểm chứng trên Oracle thật trong lần chuyển build này.
+
+Metadata `api.*` trong POM giữ vai trò nhãn service; `info`, route và schema trong
+YAML là contract công khai. Không có starter bảo mật/đăng ký gateway nội bộ và
+không thêm Kafka/Netty/ModelMapper khi source chưa dùng.
+
+Reload Maven trong IntelliJ sau khi đổi POM, chọn JDK 21. Chạy main
+`vn.sacompay.chat.ChatApplication` như trước. Nếu IDE chưa nhận generated source,
+chạy `mvn clean compile` rồi Reload Maven. Không tạo Java thủ công trong thư mục
+output để chữa lỗi compile.
+
+Khi IDE đang compile `target`, có thể kiểm tra bằng output riêng:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify
+powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify '-Dservice.build.directory=E:/IT-project/sami/.local/openapi-first-target'
 ```
-
-Kết quả: `chat-service/target/chat-service-0.1.0.jar` và jar sources tương ứng.
-Sau khi đổi POM, reload Maven trong IntelliJ và chọn JDK 21. Chạy main class
-`vn.sacompay.chat.ChatApplication` như trước, profile local mặc định. Maven
-`process-resources`/`compile` phải chạy để sinh metadata nếu IDE chưa filter
-resource. Không cần cung cấp cấu hình dịch vụ thật để chạy demo.
-
-Khi compiler của IDE đang dùng `target`, có thể build tách output:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 verify '-Dservice.build.directory=E:/IT-project/sami/.local/public-build-target'
-```
-
-Boot 4/Jackson 3 giữ nguyên payload nghiệp vụ. Adapter nhận request vẫn kiểm
-kiểu chặt; cách đọc JSON lịch sử cũ chỉ nằm ở `StoredChatJson`. Hai client
-BankInfo/Bene, cơ chế replay và bốn bảng không đổi trong lần chuyển nền tảng.

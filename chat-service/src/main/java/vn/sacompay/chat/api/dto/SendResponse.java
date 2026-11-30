@@ -4,4 +4,4 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-public record SendResponse(@JsonProperty("chat_id") String chatId, List<ChatMessage> messages) {}
+public record SendResponse(String chatId, List<ChatMessage> messages) {}

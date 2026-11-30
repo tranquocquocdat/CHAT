@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ChatPanel, TransferSlip } from './ChatPanel';
+import { ChatPanel } from './ChatPanel';
 import { ChatController } from './chat-state';
 import type { Draft, ChatMessage } from './types';
 import { activeDraft, supplementInput } from './response-model';
@@ -16,39 +16,25 @@ const sami = (id: string, sequence: number, current: Draft | null): ChatMessage 
 });
 
 describe('compact message presentation', () => {
-  it('renders assistant text and its typed draft directly without blocks', async () => {
+  it.each([
+    ['ready', draft],
+    ['incomplete', { ...draft, status: 'PENDING_INPUT' as const, amount: null, missing_fields: ['amount'] }],
+    ['awaiting validation', { ...draft, status: 'PENDING_INPUT' as const }],
+  ])('keeps %s transfer messages conversational without exposing a draft or form', async (_, snapshot) => {
     const controller = new ChatController({
-      create: async () => ({ chat_id: 'c1', messages: [sami('s1', 1, draft)] }),
+      create: async () => ({ chat_id: 'c1', messages: [sami('s1', 1, snapshot)] }),
       post: async () => { throw new Error('unused'); },
       history: async () => ({ items: [], next_cursor: null, has_more: false }), close: async () => {},
     });
     await controller.open();
     const html = renderToStaticMarkup(<ChatPanel controller={controller} state={controller.getSnapshot()} />);
     expect(html).toContain('Bạn kiểm tra phiếu nhé.');
-    expect(html).toContain('Phiếu chuyển tiền');
-    expect(html).toContain('NGUYEN THI LAN');
-    expect(html).not.toContain('Gợi ý số tiền');
-  });
-
-  it('always exposes the supplement form, including a draft missing only amount', () => {
-    const html = renderToStaticMarkup(<TransferSlip draft={{ ...draft, status: 'PENDING_INPUT', amount: null, missing_fields: ['amount'] }} onSupplement={() => {}} />);
-    expect(html).toContain('Chưa có số tiền');
-    expect(html).toContain('supplement-form');
-    expect(html).toContain('Gửi thông tin bổ sung');
-  });
-
-  it('uses the separately loaded bank and account catalogs in the edit form', () => {
-    const html = renderToStaticMarkup(<TransferSlip draft={draft} banks={[{ code: '970407', name: 'Techcombank from catalog' }]} accounts={[{ ref: 'reserve', display: 'Tai khoan du phong', balance: 1000000 }]} onSupplement={() => {}} />);
-    expect(html).toContain('<option value="970407">Techcombank from catalog</option>');
-    expect(html).toContain('Tai khoan du phong');
-    expect(html).toContain('Chỉnh sửa thông tin');
-    expect(html).toContain('maxLength="190"');
-  });
-
-  it('keeps a complete but invalid draft pending until server validation succeeds', () => {
-    const html = renderToStaticMarkup(<TransferSlip draft={{ ...draft, status: 'PENDING_INPUT' }} />);
-    expect(html).not.toContain('>Đủ thông tin<');
-    expect(html).toContain('Chờ bổ sung');
+    expect(html).not.toContain('Phiếu chuyển tiền');
+    expect(html).not.toContain('NGUYEN THI LAN');
+    expect(html).not.toContain('supplement-form');
+    expect(html).not.toContain('form bên dưới');
+    if (snapshot.missing_fields.length) expect(html).toContain('Số tiền cần chuyển');
+    expect(controller.getSnapshot().confirmation).toBeNull();
   });
 
   it('preserves leading zeros and version in edits and sends only changed fields', () => {
@@ -75,35 +61,18 @@ describe('compact message presentation', () => {
     expect(activeDraft([sami('new', 5, next), old, closed])).toEqual(next);
   });
 
-  it('disables historical forms after the latest Sami message closes the draft', async () => {
+  it('keeps historical transfer snapshots as text when an old ready draft is loaded', async () => {
     const controller = new ChatController({
-      create: async () => ({ chat_id: 'c1', messages: [sami('old', 1, draft), sami('closed', 3, null)] }),
-      post: async () => { throw new Error('unused'); }, history: async () => ({ items: [], next_cursor: null, has_more: false }), close: async () => {},
-    });
-    await controller.open();
-    const html = renderToStaticMarkup(<ChatPanel controller={controller} state={controller.getSnapshot()} />);
-    expect(html).toContain('Phiếu chuyển tiền');
-    expect(html).toMatch(/<button type="submit" disabled="">Gửi thay đổi/);
-  });
-
-  it('allows editing only the latest card when consecutive Sami messages carry the same version', async () => {
-    const controller = new ChatController({
-      create: async () => ({
-        chat_id: 'c1',
-        messages: [sami('earlier', 1, draft), sami('latest', 3, draft)],
-      }),
+      create: async () => ({ chat_id: 'c1', messages: [sami('latest', 3, null)] }),
       post: async () => { throw new Error('unused'); },
-      history: async () => ({ items: [], next_cursor: null, has_more: false }),
-      close: async () => {},
+      history: async () => ({ items: [sami('old', 1, draft)], next_cursor: null, has_more: false }), close: async () => {},
     });
     await controller.open();
-    const html = renderToStaticMarkup(
-      <ChatPanel controller={controller} state={controller.getSnapshot()} />,
-    );
-    const cards = html.match(/<article\b[\s\S]*?<\/article>/g)!;
-    const bankInput = /<input[^>]*placeholder="Mã ngân hàng, ví dụ VCB"[^>]*disabled/;
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toMatch(bankInput);
-    expect(cards[1]).not.toMatch(bankInput);
+    await controller.loadHistory();
+    const html = renderToStaticMarkup(<ChatPanel controller={controller} state={controller.getSnapshot()} />);
+    expect(controller.getSnapshot().messages).toHaveLength(2);
+    expect(html).not.toContain('Phiếu chuyển tiền');
+    expect(html).not.toContain('supplement-form');
+    expect(controller.getSnapshot().confirmation).toBeNull();
   });
 });

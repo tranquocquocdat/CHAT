@@ -30,7 +30,7 @@ try {
       const body = await r.json();
       if (body.messages[1]?.draft?.status === 'PENDING_CONFIRM') {
         await page.locator('.business-confirmation').waitFor();
-        await page.getByRole('button', { name: 'Quay lại chat để sửa', exact: true }).click();
+        await page.getByRole('button', { name: 'Quay lại chat', exact: true }).click();
       }
       await page.waitForFunction(
         () => document.querySelector('.composer textarea')?.disabled === false,

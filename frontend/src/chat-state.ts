@@ -260,9 +260,14 @@ export class ChatController {
         !this.handedOff.has(key) &&
         (key !== previousKey || !canConfirm(previous));
       if (handoff) this.handedOff.add(key);
+      const editingTransfer =
+        payload.type === MESSAGE_TYPE.ACTION &&
+        this.state.confirmation?.task_type === 'transfer.domestic' &&
+        draft?.task_type === 'transfer.domestic' &&
+        draft.draft_id === this.state.confirmation.draft_id;
       this.update({
         messages,
-        confirmation: handoff ? structuredClone(draft) : null,
+        confirmation: handoff || editingTransfer ? structuredClone(draft) : null,
         pending: null,
         error: null,
       });

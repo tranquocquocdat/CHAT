@@ -105,6 +105,22 @@ describe('business handoff', () => {
     expect(html).toContain('Tên thụ hưởng được tra cứu lại');
   });
 
+  it('shows edit failures and retry on the business screen while blocking confirmation during a request', () => {
+    const html = renderToStaticMarkup(
+      <BusinessConfirmation
+        draft={transfer}
+        disabled
+        feedback="Chưa nhận được kết quả kiểm tra"
+        onRetry={() => {}}
+        onBack={() => {}}
+        onEdit={() => {}}
+      />,
+    );
+    expect(html).toContain('Chưa nhận được kết quả kiểm tra');
+    expect(html).toContain('Thử lại kiểm tra');
+    expect(html).toMatch(/class="business-confirm-button"[^>]*disabled/);
+  });
+
   it('opens a newly approved draft once and allows explicit reopening', async () => {
     const { controller } = setup();
     await controller.open();
@@ -140,6 +156,39 @@ describe('business handoff', () => {
     expect(controller.getSnapshot().confirmation).toBeNull();
     controller.openConfirmation();
     expect(controller.getSnapshot().confirmation).toBeNull();
+  });
+
+  it('stays in chat until a new transfer response is complete and approved', async () => {
+    const { controller, next } = setup();
+    next({ ...transfer, status: 'PENDING_INPUT', amount: null, missing_fields: ['amount'] });
+    await controller.open();
+    await controller.send({ type: 'TEXT', text: 'Chuyển mẹ tiền chợ' });
+    expect(controller.getSnapshot().confirmation).toBeNull();
+    next({ ...transfer, version: 2 });
+    await controller.send({ type: 'TEXT', text: '500k' });
+    expect(controller.getSnapshot().confirmation?.version).toBe(2);
+  });
+
+  it('keeps transfer editing on the business screen when validation needs correction', async () => {
+    const { controller, next } = setup();
+    await controller.open();
+    await controller.send({ type: 'TEXT', text: '500k' });
+    const edit = { type: 'ACTION' as const, action: { draft_id: 'd1', version: 1, changes: { account_no: '0012340000' } } };
+    next({ ...transfer, version: 2, status: 'PENDING_INPUT', beneficiary_name: null, missing_fields: ['beneficiary_name'] });
+    await controller.send(edit);
+    expect(controller.getSnapshot().confirmation?.version).toBe(2);
+    expect(controller.getSnapshot().confirmation?.status).toBe('PENDING_INPUT');
+    next({ ...transfer, version: 3 });
+    await controller.send({ ...edit, action: { ...edit.action, version: 2 } });
+    expect(controller.getSnapshot().confirmation?.version).toBe(3);
+  });
+
+  it('keeps an already open transfer screen when a failed edit preserves its draft', async () => {
+    const { controller } = setup();
+    await controller.open();
+    await controller.send({ type: 'TEXT', text: '500k' });
+    await controller.send({ type: 'ACTION', action: { draft_id: 'd1', version: 1, changes: { amount: 600000 } } });
+    expect(controller.getSnapshot().confirmation).toEqual(transfer);
   });
 
   it('hands off an exact retry once after the first response was lost', async () => {

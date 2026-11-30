@@ -148,17 +148,7 @@
                             </configOptions>
                         </configuration>
                     </execution>
-                    <execution>
-                        <id>export-openapi-json</id>
-                        <phase>generate-resources</phase>
-                        <goals><goal>generate</goal></goals>
-                        <configuration>
-                            <inputSpec>${project.basedir}/src/main/resources/static/api.yaml</inputSpec>
-                            <generatorName>openapi</generatorName>
-                            <output>${project.build.directory}/generated-resources/openapi</output>
-                            <addCompileSourceRoot>false</addCompileSourceRoot>
-                        </configuration>
-                    </execution>
+
                 </executions>
             </plugin>
             <plugin>

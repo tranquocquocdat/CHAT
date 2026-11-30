@@ -19,7 +19,7 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
         fields(
                 root,
                 Set.of(
-                        "client_msg_id",
+                        "clientMessageId",
                         "type",
                         ChatProtocol.TEXT_PROPERTY,
                         "language",
@@ -34,7 +34,7 @@ public final class InboundMessageDeserializer extends ValueDeserializer<InboundM
         }
         MessageRequest request =
                 new MessageRequest(
-                        string(root, "client_msg_id", true),
+                        string(root, "clientMessageId", true),
                         messageType,
                         string(root, ChatProtocol.TEXT_PROPERTY, false),
                         string(root, "language", false),

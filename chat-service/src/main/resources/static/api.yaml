@@ -138,13 +138,13 @@ paths:
                 value:
                   client_msg_id: "example-transfer-1"
                   type: "TEXT"
-                  text: "Chuy?n m? ti?n ch?"
+                  text: "Chuyển mẹ tiền chợ"
                   language: "vi"
               topup:
                 value:
                   client_msg_id: "example-topup-1"
                   type: "TEXT"
-                  text: "N?p 50k cho 0981234567"
+                  text: "Nạp 50k cho 0981234567"
                   language: "vi"
       responses:
         "200":

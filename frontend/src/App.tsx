@@ -315,6 +315,14 @@ export function App() {
           banks={banks}
           accounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}
           disabled={!!state.pending}
+          feedback={
+            state.pending
+              ? state.pending.status === 'sending'
+                ? 'Sami đang kiểm tra thay đổi...'
+                : state.pending.error || 'Sami vẫn đang xử lý. Bạn có thể kiểm tra lại.'
+              : state.error || state.messages.filter((message) => message.role === 'SAMI').at(-1)?.text
+          }
+          onRetry={state.pending && state.pending.status !== 'sending' ? () => void controller.retry() : undefined}
           onBack={controller.returnToChat}
           onEdit={(input) => void controller.send(input)}
         />
@@ -324,7 +332,6 @@ export function App() {
           key={`${identity}-${state.chatId || 'opening'}`}
           controller={controller}
           state={state}
-          banks={banks}
           sourceAccounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}
         />
       )}

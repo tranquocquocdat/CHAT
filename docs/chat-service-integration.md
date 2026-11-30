@@ -1,6 +1,7 @@
 # Tích hợp React với Chat Service local
 
-Contract Chat được sinh từ controller/DTO bằng springdoc và xuất bằng
+Contract Chat lấy từ `chat-service/src/main/resources/static/api.yaml`.
+Maven sinh controller/delegate/model; JSON snapshot đọc trực tiếp YAML bằng
 `scripts/export-chat-openapi.mjs` tại
 [chat-service.openapi.json](../contracts/chat-service.openapi.json). Mốc demo là
 text/ảnh qua Azure AI đến phiếu chuyển tiền hoặc nạp điện thoại để khách kiểm tra.
