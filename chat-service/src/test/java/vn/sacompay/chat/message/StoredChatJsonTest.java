@@ -202,7 +202,7 @@ class StoredChatJsonTest {
         assertThat(replay.messages())
                 .extracting(message -> message.messageId())
                 .containsExactly("u", "s");
-        assertThat(replay.messages().getFirst().clientMsgId()).isEqualTo("client");
+        assertThat(replay.messages().getFirst().clientMessageId()).isEqualTo("client");
         assertThat(replay.messages().getLast().draft()).isNull();
         assertThat(replay.messages().getLast().text()).isEqualTo("Cancelled");
         assertThat(json.node(json.write(replay)).size()).isEqualTo(2);
