@@ -39,7 +39,7 @@ khi có contract xác nhận chúng thuộc service nào.
 
 ## Cấu hình YAML
 
-Trong `chat-service/src/main/resources/application.yml`:
+Trong `sacompay-chat-service/src/main/resources/application.yml`:
 
 | Thuộc tính | Biến môi trường | Mặc định demo |
 | --- | --- | --- |

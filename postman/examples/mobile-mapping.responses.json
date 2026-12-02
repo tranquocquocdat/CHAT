@@ -205,9 +205,13 @@
       }
     },
     "body": {
-      "code": "IDEMPOTENCY_CONFLICT",
-      "message": "Message ID already used with different content.",
-      "retryable": false
+      "errors": [
+        {
+          "code": "IDEMPOTENCY_CONFLICT",
+          "message": "Message ID already used with different content.",
+          "showMessage": true
+        }
+      ]
     }
   },
   {
@@ -264,9 +268,13 @@
       }
     },
     "body": {
-      "code": "STALE_DRAFT",
-      "message": "Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.",
-      "retryable": false
+      "errors": [
+        {
+          "code": "STALE_DRAFT",
+          "message": "Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.",
+          "showMessage": true
+        }
+      ]
     }
   },
   {
@@ -319,9 +327,13 @@
       }
     },
     "body": {
-      "code": "CHAT_NOT_FOUND",
-      "message": "Không tìm thấy phiên đang mở.",
-      "retryable": false
+      "errors": [
+        {
+          "code": "CHAT_NOT_FOUND",
+          "message": "Không tìm thấy phiên đang mở.",
+          "showMessage": true
+        }
+      ]
     }
   },
   {
@@ -378,9 +390,13 @@
       }
     },
     "body": {
-      "code": "INVALID_CURSOR",
-      "message": "Invalid cursor format or belongs to different session.",
-      "retryable": false
+      "errors": [
+        {
+          "code": "INVALID_CURSOR",
+          "message": "Invalid cursor format or belongs to different session.",
+          "showMessage": true
+        }
+      ]
     }
   },
   {
@@ -437,9 +453,13 @@
       }
     },
     "body": {
-      "code": "INVALID_REQUEST",
-      "message": "clientMessageId must be a canonical lowercase UUID.",
-      "retryable": false
+      "errors": [
+        {
+          "code": "INVALID_REQUEST",
+          "message": "clientMessageId must be a canonical lowercase UUID.",
+          "showMessage": true
+        }
+      ]
     }
   },
   {

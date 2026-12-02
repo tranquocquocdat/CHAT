@@ -4537,7 +4537,7 @@
                   "(() => {",
                   "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
                   "const data = pm.response.json();",
-                  "pm.test('IDEMPOTENCY_CONFLICT', () => pm.expect(data.code).to.eql('IDEMPOTENCY_CONFLICT'));",
+                  "pm.test('IDEMPOTENCY_CONFLICT', () => pm.expect(data.errors[0].code).to.eql('IDEMPOTENCY_CONFLICT'));",
                   "})();"
                 ]
               }
@@ -4605,7 +4605,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"code\": \"IDEMPOTENCY_CONFLICT\",\n  \"message\": \"Message ID already used with different content.\",\n  \"retryable\": false\n}"
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"IDEMPOTENCY_CONFLICT\",\n      \"message\": \"Message ID already used with different content.\",\n      \"showMessage\": true\n    }\n  ]\n}"
             }
           ]
         },
@@ -4712,7 +4712,7 @@
                   "(() => {",
                   "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
                   "const data = pm.response.json();",
-                  "pm.test('STALE_DRAFT', () => pm.expect(data.code).to.eql('STALE_DRAFT'));",
+                  "pm.test('STALE_DRAFT', () => pm.expect(data.errors[0].code).to.eql('STALE_DRAFT'));",
                   "})();"
                 ]
               }
@@ -4780,7 +4780,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"code\": \"STALE_DRAFT\",\n  \"message\": \"Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.\",\n  \"retryable\": false\n}"
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"STALE_DRAFT\",\n      \"message\": \"Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.\",\n      \"showMessage\": true\n    }\n  ]\n}"
             }
           ]
         },
@@ -4933,7 +4933,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"code\": \"CHAT_NOT_FOUND\",\n  \"message\": \"Không tìm thấy phiên đang mở.\",\n  \"retryable\": false\n}"
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"CHAT_NOT_FOUND\",\n      \"message\": \"Không tìm thấy phiên đang mở.\",\n      \"showMessage\": true\n    }\n  ]\n}"
             }
           ]
         },
@@ -5028,7 +5028,7 @@
                   "(() => {",
                   "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
                   "const data = pm.response.json();",
-                  "pm.test('INVALID_CURSOR', () => pm.expect(data.code).to.eql('INVALID_CURSOR'));",
+                  "pm.test('INVALID_CURSOR', () => pm.expect(data.errors[0].code).to.eql('INVALID_CURSOR'));",
                   "})();"
                 ]
               }
@@ -5096,7 +5096,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"code\": \"INVALID_CURSOR\",\n  \"message\": \"Invalid cursor format or belongs to different session.\",\n  \"retryable\": false\n}"
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"INVALID_CURSOR\",\n      \"message\": \"Invalid cursor format or belongs to different session.\",\n      \"showMessage\": true\n    }\n  ]\n}"
             }
           ]
         },
@@ -5256,7 +5256,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"clientMessageId must be a canonical lowercase UUID.\",\n  \"retryable\": false\n}"
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"INVALID_REQUEST\",\n      \"message\": \"clientMessageId must be a canonical lowercase UUID.\",\n      \"showMessage\": true\n    }\n  ]\n}"
             }
           ]
         },
@@ -11804,7 +11804,7 @@
                   "(() => {",
                   "pm.test('Verified receipt or explicit missing integration', () => {",
                   "      const data=pm.response.json();",
-                  "      if(pm.response.code===503) pm.expect(data.code).to.eql('RESULT_LOOKUP_UNAVAILABLE');",
+                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('RESULT_LOOKUP_UNAVAILABLE');",
                   "      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }",
                   "    });",
                   "})();"
@@ -12185,7 +12185,7 @@
                   "(() => {",
                   "pm.test('Verified receipt or explicit missing integration', () => {",
                   "      const data=pm.response.json();",
-                  "      if(pm.response.code===503) pm.expect(data.code).to.eql('RESULT_LOOKUP_UNAVAILABLE');",
+                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('RESULT_LOOKUP_UNAVAILABLE');",
                   "      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }",
                   "    });",
                   "})();"

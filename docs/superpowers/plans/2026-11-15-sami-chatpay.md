@@ -28,7 +28,7 @@
 
 ## Tasks and file ownership
 
-1. Backend (`chat-service/`): create API, security, migrations, fixtures, HTTP AI adapter, leases, orchestration and meaningful integration/unit tests. Write failing business tests before implementation and run Maven checks with Java 21 and workspace-local Maven cache.
+1. Backend (`sacompay-chat-service/`): create API, security, migrations, fixtures, HTTP AI adapter, leases, orchestration and meaningful integration/unit tests. Write failing business tests before implementation and run Maven checks with Java 21 and workspace-local Maven cache.
 2. Frontend (`frontend/`): create responsive banking demo, popup and block renderer; implement immutable retries, deduplication and scroll preservation with targeted behavior tests. Run tests and production build.
 3. Root integration (`ai-mock/`, `contracts/`, fixtures, Compose, scripts, README): create strict HTTP fixture AI and fixture tests, contracts and Oracle/Redis launch path; run local HTTP smoke workflow.
 4. Independent review: inspect actual code against AGENTS; fix significant findings and run relevant checks; document unavailable infrastructure honestly.

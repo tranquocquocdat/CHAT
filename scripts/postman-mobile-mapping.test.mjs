@@ -6,6 +6,11 @@ test('saved Mobile examples match request IDs and do not contain credential head
   const samples = JSON.parse(readFileSync('postman/examples/mobile-mapping.responses.json', 'utf8'));
   assert.equal(samples.length, 33);
   for (const sample of samples) {
+    if (sample.code >= 400) {
+      assert.ok(Array.isArray(sample.body.errors));
+      assert.equal(typeof sample.body.errors[0].showMessage, 'boolean');
+      assert.equal('retryable' in sample.body, false);
+    }
     assert.ok(sample.request.header.every(header => ['content-type', 'x-languagecode'].includes(header.key.toLowerCase())));
     for (const message of sample.body?.messages || sample.body?.items || []) {
       assert.equal('clientMessageId' in message, false);

@@ -13,7 +13,7 @@ giữ vật lý và giữ changelog đã áp dụng. Không thêm bảng/khóa p
 
 Migration runtime dùng Liquibase4.31.1 theo Spring Boot3.5.7 BOM. JPA/Hibernate chỉ validate schema, open-in-view=false; không dùng ddl-auto update/create. Dependency và cấu hình Flyway đã gỡ. SQL V1/V2 trong db/migration được giữ nguyên làm payload legacy để tránh thay đổi schema, nhưng được Liquibase điều khiển hoàn toàn.
 
-Nguồn chính: [db.changelog-master.xml](../chat-service/src/main/resources/db/changelog/db.changelog-master.xml). logicalFilePath cố định là db/changelog/db.changelog-master.xml; không đổi ID/author/path hoặc sửa SQL của changeset đã chạy. Thay đổi DB tiếp theo phải thêm changeset mới.
+Nguồn chính: [db.changelog-master.xml](../sacompay-chat-service/src/main/resources/db/liquibase/changelog/0001-initialize-schema.xml). logicalFilePath cố định là db/changelog/db.changelog-master.xml; không đổi ID/author/path hoặc sửa SQL của changeset đã chạy. Thay đổi DB tiếp theo phải thêm changeset mới.
 
 | Changeset | DB | Payload / việc làm |
 | --- | --- | --- |

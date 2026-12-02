@@ -1,5 +1,9 @@
 # SAMI ChatPay
 
+BE nằm trong **`sacompay-chat-service`**, package **`io.marketplace.services.chat`**.
+Xem [cấu trúc dự án](docs/project-structure.md). IntelliJ import Maven từ
+`sacompay-chat-service/pom.xml` và chạy `io.marketplace.services.chat.ChatApplication`.
+
 Demo React → Java 21 / Spring Boot → AI Azure → phiếu kiểm tra cho hai chức năng:
 **chuyển tiền** và **nạp điện thoại**. Chat quản lý phiên, phiếu, kiểm chứng,
 lịch sử và retry. Chưa có giao dịch thật hoặc MFA.
@@ -47,7 +51,7 @@ Log và PID nằm trong `.local/`; dừng các tiến trình do script tạo:
 powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
 ```
 
-Nếu debug bằng IntelliJ, chạy `vn.sacompay.chat.ChatApplication` với cấu hình mặc
+Nếu debug bằng IntelliJ, chạy `io.marketplace.services.chat.ChatApplication` với cấu hình mặc
 định. **Active profiles** để trống hoặc chỉ nhập `local`; không nhập cả
 `--spring.profiles.active=local` vào ô này. Java tự đọc file key riêng ở working
 directory gốc repo hoặc module chat-service. Chạy React riêng:

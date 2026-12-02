@@ -48,7 +48,7 @@ SAMI trả về. Xem [quy tắc lựa chọn](draft-options.md).
 
 Tham chiếu [luồng chuyển tiền Figma](https://www.figma.com/design/EAPNrzLwFFoyEuvZKk813U/3.-Squad-3?node-id=8238-43317).
 Phần cập nhật UI không thay đổi request/response hoặc schema DB. Nguồn contract
-vẫn là `chat-service/src/main/resources/static/api.yaml`.
+vẫn là `sacompay-chat-service/src/main/resources/static/api.yaml`.
 
 | Màn / tình huống | Cách hiển thị và thao tác hiện tại | Source FE |
 |---|---|---|

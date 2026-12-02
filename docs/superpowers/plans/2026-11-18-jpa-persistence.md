@@ -7,7 +7,7 @@
 
 **Approach:** Keep ChatRepository as the persistence facade called by the application. Map chat_session, chat_message, chat_turn and transfer_draft_version with explicit column names and CLOB mappings. Use Spring Data for inserts/lookups/keyset paging and JPQL conditional updates for attempt ownership/version fencing. Keep TransactionTemplate backed by JpaTransactionManager, with separate start/finish transactions and no transaction over remote AI. Disable Open EntityManager in View and let Flyway own DDL, using Hibernate validation only. Retain the explicit business draft_version rather than introducing a new ORM version column.
 
-**Workspace:** Work in the current checkout as in the authorized previous tasks, preserving the user's IDE state. An unrelated untracked chat-service/.idea/vcs.xml is left untouched and excluded as IDE metadata.
+**Workspace:** Work in the current checkout as in the authorized previous tasks, preserving the user's IDE state. An unrelated untracked sacompay-chat-service/.idea/vcs.xml is left untouched and excluded as IDE metadata.
 
 - [x] Add a regression for rollback/CLOB/fencing behavior and observe the JPA availability gap.
 - [x] Add starter-data-jpa, four entities (composite draft-version key) and four Spring Data repositories.

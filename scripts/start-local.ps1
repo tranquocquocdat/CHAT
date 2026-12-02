@@ -38,7 +38,7 @@ if (-not $SkipBuild) {
     & "$PSScriptRoot/mvn.ps1" package
     if ($LASTEXITCODE -ne 0) { throw 'Backend build or tests failed.' }
 }
-$artifact = Join-Path $projectRoot 'chat-service/target/chat-service-0.1.0.jar'
+$artifact = Join-Path $projectRoot 'sacompay-chat-service/target/sacompay-chat-service-0.1.0.jar'
 if (-not (Test-Path $artifact)) { throw 'Backend jar missing. Run scripts/mvn.ps1 package first.' }
 $runtimeArtifact = Join-Path $stateDirectory 'chat-service.jar'
 Copy-Item -LiteralPath $artifact -Destination $runtimeArtifact -Force

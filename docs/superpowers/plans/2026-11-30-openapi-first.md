@@ -4,7 +4,7 @@ User explicitly selected the Identity-style build: YAML -> generated Spring API/
 
 **Goal:** `mvn clean compile` generates and compiles real HTTP endpoints and request/response models from `src/main/resources/static/api.yaml`.
 
-**Architecture:** OpenAPI Generator public Spring/Boot4/Jackson3 templates, no private template copy. Generated code under `${project.build.directory}/generated-sources/openapi/src/main/java`, packages `vn.sacompay.chat.generated.api` and `.model`. Handwritten delegates call current application services. Typed response conversion bridges internal persistence snapshots to generated wire models. A request-body advice preserves strict raw input/hash before generated-model binding. Swagger UI reads packaged `/api.yaml` as the authoritative spec.
+**Architecture:** OpenAPI Generator public Spring/Boot4/Jackson3 templates, no private template copy. Generated code under `${project.build.directory}/generated-sources/openapi/src/main/java`, packages `io.marketplace.services.chat.api` and `.model`. Handwritten delegates call current application services. Typed response conversion bridges internal persistence snapshots to generated wire models. A request-body advice preserves strict raw input/hash before generated-model binding. Swagger UI reads packaged `/api.yaml` as the authoritative spec.
 
 **Constraints:** Main only. Preserve current unrelated edits, DB/migrations, two short transactions, payload hash, retry/history, transfer/topup/text/image behavior. No generated code edited or checked into src/main/java. Use isolated Maven output to avoid IDE compiler conflicts.
 

@@ -35,7 +35,7 @@ for (const data of files) {
       'Mock snapshot is incomplete; fetch remaining pages before replacing fixtures',
     );
 }
-const directory = new URL('../chat-service/src/main/resources/fixtures/sacompay/', import.meta.url);
+const directory = new URL('../sacompay-chat-service/src/main/resources/fixtures/sacompay/', import.meta.url);
 await mkdir(directory, { recursive: true });
 for (const [index, name] of ['banks', 'beneficiaries', 'name-inquiry'].entries())
   await writeFile(new URL(name + '.json', directory), JSON.stringify(files[index], null, 2) + '\n');

@@ -23,7 +23,7 @@ Giao diện đã đối chiếu Figma ngày 01/12/2026: xem bảng màn hình v�
 Thay đổi UI này không bổ sung field API hoặc thay schema DB. Form sửa chuyển tiền
 đóng mặc định trên màn nghiệp vụ; chat chỉ hiển thị tin, hướng dẫn và lựa chọn.
 
-Nguồn chuẩn: [OpenAPI YAML](../chat-service/src/main/resources/static/api.yaml),
+Nguồn chuẩn: [OpenAPI YAML](../sacompay-chat-service/src/main/resources/static/api.yaml),
 [JSON snapshot](../contracts/chat-service.openapi.json). HTTP request–response đồng
 bộ, JSON camelCase; contract với AI và các dịch vụ nghiệp vụ được quản lý riêng.
 

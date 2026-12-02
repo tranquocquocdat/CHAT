@@ -1,6 +1,6 @@
 # Tích hợp Mobile với Chat Service
 
-Nguồn contract: [OpenAPI YAML](../chat-service/src/main/resources/static/api.yaml)
+Nguồn contract: [OpenAPI YAML](../sacompay-chat-service/src/main/resources/static/api.yaml)
 và [JSON snapshot](../contracts/chat-service.openapi.json).
 Giao tiếp HTTP request–response đồng bộ, JSON camelCase.
 Header theo [chuẩn Mobile–Chat](mobile-headers.md); ngôn ngữ lấy từ X-LanguageCode.

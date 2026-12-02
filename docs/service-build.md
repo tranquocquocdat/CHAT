@@ -1,6 +1,6 @@
 ﻿# Build service theo OpenAPI-first
 
-Nguồn chính là `chat-service/src/main/resources/static/api.yaml`. Maven đọc YAML
+Nguồn chính là `sacompay-chat-service/src/main/resources/static/api.yaml`. Maven đọc YAML
 để sinh Java, giống luồng Identity đã chốt. Không sinh contract ngược từ code.
 
 ## Build
@@ -32,24 +32,33 @@ source/template riêng của Sacombank.
 ```text
 src/main/resources/static/api.yaml
   → target/generated-sources/openapi/src/main/java/
-      vn/sacompay/chat/generated/api/
+      io/marketplace/services/chat/api/
         ChatApi.java
         ChatApiController.java
         ChatApiDelegate.java
         DemoApi.java / DemoApiController.java / DemoApiDelegate.java
         ApiUtil.java
-      vn/sacompay/chat/generated/model/
-        MessageRequest.java / ImageInput.java / ActionInput.java / DraftChanges.java
+      io/marketplace/services/chat/model/api/
+        MessageRequest.java / ImageInput.java / DraftChanges.java
         OpenChatResponse.java / SendResponse.java / HistoryPage.java
         ChatMessage.java / DraftView.java / TransferDraft.java / TopupDraft.java
         ErrorResponse.java / DemoCatalog.java / các model con
-  → target/classes/vn/sacompay/chat/generated/...
+  → target/classes/io/marketplace/services/chat/...
 ```
 
 Các controller sinh ra là controller thực sự nhận request. Hai controller viết
  tay cũ đã được bỏ để không trùng route. Không sửa hoặc commit file trong `target`.
 
 ## Nghiệp vụ viết ở đâu
+
+### Dữ liệu upstream
+
+Chat tin tưởng contract AI và banking: bind vào model typed, không dò lại evidence/OCR,
+không parse lại số tiền AI đã trích xuất và không kiểm định dạng từng field ngân hàng.
+Vẫn xử lý HTTP lỗi/timeout, JSON không đọc được, đối chiếu requestId AI và tài khoản
+của kết quả tra tên. Nhiều giá trị AI khác nhau vẫn cần khách làm rõ.
+Form giữ trách nhiệm xác định ô thiếu, tên chính thức, phí, số dư và hạn mức;
+quyền truy cập phiên và retry không thay đổi.
 
 - `api/delegate/ChatApiDelegateImpl`: mở phiên, gửi tin, lịch sử và đóng phiên.
 - `api/delegate/DemoApiDelegateImpl`: catalog demo, giữ `Cache-Control: no-store`.
@@ -117,7 +126,7 @@ YAML là contract công khai. Không có starter bảo mật/đăng ký gateway 
 không thêm Kafka/Netty/ModelMapper khi source chưa dùng.
 
 Reload Maven trong IntelliJ sau khi đổi POM, chọn JDK 21. Chạy main
-`vn.sacompay.chat.ChatApplication` như trước. Nếu IDE chưa nhận generated source,
+`io.marketplace.services.chat.ChatApplication` như trước. Nếu IDE chưa nhận generated source,
 chạy `mvn clean compile` rồi Reload Maven. Không tạo Java thủ công trong thư mục
 output để chữa lỗi compile.
 

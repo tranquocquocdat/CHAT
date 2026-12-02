@@ -1,0 +1,26 @@
+package io.marketplace.services.chat.repository;
+
+import io.marketplace.services.chat.entity.ChatSessionEntity;
+import jakarta.persistence.LockModeType;
+import java.util.*;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional(readOnly = true)
+public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntity, String> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from ChatSessionEntity s where s.chatId=:id")
+    Optional<ChatSessionEntity> findByIdForUpdate(@Param("id") String id);
+
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("update ChatSessionEntity s set s.state='CLOSED' where s.chatId=:id")
+    int closeSession(@Param("id") String id);
+
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("update ChatSessionEntity s set s.currentDraftId=:draft where s.chatId=:id")
+    int pointToDraft(@Param("id") String id, @Param("draft") String draftId);
+}

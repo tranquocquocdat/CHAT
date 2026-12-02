@@ -13,16 +13,16 @@ export function createApi(identity: string): ChatApi {
       signal: AbortSignal.timeout(CHAT_LIMITS.REQUEST_TIMEOUT_MS),
     });
     if (!result.ok) {
-      const error = (await result.json().catch(() => ({}))) as {
-        code?: string;
-        message?: string;
-        retryable?: boolean;
+      const body = (await result.json().catch(() => ({}))) as {
+        errors?: {code: string; message: string; showMessage: boolean}[];
       };
+      const error = body.errors?.[0];
       throw new ApiError(
         result.status,
-        error.code || 'HTTP_ERROR',
-        error.message || `Không thể xử lý yêu cầu (${result.status}).`,
-        error.retryable ?? result.status >= 500,
+        error?.code || 'HTTP_ERROR',
+        error?.showMessage && error.message ? error.message : `Không thể xử lý yêu cầu (${result.status}).`,
+        result.status >= 500 || result.status === 408 || result.status === 429
+          || error?.code === 'TURN_IN_PROGRESS' || error?.code === 'TRANSACTION_NOT_FINAL',
       );
     }
     return result.status === 204 ? (undefined as T) : (result.json() as Promise<T>);

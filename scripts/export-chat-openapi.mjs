@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 // YAML is a development tool only; it is not included in the React application bundle.
 const require = createRequire(new URL('../frontend/package.json', import.meta.url));
 const { parse } = require('yaml');
-const source = new URL('../chat-service/src/main/resources/static/api.yaml', import.meta.url);
+const source = new URL('../sacompay-chat-service/src/main/resources/static/api.yaml', import.meta.url);
 const document = parse(await readFile(source, 'utf8'), { uniqueKeys: true });
 if (!document.openapi?.startsWith('3.') || !document.paths?.['/sami/v1/chats'])
   throw new Error('The source is not the Chat OpenAPI document');

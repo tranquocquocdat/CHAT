@@ -2,7 +2,7 @@
 
 Azure là mặc định và là provider dùng để kiểm happy case demo. Ollama vẫn có thể
 chọn qua `AI_PROVIDER=ollama` hoặc `chat.ai.provider` trong
-[application.yml](../chat-service/src/main/resources/application.yml).
+[application.yml](../sacompay-chat-service/src/main/resources/application.yml).
 Profile `local`/`demo` chọn DB độc lập với provider: local mặc định dùng H2,
 demo dùng Oracle. Không có AI mock lúc chạy và không tự đổi provider khi lỗi.
 
@@ -25,7 +25,7 @@ chat:
 | ollama | Native POST `/api/chat` | Không gửi key Azure |
 
 Azure ở đây là API nghiệp vụ intent/fields/evidence, không phải endpoint Azure
-OpenAI. Ollama dùng prompt/schema trong `chat-service/src/main/resources/ai/` và
+OpenAI. Ollama dùng prompt/schema trong `sacompay-chat-service/src/main/resources/ai/` và
 adapter về cùng model nghiệp vụ. Spring ưu tiên biến môi trường hơn YAML.
 
 ## Azure mặc định
@@ -44,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start-banking-demo.ps1
 Mở `http://127.0.0.1:5173`; Java ở 8080, banking mock ở 8092. Wrapper giữ cấu hình
 AI hiện có. Nếu không cần banking qua HTTP, dùng `scripts/start-local.ps1` trực
 tiếp để lấy fixture nghiệp vụ trong Java. Trong IntelliJ, main class là
-`vn.sacompay.chat.ChatApplication`, working directory là repo; để trống Active
+`io.marketplace.services.chat.ChatApplication`, working directory là repo; để trống Active
 profiles khi dùng local mặc định. Xem [Postman](../postman/README.md).
 
 ## Text, ảnh và QR

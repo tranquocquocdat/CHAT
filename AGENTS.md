@@ -34,6 +34,12 @@ các mô tả thứ tự cũ bên dưới.
 
 ## Phạm vi hiện hành — chốt với chủ dự án ngày 26/11/2026
 
+**Cập nhật 02/12/2026:** tin tưởng contract typed của AI/banking. Không kiểm chứng lại
+evidence/OCR hoặc parse lại amount đã trích xuất; không kiểm schema/metadata và định
+dạng từng field upstream lần nữa. Giữ requestId correlation, HTTP/JSON lỗi, quyền
+chủ phiên, chống trùng và các quy tắc form/tra tên/phí/số dư/hạn mức. Chỉ dẫn này
+thay thế yêu cầu kiểm chứng ứng viên trong các phần cũ bên dưới.
+
 **Mở rộng UI đã duyệt:** khi thiếu dữ liệu, React hiển thị hướng dẫn từ
 missing_fields; khi POST mới trả phiếu PENDING_CONFIRM hợp lệ, tự mở màn xác
 nhận demo tương ứng chuyển tiền/nạp điện thoại. Có thể quay lại chat để sửa;
@@ -120,7 +126,7 @@ fallback sang fixture khi upstream báo lỗi. AI credential không gửi sang b
 mock. Xem docs/banking-mock.md và contracts/banking-mock.openapi.json.
 
 **Lựa chọn AI ngày 24/11/2026:** cấu hình tập trung ở `chat.ai` trong
-`chat-service/src/main/resources/application.yml`; `provider` mặc định `azure`,
+`sacompay-chat-service/src/main/resources/application.yml`; `provider` mặc định `azure`,
 đổi trực tiếp trong YAML hoặc qua `AI_PROVIDER=ollama`. URL/key Azure và URL/model
 Ollama tách riêng. `start-local.ps1` không ép provider/URL; file riêng
 `.local/ai-remote.env` chỉ bổ sung `AI_BASE_URL`/`AI_INTERNAL_KEY` còn thiếu.

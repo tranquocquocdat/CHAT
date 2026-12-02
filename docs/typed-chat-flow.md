@@ -16,7 +16,8 @@ text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry cơ bả
    `AiClient` gọi Spring AI `UnderstandModel`, kiểm response trước khi bind vào
    record `UnderstandResponse`.
 5. `AiIntentMapper.transfer/topup` lấy các ứng viên typed cho đúng nghiệp vụ.
-   `CandidateValues` kiểm evidence, chuẩn hóa và lấy một giá trị rõ ràng.
+   `CandidateValues` dùng giá trị typed từ AI, chuẩn hóa để map vào form;
+   nhiều giá trị khác nhau vẫn cần khách làm rõ.
 6. `TransferProcessor` hoặc `MobileTopupProcessor` cập nhật draft, đối chiếu
    banking/catalog, dùng form xác định ô thiếu, dựng câu hỏi kiểm tra.
 7. `ProcessedTurn` chỉ có draft, text và cờ đóng phiếu cũ. Repository lưu tin,

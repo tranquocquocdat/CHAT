@@ -58,10 +58,10 @@ trong sáu API tích hợp này.
 ### Task 1: Tách processor AI và chỉnh sửa typed
 
 **Files:**
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/transfer/TransferProcessor.java`
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/topup/MobileTopupProcessor.java`
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/application/ChatTurnProcessor.java`
-- Reuse/refactor: `chat-service/src/main/java/vn/sacompay/chat/transfer/DraftActions.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/TransferProcessor.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/topup/MobileTopupProcessor.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/ChatTurnProcessor.java`
+- Reuse/refactor: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/DraftActions.java`
 - Test: các `TransferProcessorTest`, `MobileTopupProcessorTest` và test application mới.
 
 **Interfaces:** mỗi processor cung cấp `edit(String owner, DraftType previous,
@@ -77,11 +77,11 @@ banking, form, số dư/hạn mức và dựng text; edit không nhận MessageR
 ### Task 2: Persistence hỗ trợ thao tác không có USER và kết quả cuối
 
 **Files:**
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/persistence/ChatTurnEntity.java`
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/persistence/ChatTurnJpaRepository.java`
-- Modify/refactor: `chat-service/src/main/java/vn/sacompay/chat/persistence/ChatRepository.java`
-- Modify: `chat-service/src/main/java/vn/sacompay/chat/persistence/StoredChatJson.java`
-- Add new changeset through `chat-service/src/main/resources/db/changelog/db.changelog-master.xml`.
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/entity/ChatTurnEntity.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/repository/ChatTurnJpaRepository.java`
+- Modify/refactor: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/repository/ChatRepository.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/mapper/StoredChatJson.java`
+- Add new changeset through `sacompay-chat-service/src/main/resources/db/changelog/db.changelog-master.xml`.
 - Test: `JpaPersistenceTest`, `LiquibaseMigrationTest`, `StoredChatJsonTest`.
 
 **Interfaces:** reserve/finish edit nhận metadata typed và tạo một SAMI; commit
@@ -98,12 +98,12 @@ cho hai operation mới; operation MESSAGE giữ ràng buộc cũ.
 ### Task 3: API PATCH sửa form và áp dụng lựa chọn
 
 **Files:**
-- Modify: `chat-service/src/main/resources/static/api.yaml` (bổ sung PATCH, chưa bỏ ACTION ở bước này).
+- Modify: `sacompay-chat-service/src/main/resources/static/api.yaml` (bổ sung PATCH, chưa bỏ ACTION ở bước này).
 - Generate: controller/delegate/model qua Maven vào target, không sửa file generated bằng tay.
-- Create: `chat-service/src/main/java/vn/sacompay/chat/application/DraftEditService.java`
-- Create: `chat-service/src/main/java/vn/sacompay/chat/api/delegate/DraftLifecycleApiDelegateImpl.java`
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/DraftEditService.java`
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/api/delegate/DraftLifecycleApiDelegateImpl.java`
 - Create typed request/response mapping in `api/dto` and `api/mapper` theo spec.
-- Test: `chat-service/src/test/java/vn/sacompay/chat/draft/DraftEditApiTest.java`.
+- Test: `sacompay-chat-service/src/test/java/vn/sacompay/chat/draft/DraftEditApiTest.java`.
 
 **Interface:** `DraftEditService.edit(chatId, draftId, owner, EditDraftRequest)`
 trả DraftLifecycleResponse một tin SAMI. Không gọi lại API message hoặc AiClient.
@@ -117,12 +117,12 @@ trả DraftLifecycleResponse một tin SAMI. Không gọi lại API message ho�
 ### Task 4: API result và adapter xác minh upstream
 
 **Files:**
-- Modify: `chat-service/src/main/resources/static/api.yaml` (bổ sung result và TransactionReceipt).
-- Create: `chat-service/src/main/java/vn/sacompay/chat/application/TransactionResultService.java`
-- Create: `chat-service/src/main/java/vn/sacompay/chat/transaction/TransactionResultClient.java`
-- Create: `chat-service/src/main/java/vn/sacompay/chat/transaction/VerifiedTransactionResult.java`
+- Modify: `sacompay-chat-service/src/main/resources/static/api.yaml` (bổ sung result và TransactionReceipt).
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/TransactionResultService.java`
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/client/transaction/TransactionResultClient.java`
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/model/transaction/VerifiedTransactionResult.java`
 - Modify: delegate lifecycle, ChatMessage DTO/mapper, history mapping, draft status/model.
-- Test: `chat-service/src/test/java/vn/sacompay/chat/transaction/TransactionResultApiTest.java`.
+- Test: `sacompay-chat-service/src/test/java/vn/sacompay/chat/transaction/TransactionResultApiTest.java`.
 
 **Interfaces:** result client tra transactionId theo taskType và trả kết quả có
 owner, draftId/executedVersion, trạng thái cuối, số tiền/đích/nguồn và thời gian

@@ -1,0 +1,65 @@
+package io.marketplace.services.chat.controller;
+
+import io.marketplace.services.chat.common.request.InboundMessage;
+import io.marketplace.services.chat.model.api.DraftChanges;
+import io.marketplace.services.chat.model.api.EditDraftRequest;
+import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.service.DraftEditService;
+import io.marketplace.services.chat.service.LifecycleRequests;
+import io.marketplace.services.chat.service.TransactionResultService;
+import io.marketplace.services.chat.service.validation.MessageValidator;
+import io.marketplace.services.chat.utils.Json;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+import tools.jackson.databind.ObjectMapper;
+
+class GeneratedRequestUsageTest {
+    @Test
+    void generatedEditKeepsTheExistingReplayHashShape() throws Exception {
+        var json = new Json(new ObjectMapper());
+        var request =
+                new EditDraftRequest(
+                        "00000000-0000-0000-0000-000000000001",
+                        1,
+                        new DraftChanges().amount(500000L));
+        String legacy =
+                "{\"requestId\":\"00000000-0000-0000-0000-000000000001\",\"version\":1,\"changes\":{\"amount\":500000}}";
+        assertThat(json.write(request)).isEqualTo(legacy);
+        String expected =
+                HexFormat.of()
+                        .formatHex(
+                                MessageDigest.getInstance("SHA-256")
+                                        .digest(
+                                                ("EDIT_DRAFT/chat/draft\n" + legacy)
+                                                        .getBytes(StandardCharsets.UTF_8)));
+        assertThat(LifecycleRequests.hash(json, "EDIT_DRAFT", "chat", "draft", request))
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void servicesConsumeGeneratedRequestsWithoutDuplicateWireDtos() {
+        assertThat(InboundMessage.class.getRecordComponents()[0].getType().getPackageName())
+                .isEqualTo("io.marketplace.services.chat.model.api");
+        for (var type :
+                List.of(
+                        ChatRepository.class,
+                        DraftEditService.class,
+                        TransactionResultService.class,
+                        MessageValidator.class))
+            for (var method : type.getDeclaredMethods())
+                for (var parameter : method.getParameterTypes())
+                    if (Set.of(
+                                    "MessageRequest",
+                                    "EditDraftRequest",
+                                    "UpdateDraftResultRequest",
+                                    "DraftChanges")
+                            .contains(parameter.getSimpleName()))
+                        assertThat(parameter.getPackageName())
+                                .isEqualTo("io.marketplace.services.chat.model.api");
+    }
+}

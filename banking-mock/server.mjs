@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const root = new URL('../chat-service/src/main/resources/fixtures/sacompay/', import.meta.url);
+const root = new URL('../sacompay-chat-service/src/main/resources/fixtures/sacompay/', import.meta.url);
 const prefix = '/mock/banking/v1';
 const owners = new Set(['demo-alice', 'demo-bob', 'demo-empty', 'demo-duplicate']);
 const normalize = (value) =>

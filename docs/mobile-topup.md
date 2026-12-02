@@ -106,4 +106,4 @@ STALE_DRAFT. GET lịch sử dùng items/nextCursor/hasMore; merge theo messageI
 scripts/topup-figma-smoke.mjs kiểm UI trên mobile/desktop, thứ tự bổ sung,
 kích thước thẻ/asset, gửi PATCH typed, replay và lịch sử.
 scripts/topup-smoke.mjs kiểm API text/ảnh, sửa, retry và lịch sử.
-Nguồn schema: [OpenAPI YAML](../chat-service/src/main/resources/static/api.yaml).
+Nguồn schema: [OpenAPI YAML](../sacompay-chat-service/src/main/resources/static/api.yaml).

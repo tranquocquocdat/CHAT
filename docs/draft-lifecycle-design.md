@@ -2,7 +2,7 @@
 
 Áp dụng chung cho chuyển tiền (transfer.domestic) và nạp điện thoại (mobile.topup).
 JSON camelCase; ngôn ngữ lấy từ X-LanguageCode. Header theo [chuẩn Mobile–Chat](mobile-headers.md).
-Contract chuẩn: [OpenAPI](../chat-service/src/main/resources/static/api.yaml).
+Contract chuẩn: [OpenAPI](../sacompay-chat-service/src/main/resources/static/api.yaml).
 
 ## API Mobile gọi
 
