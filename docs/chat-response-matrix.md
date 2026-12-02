@@ -1,5 +1,9 @@
 # Nội dung Chat trả cho Mobile
 
+Xem [mapping chi tiết](mobile-rendering.md) cho từng trường thiếu, điều kiện
+hiện/ẩn lựa chọn và các folder Postman tương ứng. Các câu hỏi là text do Chat
+quyết định, không phải enum mà Mobile cần so sánh.
+
 Contract camelCase thay thế model blocks/phase trước đây.
 POST trả `chatId` và `messages` của một lượt, không trả lại toàn bộ hội thoại.
 GET lịch sử mới trả các tin cũ theo cursor.
@@ -10,8 +14,10 @@ GET lịch sử mới trả các tin cũ theo cursor.
 | Chuyển tiền thiếu ngân hàng | Hỏi ngân hàng nhận | Phiếu PENDING_INPUT, missingFields tương ứng |
 | Thiếu STK | Hỏi STK | Phiếu giữ thông tin đã có |
 | Thiếu tiền | Hỏi số tiền | Phiếu giữ thông tin đã có |
+| Chuyển tiền chỉ thiếu amount | BE ghép câu hỏi với STK/ngân hàng đã kiểm chứng; Mobile hiển thị nguyên text, không tạo câu hỏi mới | PENDING_INPUT, amount=null, missingFields=[amount] |
 | Tra cứu người nhận chưa có kết quả | Hỏi kiểm tra ngân hàng/STK | Phiếu chưa đủ điều kiện kiểm tra |
 | Nạp điện thoại thiếu SĐT | Hỏi SĐT | Phiếu nạp PENDING_INPUT |
+| Nạp thiếu cả SĐT và mệnh giá | BE trả một đoạn hướng dẫn đủ hai trường; Mobile không lặp hướng dẫn và chưa hiện lưới mệnh giá | PENDING_INPUT, phoneNumber=null, amount=null |
 | Nạp thiếu/sai mệnh giá | Hỏi mệnh giá hợp lệ | Phiếu nạp, amount null |
 | Đủ dữ liệu và qua kiểm tra | Mời kiểm tra lại phiếu | PENDING_CONFIRM |
 | Số dư/hạn mức chưa phù hợp | Câu thông báo để sửa phiếu | PENDING_INPUT |
@@ -35,3 +41,7 @@ Ngôn ngữ lấy từ `X-LanguageCode` theo [chuẩn header](mobile-headers.md)
 
 Xem [schema](../contracts/chat-service.openapi.json) và
 [luồng source](typed-chat-flow.md).
+
+## Lựa chọn bổ sung — 01/12/2026
+
+Thiếu/trùng người nhận: phiếu chuyển tiền có `beneficiaryOptions` theo chủ phiên, tối đa 10. Phiếu nạp có `amountOptions/defaultAmount`, `amount` vẫn null nếu khách chưa chọn. Lựa chọn chỉ bấm được ở tin Sami hiện tại, trạng thái PENDING_INPUT. Bấm chọn hiện trong ô nhập rồi tự gửi TEXT; xem [contract](draft-options.md).

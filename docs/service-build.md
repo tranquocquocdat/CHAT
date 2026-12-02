@@ -53,8 +53,10 @@ Các controller sinh ra là controller thực sự nhận request. Hai controlle
 
 - `api/delegate/ChatApiDelegateImpl`: mở phiên, gửi tin, lịch sử và đóng phiên.
 - `api/delegate/DemoApiDelegateImpl`: catalog demo, giữ `Cache-Control: no-store`.
-- `api/mapper/ApiResponseMapper`: chuyển DTO snapshot nội bộ sang model response
-  sinh tự động bằng mapping typed, không dùng Map cho payload nghiệp vụ.
+- Service/repository trả trực tiếp `generated.model.OpenChatResponse`,
+  `SendResponse`, `HistoryPage`, `ChatMessage` và các model phiếu/kết quả từ OpenAPI.
+- `api/ChatResponses`: gán dữ liệu nghiệp vụ đã kiểm chứng vào model generated
+  một lần. Không có DTO response trung gian hoặc `ApiResponseMapper`.
 - `api/StrictMessageBodyAdvice`: đọc JSON gốc, kiểm kiểu/field và giữ payload hash
   theo request. Sau đó Spring bind vào request model sinh tự động. JSON gốc không
   bị ghi vào schema/response và không được lưu thêm vào DB.
@@ -64,9 +66,13 @@ nhưng khác payload. Không băm lại DTO sau khi generator đã chuẩn hóa 
 `MessageValidator.validateFields` giữ mã lỗi nghiệp vụ trước bước bind; ảnh vẫn
 được kiểm nội dung một lần tại service, không có giải mã QR hoặc fallback.
 
-Các record trong `api/dto` còn dùng cho service, lịch sử và replay được giữ để
-không buộc dữ liệu DB cũ phụ thuộc vào class mutable sinh tự động. JPA entity,
-bốn bảng, migration và logic chuyển/nạp giữ riêng khỏi generated models.
+Request, response và snapshot trả Mobile dùng trực tiếp `generated.model`.
+Không định nghĩa lại `MessageRequest`, `ImageInput`, `DraftChanges`,
+`EditDraftRequest` hoặc `UpdateDraftResultRequest`. Delegate chuyển request thẳng
+vào service, không dùng `convertValue` qua DTO trung gian.
+`api/request` chỉ giữ wrapper `InboundMessage` (model generated + payload hash)
+và bộ kiểm JSON/hash cho retry. `StoredChatJson` vẫn chuẩn hóa JSON lịch sử
+cũ khi đọc, không ghi lại DB. JPA entity, bốn bảng và logic chuyển/nạp giữ riêng.
 
 YAML dùng OpenAPI 3.1 để biểu diễn chính xác các ô `null` và hai loại phiếu. POM
 có một schema mapping cho wrapper `ChatMessage_draft` sang interface `DraftView`

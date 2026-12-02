@@ -4,7 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import vn.sacompay.chat.ai.*;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.model.SourceAccountOption;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.banking.BankingData;
 import vn.sacompay.chat.support.TextValues;
@@ -16,17 +18,25 @@ import java.util.*;
 @Component
 @RequiredArgsConstructor
 public class MobileTopupProcessor {
+    private static final String MISSING_PHONE_AND_AMOUNT =
+            "Sami cần thêm thông tin:\n\n"
+                    + "- Số điện thoại\n- Mệnh giá (VND)\n\n"
+                    + "Quý khách có thể chụp ảnh, gửi ảnh hoặc dán thông tin nạp điện thoại "
+                    + "vào khung chat để bổ sung.";
+    private static final String MISSING_AMOUNT =
+            "Sami đã nhận thông tin số điện thoại.\n\n"
+                    + "Quý khách vui lòng cung cấp mệnh giá (VND) mong muốn nạp nhé.";
     private final BankingData banking;
 
     public ProcessedTurn process(
-            String owner, MessageRequest input, MobileTopupDraft previous, UnderstandResponse ai) {
-        boolean edit = input.type() == MessageType.ACTION;
-        if (edit) DraftActions.validateAction(previous, input.action());
-        var accounts = banking.sources(owner);
+            String customerId,
+            MessageRequest input,
+            MobileTopupDraft previous,
+            UnderstandResponse ai) {
+        var accounts = banking.sources(customerId);
         boolean fresh =
                 previous == null
-                        || (!edit
-                                && AiContract.RELATION_NEW.equals(ai.relation())
+                        || (AiContract.RELATION_NEW.equals(ai.relation())
                                 && !AiContract.CHANGE_CORRECTION.equals(ai.change_type()));
         var draft =
                 fresh
@@ -36,26 +46,45 @@ public class MobileTopupProcessor {
                                         accounts.isEmpty() ? null : accounts.getFirst().summary())
                                 .build()
                         : previous.copy();
-        if (edit) {
-            var changes = input.action().changes();
-            if (changes.phoneNumber() != null)
-                draft.phoneNumber(PhoneNumbers.normalize(changes.phoneNumber()));
-            if (changes.amount() != null) draft.amount(changes.amount());
-            if (changes.sourceAccountRef() != null)
-                draft.sourceAccount(
-                        accounts.stream()
-                                .filter(a -> a.ref().equals(changes.sourceAccountRef()))
-                                .findFirst()
-                                .map(a -> a.summary())
-                                .orElse(null));
-        } else {
+        {
             var fields = AiIntentMapper.topup(ai);
             if (!fields.phoneNumber().isEmpty())
-                draft.phoneNumber(CandidateValues.phone(fields.phoneNumber(), input.text(), ai));
+                draft.phoneNumber(CandidateValues.phone(fields.phoneNumber(), input.getText(), ai));
             if (!fields.amount().isEmpty())
-                draft.amount(CandidateValues.amount(fields.amount(), input.text(), ai));
+                draft.amount(CandidateValues.amount(fields.amount(), input.getText(), ai));
         }
+        return resolve(customerId, draft, accounts);
+    }
+
+    public ProcessedTurn edit(String customerId, MobileTopupDraft previous, DraftChanges changes) {
+        if (previous == null) throw ApiException.stale();
+        DraftActions.validateChanges(changes, TaskType.TOPUP);
+        var accounts = banking.sources(customerId);
+        var draft = previous.copy();
+
+        if (changes.getPhoneNumber() != null)
+            draft.phoneNumber(PhoneNumbers.normalize(changes.getPhoneNumber()));
+        if (changes.getAmount() != null) draft.amount(changes.getAmount());
+        if (changes.getSourceAccountRef() != null)
+            draft.sourceAccount(
+                    accounts.stream()
+                            .filter(a -> a.ref().equals(changes.getSourceAccountRef()))
+                            .findFirst()
+                            .map(a -> a.summary())
+                            .orElse(null));
+
+        return resolve(customerId, draft, accounts);
+    }
+
+    private ProcessedTurn resolve(
+            String customerId, MobileTopupDraft draft, List<SourceAccountOption> accounts) {
         var catalog = banking.topupCatalog();
+        draft.amountOptions(catalog.amounts())
+                .defaultAmount(
+                        catalog.defaultAmount() != null
+                                        && catalog.amounts().contains(catalog.defaultAmount())
+                                ? catalog.defaultAmount()
+                                : null);
         if (draft.amount() != null && !catalog.amounts().contains(draft.amount()))
             draft.amount(null);
         var provider = PhoneNumbers.provider(draft.phoneNumber());
@@ -76,7 +105,7 @@ public class MobileTopupProcessor {
         var missing = form.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
-            var limits = banking.topupLimits(owner);
+            var limits = banking.topupLimits(customerId);
             if (total > source.balance())
                 policy = "Tài khoản không đủ số dư. Bạn hãy sửa mệnh giá hoặc nguồn tiền.";
             else if (draft.amount() > limits.perTransaction() || total > limits.remainingDaily())
@@ -92,6 +121,10 @@ public class MobileTopupProcessor {
     }
 
     private static String question(List<String> missing) {
+        if (missing.size() == 2
+                && missing.contains(DraftField.PHONE_NUMBER)
+                && missing.contains(DraftField.AMOUNT)) return MISSING_PHONE_AND_AMOUNT;
+        if (missing.size() == 1 && missing.contains(DraftField.AMOUNT)) return MISSING_AMOUNT;
         if (missing.contains(DraftField.PHONE_NUMBER)) return "Bạn muốn nạp cho số điện thoại nào?";
         if (missing.contains(DraftField.PROVIDER_CODE))
             return "Đầu số này chưa được hỗ trợ. Bạn hãy nhập số khác.";

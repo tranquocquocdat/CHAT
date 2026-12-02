@@ -23,7 +23,7 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('tasks','owner','ACTIVE',2)");
+                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('tasks','owner','ACTIVE')");
         String original = "{\"draft_id\":\"legacy-task\",\"version\":1,\"amount\":500000}";
         jdbc.update(
                 "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json) VALUES('legacy-task','tasks',1,?)",
@@ -61,7 +61,7 @@ class LiquibaseMigrationTest {
                         new JdbcTemplate(db)
                                 .queryForObject(
                                         "SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(4);
+                .isEqualTo(7);
     }
 
     DataSource database() {
@@ -107,10 +107,10 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('new','owner','ACTIVE',2)");
+                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('new','owner','ACTIVE')");
         apply(db, false);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(4);
+                .isEqualTo(7);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT image_failures FROM chat_session WHERE chat_id='new'",
@@ -293,12 +293,11 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state,next_seq) VALUES('c','owner','ACTIVE',1)");
-        jdbc.update("INSERT INTO chat_message VALUES('m','c',1,1,'{}')");
+                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('c','owner','ACTIVE')");
+        jdbc.update("INSERT INTO chat_message VALUES('m','c',1,'{}')");
         for (String sql :
                 new String[] {
                     "UPDATE chat_session SET state='OTHER' WHERE chat_id='c'",
-                    "UPDATE chat_session SET next_seq=0 WHERE chat_id='c'",
                     "UPDATE chat_session SET image_failures=-1 WHERE chat_id='c'",
                     "UPDATE chat_session SET current_draft_id='missing' WHERE chat_id='c'",
                     "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json) VALUES('d','c',0,'{}')",
@@ -325,7 +324,7 @@ class LiquibaseMigrationTest {
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED'",
                                 Integer.class))
-                .isEqualTo(3);
+                .isEqualTo(6);
     }
 
     @Test
@@ -345,5 +344,43 @@ class LiquibaseMigrationTest {
         new JdbcTemplate(unknown).execute("DROP TABLE flyway_schema_history");
         assertThatThrownBy(() -> apply(unknown, true))
                 .isInstanceOf(liquibase.exception.LiquibaseException.class);
+    }
+
+    @Test
+    void timelineUpgradePreservesOrderAndBodiesThenDropsBothCounters() throws Exception {
+        var db = database();
+        legacy(db, true);
+        var jdbc = new JdbcTemplate(db);
+        jdbc.update("UPDATE chat_session SET next_seq=4 WHERE chat_id='old'");
+        String body = "{\"role\":\"USER\",\"sequence\":2}";
+        jdbc.update(
+                "INSERT INTO chat_message(message_id,chat_id,seq,created_at,body_json) VALUES('z-user','old',2,123,?)",
+                body);
+        jdbc.update(
+                "INSERT INTO chat_message(message_id,chat_id,seq,created_at,body_json) VALUES('a-sami','old',3,100,'{}')");
+        apply(db, true);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT message_id FROM chat_message ORDER BY created_at,message_id",
+                                String.class))
+                .containsExactly("old-msg", "z-user", "a-sami");
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT created_at FROM chat_message ORDER BY created_at,message_id",
+                                Long.class))
+                .containsExactly(123L, 124L, 125L);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT body_json FROM chat_message WHERE message_id='z-user'",
+                                String.class))
+                .isEqualTo(body);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM information_schema.columns WHERE (table_name='chat_message' AND column_name='seq') OR (table_name='chat_session' AND column_name='next_seq')",
+                                Integer.class))
+                .isZero();
+        apply(db, false);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class))
+                .isEqualTo(3);
     }
 }

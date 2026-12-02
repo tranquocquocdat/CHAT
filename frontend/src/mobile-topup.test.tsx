@@ -11,7 +11,7 @@ const draft: TopupDraft = {
 describe('topup chat rendering', () => {
  it.each(['PENDING_INPUT', 'PENDING_CONFIRM'] as const)('renders %s without a draft card or input form', (status) => {
   const html = renderToStaticMarkup(<Message item={{
-   messageId: 's1', role: 'SAMI', sequence: 1,
+   messageId: 's1', role: 'SAMI',
    createdAt: '2026-11-30T10:00:00Z', text: 'Sami', draft: {...draft, status},
   }} disabled={false} />);
   expect(html).toContain('Sami');

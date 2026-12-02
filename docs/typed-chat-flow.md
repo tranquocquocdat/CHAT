@@ -5,12 +5,13 @@ text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry cơ bả
 
 ## Đọc source theo thứ tự
 
-1. `api/dto/InboundMessageDeserializer` kiểm kiểu request và tính hash payload
+1. `api/request/InboundMessageDeserializer` kiểm kiểu request và tính hash payload
    gốc. `MessageValidator` kiểm giới hạn text/ảnh và loại request.
 2. `application/ChatService` kiểm chủ phiên, replay, đầu vào sửa phiếu; gọi
    `ChatRepository.start`, xử lý lượt, rồi `ChatRepository.finish`.
 3. `application/ChatTurnProcessor` gọi AI một lần cho TEXT/IMAGE; chọn processor
-   theo `intent`. ACTION sửa form đi thẳng processor, không gọi AI.
+   theo `intent`. Sửa form/lựa chọn typed đi qua DraftEditService bằng PATCH,
+   gọi processor.edit trực tiếp và không gọi AI.
 4. `ai/UnderstandRequestMapper` dựng request từ tin và phiếu hiện tại.
    `AiClient` gọi Spring AI `UnderstandModel`, kiểm response trước khi bind vào
    record `UnderstandResponse`.
@@ -19,7 +20,7 @@ text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry cơ bả
 6. `TransferProcessor` hoặc `MobileTopupProcessor` cập nhật draft, đối chiếu
    banking/catalog, dùng form xác định ô thiếu, dựng câu hỏi kiểm tra.
 7. `ProcessedTurn` chỉ có draft, text và cờ đóng phiếu cũ. Repository lưu tin,
-   draft, replay rồi trả `SendResponse(chat_id,messages)`.
+   draft, replay rồi trả `SendResponse(chatId,messages)`.
 
 ```mermaid
 flowchart LR
@@ -28,7 +29,7 @@ flowchart LR
   C --> D[UnderstandResponse]
   D --> E[AiIntentMapper]
   E --> F[TransferProcessor / MobileTopupProcessor]
-  G[ACTION sửa form] --> F
+  G[PATCH: DraftEditService] --> F
   F --> H[Form: ô thiếu + kiểm dữ liệu]
   H --> I[DraftView + text]
   I --> J[JPA: lưu tin / phiếu / replay]
@@ -56,14 +57,22 @@ Nếu nhiều ứng viên khác nhau, giữ ô chưa xác định và yêu cầu
 
 ## FE và response
 
-POST chỉ trả `chat_id` và `messages` gồm tin USER/SAMI của lượt. Open thêm config;
-history trả items/next_cursor/has_more. Tin Sami luôn có `draft`: snapshot đầy đủ
-hoặc null. Phiếu có task_type, draft_id, version, status, missing_fields và dữ liệu
+Hành vi hiển thị theo Figma và bảng mapping màn hình được cập nhật trong
+[Mapping Chat → Mobile](mobile-rendering.md). Màn chuyển tiền mở phần tổng hợp;
+form sửa chỉ mở khi khách thao tác, không nằm trong tin nhắn chat.
+
+POST chỉ trả `chatId` và `messages` gồm tin USER/SAMI của lượt. Open thêm config;
+history trả items/nextCursor/hasMore. Tin Sami luôn có `draft`: snapshot đầy đủ
+hoặc null. Phiếu có taskType, draftId, version, status, missingFields và dữ liệu
 hiển thị. Không cần tìm blocks hoặc ghép active_draft.
 
-React append tin mới, prepend history và merge theo server/client ID. Tin Sami
-có sequence mới nhất quyết định form đang mở; đọc trang cũ không phục hồi form cũ.
-Form gửi ACTION EDIT_DRAFT với draft_id/version/changes; version cũ trả STALE_DRAFT.
+React append tin mới, prepend history và merge theo messageId. USER.messageId bằng
+UUID chuẩn viết thường của request clientMessageId; response bỏ clientMessageId.
+SAMI dùng ID server. [Chi tiết và migration](user-message-id.md). Tin Sami
+có cặp `(createdAt,messageId)` mới nhất quyết định phiếu đang mở; đọc trang cũ
+không phục hồi phiếu cũ. Cursor dùng cặp thời gian/ID.
+Form nghiệp vụ gửi PATCH với draftId trên URL và requestId/version/changes;
+version cũ trả STALE_DRAFT. API tạo một SAMI, không tạo USER.
 Ảnh chỉ hiển thị local trong phiên; history chỉ giữ metadata đính kèm.
 
 ## Retry và DB
@@ -87,7 +96,7 @@ không yêu cầu migration phá dữ liệu.
 
 | Package | Trách nhiệm |
 | --- | --- |
-| api / api.dto | HTTP, request/response typed |
+| api / api.request / generated.model | HTTP, request/response typed |
 | application | Điều phối một lượt |
 | ai / ai.dto | HTTP AI, schema, mapper và ứng viên typed |
 | transfer / topup | Form, draft, quy tắc và processor từng nghiệp vụ |

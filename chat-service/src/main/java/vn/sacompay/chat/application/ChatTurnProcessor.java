@@ -3,27 +3,24 @@ package vn.sacompay.chat.application;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import vn.sacompay.chat.ai.*;
-import vn.sacompay.chat.api.dto.*;
-import vn.sacompay.chat.banking.BankingData;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.support.TextValues;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.transfer.*;
 import vn.sacompay.chat.topup.*;
 
-/** One AI call for text/image, or one local form edit. */
+/** One AI call for each accepted text/image message. */
 @Component
 @RequiredArgsConstructor
 public class ChatTurnProcessor {
-    private final BankingData banking;
     private final AiClient ai;
     private final TransferProcessor transfer;
     private final MobileTopupProcessor topup;
 
     public ProcessedTurn process(
-            String owner, String turn, MessageRequest input, TaskDraft previous) {
-        if (input.type() == MessageType.ACTION)
-            return dispatch(previous.taskType(), owner, input, previous, null);
+            String customerId, String turn, MessageRequest input, TaskDraft previous) {
         var answer = ai.understand(turn, input, previous);
         if (answer.failed())
             return new ProcessedTurn(
@@ -32,7 +29,7 @@ public class ChatTurnProcessor {
         if (output.promptAttack())
             return new ProcessedTurn(
                     previous, "Bạn hãy nhập lại yêu cầu chuyển tiền hoặc nạp điện thoại.");
-        if (input.image() != null && !AiContract.IMAGE_OK.equals(output.imageStatus()))
+        if (input.getImage() != null && !AiContract.IMAGE_OK.equals(output.imageStatus()))
             return new ProcessedTurn(
                     previous,
                     "Chưa đọc được ảnh. Bạn hãy gửi ảnh rõ hơn hoặc nhập thông tin bằng tin nhắn.");
@@ -47,7 +44,7 @@ public class ChatTurnProcessor {
         if (AiContract.RELATION_OTHER.equals(output.relation())
                 || AiContract.CHANGE_NONE.equals(output.change_type()))
             return new ProcessedTurn(previous, "Bạn hãy nhập thông tin cần bổ sung.");
-        var result = dispatch(type, owner, input, previous, output);
+        var result = dispatch(type, customerId, input, previous, output);
         if (previous != null
                 && result.draft() != null
                 && !previous.draftId().equals(result.draft().draftId()))
@@ -57,20 +54,20 @@ public class ChatTurnProcessor {
 
     private ProcessedTurn dispatch(
             TaskType type,
-            String owner,
+            String customerId,
             MessageRequest input,
             TaskDraft previous,
             vn.sacompay.chat.ai.dto.UnderstandResponse output) {
         return switch (type) {
             case TRANSFER ->
                     transfer.process(
-                            owner,
+                            customerId,
                             input,
                             previous instanceof TransferDraft draft ? draft : null,
                             output);
             case TOPUP ->
                     topup.process(
-                            owner,
+                            customerId,
                             input,
                             previous instanceof MobileTopupDraft draft ? draft : null,
                             output);
@@ -81,14 +78,5 @@ public class ChatTurnProcessor {
         if (TaskType.TRANSFER.code().equals(intent)) return TaskType.TRANSFER;
         if (TaskType.TOPUP.code().equals(intent)) return TaskType.TOPUP;
         return null;
-    }
-
-    public void validateEdit(String owner, DraftChanges changes) {
-        DraftActions.validateChanges(changes);
-        if (changes.bankCode() != null && banking.bankCode(changes.bankCode()) == null)
-            throw ApiException.bad("Ngân hàng không được hỗ trợ.");
-        if (changes.sourceAccountRef() != null
-                && banking.source(owner, changes.sourceAccountRef()) == null)
-            throw ApiException.bad("Tài khoản nguồn không hợp lệ.");
     }
 }

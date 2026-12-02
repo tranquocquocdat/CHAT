@@ -7,13 +7,12 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.api.dto.DraftChanges;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.support.ApiException;
 import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.support.MessageType;
 
 import java.util.*;
 
@@ -45,8 +44,10 @@ class SacompayFixturesTest {
             return new TransferProcessor(fixtures)
                     .process(
                             owner,
-                            new MessageRequest(
-                                    "client", MessageType.TEXT, message, "vi", null, null),
+                            new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                                    .text(message)
+                                    .language("vi")
+                                    .image(null),
                             null,
                             ai);
         } catch (Exception error) {
@@ -76,8 +77,8 @@ class SacompayFixturesTest {
         assertThat(fixtures.bankCode("Ngân hàng VietinBank")).isEqualTo("970415");
         assertThat(fixtures.bankCode("546034")).isEqualTo("546034");
         assertThat(
-                        fixtures.demoCatalog("demo-alice").banks().stream()
-                                .filter(vn.sacompay.chat.demo.DemoCatalog.Bank::supported))
+                        fixtures.demoCatalog("demo-alice").getBanks().stream()
+                                .filter(vn.sacompay.chat.generated.model.DemoBank::getSupported))
                 .hasSize(22);
         assertThat(fixtures.bankCode("EWDEMO")).isNull();
         assertThat(fixtures.verifiedUnsupportedBank("EWDEMO", "Ví điện tử Demo")).isTrue();
@@ -89,11 +90,11 @@ class SacompayFixturesTest {
     void everySupportedBankCodeCopiedFromTheDirectoryResolvesToItsBin() {
         for (String dataset : List.of("legacy", "sacompay")) {
             var selected = new Fixtures(dataset);
-            for (var bank : selected.demoCatalog("demo-alice").banks())
-                if (bank.supported())
-                    assertThat(selected.bankCode(bank.provider_code()))
-                            .as(dataset + " / " + bank.provider_code())
-                            .isEqualTo(bank.code());
+            for (var bank : selected.demoCatalog("demo-alice").getBanks())
+                if (bank.getSupported())
+                    assertThat(selected.bankCode(bank.getProviderCode()))
+                            .as(dataset + " / " + bank.getProviderCode())
+                            .isEqualTo(bank.getCode());
         }
     }
 
@@ -111,15 +112,19 @@ class SacompayFixturesTest {
 
     @Test
     void savedNicknamesResolveLocallyAndDuplicateNamesRequireExplicitDestination() {
-        for (String message : List.of("Chuyển Cường 500k", "chuyen cuong 500k")) {
+        for (String message : List.of("Chuyển anh Cường 500k", "chuyen cuong 500k")) {
             var result =
                     text(
                             "demo-alice",
                             message,
                             Map.of("amount", List.of(candidate(500000, "500k"))));
-            assertThat(result.draft().status()).isEqualTo("PENDING_CONFIRM");
-            assertThat(((TransferDraft) result.draft()).beneficiaryName())
-                    .isEqualTo("NGUYEN VAN CUONG");
+            assertThat(result.draft().status()).isEqualTo("PENDING_INPUT");
+            var draft = (TransferDraft) result.draft();
+            assertThat(draft.beneficiaryName()).isNull();
+            assertThat(draft.beneficiaryOptions()).hasSize(2);
+            assertThat(draft.beneficiaryOptions())
+                    .extracting(option -> option.accountNo())
+                    .containsExactlyInAnyOrder("0123456789", "19030000998866");
         }
         var duplicate =
                 text(
@@ -184,13 +189,24 @@ class SacompayFixturesTest {
         assertThatCode(
                         () ->
                                 DraftActions.validateChanges(
-                                        new DraftChanges(
-                                                null, "BDSVNA00542071", null, null, null, null)))
+                                        new DraftChanges()
+                                                .bankCode(null)
+                                                .accountNo("BDSVNA00542071")
+                                                .amount(null)
+                                                .reference(null)
+                                                .sourceAccountRef(null)
+                                                .phoneNumber(null)))
                 .doesNotThrowAnyException();
         assertThatThrownBy(
                         () ->
                                 DraftActions.validateChanges(
-                                        new DraftChanges(null, "INVALID!", null, null, null, null)))
+                                        new DraftChanges()
+                                                .bankCode(null)
+                                                .accountNo("INVALID!")
+                                                .amount(null)
+                                                .reference(null)
+                                                .sourceAccountRef(null)
+                                                .phoneNumber(null)))
                 .isInstanceOf(ApiException.class);
     }
 

@@ -48,11 +48,8 @@ try {
       }
       const first = await send(task.start);
       assert.equal(first.messages[1].draft.status, 'PENDING_INPUT');
-      await page
-        .locator('.draft-requirements')
-        .last()
-        .getByText(task.missing, { exact: true })
-        .waitFor();
+      assert.ok(first.messages[1].draft.missingFields.length > 0);
+      await page.locator('.sami-row .message-text').last().waitFor();
       assert.equal(await page.locator('.topup-slip, .supplement-form').count(), 0);
       if (task.name === 'transfer') {
         assert.equal(await page.locator('.transfer-slip').count(), 0);
@@ -63,7 +60,10 @@ try {
       assert.equal(filled.messages[1].draft.draftId, first.messages[1].draft.draftId);
       const destination = page.locator('.business-confirmation');
       await destination.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await destination.screenshot({ path: `.local/figma-review-${task.name}-${width}.png` });
       if (task.name === 'transfer') {
+        await page.getByRole('button', { name: 'Sửa người thụ hưởng hoặc số tiền', exact: true }).click();
         await page.getByLabel('Số tiền (VND)', { exact: true }).fill('600000');
         const edited = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/messages'));
         await page.getByRole('button', { name: 'Kiểm tra thay đổi', exact: true }).click();
@@ -88,10 +88,10 @@ try {
       assert.equal(visual.overflow, false);
       assert.ok(visual.images.every((image) => image.loaded));
       for (const [name, expected] of [
-        ['confirmation-bg.svg', 375],
-        ['confirmation-close.svg', 24],
+        [task.name === 'transfer' ? 'transfer-background.svg' : 'confirmation-bg.svg', 375],
+        [task.name === 'transfer' ? 'back.svg' : 'confirmation-close.svg', task.name === 'transfer' ? 20 : 24],
         ['confirmation-glow.svg', 501.663],
-      ]) {
+      ].filter(([name]) => task.name !== 'transfer' || name !== 'confirmation-glow.svg')) {
         const image = visual.images.find((image) => image.source.endsWith(name));
         assert.ok(image && Math.abs(image.width - expected) < 0.1, JSON.stringify(image));
       }

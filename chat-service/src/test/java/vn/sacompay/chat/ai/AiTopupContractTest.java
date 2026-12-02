@@ -7,11 +7,10 @@ import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
 
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.model.DraftProgress;
 import vn.sacompay.chat.model.SourceAccount;
 import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.support.MessageType;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 
 import java.net.InetSocketAddress;
@@ -66,8 +65,10 @@ class AiTopupContractTest {
             var answer =
                     client.understand(
                             "t",
-                            new MessageRequest(
-                                    "client", MessageType.TEXT, "0981234567", null, null, null),
+                            new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                                    .text("0981234567")
+                                    .language(null)
+                                    .image(null),
                             draft);
             assertThat(answer.failed()).isFalse();
             assertThat(answer.body().fields().phoneNumber()).hasSize(1);

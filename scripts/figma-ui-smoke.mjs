@@ -21,14 +21,12 @@ try {
           messages: [
             {
               messageId: 'u',
-              sequence: 1,
               role: 'USER',
               createdAt: '2026-11-26T10:00:00Z',
               text: 'Chuyển tiền giúp tôi',
             },
             {
               messageId: 's',
-              sequence: 2,
               role: 'SAMI',
               createdAt: '2026-11-26T10:00:01Z',
               draft: null,
@@ -38,6 +36,7 @@ try {
         },
       });
     });
+    await page.route('**/sami/v1/chats/figma-visual-fixture/messages?**', route => route.fulfill({ json: { items: [{ messageId: 'older', role: 'SAMI', createdAt: '2026-11-26T09:59:00Z', text: 'Earlier message', draft: null }], nextCursor: null, hasMore: false } }));
     await page.goto(process.env.CHAT_UI_BASE_URL || 'http://127.0.0.1:5173');
     await page.locator('.chat-launcher').click();
     await page.locator('.composer textarea:not(:disabled)').waitFor();
@@ -69,14 +68,18 @@ try {
       'plus.svg': 24,
       'mic.svg': 24,
       'transfer.svg': 24,
-      'glow.svg': 575,
-      'ellipse.svg': 430.266,
+      'chat-glow.svg': 575,
+      'chat-ellipse.svg': 430.266,
     };
     for (const image of evidence.images) {
       const expected = dimensions[image.source.split('/').at(-1)];
       if (expected) assert.ok(Math.abs(image.width - expected) < 0.1, JSON.stringify(image));
     }
     await page.locator('.chat-panel').screenshot({ path: `.local/figma-sami-${width}.png` });
+    await page.locator('.history-control button').click();
+    await page.getByText('Earlier message', { exact: true }).waitFor();
+    assert.equal(await page.locator('.message-row').count(), 3);
+    assert.equal(await page.locator('.history-control button').count(), 0);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ width, result: 'PASS', ...evidence }));
     await page.close();

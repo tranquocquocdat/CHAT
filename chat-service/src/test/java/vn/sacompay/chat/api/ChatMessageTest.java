@@ -1,12 +1,17 @@
 package vn.sacompay.chat.api;
 
+import vn.sacompay.chat.api.ChatResponses;
+import vn.sacompay.chat.generated.model.DraftView;
+import vn.sacompay.chat.generated.model.SendResponse;
+import vn.sacompay.chat.generated.model.ChatMessage;
+
 import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import vn.sacompay.chat.api.dto.*;
-import vn.sacompay.chat.support.MessageRole;
+import vn.sacompay.chat.api.request.*;
+import vn.sacompay.chat.generated.model.ChatMessage.RoleEnum;
 
 import java.util.List;
 
@@ -19,9 +24,8 @@ class ChatMessageTest {
 
     @Test
     void sendContainsOnlyChatIdAndOrderedMessagesAndAnExplicitEmptyDraft() throws Exception {
-        var user =
-                new ChatMessage("user", 2, MessageRole.USER, "now", "client", "hello", null, null);
-        var sami = new ChatMessage("sami", 3, MessageRole.SAMI, "now", null, "Hello", null, null);
+        var user = ChatResponses.message("client", RoleEnum.USER, "now", "hello", null, null, null);
+        var sami = ChatResponses.message("sami", RoleEnum.SAMI, "now", "Hello", null, null, null);
         var output =
                 json.readTree(
                         json.writeValueAsString(new SendResponse("chat", List.of(user, sami))));
@@ -31,49 +35,42 @@ class ChatMessageTest {
         assertThat(output.path("messages").get(1).has("draft")).isTrue();
         assertThat(output.path("messages").get(1).path("draft").isNull()).isTrue();
         assertThat(output.toString()).doesNotContain("blocks", "active_draft", "turn_id", "phase");
-        assertThat(output.path("messages").get(0).path("clientMessageId").asText())
-                .isEqualTo("client");
+        assertThat(output.path("messages").get(0).has("clientMessageId")).isFalse();
     }
 
     @Test
     void taskTypeDistinguishesTransferAndTopupSnapshotsWithoutCustomSerialization()
             throws Exception {
         DraftView transfer =
-                new TransferDraftView(
-                        "d1",
-                        2,
-                        "PENDING_INPUT",
-                        "transfer.domestic",
-                        null,
-                        null,
-                        "0012345",
-                        null,
-                        null,
-                        null,
-                        List.of("amount"));
+                new vn.sacompay.chat.generated.model.TransferDraft(
+                                "d1", 2, "PENDING_INPUT", "transfer.domestic", List.of("amount"))
+                        .sourceAccount(ChatResponses.source(null))
+                        .targetBank(ChatResponses.bank(null))
+                        .targetAccount("0012345")
+                        .beneficiaryName(null)
+                        .amount(null)
+                        .transferContent(null)
+                        .beneficiaryOptions(List.of());
         DraftView topup =
-                new TopupDraftView(
-                        "d2",
-                        3,
-                        "PENDING_CONFIRM",
-                        "mobile.topup",
-                        "0981234567",
-                        "VIETTEL",
-                        "Viettel",
-                        50000L,
-                        null,
-                        0,
-                        50000L,
-                        List.of());
+                new vn.sacompay.chat.generated.model.TopupDraft(
+                                "d2", 3, "PENDING_CONFIRM", "mobile.topup", (long) (0), List.of())
+                        .phoneNumber("0981234567")
+                        .providerCode("VIETTEL")
+                        .providerName("Viettel")
+                        .amount(50000L)
+                        .sourceAccount(ChatResponses.source(null))
+                        .totalAmount(50000L)
+                        .amountOptions(List.of())
+                        .defaultAmount(null);
         for (DraftView draft : List.of(transfer, topup)) {
             var original =
-                    new ChatMessage(
-                            "sami", 3, MessageRole.SAMI, "now", null, "Review", null, draft);
+                    ChatResponses.message(
+                            "sami", RoleEnum.SAMI, "now", "Review", null, draft, null);
             String encoded = json.writeValueAsString(original);
             var decoded = json.readValue(encoded, ChatMessage.class);
             assertThat(decoded).isEqualTo(original);
             assertThat(json.readTree(encoded).path("draft").path("taskType").asText())
-                    .isEqualTo(draft.taskType());
+                    .isEqualTo(draft.getTaskType());
         }
     }
 }

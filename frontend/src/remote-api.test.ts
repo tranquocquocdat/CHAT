@@ -53,7 +53,7 @@ describe('deployed Chat Service adapter', () => {
     expect(init.headers).not.toHaveProperty('Authorization');
     expect(Object.keys(result).sort()).toEqual(['chatId', 'messages']);
     expect(result.messages[0]).toMatchObject({
-      messageId: 'user-1', role: 'USER', text: '6000d', clientMessageId: 'client-1',
+      messageId: 'client-1', role: 'USER', text: '6000d',
     });
     const sami = result.messages[1];
     expect(sami).toMatchObject({ role: 'SAMI', text: 'Cần ngân hàng và số tài khoản.' });
@@ -83,24 +83,11 @@ describe('deployed Chat Service adapter', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('maps only versioned form edits and preserves their exact retry body', async () => {
+  it('refuses typed lifecycle operations on the legacy remote service', async () => {
     const fetcher = server(reply);
     const api = createRemoteApi();
-    const edit: SendPayload = {
-      clientMessageId: 'edit-1', language: 'vi', type: 'ACTION',
-      action: { draftId: 'drf-test', version: 3, changes: { amount: 7000, sourceAccountRef: '0002' } },
-    };
-    await api.post('cht-test', edit);
-    await api.post('cht-test', edit);
-    const init = fetcher.mock.calls[0][1] as RequestInit;
-    expect(JSON.parse(init.body as string)).toEqual({
-      client_message_id: 'edit-1', type: 'action', action: 'save', draft_id: 'drf-test',
-      draft_version: 3, fields: { amount: 7000, source_account_no: '0002' }, language: 'vi',
-    });
-    expect((fetcher.mock.calls[1][1] as RequestInit).body).toBe(init.body);
-    await expect(api.post('cht-test', {
-      ...payload, type: 'ACTION', action: { type: 'SELECT_OPTION', option_ref: 'old-option' } as never,
-    })).rejects.toMatchObject({ code: 'UNSUPPORTED_ACTION' });
+    await expect(api.editDraft!('chat', 'draft', { requestId: crypto.randomUUID(), version: 1, changes: { amount: 6000 } })).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('uploads images using the external multipart envelope', async () => {
@@ -127,8 +114,8 @@ describe('deployed Chat Service adapter', () => {
         '2026-11-16T16:00:00+07:00'), reply.user_message, reply.message], drafts: reply.drafts,
     }), { status: 200 }));
     const page = await api.history('cht-test', null);
-    expect(page.items.map((i) => i.messageId)).toEqual(['user-1', 'sami-1']);
-    expect(page.items[0].clientMessageId).toBe('client-1');
+    expect(page.items.map((i) => i.messageId)).toEqual(['client-1', 'sami-1']);
+    expect(page.items[0].messageId).toBe('client-1');
     expect(page.items[1].messageId).toBe(sent.messages[1].messageId);
     expect(page.hasMore).toBe(true);
     const older = await api.history('cht-test', page.nextCursor);
@@ -182,8 +169,7 @@ describe('deployed Chat Service adapter', () => {
     const fetcher = server(raw);
     const api = createRemoteApi();
     const sent = await api.post('cht-test', {
-      clientMessageId: 'edit-1', language: 'vi', type: 'ACTION',
-      action: { type: 'EDIT_DRAFT', draftId: 'drf-test', version: 2, changes: { amount: 6000 } },
+      clientMessageId: 'text-1', language: 'vi', type: 'TEXT', text: '6000',
     });
     fetcher.mockImplementation(async () => new Response(remoteJson({
       messages: [raw.message], drafts: reply.drafts,
@@ -205,7 +191,7 @@ describe('deployed Chat Service adapter', () => {
         sameTime.user_message, sameTime.message], drafts: reply.drafts,
     }), { status: 200 }));
     const newest = await api.history('cht-test', null);
-    expect(newest.items.map((m) => m.messageId)).toEqual(['user-1', 'sami-1']);
+    expect(newest.items.map((m) => m.messageId)).toEqual(['client-1', 'sami-1']);
     const oldest = await api.history('cht-test', newest.nextCursor);
     expect(oldest.items.map((m) => m.messageId)).toEqual(['old-user', 'old-sami']);
   });

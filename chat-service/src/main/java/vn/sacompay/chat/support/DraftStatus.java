@@ -6,5 +6,7 @@ public enum DraftStatus {
     PENDING_CONFIRM,
     CANCELLED,
     CLOSED,
-    RISK;
+    RISK,
+    SUCCEEDED,
+    FAILED;
 }

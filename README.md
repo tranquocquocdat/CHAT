@@ -71,18 +71,20 @@ POST gửi tin trả response thống nhất:
 
 ```json
 {
-  "chat_id": "...",
+  "chatId": "...",
   "messages": [
-    {"message_id": "...", "role": "USER", "text": "500k"},
-    {"message_id": "...", "role": "SAMI", "text": "Bạn kiểm tra lại phiếu chuyển tiền.", "draft": {"task_type": "transfer.domestic"}}
+    {"messageId": "65edf0d2-00a0-4606-87f9-b2bbe8b8edcf", "role": "USER", "text": "500k", "draft": null},
+    {"messageId": "...", "role": "SAMI", "text": "Bạn kiểm tra lại phiếu chuyển tiền.", "draft": {"taskType": "transfer.domestic"}}
   ]
 }
 ```
 
 Ví dụ chỉ minh họa cấu trúc; schema đầy đủ ở
-[OpenAPI](contracts/chat-service.openapi.json). Mỗi tin còn có sequence/thời gian.
-Tin Sami chứa **draft object hoặc null**; FE render text và form theo task_type.
-Không còn blocks, phase, active_draft, gợi ý tiền hay danh sách chọn ứng viên.
+[OpenAPI](contracts/chat-service.openapi.json). Mỗi tin còn có createdAt.
+Request clientMessageId là UUID chuẩn viết thường; USER.messageId bằng UUID đó,
+response bỏ clientMessageId. Xem [định danh tin](docs/user-message-id.md).
+Tin Sami chứa **draft object hoặc null**; FE render text và lựa chọn theo taskType,
+form sửa nằm trên màn nghiệp vụ. Không có blocks, phase hoặc active_draft.
 
 ## Cấu hình và dữ liệu
 

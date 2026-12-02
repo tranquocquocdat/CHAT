@@ -5,14 +5,14 @@ import { readFile } from 'node:fs/promises';
 const base = process.env.CHAT_BASE_URL || 'http://127.0.0.1:5173';
 async function call(method, path, body) {
   const response = await fetch(base + '/sami/v1' + path, {
-    method, headers: { Authorization: 'Bearer demo-alice', 'Content-Type': 'application/json' },
+    method, headers: { Authorization: 'Bearer demo-alice', 'Content-Type': 'application/json', 'X-LanguageCode': 'vi' },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000),
   });
   const data = response.status === 204 ? null : await response.json();
   assert.ok(response.ok, JSON.stringify({ status: response.status, data }));
   return data;
 }
-const text = (value) => ({ clientMessageId: randomUUID(), type: 'TEXT', text: value, language: 'vi' });
+const text = (value) => ({ clientMessageId: randomUUID(), type: 'TEXT', text: value });
 const draft = (result) => result.messages.find(message => message.role === 'SAMI')?.draft;
 const ready = (result, amount) => {
   assert.ok(draft(result), JSON.stringify(result));
@@ -28,7 +28,7 @@ for (const mode of ['supplement', 'one-shot', 'image']) {
     let result;
     if (mode === 'image') {
       result = await call('POST', path, {
-        clientMessageId: randomUUID(), type: 'IMAGE', language: 'vi',
+        clientMessageId: randomUUID(), type: 'IMAGE',
         image: { mediaType: 'image/png', dataBase64: (await readFile(new URL('../contracts/fixtures/vietqr/topup-details.png', import.meta.url))).toString('base64') },
       });
     } else if (mode === 'one-shot') {
@@ -45,9 +45,8 @@ for (const mode of ['supplement', 'one-shot', 'image']) {
     }
     ready(result, 50000);
     assert.equal(draft(result).phoneNumber, '0981234567');
-    const edited = await call('POST', path, {
-      clientMessageId: randomUUID(), type: 'ACTION',
-      action: { type: 'EDIT_DRAFT', draftId: draft(result).draftId, version: draft(result).version, changes: { phoneNumber: '0912345678', amount: 100000 } },
+    const edited = await call('PATCH', `/chats/${chat.chatId}/drafts/${draft(result).draftId}`, {
+      requestId: randomUUID(), version: draft(result).version, changes: { phoneNumber: '0912345678', amount: 100000 },
     });
     ready(edited, 100000);
     assert.equal(draft(edited).phoneNumber, '0912345678');

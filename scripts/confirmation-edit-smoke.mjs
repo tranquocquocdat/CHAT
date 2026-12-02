@@ -39,9 +39,7 @@ try {
         chatId: 'edit-demo',
         messages: [
           {
-            messageId: 'welcome',
-            sequence: 1,
-            role: 'SAMI',
+            messageId: 'welcome',            role: 'SAMI',
             text: 'Xin chào',
             draft: null,
             createdAt: new Date().toISOString(),
@@ -50,7 +48,7 @@ try {
       },
     }),
   );
-  await page.route('**/sami/v1/chats/edit-demo/messages', async (route) => {
+  await page.route('**/sami/v1/chats/edit-demo/**', async (route) => {
     const body = route.request().postDataJSON();
     posted.push(body);
     const changed = posted.length > 1;
@@ -74,17 +72,13 @@ try {
         chatId: 'edit-demo',
         messages: [
           {
-            messageId: `user-${id}`,
-            sequence: id * 2,
+            messageId: body.clientMessageId,
             role: 'USER',
-            clientMessageId: body.clientMessageId,
-            text: body.type === 'ACTION' ? 'Cập nhật phiếu' : body.text,
+            text: body.text,
             createdAt: new Date().toISOString(),
           },
           {
-            messageId: `sami-${id}`,
-            sequence: id * 2 + 1,
-            role: 'SAMI',
+            messageId: `sami-${id}`,            role: 'SAMI',
             text: 'Bạn kiểm tra phiếu nhé.',
             draft,
             createdAt: new Date().toISOString(),
@@ -107,14 +101,16 @@ try {
     console.error((await page.locator('body').innerText()).slice(-1500));
     throw new Error('Chat did not show the confirmation view.');
   }
+  await page.getByRole('button', { name: 'Sửa người thụ hưởng hoặc số tiền', exact: true }).click();
   await page.locator('.business-edit-form select').nth(1).selectOption('970436');
   await page.locator('.business-edit-form input').nth(0).fill('0601000888999');
   await page.locator('.business-edit-form input').nth(1).fill('600000');
   await page.getByRole('button', { name: 'Kiểm tra thay đổi', exact: true }).click();
   await page.getByText('600.000', { exact: false }).waitFor();
   assert.equal(posted.length, 2);
-  assert.equal(posted[1].type, 'ACTION');
-  assert.deepEqual(posted[1].action.changes, {
+  assert.equal(posted[1].type, undefined);
+  assert.match(posted[1].requestId, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(posted[1].changes, {
     bankCode: '970436',
     accountNo: '0601000888999',
     amount: 600000,

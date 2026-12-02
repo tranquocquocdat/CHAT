@@ -3,9 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import type { ChatController, ChatState } from './chat-state';
 import { Icon, SamiMark } from './icons';
 import { DraftRequirements } from './DraftRequirements';
+import { DraftChoices } from './DraftChoices';
+import { SamiText } from './SamiText';
+import { SamiBackground } from './SamiBackground';
 import { canConfirm } from './business-flow';
 import { useSpeechInput } from './useSpeechInput';
-import type { ChatMessage, SendInput, SourceAccountOption } from './types';
+import type { ChatMessage, SendInput, EditDraftInput, SourceAccountOption } from './types';
 import { activeDraft } from './response-model';
 
 const time = (date: string) =>
@@ -15,10 +18,12 @@ export function Message({
   item,
   disabled,
   onContinue,
+  onSelect,
 }: {
   item: ChatMessage;
   disabled: boolean;
   onContinue?: () => void;
+  onSelect?: (input: EditDraftInput) => void;
 }) {
   const user = item.role === MESSAGE_ROLE.USER;
   return (
@@ -27,7 +32,7 @@ export function Message({
       <div className="message-column">
         {!user && (
           <span className="sender-label">
-            Sami <span>TRỢ LÝ CỦA BẠN</span>
+            {item.role === MESSAGE_ROLE.TOPUP_SYSTEM ? 'Hệ thống nạp điện thoại' : item.role === MESSAGE_ROLE.TRANSFER_SYSTEM ? 'Hệ thống chuyển tiền' : <>Sami <span>TRỢ LÝ CỦA BẠN</span></>}
           </span>
         )}
         <div className={`message-bubble ${user ? 'user-bubble' : ''}`}>
@@ -44,8 +49,15 @@ export function Message({
               Ảnh đính kèm · Không lưu bản xem trước
             </span>
           )}
-          {item.text && <p className="message-text">{item.text}</p>}
+          {item.text && (user ? <p className="message-text">{item.text}</p> : <SamiText text={item.text} />)}
           {!user && item.draft && <DraftRequirements draft={item.draft} />}
+          {!user && item.transaction && <div className="business-feedback" aria-label="Kết quả giao dịch">
+            {item.transaction.simulated && <small>GIẢ LẬP UI · Chưa thực hiện giao dịch thật</small>}
+            <strong>{item.transaction.status === 'SUCCEEDED' ? 'Giao dịch thành công' : 'Giao dịch không thành công'}</strong>
+            <p>{new Intl.NumberFormat('vi-VN').format(item.transaction.amount)} VND</p>
+            <small>Mã giao dịch: {item.transaction.transactionId}</small>
+          </div>}
+          {!user && item.draft && !disabled && <DraftChoices draft={item.draft} disabled={false} onSelect={onSelect} />}
           {!user && item.draft?.taskType === 'mobile.topup' && !disabled && canConfirm(item.draft) && onContinue && (
             <button type="button" className="continue-business" onClick={onContinue}>
               Tiếp tục xác nhận nạp điện thoại
@@ -100,7 +112,7 @@ export function ChatPanel({
   const speech = useSpeechInput(available, setText, (transcript) => send(undefined, transcript));
   const latestDraft = activeDraft(state.messages);
   const latestSamiId = state.messages
-    .filter((item) => item.role === MESSAGE_ROLE.SAMI)
+    .filter((item) => item.role !== MESSAGE_ROLE.USER)
     .at(-1)?.messageId;
   const textLimit = Math.min(CHAT_LIMITS.TEXT, state.config.textLimit);
   const imageLimit = state.config.imageLimitBytes;
@@ -131,7 +143,7 @@ export function ChatPanel({
     } else if (atBottom.current && state.messages.at(-1)?.messageId !== lastMessage.current) {
       const newest = state.messages.at(-1);
       const row = element.querySelector('.messages-flow')?.lastElementChild;
-      if (newest?.role === MESSAGE_ROLE.SAMI && row) {
+      if (newest && newest.role !== MESSAGE_ROLE.USER && row) {
         // A draft/form can be taller than the viewport. Keep Sami's opening question visible.
         const start =
           element.scrollTop + row.getBoundingClientRect().top - element.getBoundingClientRect().top;
@@ -223,6 +235,12 @@ export function ChatPanel({
     }
   }
 
+  async function selectChoice(payload: EditDraftInput) {
+    if (!available || speech.active || preparingImage) return;
+    atBottom.current = true;
+    await controller.editDraft(payload);
+  }
+
   function send(event?: FormEvent, recognizedText?: string) {
     event?.preventDefault();
     const outgoingText = recognizedText ?? text;
@@ -256,23 +274,7 @@ export function ChatPanel({
 
   return (
     <section className="chat-panel" role="dialog" aria-label="Trò chuyện với trợ lý Sami">
-      <div className="sami-design-background" aria-hidden="true">
-        <div className="sami-shape sami-shape-main">
-          <img src="/assets/figma-sami/shape.png" alt="" />
-        </div>
-        <div className="sami-shape sami-shape-soft">
-          <img src="/assets/figma-sami/shape-soft.png" alt="" />
-        </div>
-        <div className="sami-shape sami-shape-top">
-          <img src="/assets/figma-sami/shape-soft.png" alt="" />
-        </div>
-        <div className="sami-design-glow">
-          <img src="/assets/figma-sami/glow.svg" alt="" />
-        </div>
-        <div className="sami-design-ellipse">
-          <img src="/assets/figma-sami/ellipse.svg" alt="" />
-        </div>
-      </div>
+      <SamiBackground />
       <header className="chat-header">
         <button
           className="close-chat"
@@ -351,9 +353,10 @@ export function ChatPanel({
               key={item.messageId}
               item={item}
               disabled={
-                !available || (item.role === MESSAGE_ROLE.SAMI && item.messageId !== latestSamiId)
+                !available || (item.role !== MESSAGE_ROLE.USER && item.messageId !== latestSamiId)
               }
               onContinue={controller.openConfirmation}
+              onSelect={selectChoice}
             />
           ))}
         </div>
@@ -365,7 +368,7 @@ export function ChatPanel({
               <i />
               <i />
             </span>
-            <small>Sami đang chuẩn bị thông tin</small>
+              <small>SAMI đang suy nghĩ...</small>
           </div>
         )}
         {state.pending && state.pending.status !== 'sending' && (
@@ -445,6 +448,17 @@ export function ChatPanel({
             </button>
           </div>
         </details>
+        {attachmentError && (
+          <p className="attachment-error" role="alert">
+            {attachmentError}
+          </p>
+        )}
+        {preparingImage && (
+          <p className="preparing-image" role="status">
+            Đang chuẩn bị ảnh...
+          </p>
+        )}
+        <form className="composer" onSubmit={send}>
         {attachment && (
           <div className="attachment-preview">
             <img src={attachment.dataUrl} alt="Ảnh chuẩn bị gửi" />
@@ -459,22 +473,13 @@ export function ChatPanel({
                 setAttachment(null);
               }}
               aria-label="Bỏ ảnh đã chọn"
+              type="button"
             >
               <Icon name="close" size={16} />
             </button>
           </div>
         )}
-        {attachmentError && (
-          <p className="attachment-error" role="alert">
-            {attachmentError}
-          </p>
-        )}
-        {preparingImage && (
-          <p className="preparing-image" role="status">
-            Đang chuẩn bị ảnh...
-          </p>
-        )}
-        <form className="composer" onSubmit={send}>
+
           <textarea
             ref={input}
             aria-label="Tin nhắn cho Sami"
@@ -490,6 +495,14 @@ export function ChatPanel({
             rows={2}
             disabled={state.status !== 'ready' || !!state.pending || speech.active}
             onChange={(event) => setText(event.target.value)}
+            onPaste={(event) => {
+              const image = Array.from(event.clipboardData.items)
+                .find(item => item.kind === 'file' && item.type.startsWith('image/'))
+                ?.getAsFile();
+              if (!image) return;
+              event.preventDefault();
+              if (imageAvailable && !speech.active) void chooseFile(image);
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -553,7 +566,7 @@ export function ChatPanel({
             </button>
           </div>
         </form>
-        <p className="voice-guidance" role="status">
+        <p className={`voice-guidance ${speech.active ? 'active' : ''}`} role="status">
           {speech.active
             ? 'Đang nghe… Tin nhắn sẽ tự gửi khi bạn nói xong. Bạn cũng có thể bấm dừng để gửi ngay.'
             : 'Bấm mic để nói tiếng Việt. Tin nhắn sẽ tự gửi khi nhận dạng kết thúc; bạn vẫn có thể nhập và gửi bằng bàn phím. Giọng nói có thể được xử lý qua dịch vụ của trình duyệt.'}

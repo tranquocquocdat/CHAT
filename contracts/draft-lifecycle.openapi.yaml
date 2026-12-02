@@ -1,0 +1,368 @@
+openapi: 3.1.0
+info:
+  title: SAMI Draft Lifecycle
+  version: 1.1.0
+  description: Two implemented APIs for editing a review draft and synchronizing an independently verified
+    payment result, plus a restriction of the existing message POST to AI-bound TEXT/IMAGE. Structured choices
+    use PATCH, not generated text messages. Implemented in the runtime api.yaml; result verification requires
+    a trusted execution-service adapter. This specification does not execute payments. See
+    docs/draft-lifecycle-design.md.
+x-implementation-status: implemented
+security:
+  - BearerAuth: []
+tags:
+  - name: Chat
+  - name: DraftLifecycle
+paths:
+  /sami/v1/chats/{chat}/messages:
+    parameters:
+      - name: chat
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/Uuid"
+      - $ref: ./chat-service.openapi.json#/components/parameters/Signature
+      - $ref: ./chat-service.openapi.json#/components/parameters/XRequestTime
+      - $ref: ./chat-service.openapi.json#/components/parameters/XDeviceId
+      - $ref: ./chat-service.openapi.json#/components/parameters/XTraceId
+      - $ref: ./chat-service.openapi.json#/components/parameters/XNonce
+      - $ref: ./chat-service.openapi.json#/components/parameters/XAppVersion
+      - $ref: ./chat-service.openapi.json#/components/parameters/XDevicePlatform
+      - $ref: ./chat-service.openapi.json#/components/parameters/XLanguageCode
+      - $ref: ./chat-service.openapi.json#/components/parameters/XForwardedFor
+      - $ref: ./chat-service.openapi.json#/components/parameters/UserAgent
+    post:
+      tags:
+        - Chat
+      operationId: sendMessage
+      summary: Existing message route accepts only AI-bound TEXT or IMAGE after cutover
+      description: One AI call per accepted new text/image turn. Completed replay and invalid requests do not call
+        AI. ACTION and the action property are rejected. Form edits and structured beneficiary/denomination
+        choices use PATCH.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiMessageRequest"
+      responses:
+        "200":
+          description: The saved USER/SAMI pair for this turn, or the exact stored replay
+          content:
+            application/json:
+              schema:
+                $ref: ./chat-service.openapi.json#/components/schemas/SendResponse
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /sami/v1/chats/{chatId}/drafts/{draftId}:
+    parameters: &a1
+      - $ref: "#/components/parameters/ChatId"
+      - $ref: "#/components/parameters/DraftId"
+      - $ref: ./chat-service.openapi.json#/components/parameters/Signature
+      - $ref: ./chat-service.openapi.json#/components/parameters/XRequestTime
+      - $ref: ./chat-service.openapi.json#/components/parameters/XDeviceId
+      - $ref: ./chat-service.openapi.json#/components/parameters/XTraceId
+      - $ref: ./chat-service.openapi.json#/components/parameters/XNonce
+      - $ref: ./chat-service.openapi.json#/components/parameters/XAppVersion
+      - $ref: ./chat-service.openapi.json#/components/parameters/XDevicePlatform
+      - $ref: ./chat-service.openapi.json#/components/parameters/XLanguageCode
+      - $ref: ./chat-service.openapi.json#/components/parameters/XForwardedFor
+      - $ref: ./chat-service.openapi.json#/components/parameters/UserAgent
+    patch:
+      tags:
+        - DraftLifecycle
+      operationId: editDraft
+      summary: Edit the current transfer or top-up draft without calling AI
+      description: The URL determines taskType. Uses an exact version and one requestId per edit. Returns one SAMI
+        message, not a USER/SAMI pair. A 200 response may still carry PENDING_INPUT. This endpoint replaces
+        ACTION EDIT_DRAFT on messages, and also accepts structured beneficiary/denomination choices. The
+        handler must not convert this request into an ACTION message or call AI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditDraftRequest"
+      responses:
+        "200":
+          description: One saved SAMI message with the verified draft; exact replay on retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftLifecycleResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /sami/v1/chats/{chatId}/drafts/{draftId}/result:
+    parameters: *a1
+    post:
+      tags:
+        - DraftLifecycle
+      operationId: updateDraftResult
+      summary: Reconcile a final transaction result after Mobile executes a payment
+      description: Mobile supplies a transactionId, not an authoritative success flag. Chat verifies the transaction
+        with the execution service and correlates owner, draftId, executedVersion and payment details. This
+        route may accept a verified late result for a closed session without reopening the session. A result
+        for an old draft must not replace a newer active draft. A non-final result returns
+        TRANSACTION_NOT_FINAL and remains retryable; no completed replay or result message is created until
+        verification ends.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDraftResultRequest"
+      responses:
+        "200":
+          description: A verified final result, SUCCEEDED or FAILED. One SAMI message with transaction receipt. draft is
+            the current active snapshot or null; it can refer to a different draft than transaction.draftId.
+            Do not auto-navigate from this response. Duplicate callbacks reuse the saved messageId. HTTP 200
+            is successful reconciliation, not payment success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateDraftResultResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    ChatId:
+      name: chatId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    DraftId:
+      name: draftId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Uuid"
+  schemas:
+    AiMessageRequest:
+      allOf:
+        - $ref: ./chat-service.openapi.json#/components/schemas/MessageRequest
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - TEXT
+                - IMAGE
+            action: false
+          allOf:
+            - if:
+                properties:
+                  type:
+                    const: TEXT
+              then:
+                required:
+                  - text
+                properties:
+                  text:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+            - if:
+                properties:
+                  type:
+                    const: IMAGE
+              then:
+                required:
+                  - image
+                properties:
+                  image:
+                    $ref: ./chat-service.openapi.json#/components/schemas/ImageInput
+    Uuid:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+    EditDraftRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - version
+        - changes
+      properties:
+        requestId:
+          $ref: "#/components/schemas/Uuid"
+        version:
+          type: integer
+          minimum: 1
+          description: Exact current draft version; keep the original value on retry
+        changes:
+          $ref: ./chat-service.openapi.json#/components/schemas/DraftChanges
+    UpdateDraftResultRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - executedVersion
+        - transactionId
+      properties:
+        requestId:
+          $ref: "#/components/schemas/Uuid"
+        executedVersion:
+          type: integer
+          minimum: 1
+          description: The approved version submitted to the execution service, not a newer UI version
+        transactionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Opaque ID returned by the execution service; no UUID assumption
+    TransactionReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - draftId
+        - executedVersion
+        - taskType
+        - transactionId
+        - status
+        - amount
+        - completedAt
+      properties:
+        draftId:
+          $ref: "#/components/schemas/Uuid"
+        executedVersion:
+          type: integer
+          minimum: 1
+        taskType:
+          type: string
+          enum:
+            - transfer.domestic
+            - mobile.topup
+        transactionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        status:
+          type: string
+          enum:
+            - SUCCEEDED
+            - FAILED
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Verified transfer amount or top-up denomination; not a fee-inclusive debit amount
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Official transaction timestamp; null if upstream does not provide it
+        simulated:
+          type: boolean
+    DraftLifecycleMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - messageId
+        - role
+        - createdAt
+        - text
+        - draft
+      properties:
+        messageId:
+          $ref: "#/components/schemas/Uuid"
+        role:
+          type: string
+          enum:
+            - SAMI
+            - TRANSFER_SYSTEM
+            - TOPUP_SYSTEM
+        createdAt:
+          type: string
+          format: date-time
+        text:
+          type: string
+          minLength: 1
+        draft:
+          anyOf:
+            - $ref: ./chat-service.openapi.json#/components/schemas/DraftView
+            - type: "null"
+        transaction:
+          anyOf:
+            - $ref: "#/components/schemas/TransactionReceipt"
+            - type: "null"
+    DraftLifecycleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - chatId
+        - messages
+      properties:
+        chatId:
+          $ref: "#/components/schemas/Uuid"
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: "#/components/schemas/DraftLifecycleMessage"
+    UpdateDraftResultResponse:
+      allOf:
+        - $ref: "#/components/schemas/DraftLifecycleResponse"
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                type: object
+                required:
+                  - transaction
+                properties:
+                  transaction:
+                    $ref: "#/components/schemas/TransactionReceipt"
+    ErrorResponse:
+      $ref: ./chat-service.openapi.json#/components/schemas/ErrorResponse
+  responses:
+    InvalidRequest:
+      description: Invalid UUID, field, type, version or changes
+      content: &a2
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid authentication
+      content: *a2
+    NotFound:
+      description: CHAT_NOT_FOUND, DRAFT_NOT_FOUND or TRANSACTION_NOT_FOUND; no cross-owner data exposure
+      content: *a2
+    Conflict:
+      description: STALE_DRAFT, DRAFT_NOT_EDITABLE, IDEMPOTENCY_CONFLICT, TURN_IN_PROGRESS, TRANSACTION_NOT_FINAL,
+        TRANSACTION_MISMATCH or TRANSACTION_ALREADY_LINKED. TRANSACTION_NOT_FINAL and TURN_IN_PROGRESS are
+        retryable.
+      content: *a2
+    Unavailable:
+      description: RESULT_LOOKUP_UNAVAILABLE or temporary persistence/banking failure; no false success
+      content: *a2

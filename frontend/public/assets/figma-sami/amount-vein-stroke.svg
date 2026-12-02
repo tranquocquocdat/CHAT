@@ -1,0 +1,25 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="165.729" height="26.3925" viewBox="0 0 165.729 26.3925" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="light-vein-top (Stroke)" opacity="0.95" filter="url(#filter0_df_0_542)" style="mix-blend-mode:screen">
+<path d="M5.32635 19.1763C39.0152 2.13968 75.1032 1.00838 106.476 12.8364L107.217 13.1183L107.222 13.1202H107.222C131.295 22.6445 147.506 22.0819 159.845 14.1761C160.118 14.0015 160.475 14.0902 160.643 14.3741C160.811 14.6579 160.725 15.0294 160.453 15.2041C147.675 23.3909 131.042 23.8342 106.815 14.2498V14.2508C75.566 2.23788 39.5029 3.23511 5.83297 20.2621C5.54508 20.4077 5.19835 20.2828 5.05842 19.9832C4.91856 19.6834 5.0384 19.3219 5.32635 19.1763Z" fill="url(#paint0_linear_0_542)" shape-rendering="crispEdges"/>
+</g>
+<defs>
+<filter id="filter0_df_0_542" x="2.15629e-09" y="1.91337e-07" width="165.729" height="26.3925" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="2.5"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.7 0 0 0 0 0.18 0 0 0 0.45 0"/>
+<feBlend mode="screen" in2="BackgroundImageFix" result="effect1_dropShadow_0_542"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_542" result="shape"/>
+<feGaussianBlur stdDeviation="0.75" result="effect2_foregroundBlur_0_542"/>
+</filter>
+<linearGradient id="paint0_linear_0_542" x1="5.57973" y1="13.1965" x2="160.149" y2="13.1965" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFAB29" stop-opacity="0"/>
+<stop offset="0.18" stop-color="#FFC757" stop-opacity="0.72"/>
+<stop offset="0.48" stop-color="#FFFAC7"/>
+<stop offset="0.76" stop-color="#FFBD40" stop-opacity="0.7"/>
+<stop offset="1" stop-color="#FF9E1A" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

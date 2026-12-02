@@ -27,9 +27,9 @@ public class BeneClient {
         return http.enabled();
     }
 
-    public List<Beneficiary> beneficiaries(String owner) {
+    public List<Beneficiary> beneficiaries(String customerId) {
         var result = new ArrayList<Beneficiary>();
-        for (var node : http.list(IntegrationContract.BENEFICIARIES_QUERY, owner))
+        for (var node : http.list(IntegrationContract.BENEFICIARIES_QUERY, customerId))
             result.add(BeneficiaryResponse.read(node).toBeneficiary());
         return List.copyOf(result);
     }

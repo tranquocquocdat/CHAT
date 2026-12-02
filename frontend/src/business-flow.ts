@@ -30,12 +30,12 @@ export function canConfirm(draft: TaskDraft | null): draft is TaskDraft {
 
 export function missingFieldHints(draft: TaskDraft): string[] {
   const labels: Record<string, string> = {
-    bank_code: 'Ng?n h?ng th? h??ng',
-    account_no: 'S? t?i kho?n th? h??ng',
-    phone_number: 'S? ?i?n tho?i c?n n?p',
-    source_account: 'T?i kho?n ngu?n',
-    beneficiary_name: 'Vui l?ng ki?m tra ng?n h?ng v? s? t?i kho?n ?? x?c minh t?n ng??i nh?n',
-    provider_code: 'Vui l?ng ki?m tra s? ?i?n tho?i ?? x?c ??nh nh? m?ng',
+    bank_code: 'Ngân hàng thụ hưởng',
+    account_no: 'Số tài khoản thụ hưởng',
+    phone_number: 'Số điện thoại cần nạp',
+    source_account: 'Tài khoản nguồn',
+    beneficiary_name: 'Vui lòng kiểm tra ngân hàng và số tài khoản để xác minh tên người nhận',
+    provider_code: 'Vui lòng kiểm tra số điện thoại để xác định nhà mạng',
     bank: 'Ngân hàng thụ hưởng',
     bankCode: 'Ngân hàng thụ hưởng',
     targetBank: 'Ngân hàng thụ hưởng',

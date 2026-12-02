@@ -46,6 +46,9 @@ public final class MobileTopupDraft implements TaskDraft {
     @JsonProperty("total_amount")
     private Long totalAmount;
 
+    @Builder.Default private java.util.List<Long> amountOptions = java.util.List.of();
+    private Long defaultAmount;
+
     @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
 
     @JsonProperty("_task_type")

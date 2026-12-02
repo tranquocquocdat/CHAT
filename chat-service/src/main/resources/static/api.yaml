@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: SAMI Chat Service
-  version: 1.0.0
-  description: Transfer and mobile topup review drafts; no real transaction or MFA. This file is the authoritative HTTP contract.
+  version: 1.1.0
+  description: Transfer and mobile topup review drafts; no real transaction or MFA. This file is the
+    authoritative HTTP contract.
   x-api-group-name: Platform Services
   x-api-icon-name: chat
   x-api-tags:
@@ -18,6 +19,8 @@ tags:
     description: Chat sessions, messages and review drafts
   - name: Demo
     description: Local/demo banking catalog
+  - name: DraftLifecycle
+    description: Typed edits and verified payment results, without AI
 paths:
   /sami/v1/chats:
     post:
@@ -133,8 +136,9 @@ paths:
       tags:
         - Chat
       operationId: sendMessage
-      summary: Send text/image or edit a draft
-      description: TEXT requires text; IMAGE requires image and optional text; ACTION requires action. Retry must keep the original clientMessageId and JSON payload.
+      summary: Send text and/or an image for one AI analysis
+      description: TEXT requires text; IMAGE requires image and optional text; ACTION requires action. Retry must
+        keep the original clientMessageId and JSON payload.
       parameters:
         - name: chat
           in: path
@@ -160,13 +164,13 @@ paths:
             examples:
               transfer:
                 value:
-                  clientMessageId: example-transfer-1
+                  clientMessageId: 65edf0d2-00a0-4606-87f9-b2bbe8b8edcf
                   type: TEXT
                   text: Chuyển mẹ tiền chợ
                   language: vi
               topup:
                 value:
-                  clientMessageId: example-topup-1
+                  clientMessageId: c8939110-ee3d-4e03-a970-e40495ec8259
                   type: TEXT
                   text: Nạp 50k cho 0981234567
                   language: vi
@@ -324,27 +328,209 @@ paths:
         - $ref: "#/components/parameters/XLanguageCode"
         - $ref: "#/components/parameters/XForwardedFor"
         - $ref: "#/components/parameters/UserAgent"
+  /sami/v1/chats/{chatId}/drafts/{draftId}:
+    parameters:
+      - name: chatId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      - $ref: "#/components/parameters/Signature"
+      - $ref: "#/components/parameters/XRequestTime"
+      - $ref: "#/components/parameters/XDeviceId"
+      - $ref: "#/components/parameters/XTraceId"
+      - $ref: "#/components/parameters/XNonce"
+      - $ref: "#/components/parameters/XAppVersion"
+      - $ref: "#/components/parameters/XDevicePlatform"
+      - $ref: "#/components/parameters/XLanguageCode"
+      - $ref: "#/components/parameters/XForwardedFor"
+      - $ref: "#/components/parameters/UserAgent"
+    patch:
+      tags:
+        - DraftLifecycle
+      operationId: editDraft
+      summary: Edit the current transfer or top-up draft without calling AI
+      description: The URL determines taskType. Uses an exact version and one requestId per edit. Returns one SAMI
+        message, not a USER/SAMI pair. A 200 response may still carry PENDING_INPUT. This endpoint replaces
+        ACTION EDIT_DRAFT on messages, and also accepts structured beneficiary/denomination choices. The
+        handler must not convert this request into an ACTION message or call AI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditDraftRequest"
+      responses:
+        "200":
+          description: User and Sami messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendResponse"
+        "400":
+          description: Invalid JSON or input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Chat not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Turn conflict or stale draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Image exceeds configured limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: Unsupported or disabled image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /sami/v1/chats/{chatId}/drafts/{draftId}/result:
+    parameters:
+      - name: chatId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      - $ref: "#/components/parameters/Signature"
+      - $ref: "#/components/parameters/XRequestTime"
+      - $ref: "#/components/parameters/XDeviceId"
+      - $ref: "#/components/parameters/XTraceId"
+      - $ref: "#/components/parameters/XNonce"
+      - $ref: "#/components/parameters/XAppVersion"
+      - $ref: "#/components/parameters/XDevicePlatform"
+      - $ref: "#/components/parameters/XLanguageCode"
+      - $ref: "#/components/parameters/XForwardedFor"
+      - $ref: "#/components/parameters/UserAgent"
+    post:
+      tags:
+        - DraftLifecycle
+      operationId: updateDraftResult
+      summary: Reconcile a final transaction result after Mobile executes a payment
+      description: Mobile supplies a transactionId, not an authoritative success flag. Chat verifies the transaction
+        with the execution service and correlates owner, draftId, executedVersion and payment details. This
+        route may accept a verified late result for a closed session without reopening the session. A result
+        for an old draft must not replace a newer active draft. A non-final result returns
+        TRANSACTION_NOT_FINAL and remains retryable; no completed replay or result message is created until
+        verification ends.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDraftResultRequest"
+      responses:
+        "200":
+          description: User and Sami messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendResponse"
+        "400":
+          description: Invalid JSON or input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Chat not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Turn conflict or stale draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Image exceeds configured limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: Unsupported or disabled image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "Local/demo tokens: demo-alice, demo-bob, demo-empty, demo-duplicate."
+      description: Bearer access token. JWT mode verifies the token and resolves customerId from the configured
+        claim (default customerId). Do not send customerId in request JSON or identity headers. Fixture tokens
+        remain available only in local/demo mode.
+      bearerFormat: JWT
   schemas:
     MessageRequest:
       type: object
       properties:
         clientMessageId:
           type: string
-          minLength: 1
-          maxLength: 128
-          pattern: ^[A-Za-z0-9._:-]+$
+          minLength: 36
+          maxLength: 36
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          description: Canonical lowercase UUID created by the client. Becomes the USER messageId; retain it and the
+            exact payload for retry.
         type:
           type: string
           enum:
             - TEXT
             - IMAGE
-            - ACTION
         text:
           type:
             - string
@@ -359,10 +545,6 @@ components:
         image:
           anyOf:
             - $ref: "#/components/schemas/ImageInput"
-            - type: "null"
-        action:
-          anyOf:
-            - $ref: "#/components/schemas/ActionInput"
             - type: "null"
       required:
         - clientMessageId
@@ -383,28 +565,8 @@ components:
         - mediaType
         - dataBase64
       additionalProperties: false
-    ActionInput:
-      type: object
-      properties:
-        type:
-          type: string
-          enum:
-            - EDIT_DRAFT
-          description: Omit to use EDIT_DRAFT
-        draftId:
-          type: string
-        version:
-          type: integer
-          format: int32
-          minimum: 1
-        changes:
-          $ref: "#/components/schemas/DraftChanges"
-      required:
-        - draftId
-        - version
-        - changes
-      additionalProperties: false
     DraftChanges:
+      x-class-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)"
       type: object
       properties:
         bankCode:
@@ -507,6 +669,15 @@ components:
           type: array
           items:
             type: string
+        beneficiaryOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BeneficiaryOption"
+          maxItems: 10
+          default: []
+          description: Contextual saved choices only while the recipient is incomplete. Selecting a choice fills the
+            composer and automatically sends TEXT with account and bank; never trust displayName as the
+            official name.
       required:
         - draftId
         - version
@@ -563,6 +734,20 @@ components:
           type: array
           items:
             type: string
+        amountOptions:
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          default: []
+          description: Supported denominations from the current business catalog.
+        defaultAmount:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: Hint only, must belong to amountOptions. Never automatically fills amount.
       required:
         - draftId
         - version
@@ -577,36 +762,37 @@ components:
       properties:
         messageId:
           type: string
-        sequence:
-          type: integer
-          format: int64
+          description: USER uses the request clientMessageId; SAMI uses a server-generated ID. Scoped to this chat.
         role:
           type: string
           enum:
             - USER
             - SAMI
+            - TRANSFER_SYSTEM
+            - TOPUP_SYSTEM
         createdAt:
-          type: string
-        clientMessageId:
           type: string
         text:
           type: string
         attachment:
           $ref: "#/components/schemas/Attachment"
         draft:
-          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)"
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.Jso\
+            nInclude.Include.ALWAYS)"
           allOf:
             - anyOf:
                 - $ref: "#/components/schemas/DraftView"
                 - type: "null"
+        transaction:
+          $ref: "#/components/schemas/TransactionReceipt"
       required:
         - messageId
-        - sequence
         - role
         - createdAt
         - draft
       additionalProperties: false
-      x-class-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)"
+      x-class-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.Jso\
+        nInclude.Include.NON_NULL)"
     Attachment:
       type: object
       properties:
@@ -656,6 +842,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChatMessage"
+          minItems: 1
       required:
         - chatId
         - messages
@@ -773,12 +960,115 @@ components:
         - beneficiaries
         - accounts
       additionalProperties: false
+    BeneficiaryOption:
+      type: object
+      properties:
+        displayName:
+          type: string
+        bankCode:
+          type: string
+        bankName:
+          type: string
+        accountNo:
+          type: string
+      required:
+        - displayName
+        - bankCode
+        - bankName
+        - accountNo
+      additionalProperties: false
+      description: Saved beneficiary display data. The official name is re-inquired after selection.
+    EditDraftRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - version
+        - changes
+      properties:
+        requestId:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        version:
+          type: integer
+          minimum: 1
+          description: Exact current draft version; keep the original value on retry
+        changes:
+          $ref: "#/components/schemas/DraftChanges"
+    UpdateDraftResultRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - executedVersion
+        - transactionId
+      properties:
+        requestId:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        executedVersion:
+          type: integer
+          minimum: 1
+          description: The approved version submitted to the execution service, not a newer UI version
+        transactionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Opaque ID returned by the execution service; no UUID assumption
+    TransactionReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - draftId
+        - executedVersion
+        - taskType
+        - transactionId
+        - status
+        - amount
+        - completedAt
+      properties:
+        draftId:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        executedVersion:
+          type: integer
+          minimum: 1
+        taskType:
+          type: string
+          enum:
+            - transfer.domestic
+            - mobile.topup
+        transactionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        status:
+          type: string
+          enum:
+            - SUCCEEDED
+            - FAILED
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Verified transfer amount or top-up denomination; not a fee-inclusive debit amount
+          format: int64
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Official transaction timestamp; null if upstream does not provide it
+        simulated:
+          type: boolean
+          description: True only for explicitly enabled transaction simulation.
   parameters:
     Signature:
       name: Signature
       in: header
       required: false
-      description: Client signature; demo only checks presence when metadata is required. Cryptographic validation is not implemented.
+      description: Client signature; demo only checks presence when metadata is required. Cryptographic validation
+        is not implemented.
       schema:
         type: string
         maxLength: 2048
@@ -794,7 +1084,8 @@ components:
       name: X-DeviceId
       in: header
       required: false
-      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).
+      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except
+        User-Agent/X-Forwarded-For, supplied by transport).
       schema:
         type: string
         maxLength: 128
@@ -818,7 +1109,8 @@ components:
       name: X-AppVersion
       in: header
       required: false
-      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).
+      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except
+        User-Agent/X-Forwarded-For, supplied by transport).
       schema:
         type: string
         maxLength: 128
@@ -826,7 +1118,8 @@ components:
       name: X-Device-Platform
       in: header
       required: false
-      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except User-Agent/X-Forwarded-For, supplied by transport).
+      description: Standard SacomPay client metadata. Required when chat.headers.require-metadata=true (except
+        User-Agent/X-Forwarded-For, supplied by transport).
       schema:
         type: string
         maxLength: 128
@@ -834,7 +1127,8 @@ components:
       name: X-LanguageCode
       in: header
       required: false
-      description: "Authoritative request language: vi/en, accepts vi-VN/en-US and normalizes to vi/en. Missing defaults to vi in local/demo. Legacy body language is ignored."
+      description: "Authoritative request language: vi/en, accepts vi-VN/en-US and normalizes to vi/en. Missing
+        defaults to vi in local/demo. Legacy body language is ignored."
       schema:
         type: string
         maxLength: 128
@@ -842,7 +1136,8 @@ components:
       name: X-Forwarded-For
       in: header
       required: false
-      description: Proxy-supplied network metadata; untrusted without a configured trusted-proxy boundary. Never used as customer identity.
+      description: Proxy-supplied network metadata; untrusted without a configured trusted-proxy boundary. Never
+        used as customer identity.
       schema:
         type: string
         maxLength: 512

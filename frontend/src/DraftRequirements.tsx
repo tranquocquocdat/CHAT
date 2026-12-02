@@ -2,6 +2,13 @@ import { missingFieldHints } from './business-flow';
 import type { TaskDraft } from './types';
 
 export function DraftRequirements({ draft }: { draft: TaskDraft }) {
+  if (draft.taskType === 'mobile.topup' &&
+      ((draft.missingFields.length === 2 && ['phone_number', 'amount'].every(field => draft.missingFields.includes(field))) ||
+       (draft.missingFields.length === 1 && draft.missingFields[0] === 'amount'))) return null;
+  // Chat supplies the complete explanation for this case; do not repeat it below.
+  if (draft.taskType === 'transfer.domestic' &&
+      (['amount', 'account_no', 'bank'].every(field => draft.missingFields.includes(field)) ||
+       (draft.missingFields.length === 1 && draft.missingFields[0] === 'amount'))) return null;
   const hints = missingFieldHints(draft);
   if (!hints.length) return null;
   return (
@@ -14,7 +21,7 @@ export function DraftRequirements({ draft }: { draft: TaskDraft }) {
       </ul>
       <p>
         Quý khách có thể <strong>nhắn lại hoặc gửi ảnh</strong>
-        {draft.taskType === 'mobile.topup' ? ' hoặc bổ sung vào form bên dưới.' : ' để bổ sung thông tin.'}
+        {' để bổ sung thông tin, hoặc chọn lựa chọn được cung cấp.'}
       </p>
     </div>
   );

@@ -33,7 +33,6 @@ try {
           messages: [
             {
               messageId: 'welcome',
-              sequence: 1,
               role: 'SAMI',
               text: 'Xin chào',
               draft: null,
@@ -54,16 +53,13 @@ try {
           chatId: 'voice-demo',
           messages: [
             {
-              messageId: 'user',
-              sequence: 2,
+              messageId: body.clientMessageId,
               role: 'USER',
-              clientMessageId: body.clientMessageId,
               text: body.text,
               createdAt: new Date().toISOString(),
             },
             {
               messageId: 'reply',
-              sequence: 3,
               role: 'SAMI',
               text: 'Đã nhận',
               draft: null,

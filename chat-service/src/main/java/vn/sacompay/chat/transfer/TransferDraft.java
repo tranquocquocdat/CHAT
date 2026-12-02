@@ -45,6 +45,9 @@ public final class TransferDraft implements TaskDraft {
     @JsonProperty("transfer_content")
     private String reference;
 
+    @Builder.Default
+    private java.util.List<BeneficiaryOption> beneficiaryOptions = java.util.List.of();
+
     @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
 
     @Override

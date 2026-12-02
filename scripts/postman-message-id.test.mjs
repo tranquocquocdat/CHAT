@@ -40,8 +40,13 @@ for (const name of ['SAMI-ChatPay', 'SAMI-Mobile-Topup']) {
       let previous;
       for (const item of folder.item.filter(item => item.request.body)) {
         if (!item.request.body.raw.includes('clientMessageId')) continue;
+        if (item.name.includes('Reject non-UUID')) {
+          assert.equal(JSON.parse(item.request.body.raw).clientMessageId, 'not-a-uuid');
+          continue;
+        }
         assert.equal(item.request.header.length, 12);
-        assert.equal(item.request.header.find(h => h.key === 'Authorization').value, 'Bearer {{AccessToken}}');
+        assert.equal(item.request.header.find(h => h.key === 'Authorization').value,
+          folder.name.startsWith('09 -') ? 'Bearer demo-duplicate' : folder.name.startsWith('11 -') ? 'Bearer demo-empty' : 'Bearer {{AccessToken}}');
         assert.equal(item.request.header.find(h => h.key === 'X-LanguageCode').value, '{{X-LanguageCode}}');
         assert.ok(!Object.hasOwn(JSON.parse(pm.variables.replaceIn(item.request.body.raw)), 'language'));
         const id = send(item);

@@ -7,15 +7,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Pageable;
 
 @Transactional(readOnly = true)
-public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntity, String> {
+public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntity, MessageKey> {
 
-    boolean existsByChatIdAndSeq(String chatId, long seq);
+    Optional<ChatMessageEntity> findByMessageIdAndChatId(String messageId, String chatId);
 
-    List<ChatMessageEntity> findByChatIdAndSeqLessThanOrderBySeqDesc(
-            String chatId, long seq, Pageable pageable);
+    boolean existsByMessageIdAndChatIdAndCreatedAt(String messageId, String chatId, long createdAt);
 
-    @Modifying(flushAutomatically = true)
-    @Transactional
-    @Query("update ChatMessageEntity m set m.bodyJson=:body where m.messageId=:id")
-    int updateBody(@Param("id") String id, @Param("body") String body);
+    @Query("select max(m.createdAt) from ChatMessageEntity m where m.chatId=:chat")
+    Long latestTimestamp(@Param("chat") String chat);
+
+    @Query(
+            "select m from ChatMessageEntity m where m.chatId=:chat and (m.createdAt < :time or (m.createdAt = :time and m.messageId < :id)) order by m.createdAt desc,m.messageId desc")
+    List<ChatMessageEntity> before(
+            @Param("chat") String chat,
+            @Param("time") long time,
+            @Param("id") String id,
+            Pageable pageable);
 }

@@ -103,10 +103,10 @@ public class BankingClient {
         }
     }
 
-    public TopupLimits topupLimits(String owner) {
+    public TopupLimits topupLimits(String customerId) {
         return request(
                 IntegrationContract.LIMITS_QUERY
-                        + encode(owner)
+                        + encode(customerId)
                         + IntegrationContract.TOPUP_SERVICE_QUERY,
                 null,
                 false,

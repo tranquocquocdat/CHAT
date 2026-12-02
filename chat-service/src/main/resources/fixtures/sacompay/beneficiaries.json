@@ -85,6 +85,16 @@
       "lastTransferAmount": 300000
     },
     {
+      "beneficiaryId": "ben-009",
+      "displayName": "Cường",
+      "name": "TRAN VAN CUONG",
+      "providerCode": "TCB",
+      "identification": "19030000998866",
+      "creditorDestinationType": "A",
+      "destinationOrganization": "D",
+      "isSaved": true
+    },
+    {
       "beneficiaryId": "ben-008",
       "displayName": "Chú Tư",
       "name": "PHAM VAN TU",
@@ -98,7 +108,7 @@
     }
   ],
   "pagination": {
-    "totalRecords": 8,
+    "totalRecords": 9,
     "pageSize": 100,
     "pageNumber": 1
   }

@@ -11,7 +11,6 @@ public final class ChatProtocol {
     public static final String TEXT_PROPERTY = "text";
     public static final String IMAGE_PROPERTY = "image";
     public static final String JSON_UTF8 = "application/json;charset=UTF-8";
-    public static final String OWNER_ATTRIBUTE = "owner";
     public static final String CHATS_PATH = "/sami/v1/chats";
     public static final String MESSAGES_PATH = "/{chat}/messages";
     public static final String CHAT_PATH = "/{chat}";

@@ -8,6 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public interface ChatTurnJpaRepository extends JpaRepository<ChatTurnEntity, String> {
 
+    Optional<ChatTurnEntity> findByTransactionKey(String transactionKey);
+
+    boolean existsByChatIdAndBaseDraftIdAndState(String chatId, String baseDraftId, String state);
+
     Optional<ChatTurnEntity> findByChatIdAndClientMessageId(String chatId, String clientMessageId);
 
     boolean existsByChatIdAndState(String chatId, String state);

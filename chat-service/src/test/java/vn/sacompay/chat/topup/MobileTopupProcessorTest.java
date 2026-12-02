@@ -1,11 +1,16 @@
 package vn.sacompay.chat.topup;
 
+import vn.sacompay.chat.api.ChatResponses;
+
 import static org.assertj.core.api.Assertions.*;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.model.SourceAccountOption;
@@ -14,6 +19,70 @@ import vn.sacompay.chat.support.*;
 import java.util.*;
 
 class MobileTopupProcessorTest {
+    @Test
+    void typedEditResolvesCarrierAndDenominationWithoutAnAiResponse() throws Exception {
+        var previous = ready();
+        var result =
+                processor.edit(
+                        "demo-alice",
+                        previous,
+                        new DraftChanges()
+                                .bankCode(null)
+                                .accountNo(null)
+                                .amount(100000L)
+                                .reference(null)
+                                .sourceAccountRef(null)
+                                .phoneNumber("0912345678"));
+        assertThat(draft(result).draftId()).isEqualTo(previous.draftId());
+        assertThat(draft(result).phoneNumber()).isEqualTo("0912345678");
+        assertThat(draft(result).providerCode()).isEqualTo("VINAPHONE");
+        assertThat(draft(result).totalAmount()).isEqualTo(100000);
+        assertThat(draft(result).status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(previous.amount()).isEqualTo(50000);
+        assertThatThrownBy(
+                        () ->
+                                processor.edit(
+                                        "demo-alice",
+                                        previous,
+                                        new DraftChanges()
+                                                .bankCode("970436")
+                                                .accountNo(null)
+                                                .amount(null)
+                                                .reference(null)
+                                                .sourceAccountRef(null)
+                                                .phoneNumber(null)))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void missingPhoneAndAmountReturnsOneCompleteExplanation() throws Exception {
+        var result =
+                processor.process("demo-alice", text("Nạp tiền điện thoại"), null, ai(Map.of()));
+        assertThat(result.text())
+                .contains(
+                        "Sami cần thêm thông tin:",
+                        "- Số điện thoại",
+                        "- Mệnh giá (VND)",
+                        "gửi ảnh");
+        assertThat(draft(result).progress().missingFields())
+                .containsExactly("phone_number", "amount");
+        assertThat(draft(result).amount()).isNull();
+    }
+
+    @Test
+    void knownPhoneAsksForAnExplicitDenominationWithoutApplyingDefault() throws Exception {
+        var result =
+                processor.process(
+                        "demo-alice",
+                        text("Nạp cho 0981234567"),
+                        null,
+                        ai(Map.of("phone_number", List.of(candidate("0981234567", "0981234567")))));
+        assertThat(result.text())
+                .contains("Sami đã nhận thông tin số điện thoại", "mệnh giá (VND)");
+        assertThat(draft(result).amount()).isNull();
+        assertThat(draft(result).status()).isEqualTo("PENDING_INPUT");
+    }
+
     @Test
     void staleSourceRefIsClearedWhenExternalServiceNoLongerReturnsIt() throws Exception {
         var original = ready();
@@ -24,11 +93,16 @@ class MobileTopupProcessorTest {
                         return List.of();
                     }
                 };
-        var changes = new DraftChanges(null, null, 100000L, null, "source-demo", null);
+        var changes =
+                new DraftChanges()
+                        .bankCode(null)
+                        .accountNo(null)
+                        .amount(100000L)
+                        .reference(null)
+                        .sourceAccountRef("source-demo")
+                        .phoneNumber(null);
         var result =
-                draft(
-                        new MobileTopupProcessor(unavailable)
-                                .process("demo-alice", edit(original, changes), original, null));
+                draft(new MobileTopupProcessor(unavailable).edit("demo-alice", original, changes));
         assertThat(result.sourceAccount()).isNull();
         assertThat(result.progress().missingFields()).contains("source_account");
         assertThat(result.status()).isEqualTo("PENDING_INPUT");
@@ -39,17 +113,10 @@ class MobileTopupProcessorTest {
             new MobileTopupProcessor(new Fixtures("sacompay"));
 
     private MessageRequest text(String value) {
-        return new MessageRequest("client", MessageType.TEXT, value, "vi", null, null);
-    }
-
-    private MessageRequest edit(MobileTopupDraft draft, DraftChanges changes) {
-        return new MessageRequest(
-                "client",
-                MessageType.ACTION,
-                null,
-                "vi",
-                null,
-                new ActionInput(null, draft.draftId(), draft.version(), changes));
+        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                .text(value)
+                .language("vi")
+                .image(null);
     }
 
     private Map<String, Object> candidate(Object value, String evidence) {
@@ -200,13 +267,13 @@ class MobileTopupProcessorTest {
     @Test
     void ordinaryImageCreatesATopupOnlyFromSuccessfulOcrEvidence() throws Exception {
         var input =
-                new MessageRequest(
-                        "client",
-                        MessageType.IMAGE,
-                        null,
-                        "vi",
-                        new ImageInput("image/png", "test-image"),
-                        null);
+                new MessageRequest("client", MessageRequest.TypeEnum.IMAGE)
+                        .text(null)
+                        .language("vi")
+                        .image(
+                                new ImageInput(
+                                        ImageInput.MediaTypeEnum.fromValue("image/png"),
+                                        "test-image"));
         var fields =
                 Map.<String, Object>of(
                         "phone_number",
@@ -304,9 +371,15 @@ class MobileTopupProcessorTest {
     @Test
     void formEditsRecalculateProviderAndTotalAndEnforceTaskAndVersion() throws Exception {
         var original = ready();
-        var changes = new DraftChanges(null, null, 100000L, null, null, "+84 91 234 5678");
-        var changed =
-                draft(processor.process("demo-alice", edit(original, changes), original, null));
+        var changes =
+                new DraftChanges()
+                        .bankCode(null)
+                        .accountNo(null)
+                        .amount(100000L)
+                        .reference(null)
+                        .sourceAccountRef(null)
+                        .phoneNumber("+84 91 234 5678");
+        var changed = draft(processor.edit("demo-alice", original, changes));
         assertThat(changed.draftId()).isEqualTo(original.draftId());
         assertThat(changed.phoneNumber()).isEqualTo("0912345678");
         assertThat(changed.providerCode()).isEqualTo("VINAPHONE");
@@ -314,23 +387,15 @@ class MobileTopupProcessorTest {
         assertThat(changed.totalAmount()).isEqualTo(100000);
         assertThat(original.phoneNumber()).isEqualTo("0981234567");
         assertThat(original.amount()).isEqualTo(50000);
-        var stale =
-                new MessageRequest(
-                        "client",
-                        MessageType.ACTION,
-                        null,
-                        "vi",
-                        null,
-                        new ActionInput(null, original.draftId(), 999, changes));
-        assertThatThrownBy(() -> processor.process("demo-alice", stale, original, null))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("STALE_DRAFT"));
-        var wrongTask = new DraftChanges("VCB", null, null, null, null, null);
-        assertThatThrownBy(
-                        () ->
-                                processor.process(
-                                        "demo-alice", edit(original, wrongTask), original, null))
+        var wrongTask =
+                new DraftChanges()
+                        .bankCode("VCB")
+                        .accountNo(null)
+                        .amount(null)
+                        .reference(null)
+                        .sourceAccountRef(null)
+                        .phoneNumber(null);
+        assertThatThrownBy(() -> processor.edit("demo-alice", original, wrongTask))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -403,5 +468,73 @@ class MobileTopupProcessorTest {
         assertThat(unknownProvider.providerCode()).isNull();
         assertThat(unknownProvider.progress().missingFields()).containsExactly("provider_code");
         assertThat(unknownProvider.status()).isEqualTo("PENDING_INPUT");
+    }
+
+    @Test
+    void defaultAmountIsOnlyAHintAndNeverFillsAMissingAmount() throws Exception {
+        var result =
+                processor.process(
+                        "demo-alice",
+                        text("Nap cho 0981234567"),
+                        null,
+                        ai(Map.of("phone_number", List.of(candidate("0981234567", "0981234567")))));
+        var wire = json.valueToTree(ChatResponses.draft(result.draft()));
+        assertThat(wire.path("amount").isNull()).isTrue();
+        assertThat(wire.path("amountOptions").size()).isEqualTo(8);
+        assertThat(wire.path("defaultAmount").asLong()).isEqualTo(100000);
+        assertThat(wire.path("status").asText()).isEqualTo("PENDING_INPUT");
+    }
+
+    @Test
+    void invalidConfiguredDefaultIsNotShownAndChoiceIsStillValidatedAgainstTheCatalog()
+            throws Exception {
+        var data =
+                new Fixtures("sacompay") {
+                    @Override
+                    public TopupCatalog topupCatalog() {
+                        return new TopupCatalog(List.of(50000L), 100000L, 1000, false);
+                    }
+                };
+        var p = new MobileTopupProcessor(data);
+        var pending =
+                draft(
+                        p.process(
+                                "demo-alice",
+                                text("Nap cho 0981234567"),
+                                null,
+                                ai(
+                                        Map.of(
+                                                "phone_number",
+                                                List.of(candidate("0981234567", "0981234567"))))));
+        assertThat(pending.defaultAmount()).isNull();
+        assertThat(pending.amount()).isNull();
+        var ready =
+                draft(
+                        p.edit(
+                                "demo-alice",
+                                pending,
+                                new DraftChanges()
+                                        .bankCode(null)
+                                        .accountNo(null)
+                                        .amount(50000L)
+                                        .reference(null)
+                                        .sourceAccountRef(null)
+                                        .phoneNumber(null)));
+        assertThat(ready.status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(ready.totalAmount()).isEqualTo(51000);
+        var invalid =
+                draft(
+                        p.edit(
+                                "demo-alice",
+                                pending,
+                                new DraftChanges()
+                                        .bankCode(null)
+                                        .accountNo(null)
+                                        .amount(100000L)
+                                        .reference(null)
+                                        .sourceAccountRef(null)
+                                        .phoneNumber(null)));
+        assertThat(invalid.amount()).isNull();
+        assertThat(invalid.progress().missingFields()).contains("amount");
     }
 }

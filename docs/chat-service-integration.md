@@ -1,90 +1,68 @@
-# Tích hợp React với Chat Service local
+# Tích hợp Mobile với Chat Service
 
-Contract Chat lấy từ `chat-service/src/main/resources/static/api.yaml`.
-Maven sinh controller/delegate/model; JSON snapshot đọc trực tiếp YAML bằng
-`scripts/export-chat-openapi.mjs` tại
-[chat-service.openapi.json](../contracts/chat-service.openapi.json). Mốc demo là
-text/ảnh qua Azure AI đến phiếu chuyển tiền hoặc nạp điện thoại để khách kiểm tra.
-Form chỉnh sửa trực tiếp, lịch sử và retry cơ bản được giữ lại.
+Nguồn contract: [OpenAPI YAML](../chat-service/src/main/resources/static/api.yaml)
+và [JSON snapshot](../contracts/chat-service.openapi.json).
+Giao tiếp HTTP request–response đồng bộ, JSON camelCase.
+Header theo [chuẩn Mobile–Chat](mobile-headers.md); ngôn ngữ lấy từ X-LanguageCode.
 
-| Endpoint | Kết quả |
+| Endpoint | Response |
 | --- | --- |
-| POST `/sami/v1/chats` | 201 `{chat_id,messages,config}` |
-| POST `/sami/v1/chats/{id}/messages` | 200 `{chat_id,messages:[USER,SAMI]}` |
-| GET `/sami/v1/chats/{id}/messages?limit=20&before=...` | `{items,next_cursor,has_more}` |
-| DELETE `/sami/v1/chats/{id}` | 204 |
+| POST /sami/v1/chats | 201 `{chatId,messages,config}` |
+| POST /sami/v1/chats/{chatId}/messages | 200 `{chatId,messages:[USER,SAMI]}` |
+| GET /sami/v1/chats/{chatId}/messages?limit=20&before=... | 200 `{items,nextCursor,hasMore}` |
+| DELETE /sami/v1/chats/{chatId} | 204, body rỗng |
 
-`config` chỉ ở response mở phiên, gồm `image_enabled`, `image_limit_bytes`,
-`text_limit`. Token giả `Bearer demo-alice`/`demo-bob` chỉ dùng trong profile
-local/demo. Mỗi endpoint kiểm chủ phiên; truy cập phiên người khác trả 404.
+Config gồm imageEnabled, imageLimitBytes, textLimit, chỉ có ở response mở phiên.
+Mỗi endpoint kiểm chủ phiên; phiên không tồn tại/đóng/khác chủ trả 404.
 
-Tin nhắn có `message_id`, `sequence`, `role` (`USER`/`SAMI`), `created_at`, `text`.
-Tin khách có `client_msg_id` và có thể có `attachment:{media_type}`. Mỗi tin Sami
-luôn có `draft` là snapshot object hoặc `null`; không có trạng thái thứ ba qua
-việc bỏ field. Response mới không có blocks, phase, active_draft, turn_id hoặc
-image_enabled theo lượt. Cả POST/replay/GET dùng cùng ID tin server.
-
-## Gửi và chỉnh phiếu
+## Gửi tin và chỉnh sửa
 
 ```json
-{"client_msg_id":"demo-1","type":"TEXT","text":"Chuyển mẹ tiền chợ","language":"vi"}
+{
+  "clientMessageId": "f471da42-c9a7-43cc-9d22-3dcf9b18dd01",
+  "type": "TEXT",
+  "text": "Chuyển mẹ tiền chợ"
+}
 ```
 
-Gửi “500k” với ID mới trong cùng phiên bổ sung cùng phiếu. Phiếu chuyển tiền có
-`task_type:"transfer.domestic"`; phiếu nạp có `task_type:"mobile.topup"`.
-Cả hai có `draft_id`, `version`, `status`, `missing_fields`. Tiền là số nguyên VND;
-STK/SĐT là chuỗi. `PENDING_CONFIRM` là phiếu đủ điều kiện kiểm tra, không phải
-giao dịch đã thực hiện.
+Tin mới dùng UUID mới. Bổ sung “500k” trong cùng chatId cập nhật cùng phiếu.
+IMAGE dùng image={mediaType,dataBase64}, text tùy chọn; nhận PNG/JPEG theo config.
+Chat gửi ảnh gốc cho AI, không giải mã QR cục bộ hoặc fallback. Lịch sử chỉ giữ
+metadata attachment, không có ảnh gốc/base64 để tải lại.
 
-```json
-{"client_msg_id":"demo-edit-1","type":"ACTION","action":{"type":"EDIT_DRAFT","draft_id":"current-id","version":2,"changes":{"amount":600000}}}
-```
+ACTION EDIT_DRAFT sửa trên màn nghiệp vụ bằng draftId/version/changes, không gọi AI.
+Chuyển tiền cho sửa bankCode, accountNo, amount, reference, sourceAccountRef;
+nạp điện thoại cho sửa phoneNumber, amount, sourceAccountRef.
 
-`action.type` có thể bỏ; khi có chỉ nhận `EDIT_DRAFT`. Transfer cho sửa
-`bank_code`, `account_no`, `amount`, `reference`, `source_account_ref`;
-topup cho sửa `phone_number`, `amount`, `source_account_ref`. Gửi các field đã
-thay đổi. Chat kiểm ID/version, xác thực và kiểm nghiệp vụ; form edit không gọi AI.
-Không có action chọn option, quick reply hoặc gợi ý mệnh giá.
+## Render, thứ tự và lịch sử
 
-## Ảnh và AI
+Tin có messageId, role, createdAt, text/attachment khi có và draft object/null.
+Tin USER có messageId bằng clientMessageId UUID chuẩn viết thường của request;
+response không trả clientMessageId. Tin SAMI mới nhất quyết định
+phiếu hiện tại, kể cả draft=null. Không render form trong chat; hiển thị text và
+hướng dẫn missingFields. Chỉ bàn giao nghiệp vụ khi PENDING_CONFIRM và đủ dữ liệu
+hợp lệ; điều này không xác nhận giao dịch đã thực thi hoặc thành công.
 
-IMAGE dùng JSON `{client_msg_id,type:"IMAGE",text?,language?,image:{media_type,data_base64}}`.
-Chỉ nhận PNG/JPEG và giới hạn trong config. React giữ preview local; lịch sử chỉ
-có metadata đính kèm. Backend xử lý ảnh trong bộ nhớ của lượt, không tạo file
-ảnh tạm hoặc lưu base64 vào lịch sử.
+Mobile sắp theo thời điểm createdAt tăng dần, rồi messageId tăng dần nếu trùng.
+Phải parse ISO-8601 thành thời điểm, không so chuỗi ngày giờ. Server cấp thời gian
+tăng trong từng phiên dưới khóa DB, giữ USER trước SAMI khi đồng hồ hệ thống lùi.
+Merge và ghép tin optimistic theo messageId (bằng UUID client đối với USER).
 
-Chat gửi text/ảnh gốc đến Azure `/internal/ai/v1/understand` đúng một lần cho lượt
-mới. Azure tự đọc QR/OCR, trả candidates/evidence và `image.qr_transfer` nếu có.
-Chat không giải mã QR hoặc fallback khi AI lỗi. Chat chuẩn hóa/kiểm evidence,
-tra bank/account trong banking mock và dựng phiếu. Danh bạ, JWT, owner, tài khoản
-nguồn và số dư không gửi vào ngữ cảnh AI. task_state chỉ chứa trạng thái ô,
-loại/version/status phiếu và câu hỏi trước.
+GET lấy trang mới nhất nếu không có before; các trang đều trả cũ → mới.
+Dùng nguyên nextCursor để prepend trang cũ, giữ vị trí cuộn. Cursor opaque gắn đúng
+chatId và cặp thời gian/ID có thật, không tự tạo. Hết trang: hasMore=false,
+nextCursor=null. Cursor cũ hoặc sai trả INVALID_CURSOR; tải lại trang đầu và merge.
+Bỏ response muộn khi đã đóng/đổi phiên, không dùng snapshot cũ ghi đè phiếu mới.
 
-## Append, retry và lịch sử
+## Retry và trách nhiệm tích hợp
 
-React sinh client ID một lần khi gửi. Khi nhận response, merge tin khách theo
-client ID và tin server theo `message_id`. Retry giữ nguyên ID và toàn bộ payload;
-lượt hoàn tất replay đúng response đã lưu, không thêm tin hoặc version. Payload
-khác với cùng ID trả 409 `IDEMPOTENCY_CONFLICT`. Lượt PENDING trả 409
-`TURN_IN_PROGRESS`; form dùng version cũ trả 409 `STALE_DRAFT`.
+Retry giữ nguyên UUID/body; timestamp, trace ID, nonce và chữ ký HTTP đổi theo
+chuẩn nền tảng. COMPLETE replay ID/thời gian/nội dung đã lưu. Payload khác cùng ID
+trả 409 IDEMPOTENCY_CONFLICT; đang xử lý trả TURN_IN_PROGRESS; sửa version cũ trả
+STALE_DRAFT. Retry không tạo thêm tin hay tăng phiên bản phiếu.
 
-GET dùng cursor theo sequence. Mỗi trang cũ→mới; `next_cursor` trỏ đến tin cũ nhất
-đã trả. Prepend trang cũ, giữ vị trí cuộn và merge theo server ID. Hết trang trả
-`has_more:false,next_cursor:null`. Bỏ response muộn nếu phiên UI đã đổi/đóng.
-Snapshot phiếu cũ chỉ để đọc; form dùng phiếu mới nhất.
-
-DB giữ bốn bảng, JPA/Liquibase, hai transaction ngắn và khóa dòng session. Không
-giữ transaction qua AI. attempt/base-version kiểm trước khi ghi lượt; lượt đã
-hoàn tất replay từ DB. Không thay đổi schema để đơn giản hóa response.
-
-Chạy [Postman local](../postman/README.md), hoặc sau khi các service sẵn sàng:
-
-```powershell
-node scripts/remote-ai-smoke.mjs
-node scripts/topup-smoke.mjs
-```
-
-`CHAT_BASE_URL` mặc định là proxy React `http://127.0.0.1:5173`; có thể đặt
-`http://127.0.0.1:8080` để gọi trực tiếp Java. Xem [verification](verification.md)
-cho các lệnh đã thực sự chạy. Chat remote là tích hợp khác, xem
-[remote-chat-integration.md](remote-chat-integration.md).
+JPA/Liquibase quản lý bốn bảng, hai transaction ngắn và khóa dòng session; không
+giữ transaction qua AI/banking. Attempt/base version tiếp tục bảo vệ worker muộn.
+Xác thực token/chữ ký và contract chính thức với dịch vụ nghiệp vụ còn phải hoàn
+tất; xem [contract](team-contract.md). Chuyển tiền/nạp thực tế, MFA và kết quả
+giao dịch thuộc contract riêng.

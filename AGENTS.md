@@ -1,5 +1,37 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Cập nhật API ngày 02/12/2026
+
+Theo yêu cầu mới của chủ dự án: POST messages chỉ TEXT/IMAGE qua AI; ACTION/action
+bị từ chối. Sửa form và chọn Bene/mệnh giá dùng PATCH /chats/{chatId}/drafts/{draftId},
+requestId/version/changes, một SAMI và không USER. POST .../result nhận requestId,
+executedVersion/transactionId, xác minh qua TransactionResultClient, không gọi AI.
+Chưa có contract upstream thật: adapter mặc định trả RESULT_LOOKUP_UNAVAILABLE.
+Giữ bốn bảng; migration 007 thêm operation và transaction_key, USER nullable chỉ
+cho EDIT_DRAFT/UPDATE_RESULT. Kết quả cuối không ghi đè phiếu mới, callback được
+nhận cho phiên đã đóng mà không mở lại. Tham chiếu docs/draft-lifecycle-design.md.
+
+## Quy tắc ID tin nhắn ngày 01/12/2026
+
+Request giữ clientMessageId là UUID chuẩn viết thường; USER.messageId bằng UUID
+đó, response bỏ clientMessageId. SAMI dùng UUID server. FE merge/pending theo
+messageId. DB mới dùng PK chat_message(chat_id,message_id), FK lượt cùng phiên;
+chat_turn.user_message_id giữ liên kết vật lý cho dữ liệu cũ. StoredChatJson chuẩn
+hóa ID công khai khi đọc, không ghi lại JSON. Cursor giữ ID dòng gốc cho lịch sử
+cũ. Liquibase 006 bổ sung, không sửa changeset đã áp dụng. Xem docs/user-message-id.md.
+
+## Thử nghiệm hiện hành ngày 30/11/2026
+
+Chủ dự án yêu cầu commit trạng thái cũ rồi bỏ bộ đếm thứ tự khỏi DB/response.
+Checkpoint là `1de55ca` trên main. Source thử nghiệm dùng `(createdAt,messageId)`;
+Liquibase 005 chuyển sang cặp thời gian/ID, chuẩn hóa thứ tự
+dữ liệu cũ trước khi bỏ cột. Không sửa changeset đã áp dụng. Hai transaction ngắn,
+khóa phiên, chống trùng và fencing giữ nguyên. Chỉ kiểm thử bằng DB/cổng riêng,
+DB H2 local đã được nâng cấp sau sao lưu theo yêu cầu start lại tiếp theo của chủ
+dự án; chưa thay contract đã công bố trên Confluence. Oracle chưa kiểm thử thực tế.
+Xem `docs/superpowers/plans/2026-11-30-message-timeline.md`. Phần này ưu tiên hơn
+các mô tả thứ tự cũ bên dưới.
+
 ## Phạm vi hiện hành — chốt với chủ dự án ngày 26/11/2026
 
 **Mở rộng UI đã duyệt:** khi thiếu dữ liệu, React hiển thị hướng dẫn từ
@@ -20,7 +52,7 @@ kiểm tra, chưa có giao dịch thật/MFA.
 - Bỏ gợi ý tiền, danh sách chọn nhiều ứng viên, suy luận phản đối/sửa sai phức
   tạp, phase, blocks, active_draft và bộ đếm ảnh lỗi. Trùng ứng viên thì hỏi nhập
   rõ hơn; sửa giá trị chính xác qua form. Không tái tạo các thành phần đã bỏ.
-- POST gửi tin trả `{chat_id, messages:[user,sami]}`. Mỗi tin có ID, sequence,
+- POST gửi tin trả `{chat_id, messages:[user,sami]}`. Mỗi tin có ID,
   role, thời gian, text; tin Sami có `draft` là snapshot typed hoặc null.
   Mở phiên thêm `config`; lịch sử giữ `{items,next_cursor,has_more}`.
   FE append/prepend và merge theo ID. Tin Sami mới nhất quyết định phiếu hiện tại.
@@ -100,7 +132,7 @@ chạy. Xem [cách chạy và giới hạn ảnh](docs/ai-providers.md).
 
 **Chuẩn persistence đã chốt với chủ dự án ngày 18/11/2026:** dùng Spring Data JPA, entity và JpaRepository. **Chuẩn migration chốt ngày 19/11/2026:** dùng Liquibase quản lý schema; Hibernate chỉ validate. Giữ hai transaction ngắn, khóa phiên và điều kiện attempt/version khi ghi; không mở transaction xuyên lời gọi AI. Record/DTO AI dùng cho API, tách khỏi entity DB. Giữ dữ liệu khi tiếp nhận DB Flyway cũ; xem docs/database-liquibase.md.
 
-**Schema tối giản chốt ngày 20/11/2026:** bốn bảng nghiệp vụ là chat_session, chat_message, chat_turn, transfer_draft. Session chỉ giữ current_draft_id; transfer_draft giữ một dòng hiện tại cho mỗi draft_id, version tăng khi sửa. Snapshot lịch sử nằm trong tin Sami, kết quả retry ở replay_json. Không dùng draft_json/draft_version trên session hoặc transfer_draft_version sau V3. Lượt dùng PENDING/COMPLETE/FAILED; fencing kiểm cả base_draft_id, base_version và attempt token. Tiếp quản chỉ khi base vẫn khớp; lượt FAILED trả TURN_FAILED, đóng phiên chuyển lượt PENDING thành FAILED. Lời chào vẫn là seq1, không thay API response sáu field.
+**Schema tối giản chốt ngày 20/11/2026:** bốn bảng nghiệp vụ là chat_session, chat_message, chat_turn, transfer_draft. Session chỉ giữ current_draft_id; transfer_draft giữ một dòng hiện tại cho mỗi draft_id, version tăng khi sửa. Snapshot lịch sử nằm trong tin Sami, kết quả retry ở replay_json. Không dùng draft_json/draft_version trên session hoặc transfer_draft_version sau V3. Lượt dùng PENDING/COMPLETE/FAILED; fencing kiểm cả base_draft_id, base_version và attempt token. Tiếp quản chỉ khi base vẫn khớp; lượt FAILED trả TURN_FAILED, đóng phiên chuyển lượt PENDING thành FAILED. Lời chào là tin đầu tiên, không thay API response sáu field.
 
 | Thành phần | Trách nhiệm |
 |---|---|
@@ -131,7 +163,7 @@ Prefix demo `/sami/v1` theo tài liệu luồng. Dùng tên field chính thức 
 
 ### Lịch sử theo cursor
 
-GET đọc Oracle, dùng keyset pagination. Chọn thứ tự ổn định trong phiên, ưu tiên sequence sẵn có, hoặc cặp `(created_at, message_id)` nếu schema phù hợp. Truy vấn lấy tin mới nhất trước, giới hạn `limit + 1` để xác định `has_more`, rồi trả `items` theo thứ tự cũ → mới. Cursor biểu diễn tin cũ nhất đã trả và gắn với đúng `chatId`. BE kiểm tra cursor sai định dạng hoặc sai phiên. Hết trang trả `next_cursor = null` và `has_more = false`. Mỗi item chứa ID tin, vai trò, thời điểm và nội dung để render. Tin khách có mã tin client khi có dữ liệu. Tin Sami trả các block đã lưu. Dùng index phù hợp với trường lọc và sắp xếp của repo.
+GET đọc Oracle, dùng keyset pagination. Dùng cặp `(created_at, message_id)` làm thứ tự ổn định trong phiên. Truy vấn lấy tin mới nhất trước, giới hạn `limit + 1` để xác định `has_more`, rồi trả `items` theo thứ tự cũ → mới. Cursor biểu diễn tin cũ nhất đã trả và gắn với đúng `chatId`. BE kiểm tra cursor sai định dạng hoặc sai phiên. Hết trang trả `next_cursor = null` và `has_more = false`. Mỗi item chứa ID tin, vai trò, thời điểm và nội dung để render. Tin khách có mã tin client khi có dữ liệu. Tin Sami trả các block đã lưu. Dùng index phù hợp với trường lọc và sắp xếp của repo.
 
 ### React
 
@@ -211,3 +243,7 @@ Hai transaction là lựa chọn triển khai đề xuất. Oracle sở hữu k�
 ## Mở rộng nạp điện thoại ngày 24/11/2026
 
 Phạm vi đã duyệt: text/ACTION tới phiếu kiểm tra, không thực thi nạp/MFA. Azure nhận cả `transfer.domestic` và `mobile.topup`; mỗi lượt một lời gọi. `ChatTurnProcessor` điều phối, hai processor trả `ProcessedTurn`. Banking mock cung cấp thêm cấu hình mệnh giá/phí và hạn mức. Bốn bảng giữ nguyên; Liquibase V4 thêm `transfer_draft.task_type` với default transfer. FE render block `topup_draft`; thay đổi đúng loại phiếu và version. Xem docs/mobile-topup.md và planning tương ứng.
+
+## Bổ sung phạm vi ngày 01/12/2026
+
+Chủ dự án đã duyệt lựa chọn người thụ hưởng khi thiếu/trùng người nhận và mệnh giá nạp. Đây là ngoại lệ mới thay cho quy tắc bỏ danh sách/gợi ý ở trên: dùng beneficiaryOptions, amountOptions/defaultAmount typed trong draft; default chỉ gợi ý, khách phải bấm. Theo sửa đổi tiếp theo, nút chọn hiện câu vào ô nhập rồi tự gửi TEXT qua AI như nhập tay; EDIT_DRAFT chỉ cho sửa phiếu trên màn nghiệp vụ. Không khôi phục blocks/SELECT_OPTION/form chat. Xem docs/draft-options.md.

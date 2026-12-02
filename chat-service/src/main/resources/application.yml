@@ -5,6 +5,9 @@ spring:
     default: local
   application:
     name: sami-chat-service
+  messages:
+    encoding: UTF-8
+    fallback-to-system-locale: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
     parameters:
@@ -28,10 +31,8 @@ springdoc:
     validator-url: none
 chat:
   headers:
-    # Presence checks only. Real signature/nonce/token validation belongs to the platform integration.
     require-metadata: ${CHAT_REQUIRE_METADATA_HEADERS:false}
   fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
-  # Mock-backed contracts for now; endpoints and credentials are independent.
   bank-info:
     base-url: ${BANK_INFO_BASE_URL:${BANKING_BASE_URL:}}
     key: ${BANK_INFO_KEY:${BANKING_MOCK_KEY:demo-banking-key}}
@@ -43,7 +44,6 @@ chat:
   enabled: ${SAMI_ENABLED:true}
   image-enabled: ${IMAGE_ENABLED:true}
   ai:
-    # Choose azure (default) or ollama. URLs and credentials are kept separate.
     provider: ${AI_PROVIDER:azure}
     timeout-ms: ${AI_TIMEOUT_MS:17000}
     azure:
@@ -58,3 +58,10 @@ chat:
     minimum-amount: ${DEMO_MINIMUM_AMOUNT:2000}
     per-transfer-limit: ${DEMO_PER_TRANSFER_LIMIT:50000000}
     daily-limit: ${DEMO_DAILY_LIMIT:100000000}
+  security:
+    mode: ${CHAT_SECURITY_MODE:jwt}
+    customer-id-claim: ${JWT_CUSTOMER_ID_CLAIM:customerId}
+    jwt:
+      issuer-uri: ${JWT_ISSUER_URI:}
+      jwk-set-uri: ${JWT_JWK_SET_URI:}
+      audience: ${JWT_AUDIENCE:}

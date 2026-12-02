@@ -1,5 +1,12 @@
 package vn.sacompay.chat.persistence;
 
+import vn.sacompay.chat.api.ChatResponses;
+import vn.sacompay.chat.generated.model.Attachment;
+import vn.sacompay.chat.generated.model.TransactionReceipt;
+import vn.sacompay.chat.generated.model.DraftView;
+import vn.sacompay.chat.generated.model.SendResponse;
+import vn.sacompay.chat.generated.model.ChatMessage;
+
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -7,10 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.support.MessageRole;
+import vn.sacompay.chat.generated.model.ChatMessage.RoleEnum;
 import vn.sacompay.chat.support.TaskType;
 import vn.sacompay.chat.topup.MobileTopupDraft;
 import vn.sacompay.chat.transfer.TransferDraft;
@@ -52,10 +59,8 @@ public class StoredChatJson {
     public ChatMessage message(ChatMessageEntity row) {
         ObjectNode value = object(json.node(row.getBodyJson())).deepCopy();
         if (text(value, "messageId") == null) value.put("messageId", row.getMessageId());
-        if (!value.hasNonNull("sequence")) value.put("sequence", row.getSeq());
-        if (text(value, "createdAt") == null)
-            value.put("createdAt", Instant.ofEpochMilli(row.getCreatedAt()).toString());
-        return message(value, row.getChatId());
+        value.put("createdAt", Instant.ofEpochMilli(row.getCreatedAt()).toString());
+        return message(value, row.getChatId(), row);
     }
 
     public ChatMessage message(String stored) {
@@ -64,10 +69,12 @@ public class StoredChatJson {
 
     public SendResponse replay(String stored) {
         ObjectNode value = object(json.node(stored));
-        String chat = text(value, "chat_id");
+        String chat = text(value, "chatId");
+        if (chat == null) chat = text(value, "chat_id");
+        final String replayChat = chat;
         List<ChatMessage> messages = new ArrayList<>();
         if (value.path("messages").isArray()) {
-            value.path("messages").forEach(item -> messages.add(message(item, chat)));
+            value.path("messages").forEach(item -> messages.add(message(item, replayChat)));
         } else {
             if (value.hasNonNull("user_message"))
                 messages.add(message(value.get("user_message"), chat));
@@ -77,7 +84,7 @@ public class StoredChatJson {
                     assistant.set("blocks", value.get("blocks"));
                 if (!assistant.has("active_draft") && value.has("active_draft"))
                     assistant.set("active_draft", value.get("active_draft"));
-                if (!assistant.hasNonNull("role")) assistant.put("role", MessageRole.SAMI.name());
+                if (!assistant.hasNonNull("role")) assistant.put("role", RoleEnum.SAMI.name());
                 messages.add(message(assistant, chat));
             }
         }
@@ -85,38 +92,62 @@ public class StoredChatJson {
     }
 
     private ChatMessage message(JsonNode source, String chat) {
-        ObjectNode value = object(source);
-        String role = text(value, "role");
-        MessageRole parsedRole =
-                role == null
-                        ? (value.has("blocks") || value.has("draft") || value.has("active_draft")
-                                ? MessageRole.SAMI
-                                : MessageRole.USER)
-                        : MessageRole.valueOf(role);
-        String content = value.has("text") ? text(value, "text") : legacyText(value.path("blocks"));
-        ChatMessage.Attachment attachment =
-                value.hasNonNull("attachment")
-                        ? bind(publicKeys(value.get("attachment")), ChatMessage.Attachment.class)
+        String id = text(source, "messageId");
+        ChatMessageEntity position =
+                messages != null && chat != null && id != null
+                        ? messages.findByMessageIdAndChatId(id, chat).orElse(null)
                         : null;
-        return new ChatMessage(
-                text(value, "messageId"),
-                value.path("sequence").asLong(),
-                parsedRole,
-                text(value, "createdAt"),
-                text(value, "clientMessageId"),
-                content,
-                attachment,
-                parsedRole == MessageRole.SAMI ? messageDraft(value, chat) : null);
+        return message(source, chat, position);
     }
 
-    private DraftView messageDraft(ObjectNode message, String chat) {
+    private ChatMessage message(JsonNode source, String chat, ChatMessageEntity position) {
+        ObjectNode value = object(source);
+        String role = text(value, "role");
+        RoleEnum parsedRole =
+                role == null
+                        ? (value.has("blocks") || value.has("draft") || value.has("active_draft")
+                                ? RoleEnum.SAMI
+                                : RoleEnum.USER)
+                        : RoleEnum.valueOf(role);
+        String content = value.has("text") ? text(value, "text") : legacyText(value.path("blocks"));
+        Attachment attachment =
+                value.hasNonNull("attachment")
+                        ? bind(publicKeys(value.get("attachment")), Attachment.class)
+                        : null;
+        return ChatResponses.message(
+                parsedRole == RoleEnum.USER && text(value, "clientMessageId") != null
+                        ? text(value, "clientMessageId")
+                        : text(value, "messageId"),
+                parsedRole,
+                position == null
+                        ? text(value, "createdAt")
+                        : Instant.ofEpochMilli(position.getCreatedAt()).toString(),
+                content,
+                attachment,
+                parsedRole != RoleEnum.USER ? messageDraft(value, chat, position) : null,
+                value.hasNonNull("transaction") ? transaction(value.get("transaction")) : null);
+    }
+
+    private TransactionReceipt transaction(JsonNode value) {
+        ObjectNode receipt = publicKeys(value);
+        if (!receipt.hasNonNull("simulated")) receipt.put("simulated", false);
+        return bind(receipt, TransactionReceipt.class);
+    }
+
+    private DraftView messageDraft(ObjectNode message, String chat, ChatMessageEntity position) {
         // An explicit null snapshot/marker is a close event, even when an old slip remains.
         if (message.has("draft")) return publicDraft(message.get("draft"), null);
         JsonNode active = message.get("active_draft");
         if (active != null && active.isNull()) return null;
         DraftView snapshot = embeddedDraft(message, active);
         if (snapshot != null || active == null) return snapshot;
-        return resolveActiveDraft(chat, message.path("sequence").asLong(Long.MAX_VALUE), active);
+        long time = position == null ? Long.MAX_VALUE : position.getCreatedAt();
+        String id = position == null ? "" : position.getMessageId();
+        if (position == null && text(message, "createdAt") != null) {
+            time = Instant.parse(text(message, "createdAt")).toEpochMilli();
+            id = Objects.toString(text(message, "messageId"), "");
+        }
+        return resolveActiveDraft(chat, time, id, active);
     }
 
     private DraftView embeddedDraft(ObjectNode message, JsonNode active) {
@@ -141,7 +172,8 @@ public class StoredChatJson {
                         && active.path("version").asInt() == candidate.path("version").asInt();
     }
 
-    private DraftView resolveActiveDraft(String chat, long before, JsonNode active) {
+    private DraftView resolveActiveDraft(
+            String chat, long before, String beforeId, JsonNode active) {
         String id = text(active, "draft_id");
         int version = active.path("version").asInt();
         if (chat != null && id != null && version > 0 && drafts != null) {
@@ -154,10 +186,8 @@ public class StoredChatJson {
             }
         }
         if (chat != null && id != null && version > 0 && messages != null) {
-            while (before > 0) {
-                var page =
-                        messages.findByChatIdAndSeqLessThanOrderBySeqDesc(
-                                chat, before, PageRequest.of(0, 100));
+            while (before >= 0) {
+                var page = messages.before(chat, before, beforeId, PageRequest.of(0, 100));
                 if (page.isEmpty()) break;
                 for (var row : page) {
                     if (!chat.equals(row.getChatId())) continue;
@@ -165,7 +195,8 @@ public class StoredChatJson {
                             embeddedDraft(object(json.node(row.getBodyJson())), active);
                     if (snapshot != null) return snapshot;
                 }
-                before = page.getLast().getSeq();
+                before = page.getLast().getCreatedAt();
+                beforeId = page.getLast().getMessageId();
             }
         }
         // Null means closed in the compact API. Missing historical data must not become a close.
@@ -177,6 +208,17 @@ public class StoredChatJson {
         ObjectNode draft = publicKeys(value);
         draft.put("taskType", taskType(value, taskHint));
         if (!draft.has("missingFields")) draft.putArray("missingFields");
+        if (TaskType.TOPUP.code().equals(draft.path("taskType").asText())) {
+            if (!draft.hasNonNull("fee")) draft.put("fee", 0);
+            if (!draft.hasNonNull("amountOptions")) draft.putArray("amountOptions");
+            if (draft.hasNonNull("defaultAmount")) {
+                long suggested = draft.path("defaultAmount").asLong();
+                boolean available = false;
+                for (var amount : draft.path("amountOptions"))
+                    if (amount.asLong() == suggested) available = true;
+                if (!available) draft.putNull("defaultAmount");
+            }
+        } else if (!draft.hasNonNull("beneficiaryOptions")) draft.putArray("beneficiaryOptions");
         return bind(draft, DraftView.class);
     }
 

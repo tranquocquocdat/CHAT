@@ -34,6 +34,8 @@ export function createApi(identity: string): ChatApi {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
+    editDraft: (chatId, draftId, payload) => request<PostResponse>(`/chats/${encodeURIComponent(chatId)}/drafts/${encodeURIComponent(draftId)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    syncTransactionResult: (chatId, draftId, payload) => request<PostResponse>(`/chats/${encodeURIComponent(chatId)}/drafts/${encodeURIComponent(draftId)}/result`, { method: 'POST', body: JSON.stringify(payload) }),
     history: (chatId, cursor) =>
       request<HistoryPage>(
         `/chats/${encodeURIComponent(chatId)}/messages?${new URLSearchParams({ limit: String(CHAT_LIMITS.HISTORY_PAGE_SIZE), ...(cursor ? { before: cursor } : {}) })}`,

@@ -5,7 +5,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.support.ChatProtocol;
@@ -22,48 +24,39 @@ import javax.imageio.stream.ImageInputStream;
 @Component
 @RequiredArgsConstructor
 public class MessageValidator {
-    private static final String CLIENT_MESSAGE_ID_PATTERN = "[A-Za-z0-9._:-]{1,128}";
+    private static final String CLIENT_MESSAGE_ID_PATTERN =
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
     private final MessageService messageService;
     private final ChatConfiguration config;
 
     public byte[] validate(MessageRequest payload) {
         validateFields(payload);
-        return payload.type() == MessageType.IMAGE ? decodeImage(payload.image()) : null;
+        return payload.getType() == MessageRequest.TypeEnum.IMAGE
+                ? decodeImage(payload.getImage())
+                : null;
     }
 
     /** Cheap field checks shared with the generated HTTP binding boundary. */
     public void validateFields(MessageRequest payload) {
-        if (payload.clientMessageId() == null
-                || !payload.clientMessageId().matches(CLIENT_MESSAGE_ID_PATTERN))
+        if (payload.getClientMessageId() == null
+                || !payload.getClientMessageId().matches(CLIENT_MESSAGE_ID_PATTERN))
             bad("error.invalid_client_msg_id");
-        if (payload.type() == null) bad("error.invalid_message_type");
-        if (payload.language() != null && !ChatProtocol.LANGUAGES.contains(payload.language()))
+        if (payload.getType() == null) bad("error.invalid_message_type");
+        if (payload.getLanguage() != null
+                && !ChatProtocol.LANGUAGES.contains(payload.getLanguage()))
             bad("error.invalid_language");
-        if (payload.text() != null && payload.text().length() > ChatProtocol.TEXT_LIMIT)
+        if (payload.getText() != null && payload.getText().length() > ChatProtocol.TEXT_LIMIT)
             bad("error.text_too_long");
-        switch (payload.type()) {
+        switch (payload.getType()) {
             case TEXT -> {
-                if (payload.text() == null
-                        || payload.text().isBlank()
-                        || payload.image() != null
-                        || payload.action() != null) bad("error.text_required");
-            }
-            case ACTION -> {
-                if (payload.image() != null || payload.text() != null || payload.action() == null)
-                    bad("error.action_required");
-                ActionInput action = payload.action();
-                if (action.draftId() == null
-                        || action.draftId().isBlank()
-                        || action.version() == null
-                        || action.version() < 1) bad("error.invalid_action");
-                if (action.changes() == null) bad("error.invalid_action");
-                DraftActions.validateChanges(action.changes());
+                if (payload.getText() == null
+                        || payload.getText().isBlank()
+                        || payload.getImage() != null) bad("error.text_required");
             }
             case IMAGE -> {
-                if (payload.action() != null || payload.image() == null)
-                    bad("error.image_required");
-                validateImageFields(payload.image());
+                if (payload.getImage() == null) bad("error.image_required");
+                validateImageFields(payload.getImage());
             }
         }
     }
@@ -74,15 +67,15 @@ public class MessageValidator {
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.IMAGE_DISABLED,
                     "error.image_disabled");
-        if (image.mediaType() == null
+        if (image.getMediaType() == null
                 || !Set.of(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)
-                        .contains(image.mediaType())
-                || image.dataBase64() == null)
+                        .contains(image.getMediaType().getValue())
+                || image.getDataBase64() == null)
             throw error(
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.UNSUPPORTED_IMAGE,
                     "error.unsupported_image");
-        String encoded = image.dataBase64();
+        String encoded = image.getDataBase64();
         if (encoded.length() > ((long) config.imageLimit() + 2) / 3 * 4)
             throw error(
                     ErrorCode.PAYLOAD_TOO_LARGE,
@@ -96,7 +89,7 @@ public class MessageValidator {
     }
 
     private byte[] decodeImage(ImageInput image) {
-        String encoded = image.dataBase64();
+        String encoded = image.getDataBase64();
         byte[] bytes;
         try {
             bytes = Base64.getDecoder().decode(encoded);
@@ -122,7 +115,7 @@ public class MessageValidator {
                                 ? MediaType.IMAGE_PNG_VALUE
                                 : "JPEG".equalsIgnoreCase(format) ? MediaType.IMAGE_JPEG_VALUE : "";
                 int width = reader.getWidth(0), height = reader.getHeight(0);
-                if (!media.equals(image.mediaType())
+                if (!media.equals(image.getMediaType().getValue())
                         || width > ChatProtocol.IMAGE_MAX_DIMENSION
                         || height > ChatProtocol.IMAGE_MAX_DIMENSION
                         || (long) width * height > ChatProtocol.IMAGE_MAX_PIXELS)

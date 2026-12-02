@@ -1,0 +1,69 @@
+/* Figma 8650:234041: denominations are business data; the default is a hint. */
+.chat-panel .amount-picker {
+  margin-top: 16px;
+  padding: 16px;
+  border: .5px solid #ece0c7;
+  border-radius: 24px;
+  background: #5b37103d;
+  box-shadow: 0 0 16px #fff3;
+}
+.chat-panel .amount-picker > p {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #fff;
+}
+.chat-panel .amount-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.chat-panel .amount-choices button {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff1f;
+  backdrop-filter: blur(20px);
+  box-shadow: inset 3px 3px .5px -3.5px #fff4dd80,
+    inset 2px 2px 1px -2px #f9f3e5, inset -2px -2px 1px -2px #fff6e2,
+    inset 0 0 22px #f7ecd480;
+}
+.chat-panel .amount-choices button strong {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+}
+.chat-panel .amount-choices button.suggested {
+  background: linear-gradient(76.901deg, #fdc752e0 5.868%, #ffc757e0 21.623%,
+    #fffac7e0 47.883%, #fac258e0 71.095%, #fdc752e0 93.399%);
+  box-shadow: 0 0 5.6px #ffea8c40, inset 0 4px 20px #af6a6980;
+}
+.chat-panel .amount-choices .suggested strong,
+.chat-panel .amount-choices .suggested small { color: #412307; }
+.chat-panel .amount-choices small { z-index: 1; font-size: 10px; line-height: 12px; }
+.amount-pattern { position: absolute; inset: 0; pointer-events: none; }
+.amount-vein-stroke, .amount-vein { position: absolute; mix-blend-mode: screen; }
+.amount-vein-stroke { left: -23.98px; top: 36.33px; width: 156.265px; height: 22.686px; }
+.amount-vein-stroke img {
+  position: absolute; left: -5px; top: -5px;
+  width: 165.729px; height: 26.3925px; max-width: none;
+  transform: rotate(2.32deg) scaleY(-1);
+}
+.amount-vein { left: -27px; top: 28px; width: 171.217px; height: 34.782px; }
+.amount-vein img {
+  position: absolute; left: -4.807px; top: -4.8px;
+  width: 180.083px; height: 25.6871px; max-width: none;
+  transform: rotate(-6.33deg) scaleY(-1);
+}

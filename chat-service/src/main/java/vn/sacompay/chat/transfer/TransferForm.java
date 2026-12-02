@@ -33,6 +33,11 @@ public record TransferForm(
         return targetBank != null && targetAccount != null && beneficiaryName == null;
     }
 
+    public static boolean missingAllTransferDetails(List<String> missing) {
+        return missing.containsAll(
+                List.of(DraftField.AMOUNT, DraftField.ACCOUNT_NO, DraftField.BANK));
+    }
+
     public List<String> missingFields() {
         List<String> missing = new ArrayList<>();
         if (targetBank == null) missing.add(DraftField.BANK);

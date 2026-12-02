@@ -6,8 +6,7 @@ import tools.jackson.databind.*;
 
 import org.junit.jupiter.api.Test;
 
-import vn.sacompay.chat.api.dto.*;
-import vn.sacompay.chat.support.ActionType;
+import vn.sacompay.chat.api.request.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,9 +19,7 @@ class InboundMessageTest {
     void canonicalHashMatchesLegacyRawObjectHashAndPreservesPresence() throws Exception {
         String[] bodies = {
             "{\"clientMessageId\":\"a\",\"type\":\"TEXT\",\"text\":\"500k\"}",
-            "{\"text\":\"500k\",\"type\":\"TEXT\",\"clientMessageId\":\"a\",\"image\":null}",
-            "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}",
-            "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":{\"type\":\"EDIT_DRAFT\",\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":500000}}}"
+            "{\"text\":\"500k\",\"type\":\"TEXT\",\"clientMessageId\":\"a\",\"image\":null}"
         };
         Set<String> hashes = new HashSet<>();
         for (String body : bodies) {
@@ -42,16 +39,13 @@ class InboundMessageTest {
     }
 
     @Test
-    void omittedActionTypeDefaultsToFormEdit() throws Exception {
-        InboundMessage result =
-                mapper.readValue(
-                        """
-            {"clientMessageId":"a","type":"ACTION","action":{"draftId":"d","version":1,"changes":{"amount":500000}}}
-            """,
-                        InboundMessage.class);
-        assertThat(result.message().action().type()).isNull();
-        assertThat(result.message().action().effectiveType()).isEqualTo(ActionType.EDIT_DRAFT);
-        assertThat(result.message().action().changes().amount()).isEqualTo(500000L);
+    void actionIsRejectedAfterCutover() {
+        assertThatThrownBy(
+                        () ->
+                                mapper.readValue(
+                                        "{\"clientMessageId\":\"a\",\"type\":\"ACTION\"}",
+                                        InboundMessage.class))
+                .isInstanceOf(Exception.class);
     }
 
     @Test

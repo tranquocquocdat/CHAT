@@ -1,0 +1,60 @@
+/* Transfer handoff 8238:43317. Asset SVGs keep their native dimensions. */
+.chat-panel .sami-shape { background: #876638; }
+.chat-panel .sami-shape-main { width:682.109px; height:682.109px; bottom:-284.6px; left:calc(37.5% - 318.16px); opacity:1; }
+.chat-panel .sami-shape-soft { top:calc(50% - 301.229px); left:calc(62.5% - 143.349px); opacity:.7; }
+.chat-panel .sami-shape-top { top:calc(50% - 527.278px); left:calc(100% - 118.707px); opacity:.7; }
+.sami-ambient { position:absolute; width:431.182px; height:575.037px; bottom:-197.04px; left:-162px; mix-blend-mode:screen; }
+.sami-ambient img { position:absolute; width:844.38px; height:646.866px; max-width:none; left:-206.599px; top:-35.9145px; transform:rotate(104deg); }
+.sami-bottom-glow { position:absolute; width:375px; height:230.838px; bottom:0; left:calc(50% - 187.5px); mix-blend-mode:screen; }
+.sami-bottom-glow img { position:absolute; left:-100px; top:-100px; width:575px; height:430.838px; max-width:none; }
+.sami-bottom-ellipse { position:absolute; left:calc(50% - 115.13px); bottom:-103.29px; width:230.266px; height:230.266px; mix-blend-mode:screen; }
+.sami-bottom-ellipse img { position:absolute; top:-100px; left:-100px; width:430.266px; height:430.266px; max-width:none; }
+.chat-panel .sami-rich-text { display:flex; flex-direction:column; gap:12px; white-space:normal; }
+.sami-rich-text p, .sami-rich-text ul { margin:0; }
+.sami-rich-text ul { padding-left:21px; list-style:disc; }
+.message-text strong { color:#e6bb0c; font-weight:700; }
+.chat-panel .message-time { font-size:9px; opacity:.55; }
+.chat-panel .typing-state { padding:0; gap:0; }
+.chat-panel .typing-state > span:not(.sami-mark) { display:none; }
+.chat-panel .typing-state small { font-size:14px; line-height:18px; color:#e6bb0c; }
+.chat-panel .sample-tools { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.chat-panel .sample-tools:focus-within { position:static; width:auto; height:auto; clip-path:none; }
+.chat-panel .composer-footnote, .chat-panel .voice-guidance:not(.active) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.chat-panel .composer-area { padding-top:16px; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+.chat-panel .composer-bottom { min-height:40px; }
+.chat-panel .send-button:disabled { display:none; }
+.chat-panel .composer .attachment-preview { position:relative; width:80px; height:80px; padding:0; margin:12px 12px 0; border:0; background:transparent; border-radius:8px; }
+.chat-panel .composer .attachment-preview img { width:80px; height:80px; object-fit:cover; border-radius:8px; }
+.chat-panel .composer .attachment-preview > span { display:none; }
+.chat-panel .composer .attachment-preview button { position:absolute; top:4px; right:4px; width:20px; height:20px; padding:2px; border-radius:50%; color:#fff; background:#0009; }
+.chat-panel .recipient-picker { padding:16px; margin-top:16px; border:1px solid #d5be8c88; border-radius:24px; background:#5b37103d; box-shadow:0 0 20px #ffffff1f; }
+.chat-panel .recipient-picker > p { font-size:16px; line-height:20px; color:#fff; font-weight:500; margin-bottom:8px; }
+.chat-panel .beneficiary-choices { gap:0; }
+.chat-panel .beneficiary-choices button { display:flex; align-items:center; gap:8px; width:100%; border:0; border-bottom:1px solid #ffffff18; border-radius:0; background:transparent; color:#fff; padding:12px 4px; }
+.chat-panel .beneficiary-choices button:last-child { border-bottom:0; }
+.chat-panel .beneficiary-choices button:hover:not(:disabled) { background:#ffffff0d; }
+.recipient-bank-mark { display:grid !important; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; background:#fff; color:#634930 !important; font-size:8px !important; font-weight:700; margin:0 !important; }
+.recipient-copy { min-width:0; margin:0 !important; }
+.chat-panel .recipient-copy strong { color:#fff; font-size:12px; line-height:16px; font-weight:400; }
+.chat-panel .recipient-copy > span { color:#d4d4d4; font-size:12px; line-height:16px; margin-top:4px; }
+.recipient-copy i, .transfer-summary i { font-style:normal; color:#ffffff3d; padding:0 4px; }
+.chat-panel .amount-choices button { background:#ffffff12; color:#fff; border-color:#d5be8c88; }
+.chat-panel .amount-choices .suggested { border-color:#e6bb0c; }
+.chat-panel .amount-choices small, .chat-panel .draft-choices > small { color:#ebddc9; }
+.transfer-review .business-heading h2 { text-align:left; }
+.transfer-review .business-heading button { left:16px; right:auto; }
+.transfer-review .business-amount { padding:20px 0 28px; }
+.transfer-review .business-amount strong { color:#fff; }
+.transfer-summary { margin:0 0 24px; }
+.transfer-summary button { width:100%; display:flex; align-items:center; gap:8px; padding:16px 12px; color:#fff; text-align:left; border:0; font:inherit; cursor:pointer; }
+.transfer-summary button > span:not(.recipient-bank-mark):not(.review-chevron) { flex:1; min-width:0; }
+.transfer-summary strong, .transfer-summary small { display:block; overflow-wrap:anywhere; }
+.transfer-summary strong { font-weight:400; font-size:16px; line-height:24px; }
+.transfer-summary small { color:#d4d4d4; font-size:12px; line-height:16px; margin-top:4px; }
+.transfer-summary .transfer-recipient { border:1px solid #ffffff18; border-radius:12px 12px 0 0; background:#5b37104d; }
+.transfer-recipient strong { color:#e6bb0c; }
+.transfer-summary .transfer-source { border-radius:0 0 12px 12px; background:#ffffff14; }
+.transfer-summary .transfer-reference { margin-top:20px; padding:12px 8px; border-bottom:1px solid #ffffff2e; background:transparent; }
+.review-chevron { flex:none; width:20px; height:20px; }
+.transfer-review .business-edit-toggle { background:transparent; border-color:#ffffff38; }
+@media(min-width:701px) { .chat-panel { width:377px; } }

@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.MessageRequest;
 
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.ErrorCode;

@@ -52,8 +52,19 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Column(name = "base_version", nullable = false)
     private int baseVersion;
 
-    @Column(name = "user_message_id", length = 64, nullable = false)
+    @Column(name = "user_message_id", length = 64)
     private String userMessageId;
+
+    @Column(name = "operation", length = 24, nullable = false)
+    private String operation = "MESSAGE";
+
+    @Column(name = "transaction_key", length = 200, unique = true)
+    private String transactionKey;
+
+    public void lifecycle(String operation, String transactionKey) {
+        this.operation = operation;
+        this.transactionKey = transactionKey;
+    }
 
     @Lob
     @Column(name = "replay_json")

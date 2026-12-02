@@ -27,10 +27,10 @@ public class BankInfoClient {
         return http.enabled();
     }
 
-    public List<SourceAccountOption> accounts(String owner) {
+    public List<SourceAccountOption> accounts(String customerId) {
         var result = new ArrayList<SourceAccountOption>();
         var refs = new HashSet<String>();
-        for (var node : http.list(IntegrationContract.ACCOUNTS_QUERY, owner)) {
+        for (var node : http.list(IntegrationContract.ACCOUNTS_QUERY, customerId)) {
             var item = AccountResponse.read(node);
             if (!refs.add(item.ref())) throw new BankingFailure("Duplicate source account ref");
             result.add(item.toAccount());

@@ -1,9 +1,11 @@
 package vn.sacompay.chat.application;
 
+import vn.sacompay.chat.generated.model.SendResponse;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.config.ChatConfiguration;
 import vn.sacompay.chat.persistence.ChatRepository;
 import vn.sacompay.chat.support.*;
@@ -20,11 +22,12 @@ public class ChatService {
     private final MessageService messages;
     private final MessageValidator validator;
 
-    public SendResponse send(String chat, String owner, InboundMessage incoming) {
+    public SendResponse send(String chat, String customerId, InboundMessage incoming) {
         var request = incoming.message();
         validator.validate(request);
         var replay =
-                repository.replay(chat, owner, request.clientMessageId(), incoming.payloadHash());
+                repository.replay(
+                        chat, customerId, request.getClientMessageId(), incoming.payloadHash());
         if (replay != null) return replay;
         if (!config.isEnabled())
             throw new ApiException(
@@ -32,13 +35,11 @@ public class ChatService {
                     ErrorCode.SAMI_UNAVAILABLE,
                     messages.getBilingual("service.unavailable"),
                     true);
-        if (request.type() == MessageType.ACTION)
-            processor.validateEdit(owner, request.action().changes());
-        var started = repository.start(chat, owner, request, incoming.payloadHash());
+        var started = repository.start(chat, customerId, request, incoming.payloadHash());
         if (started.replay() != null) return started.replay();
         ProcessedTurn result;
         try {
-            result = processor.process(owner, started.turn(), request, started.draft());
+            result = processor.process(customerId, started.turn(), request, started.draft());
         } catch (RuntimeException e) {
             log.warn(
                     "Chat turn failed: turn_id={}, error_type={}",
@@ -49,6 +50,6 @@ public class ChatService {
                             started.draft(),
                             "Chưa xử lý được yêu cầu. Bạn hãy thử lại bằng tin nhắn mới.");
         }
-        return repository.finish(chat, owner, started, result);
+        return repository.finish(chat, customerId, started, result);
     }
 }

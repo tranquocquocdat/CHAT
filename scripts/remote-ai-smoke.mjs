@@ -50,17 +50,17 @@ await session(async path => {
   assert.ok(draft(second).version > draft(first).version);
   assert.deepEqual(await call('POST', path, payload), second);
   const edit = {
-    clientMessageId: randomUUID(), type: 'ACTION',
-    action: { type: 'EDIT_DRAFT', draftId: draft(second).draftId, version: draft(second).version, changes: { amount: 600000 } },
+    requestId: randomUUID(), version: draft(second).version, changes: { amount: 600000 },
   };
-  const edited = await call('POST', path, edit);
+  const edited = await call('PATCH', path.replace('/messages', `/drafts/${draft(second).draftId}`), edit);
   ready(edited, 600000);
   assert.ok(draft(edited).version > draft(second).version);
   const history = await call('GET', path + '?limit=2');
-  assert.deepEqual(history.items.map(m => m.messageId), edited.messages.map(m => m.messageId));
+  assert.equal(history.items.at(-1).messageId, edited.messages[0].messageId);
   assert.equal(history.hasMore, true);
   const older = await call('GET', path + '?limit=2&before=' + encodeURIComponent(history.nextCursor));
-  assert.ok(older.items.at(-1).sequence < history.items[0].sequence);
+  const a = older.items.at(-1), b = history.items[0];
+  assert.ok(Date.parse(a.createdAt) < Date.parse(b.createdAt) || (Date.parse(a.createdAt) === Date.parse(b.createdAt) && a.messageId < b.messageId));
   assert.deepEqual(older.items.map(m => m.messageId), second.messages.map(m => m.messageId));
   const conflict = await call('POST', path, { ...payload, text: '600k' }, 409);
   assert.equal(conflict.code, 'IDEMPOTENCY_CONFLICT');

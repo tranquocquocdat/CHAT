@@ -1,0 +1,2511 @@
+[
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "01 - Open session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "187501aa-17f3-4a71-935c-35db98c784c4",
+      "messages": [
+        {
+          "messageId": "d7d82ef9-efad-4644-9400-14a90c45302e",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:52.319Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "02 - Create a complete draft",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Base state for negative checks.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"9ab78470-2934-4d3a-9510-bdd6d7bf8d5e\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k tiền chợ\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "187501aa-17f3-4a71-935c-35db98c784c4",
+      "messages": [
+        {
+          "messageId": "9ab78470-2934-4d3a-9510-bdd6d7bf8d5e",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:34:52.422Z",
+          "draft": null,
+          "text": "Chuyển mẹ 500k tiền chợ"
+        },
+        {
+          "messageId": "e9d7c135-17ed-4853-b665-324481306f94",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:55.201Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "73cb1cff-206a-4cdf-bc32-1a81864f2d11",
+            "version": 1,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN THI MAI",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "107870001234",
+            "targetBank": {
+              "code": "970415",
+              "name": "VietinBank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "03 - Changed payload with same client ID",
+    "code": 409,
+    "request": {
+      "description": {
+        "content": "Expected conflict.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"9ab78470-2934-4d3a-9510-bdd6d7bf8d5e\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 600k tiền chợ\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "code": "IDEMPOTENCY_CONFLICT",
+      "message": "Message ID already used with different content.",
+      "retryable": false
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "04 - Stale form version",
+    "code": 409,
+    "request": {
+      "description": {
+        "content": "Expected conflict; current draft remains unchanged.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"94aca9c0-f98a-4911-b443-730e9f788f5e\",\n  \"type\": \"ACTION\",\n  \"action\": {\n    \"type\": \"EDIT_DRAFT\",\n    \"draftId\": \"73cb1cff-206a-4cdf-bc32-1a81864f2d11\",\n    \"version\": 999999,\n    \"changes\": {\n      \"amount\": 600000\n    }\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "code": "STALE_DRAFT",
+      "message": "Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.",
+      "retryable": false
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "05 - Other owner reads this session",
+    "code": 404,
+    "request": {
+      "description": {
+        "content": "Expected 404 for demo-bob.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [
+          {
+            "key": "limit",
+            "value": "2"
+          }
+        ],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "GET",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "code": "CHAT_NOT_FOUND",
+      "message": "Không tìm thấy phiên đang mở.",
+      "retryable": false
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "06 - Invalid history cursor",
+    "code": 400,
+    "request": {
+      "description": {
+        "content": "Expected 400.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [
+          {
+            "key": "limit",
+            "value": "2"
+          },
+          {
+            "key": "before",
+            "value": "invalid-cursor"
+          }
+        ],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "GET",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "code": "INVALID_CURSOR",
+      "message": "Invalid cursor format or belongs to different session.",
+      "retryable": false
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "07 - Reject non-UUID client ID",
+    "code": 400,
+    "request": {
+      "description": {
+        "content": "Canonical lowercase UUID required; reject before calling AI.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"not-a-uuid\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "code": "INVALID_REQUEST",
+      "message": "clientMessageId must be a canonical lowercase UUID.",
+      "retryable": false
+    }
+  },
+  {
+    "folder": "08 - Basic errors: ID conflict, stale edit, ownership, cursor",
+    "name": "08 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "187501aa-17f3-4a71-935c-35db98c784c4"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "01 - Open recipient-choice session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+      "messages": [
+        {
+          "messageId": "a959fcf1-76b0-41ac-96c3-b88458db8562",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:55.893Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "02 - Request transfer with ambiguous mother",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Only contextual recipient choices; no automatic selection.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"87b7e147-1eaf-49a7-b064-086382f4642b\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển mẹ 500k\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+      "messages": [
+        {
+          "messageId": "87b7e147-1eaf-49a7-b064-086382f4642b",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:34:55.989Z",
+          "draft": null,
+          "text": "Chuyển mẹ 500k"
+        },
+        {
+          "messageId": "d25513c6-8a61-4f15-b04f-d240f8b1dce3",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:58.479Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "9d1c405f-6c96-422c-8e3d-7a89a2d77da2",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "missingFields": [
+              "bank",
+              "account_no"
+            ],
+            "amount": 500000,
+            "beneficiaryName": null,
+            "beneficiaryOptions": [
+              {
+                "displayName": "NGUYEN THI MAI",
+                "bankCode": "970415",
+                "bankName": "VietinBank",
+                "accountNo": "107870001234"
+              },
+              {
+                "displayName": "NGUYEN VAN CUONG",
+                "bankCode": "970436",
+                "bankName": "Vietcombank",
+                "accountNo": "0123456789"
+              }
+            ],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": null,
+            "targetBank": null,
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn muốn chuyển đến ngân hàng nào?"
+        }
+      ]
+    }
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "03 - Select the first recipient option",
+    "code": 200,
+    "request": {
+      "description": {
+        "type": "text/plain",
+        "content": "Typed choice applied by PATCH, no AI and no USER message."
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+          "drafts",
+          "9d1c405f-6c96-422c-8e3d-7a89a2d77da2"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "PATCH",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"requestId\": \"c9e55e73-83a5-4c48-8919-a785d7f611d9\",\n  \"version\": 1,\n  \"changes\": {\n    \"bankCode\": \"970415\",\n    \"accountNo\": \"107870001234\"\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+      "messages": [
+        {
+          "messageId": "89d1fe56-c49c-43d1-9ce0-cfbcca7d54a5",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:01.353Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "9d1c405f-6c96-422c-8e3d-7a89a2d77da2",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN THI MAI",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "107870001234",
+            "targetBank": {
+              "code": "970415",
+              "name": "VietinBank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "04 - Retry the original recipient selection",
+    "code": 200,
+    "request": {
+      "description": {
+        "type": "text/plain",
+        "content": "Typed choice applied by PATCH, no AI and no USER message."
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+          "drafts",
+          "9d1c405f-6c96-422c-8e3d-7a89a2d77da2"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "PATCH",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"requestId\": \"c9e55e73-83a5-4c48-8919-a785d7f611d9\",\n  \"version\": 1,\n  \"changes\": {\n    \"bankCode\": \"970415\",\n    \"accountNo\": \"107870001234\"\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+      "messages": [
+        {
+          "messageId": "89d1fe56-c49c-43d1-9ce0-cfbcca7d54a5",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:01.353Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "9d1c405f-6c96-422c-8e3d-7a89a2d77da2",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN THI MAI",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "107870001234",
+            "targetBank": {
+              "code": "970415",
+              "name": "VietinBank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "05 - Read the original choice snapshot",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Historical choices are preserved as returned.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [
+          {
+            "key": "limit",
+            "value": "20"
+          }
+        ],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "GET",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "items": [
+        {
+          "messageId": "a959fcf1-76b0-41ac-96c3-b88458db8562",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:55.893Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        },
+        {
+          "messageId": "87b7e147-1eaf-49a7-b064-086382f4642b",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:34:55.989Z",
+          "draft": null,
+          "text": "Chuyển mẹ 500k"
+        },
+        {
+          "messageId": "d25513c6-8a61-4f15-b04f-d240f8b1dce3",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:34:58.479Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "9d1c405f-6c96-422c-8e3d-7a89a2d77da2",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "missingFields": [
+              "bank",
+              "account_no"
+            ],
+            "amount": 500000,
+            "beneficiaryName": null,
+            "beneficiaryOptions": [
+              {
+                "displayName": "NGUYEN THI MAI",
+                "bankCode": "970415",
+                "bankName": "VietinBank",
+                "accountNo": "107870001234"
+              },
+              {
+                "displayName": "NGUYEN VAN CUONG",
+                "bankCode": "970436",
+                "bankName": "Vietcombank",
+                "accountNo": "0123456789"
+              }
+            ],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": null,
+            "targetBank": null,
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn muốn chuyển đến ngân hàng nào?"
+        },
+        {
+          "messageId": "89d1fe56-c49c-43d1-9ce0-cfbcca7d54a5",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:01.353Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "9d1c405f-6c96-422c-8e3d-7a89a2d77da2",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN THI MAI",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "107870001234",
+            "targetBank": {
+              "code": "970415",
+              "name": "VietinBank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ],
+      "nextCursor": null,
+      "hasMore": false
+    }
+  },
+  {
+    "folder": "09 - Beneficiary options: duplicate name, select, replay, history",
+    "name": "06 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "5229b0c3-cd72-453f-bc99-8bd6f9ea99f9"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  },
+  {
+    "folder": "10 - Topup options: missing amount, suggested choice, history",
+    "name": "01 - Open session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+      "messages": [
+        {
+          "messageId": "01c927bd-e82c-4f3a-95ba-ebac02b1660f",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:01.713Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "10 - Topup options: missing amount, suggested choice, history",
+    "name": "02 - Ask to top up without denomination",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "The default is only a hint; amount remains null.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"81b26b0d-3903-4c65-9bdf-0f62029acddc\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp cho số 0981234567\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+      "messages": [
+        {
+          "messageId": "81b26b0d-3903-4c65-9bdf-0f62029acddc",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:01.815Z",
+          "draft": null,
+          "text": "Nạp cho số 0981234567"
+        },
+        {
+          "messageId": "a8563287-7e14-4363-8f93-da42895b1c44",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:04.086Z",
+          "draft": {
+            "taskType": "mobile.topup",
+            "draftId": "26d7d357-cdcc-4baf-a142-5808afecc357",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "fee": 0,
+            "missingFields": [
+              "amount"
+            ],
+            "amount": null,
+            "amountOptions": [
+              10000,
+              20000,
+              30000,
+              50000,
+              100000,
+              200000,
+              300000,
+              500000
+            ],
+            "defaultAmount": 100000,
+            "phoneNumber": "0981234567",
+            "providerCode": "VIETTEL",
+            "providerName": "Viettel",
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "totalAmount": null
+          },
+          "text": "Bạn muốn nạp mệnh giá nào?"
+        }
+      ]
+    }
+  },
+  {
+    "folder": "10 - Topup options: missing amount, suggested choice, history",
+    "name": "03 - Explicitly choose the suggested denomination",
+    "code": 200,
+    "request": {
+      "description": {
+        "type": "text/plain",
+        "content": "Typed choice applied by PATCH, no AI and no USER message."
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+          "drafts",
+          "26d7d357-cdcc-4baf-a142-5808afecc357"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "PATCH",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"requestId\": \"40f54218-102a-4c02-9756-1ee986637984\",\n  \"version\": 1,\n  \"changes\": {\n    \"amount\": 100000\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+      "messages": [
+        {
+          "messageId": "44a774af-298b-4425-989b-6b420c48a712",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:06.468Z",
+          "draft": {
+            "taskType": "mobile.topup",
+            "draftId": "26d7d357-cdcc-4baf-a142-5808afecc357",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "fee": 0,
+            "missingFields": [],
+            "amount": 100000,
+            "amountOptions": [
+              10000,
+              20000,
+              30000,
+              50000,
+              100000,
+              200000,
+              300000,
+              500000
+            ],
+            "defaultAmount": 100000,
+            "phoneNumber": "0981234567",
+            "providerCode": "VIETTEL",
+            "providerName": "Viettel",
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "totalAmount": 100000
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu nạp điện thoại nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "10 - Topup options: missing amount, suggested choice, history",
+    "name": "04 - Latest topup history",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Keyset history, chronological items. POST and GET share message IDs.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [
+          {
+            "key": "limit",
+            "value": "2"
+          }
+        ],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "GET",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "items": [
+        {
+          "messageId": "44a774af-298b-4425-989b-6b420c48a712",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:06.468Z",
+          "draft": {
+            "taskType": "mobile.topup",
+            "draftId": "26d7d357-cdcc-4baf-a142-5808afecc357",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "fee": 0,
+            "missingFields": [],
+            "amount": 100000,
+            "amountOptions": [
+              10000,
+              20000,
+              30000,
+              50000,
+              100000,
+              200000,
+              300000,
+              500000
+            ],
+            "defaultAmount": 100000,
+            "phoneNumber": "0981234567",
+            "providerCode": "VIETTEL",
+            "providerName": "Viettel",
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "totalAmount": 100000
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu nạp điện thoại nhé."
+        }
+      ],
+      "nextCursor": "djI6MWRjMGQ4OTQtZmYzOS00ZDFmLTk1NTMtYWU2ZGZmYTBhYWYwOjE3OTYwOTYxMDQxNjU6NDBmNTQyMTgtMTAyYS00YzAyLTk3NTYtMWVlOTg2NjM3OTg0",
+      "hasMore": true
+    }
+  },
+  {
+    "folder": "10 - Topup options: missing amount, suggested choice, history",
+    "name": "05 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "1dc0d894-ff39-4d1f-9553-ae6dffa0aaf0"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  },
+  {
+    "folder": "11 - Transfer: missing bank and account, empty contacts",
+    "name": "01 - Open empty-contact session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57",
+      "messages": [
+        {
+          "messageId": "35bc5622-4225-4ec0-9706-0a0cb650ab29",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:06.777Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "11 - Transfer: missing bank and account, empty contacts",
+    "name": "02 - Amount known, missing recipient",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Mobile displays Chat text; no choices when beneficiaryOptions is empty.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"61e3dc62-a359-4f46-aa62-e8ace014c7ca\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển 500k\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57",
+      "messages": [
+        {
+          "messageId": "61e3dc62-a359-4f46-aa62-e8ace014c7ca",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:06.871Z",
+          "draft": null,
+          "text": "Chuyển 500k"
+        },
+        {
+          "messageId": "0fb37333-c77e-4219-8ac2-b01d148a7331",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:09.056Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "fd67035e-2dae-440d-96fe-0a78d08e4987",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "missingFields": [
+              "bank",
+              "account_no"
+            ],
+            "amount": 500000,
+            "beneficiaryName": null,
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": null,
+            "targetBank": null,
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn muốn chuyển đến ngân hàng nào?"
+        }
+      ]
+    }
+  },
+  {
+    "folder": "11 - Transfer: missing bank and account, empty contacts",
+    "name": "03 - Supply bank and account as TEXT",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Chat verifies official name, retains amount and returns the same draft ready for business confirmation.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"456aef04-491f-46fd-ae4c-dd4c88e39ee7\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển đến STK 0123456789 tại Vietcombank\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57",
+      "messages": [
+        {
+          "messageId": "456aef04-491f-46fd-ae4c-dd4c88e39ee7",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:09.159Z",
+          "draft": null,
+          "text": "Chuyển đến STK 0123456789 tại Vietcombank"
+        },
+        {
+          "messageId": "d21872b0-89b6-49d2-88c8-180db5ed3051",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:11.901Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "fd67035e-2dae-440d-96fe-0a78d08e4987",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN VAN CUONG",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "0123456789",
+            "targetBank": {
+              "code": "970436",
+              "name": "Vietcombank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "11 - Transfer: missing bank and account, empty contacts",
+    "name": "04 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "2f7f99ba-3af1-45e7-98a7-f7b7d9aefe57"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "01 - Open recipient-choice session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "29099764-3c41-4b4a-9dcf-d09a99526010",
+      "messages": [
+        {
+          "messageId": "3fec880f-8e14-4dda-9723-fb8dd1df2284",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:12.109Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "02 - Request transfer with ambiguous mother",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Only contextual recipient choices; no automatic selection.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "29099764-3c41-4b4a-9dcf-d09a99526010",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"1be1764f-5623-4b68-83a2-a2fdafd617e9\",\n  \"type\": \"TEXT\",\n  \"text\": \"Chuyển anh Cường 500k\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "29099764-3c41-4b4a-9dcf-d09a99526010",
+      "messages": [
+        {
+          "messageId": "1be1764f-5623-4b68-83a2-a2fdafd617e9",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:12.195Z",
+          "draft": null,
+          "text": "Chuyển anh Cường 500k"
+        },
+        {
+          "messageId": "98e8ad7c-c5b8-4f6b-8661-03d36c141f63",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:14.543Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "1357f6f4-6e50-45d6-9b84-a36df9fbd58a",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "missingFields": [
+              "bank",
+              "account_no"
+            ],
+            "amount": 500000,
+            "beneficiaryName": null,
+            "beneficiaryOptions": [
+              {
+                "displayName": "NGUYEN VAN CUONG",
+                "bankCode": "970436",
+                "bankName": "Vietcombank",
+                "accountNo": "0123456789"
+              },
+              {
+                "displayName": "TRAN VAN CUONG",
+                "bankCode": "970407",
+                "bankName": "Techcombank",
+                "accountNo": "19030000998866"
+              }
+            ],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": null,
+            "targetBank": null,
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn muốn chuyển đến ngân hàng nào?"
+        }
+      ]
+    }
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "03 - Select the first recipient option",
+    "code": 200,
+    "request": {
+      "description": {
+        "type": "text/plain",
+        "content": "Typed choice applied by PATCH, no AI and no USER message."
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "29099764-3c41-4b4a-9dcf-d09a99526010",
+          "drafts",
+          "1357f6f4-6e50-45d6-9b84-a36df9fbd58a"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "PATCH",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"requestId\": \"b479885d-2630-4297-86df-4cc6b8350d31\",\n  \"version\": 1,\n  \"changes\": {\n    \"bankCode\": \"970436\",\n    \"accountNo\": \"0123456789\"\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "29099764-3c41-4b4a-9dcf-d09a99526010",
+      "messages": [
+        {
+          "messageId": "ecd504e2-e5f0-4145-8bf4-018fc1b7f433",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:17.332Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "1357f6f4-6e50-45d6-9b84-a36df9fbd58a",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN VAN CUONG",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "0123456789",
+            "targetBank": {
+              "code": "970436",
+              "name": "Vietcombank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "04 - Retry the original recipient selection",
+    "code": 200,
+    "request": {
+      "description": {
+        "type": "text/plain",
+        "content": "Typed choice applied by PATCH, no AI and no USER message."
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "29099764-3c41-4b4a-9dcf-d09a99526010",
+          "drafts",
+          "1357f6f4-6e50-45d6-9b84-a36df9fbd58a"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "PATCH",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"requestId\": \"b479885d-2630-4297-86df-4cc6b8350d31\",\n  \"version\": 1,\n  \"changes\": {\n    \"bankCode\": \"970436\",\n    \"accountNo\": \"0123456789\"\n  }\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "29099764-3c41-4b4a-9dcf-d09a99526010",
+      "messages": [
+        {
+          "messageId": "ecd504e2-e5f0-4145-8bf4-018fc1b7f433",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:17.332Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "1357f6f4-6e50-45d6-9b84-a36df9fbd58a",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN VAN CUONG",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "0123456789",
+            "targetBank": {
+              "code": "970436",
+              "name": "Vietcombank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "05 - Read the original choice snapshot",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Historical choices are preserved as returned.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "29099764-3c41-4b4a-9dcf-d09a99526010",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [
+          {
+            "key": "limit",
+            "value": "20"
+          }
+        ],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "GET",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "items": [
+        {
+          "messageId": "3fec880f-8e14-4dda-9723-fb8dd1df2284",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:12.109Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        },
+        {
+          "messageId": "1be1764f-5623-4b68-83a2-a2fdafd617e9",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:12.195Z",
+          "draft": null,
+          "text": "Chuyển anh Cường 500k"
+        },
+        {
+          "messageId": "98e8ad7c-c5b8-4f6b-8661-03d36c141f63",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:14.543Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "1357f6f4-6e50-45d6-9b84-a36df9fbd58a",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "missingFields": [
+              "bank",
+              "account_no"
+            ],
+            "amount": 500000,
+            "beneficiaryName": null,
+            "beneficiaryOptions": [
+              {
+                "displayName": "NGUYEN VAN CUONG",
+                "bankCode": "970436",
+                "bankName": "Vietcombank",
+                "accountNo": "0123456789"
+              },
+              {
+                "displayName": "TRAN VAN CUONG",
+                "bankCode": "970407",
+                "bankName": "Techcombank",
+                "accountNo": "19030000998866"
+              }
+            ],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": null,
+            "targetBank": null,
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn muốn chuyển đến ngân hàng nào?"
+        },
+        {
+          "messageId": "ecd504e2-e5f0-4145-8bf4-018fc1b7f433",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:17.332Z",
+          "draft": {
+            "taskType": "transfer.domestic",
+            "draftId": "1357f6f4-6e50-45d6-9b84-a36df9fbd58a",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "missingFields": [],
+            "amount": 500000,
+            "beneficiaryName": "NGUYEN VAN CUONG",
+            "beneficiaryOptions": [],
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "targetAccount": "0123456789",
+            "targetBank": {
+              "code": "970436",
+              "name": "Vietcombank"
+            },
+            "transferContent": "Chuyen tien Sami"
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu chuyển tiền nhé."
+        }
+      ],
+      "nextCursor": null,
+      "hasMore": false
+    }
+  },
+  {
+    "folder": "12 - Transfer: two recipients named Cuong, select, replay, history",
+    "name": "06 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "29099764-3c41-4b4a-9dcf-d09a99526010"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  },
+  {
+    "folder": "13 - Topup: amount known, missing phone, fill by text",
+    "name": "01 - Open session",
+    "code": 201,
+    "request": {
+      "description": {
+        "content": "Creates a new session. Run each folder in order.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "bd7855f0-a8d9-49f1-9a3e-3f93161eb581",
+      "messages": [
+        {
+          "messageId": "566cfc83-b399-460a-a7e0-d2c767f57933",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:17.665Z",
+          "draft": null,
+          "text": "Hello! Sami helps you prepare a transfer or phone topup draft. Enter a request or send an image with the details."
+        }
+      ],
+      "config": {
+        "imageEnabled": true,
+        "imageLimitBytes": 2097152,
+        "textLimit": 500
+      }
+    }
+  },
+  {
+    "folder": "13 - Topup: amount known, missing phone, fill by text",
+    "name": "02 - Denomination known, missing phone",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Do not render denomination buttons because amount is already filled, even if amountOptions is nonempty.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "bd7855f0-a8d9-49f1-9a3e-3f93161eb581",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"1fcce14a-facd-4d39-b44d-003e4f04e9a5\",\n  \"type\": \"TEXT\",\n  \"text\": \"Nạp 100k\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "bd7855f0-a8d9-49f1-9a3e-3f93161eb581",
+      "messages": [
+        {
+          "messageId": "1fcce14a-facd-4d39-b44d-003e4f04e9a5",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:17.747Z",
+          "draft": null,
+          "text": "Nạp 100k"
+        },
+        {
+          "messageId": "a39f4df8-b6ef-4116-b2dc-5a449c1639c4",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:19.962Z",
+          "draft": {
+            "taskType": "mobile.topup",
+            "draftId": "762d6acc-2b2b-4783-bd9d-6dde5eea9494",
+            "version": 1,
+            "status": "PENDING_INPUT",
+            "fee": 0,
+            "missingFields": [
+              "phone_number"
+            ],
+            "amount": 100000,
+            "amountOptions": [
+              10000,
+              20000,
+              30000,
+              50000,
+              100000,
+              200000,
+              300000,
+              500000
+            ],
+            "defaultAmount": 100000,
+            "phoneNumber": null,
+            "providerCode": null,
+            "providerName": null,
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "totalAmount": 100000
+          },
+          "text": "Bạn muốn nạp cho số điện thoại nào?"
+        }
+      ]
+    }
+  },
+  {
+    "folder": "13 - Topup: amount known, missing phone, fill by text",
+    "name": "03 - Supply phone as TEXT",
+    "code": 200,
+    "request": {
+      "description": {
+        "content": "Retain denomination and resolve carrier; redirect only on PENDING_CONFIRM and valid complete data.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "bd7855f0-a8d9-49f1-9a3e-3f93161eb581",
+          "messages"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "POST",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"clientMessageId\": \"93b29659-e57c-4900-9049-e2791f4d8830\",\n  \"type\": \"TEXT\",\n  \"text\": \"Số điện thoại 0981234567\"\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
+      },
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": {
+      "chatId": "bd7855f0-a8d9-49f1-9a3e-3f93161eb581",
+      "messages": [
+        {
+          "messageId": "93b29659-e57c-4900-9049-e2791f4d8830",
+          "role": "USER",
+          "createdAt": "2026-12-01T03:35:20.037Z",
+          "draft": null,
+          "text": "Số điện thoại 0981234567"
+        },
+        {
+          "messageId": "03a4f754-1791-4e60-bb90-4f5b98f49831",
+          "role": "SAMI",
+          "createdAt": "2026-12-01T03:35:22.361Z",
+          "draft": {
+            "taskType": "mobile.topup",
+            "draftId": "762d6acc-2b2b-4783-bd9d-6dde5eea9494",
+            "version": 2,
+            "status": "PENDING_CONFIRM",
+            "fee": 0,
+            "missingFields": [],
+            "amount": 100000,
+            "amountOptions": [
+              10000,
+              20000,
+              30000,
+              50000,
+              100000,
+              200000,
+              300000,
+              500000
+            ],
+            "defaultAmount": 100000,
+            "phoneNumber": "0981234567",
+            "providerCode": "VIETTEL",
+            "providerName": "Viettel",
+            "sourceAccount": {
+              "ref": "source-demo",
+              "display": "SacomPay •• 6789"
+            },
+            "totalAmount": 100000
+          },
+          "text": "Bạn kiểm tra thông tin trên phiếu nạp điện thoại nhé."
+        }
+      ]
+    }
+  },
+  {
+    "folder": "13 - Topup: amount known, missing phone, fill by text",
+    "name": "04 - Close session",
+    "code": 204,
+    "request": {
+      "description": {
+        "content": "Ends this folder’s session.",
+        "type": "text/plain"
+      },
+      "url": {
+        "protocol": "http",
+        "port": "8080",
+        "path": [
+          "sami",
+          "v1",
+          "chats",
+          "bd7855f0-a8d9-49f1-9a3e-3f93161eb581"
+        ],
+        "host": [
+          "127",
+          "0",
+          "0",
+          "1"
+        ],
+        "query": [],
+        "variable": []
+      },
+      "header": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "X-LanguageCode",
+          "value": "vi"
+        }
+      ],
+      "method": "DELETE",
+      "auth": {
+        "type": "noauth",
+        "noauth": []
+      }
+    },
+    "body": null
+  }
+]

@@ -1,6 +1,7 @@
 package vn.sacompay.chat.transfer;
 
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
 import vn.sacompay.chat.support.ChatProtocol;
@@ -12,38 +13,37 @@ import java.util.Objects;
 public final class DraftActions {
     private DraftActions() {}
 
-    public static void validateAction(TaskDraft draft, ActionInput action) {
-        if (draft == null
-                || action == null
-                || !Objects.equals(draft.draftId(), action.draftId())
-                || action.version() == null
-                || action.version() != draft.version()) throw ApiException.stale();
-        validateChanges(action.changes(), draft.taskType());
-    }
-
     public static void validateChanges(DraftChanges changes) {
-        if (changes == null || changes.isEmpty())
+        if (changes == null
+                || (changes.getBankCode() == null
+                        && changes.getAccountNo() == null
+                        && changes.getAmount() == null
+                        && changes.getReference() == null
+                        && changes.getSourceAccountRef() == null
+                        && changes.getPhoneNumber() == null))
             throw ApiException.bad("Thay đổi phiếu không hợp lệ.");
-        if (changes.amount() != null && (changes.amount() <= 0 || changes.amount() > 999999999999L))
+        if (changes.getAmount() != null
+                && (changes.getAmount() <= 0 || changes.getAmount() > 999999999999L))
             throw ApiException.bad("Số tiền không hợp lệ.");
-        validateText(changes.bankCode(), 128, false);
-        validateText(changes.accountNo(), 128, false);
-        validateText(changes.reference(), ChatProtocol.REFERENCE_LIMIT, true);
-        validateText(changes.sourceAccountRef(), 128, false);
-        validateText(changes.phoneNumber(), 128, false);
-        if (changes.accountNo() != null && !AccountIdentifier.valid(changes.accountNo()))
+        validateText(changes.getBankCode(), 128, false);
+        validateText(changes.getAccountNo(), 128, false);
+        validateText(changes.getReference(), ChatProtocol.REFERENCE_LIMIT, true);
+        validateText(changes.getSourceAccountRef(), 128, false);
+        validateText(changes.getPhoneNumber(), 128, false);
+        if (changes.getAccountNo() != null && !AccountIdentifier.valid(changes.getAccountNo()))
             throw ApiException.bad("Thông tin sửa phiếu không hợp lệ.");
-        if (changes.phoneNumber() != null && PhoneNumbers.normalize(changes.phoneNumber()) == null)
+        if (changes.getPhoneNumber() != null
+                && PhoneNumbers.normalize(changes.getPhoneNumber()) == null)
             throw ApiException.bad("Số điện thoại không hợp lệ.");
     }
 
-    private static void validateChanges(DraftChanges changes, TaskType task) {
+    public static void validateChanges(DraftChanges changes, TaskType task) {
         validateChanges(changes);
         if (task == TaskType.TOPUP
-                ? changes.bankCode() != null
-                        || changes.accountNo() != null
-                        || changes.reference() != null
-                : changes.phoneNumber() != null)
+                ? changes.getBankCode() != null
+                        || changes.getAccountNo() != null
+                        || changes.getReference() != null
+                : changes.getPhoneNumber() != null)
             throw ApiException.bad("Trường sửa không thuộc loại phiếu hiện tại.");
     }
 

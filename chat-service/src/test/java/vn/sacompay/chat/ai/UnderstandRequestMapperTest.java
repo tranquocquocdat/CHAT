@@ -6,11 +6,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
-import vn.sacompay.chat.api.dto.ImageInput;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.model.Bank;
 import vn.sacompay.chat.model.SourceAccount;
-import vn.sacompay.chat.support.MessageType;
 import vn.sacompay.chat.transfer.TransferDraft;
 
 import java.util.List;
@@ -19,7 +18,10 @@ class UnderstandRequestMapperTest {
     private final UnderstandRequestMapper mapper = new UnderstandRequestMapper();
 
     private MessageRequest text() {
-        return new MessageRequest("client", MessageType.TEXT, "500k", null, null, null);
+        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                .text("500k")
+                .language(null)
+                .image(null);
     }
 
     @Test
@@ -48,13 +50,14 @@ class UnderstandRequestMapperTest {
     }
 
     @Test
-    void statusAndFirstMissingFieldProvideMinimalContinuationContext() {
+    void statusAndAskedFieldsProvideMinimalContinuationContext() {
         var draft = TransferDraft.builder().status("PENDING_CONFIRM").version(3).build();
         draft.progress().missingFields(List.of("bank", "account_no", "amount"));
         var state = mapper.map("t", text(), draft).taskState();
         assertThat(state.phase()).isEqualTo("NEED_CONFIRMATION");
         assertThat(state.draftVersion()).isEqualTo(3);
-        assertThat(state.lastQuestion().askedFields()).containsExactly("bank");
+        assertThat(state.lastQuestion().askedFields())
+                .containsExactly("amount", "account_no", "bank");
         assertThat(state.lastQuestion().options()).isEmpty();
         draft.status("PENDING_INPUT");
         state = mapper.map("t", text(), draft).taskState();
@@ -66,13 +69,13 @@ class UnderstandRequestMapperTest {
     @Test
     void imageIsForwardedAsIsWithoutLocalQrDataOrInventedContext() throws Exception {
         var input =
-                new MessageRequest(
-                        "i",
-                        MessageType.IMAGE,
-                        null,
-                        "en",
-                        new ImageInput("image/png", "aW1hZ2U="),
-                        null);
+                new MessageRequest("i", MessageRequest.TypeEnum.IMAGE)
+                        .text(null)
+                        .language("en")
+                        .image(
+                                new ImageInput(
+                                        ImageInput.MediaTypeEnum.fromValue("image/png"),
+                                        "aW1hZ2U="));
         var request = mapper.map("t", input, null);
         assertThat(request.taskState()).isNull();
         assertThat(request.language()).isEqualTo("en");

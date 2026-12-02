@@ -314,17 +314,21 @@ export function App() {
           draft={state.confirmation}
           banks={banks}
           accounts={!remote && bankCatalog?.identity === identity ? bankCatalog.accounts : []}
-          disabled={!!state.pending}
+          disabled={!!state.pending || state.simulating}
+          processing={state.simulating}
+          onConfirm={() => void controller.simulateTransaction()}
           feedback={
             state.pending
               ? state.pending.status === 'sending'
                 ? 'Sami đang kiểm tra thay đổi...'
                 : state.pending.error || 'Sami vẫn đang xử lý. Bạn có thể kiểm tra lại.'
-              : state.error || state.messages.filter((message) => message.role === 'SAMI').at(-1)?.text
+              : state.error || (state.confirmation.status === 'PENDING_INPUT'
+                ? state.messages.filter((message) => message.role === 'SAMI').at(-1)?.text
+                : undefined)
           }
           onRetry={state.pending && state.pending.status !== 'sending' ? () => void controller.retry() : undefined}
           onBack={controller.returnToChat}
-          onEdit={(input) => void controller.send(input)}
+          onEdit={(input) => void controller.editDraft(input)}
         />
       )}
       {state.open && !state.confirmation && (

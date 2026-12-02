@@ -1,5 +1,8 @@
 package vn.sacompay.chat.persistence;
 
+import vn.sacompay.chat.api.ChatResponses;
+import vn.sacompay.chat.generated.model.ChatMessage;
+
 import static org.assertj.core.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
@@ -11,8 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.support.ApiException;
-import vn.sacompay.chat.support.MessageType;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.transfer.TransferDraft;
 
@@ -33,33 +35,37 @@ class JpaPersistenceTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private MessageRequest text(String client, String value) {
-        return new MessageRequest(client, MessageType.TEXT, value, null, null, null);
+        return new MessageRequest(client, MessageRequest.TypeEnum.TEXT)
+                .text(value)
+                .language(null)
+                .image(null);
     }
 
     @Test
     void everySamiSnapshotReflectsThePersistedCurrentDraftIncludingFailureAndClosure() {
-        String chat = repository.open("owner").chatId();
+        String chat = repository.open("owner").getChatId();
         var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
         var draft = TransferDraft.builder().draftId(Json.id()).amount(500000L).build();
         var response = repository.finish(chat, "owner", first, new ProcessedTurn(draft, "Review"));
-        var snapshot = response.messages().getLast().draft();
-        assertThat(snapshot.version()).isEqualTo(1);
+        var snapshot = response.getMessages().getLast().getDraft();
+        assertThat(ChatResponses.version(snapshot)).isEqualTo(1);
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
                 .isEqualTo(draft.draftId());
 
         var failure = repository.start(chat, "owner", text("failure", "error"), "error-hash");
         var retained =
                 repository.finish(chat, "owner", failure, new ProcessedTurn(null, "Try again"));
-        assertThat(retained.messages().getLast().draft()).isEqualTo(snapshot);
+        assertThat(retained.getMessages().getLast().getDraft()).isEqualTo(snapshot);
         assertThat(drafts.findById(draft.draftId()).orElseThrow().getVersion()).isEqualTo(1);
 
         var close = repository.start(chat, "owner", text("close", "cancel"), "close-hash");
         var closed =
                 repository.finish(chat, "owner", close, new ProcessedTurn(null, "Cancelled", true));
-        assertThat(closed.messages().getLast().draft()).isNull();
+        assertThat(closed.getMessages().getLast().getDraft()).isNull();
         assertThat(json.node(json.write(closed)).path("messages").get(1).has("draft")).isTrue();
         assertThat(repository.replay(chat, "owner", "close", "close-hash")).isEqualTo(closed);
-        assertThat(repository.history(chat, "owner", 20, null).items().getLast().draft()).isNull();
+        assertThat(repository.history(chat, "owner", 20, null).getItems().getLast().getDraft())
+                .isNull();
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId()).isNull();
         var storedDraft = drafts.findById(draft.draftId()).orElseThrow();
         assertThat(storedDraft.getVersion()).isEqualTo(2);
@@ -69,7 +75,7 @@ class JpaPersistenceTest {
 
     @Test
     void expiredAttemptIsReclaimedOnceAndALateWorkerCannotWriteOrDuplicateHistory() {
-        String chat = repository.open("owner").chatId();
+        String chat = repository.open("owner").getChatId();
         var payload = text("retry", "transfer");
         var old = repository.start(chat, "owner", payload, "hash");
         jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turn());
@@ -97,7 +103,7 @@ class JpaPersistenceTest {
 
     @Test
     void replacementDraftWithSameVersionFencesBothCompletionAndTakeover() {
-        String chat = repository.open("owner").chatId();
+        String chat = repository.open("owner").getChatId();
         var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
         repository.finish(
                 chat,
@@ -134,7 +140,7 @@ class JpaPersistenceTest {
 
     @Test
     void failedTurnCannotBeReclaimedAndPayloadReuseCannotChangeACompletedTurn() {
-        String chat = repository.open("owner").chatId();
+        String chat = repository.open("owner").getChatId();
         var payload = text("failed", "transfer");
         var started = repository.start(chat, "owner", payload, "hash");
         jdbc.update(
@@ -179,7 +185,7 @@ class JpaPersistenceTest {
                         status -> {
                             sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
                             messages.saveAndFlush(
-                                    new ChatMessageEntity(message, chat, 1, 123, legacy));
+                                    new ChatMessageEntity(message, chat, 123, legacy));
                             turns.saveAndFlush(
                                     new ChatTurnEntity(
                                             turn,
@@ -197,9 +203,11 @@ class JpaPersistenceTest {
                 .contains("Vietcombank");
         var projected = repository.replay(chat, "owner", "legacy-client", "hash");
         assertThat(json.node(json.write(projected)).has("blocks")).isFalse();
-        assertThat(projected.messages()).hasSize(1);
-        assertThat(projected.messages().getFirst().draft().draftId()).isEqualTo("legacy-draft");
-        assertThat(projected.messages().getFirst().draft().version()).isEqualTo(1);
+        assertThat(projected.getMessages()).hasSize(1);
+        assertThat(ChatResponses.draftId(projected.getMessages().getFirst().getDraft()))
+                .isEqualTo("legacy-draft");
+        assertThat(ChatResponses.version(projected.getMessages().getFirst().getDraft()))
+                .isEqualTo(1);
         assertThat(json.write(projected))
                 .doesNotContain("\"bank_options\"")
                 .contains("Vietcombank");
@@ -207,11 +215,14 @@ class JpaPersistenceTest {
                 repository.start(
                         chat,
                         "owner",
-                        new vn.sacompay.chat.api.dto.MessageRequest(
-                                "legacy-client", null, null, null, null, null),
+                        new MessageRequest("legacy-client", null)
+                                .text(null)
+                                .language(null)
+                                .image(null),
                         "hash");
         assertThat(json.write(replay.replay())).doesNotContain("\"bank_options\"");
-        assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo(legacy);
+        assertThat(messages.findByMessageIdAndChatId(message, chat).orElseThrow().getBodyJson())
+                .isEqualTo(legacy);
         assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo(legacyReplay);
     }
 
@@ -219,12 +230,12 @@ class JpaPersistenceTest {
     void aNewEntityWithAnExistingIdCannotOverwriteMessagesOrTheCurrentDraft() {
         String chat = Json.id(), message = Json.id(), draft = Json.id();
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
-        messages.saveAndFlush(new ChatMessageEntity(message, chat, 1, 123, "original"));
+        messages.saveAndFlush(new ChatMessageEntity(message, chat, 123, "original"));
         drafts.saveAndFlush(new TaskDraftEntity(draft, chat, 1, "original", "transfer.domestic"));
         assertThatThrownBy(
                         () ->
                                 messages.saveAndFlush(
-                                        new ChatMessageEntity(message, chat, 1, 124, "overwrite")))
+                                        new ChatMessageEntity(message, chat, 124, "overwrite")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThatThrownBy(
                         () ->
@@ -232,7 +243,8 @@ class JpaPersistenceTest {
                                         new TaskDraftEntity(
                                                 draft, chat, 1, "overwrite", "transfer.domestic")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        assertThat(messages.findById(message).orElseThrow().getBodyJson()).isEqualTo("original");
+        assertThat(messages.findByMessageIdAndChatId(message, chat).orElseThrow().getBodyJson())
+                .isEqualTo("original");
         assertThat(drafts.findById(draft).orElseThrow().getBodyJson()).isEqualTo("original");
     }
 
@@ -260,25 +272,64 @@ class JpaPersistenceTest {
         tx.executeWithoutResult(
                 status -> {
                     sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
-                    messages.saveAndFlush(new ChatMessageEntity("m-" + chat, chat, 1, 123, body));
+                    messages.saveAndFlush(new ChatMessageEntity("m-" + chat, chat, 123, body));
                 });
-        assertThat(messages.findById("m-" + chat).orElseThrow().getBodyJson()).isEqualTo(body);
+        assertThat(messages.findByMessageIdAndChatId("m-" + chat, chat).orElseThrow().getBodyJson())
+                .isEqualTo(body);
         assertThatThrownBy(
                         () ->
                                 tx.executeWithoutResult(
                                         status -> {
-                                            sessions.updateNextSequence(chat, 999);
+                                            sessions.closeSession(chat);
                                             messages.saveAndFlush(
                                                     new ChatMessageEntity(
-                                                            "dup-" + chat,
-                                                            chat,
-                                                            1,
-                                                            124,
-                                                            "duplicate"));
+                                                            "m-" + chat, chat, 124, "duplicate"));
                                         }))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        assertThat(sessions.findById(chat).orElseThrow().getNextSeq()).isEqualTo(2);
-        assertThat(messages.findById("dup-" + chat)).isEmpty();
+        assertThat(sessions.findById(chat).orElseThrow().getState()).isEqualTo("ACTIVE");
+        assertThat(messages.findByMessageIdAndChatId("dup-" + chat, chat)).isEmpty();
+    }
+
+    @Test
+    void oldUserIdsNormalizeWithoutRewritingRowsAndCursorKeepsThePhysicalKey() {
+        String chat = repository.open("owner").getChatId();
+        String client = Json.id();
+        String physical = Json.id();
+        long time = System.currentTimeMillis() + 10000;
+        String legacy =
+                "{\"messageId\":\""
+                        + physical
+                        + "\",\"role\":\"USER\",\"clientMessageId\":\""
+                        + client
+                        + "\",\"text\":\"hello\",\"draft\":null}";
+        messages.saveAndFlush(new ChatMessageEntity(physical, chat, time, legacy));
+        messages.saveAndFlush(
+                new ChatMessageEntity(
+                        Json.id(),
+                        chat,
+                        time + 1,
+                        "{\"role\":\"SAMI\",\"text\":\"reply\",\"draft\":null}"));
+        var page = repository.history(chat, "owner", 2, null);
+        assertThat(page.getItems().getFirst().getMessageId()).isEqualTo(client);
+        assertThat(page.getHasMore()).isTrue();
+        assertThat(repository.history(chat, "owner", 2, page.getNextCursor()).getItems())
+                .hasSize(1);
+        assertThat(messages.findByMessageIdAndChatId(physical, chat).orElseThrow().getBodyJson())
+                .isEqualTo(legacy);
+    }
+
+    @Test
+    void userIdIsClientUuidAndIsScopedToTheChat() {
+        String client = Json.id();
+        String first = repository.open("owner").getChatId();
+        String second = repository.open("other-owner").getChatId();
+        var a = repository.start(first, "owner", text(client, "hello"), "hash");
+        var b = repository.start(second, "other-owner", text(client, "hello"), "hash");
+        assertThat(a.user().getMessageId()).isEqualTo(client);
+        assertThat(b.user().getMessageId()).isEqualTo(client);
+        assertThat(messages.findByMessageIdAndChatId(client, first)).isPresent();
+        assertThat(messages.findByMessageIdAndChatId(client, second)).isPresent();
+        assertThat(a.turn()).isNotEqualTo(b.turn());
     }
 
     @Test
@@ -318,7 +369,7 @@ class JpaPersistenceTest {
                                                             waiting.countDown();
                                                             sessions.findByIdForUpdate(chat)
                                                                     .orElseThrow();
-                                                            sessions.updateNextSequence(chat, 3);
+                                                            sessions.closeSession(chat);
                                                         }));
                 assertThat(waiting.await(5, TimeUnit.SECONDS)).isTrue();
                 assertThatThrownBy(() -> second.get(200, TimeUnit.MILLISECONDS))
@@ -326,7 +377,7 @@ class JpaPersistenceTest {
                 release.countDown();
                 first.get(5, TimeUnit.SECONDS);
                 second.get(5, TimeUnit.SECONDS);
-                assertThat(sessions.findById(chat).orElseThrow().getNextSeq()).isEqualTo(3);
+                assertThat(sessions.findById(chat).orElseThrow().getState()).isEqualTo("CLOSED");
             } finally {
                 release.countDown();
             }
@@ -337,7 +388,7 @@ class JpaPersistenceTest {
     void takeoverAndCompletionAreFencedByAttemptOwnership() {
         String chat = Json.id(), turn = Json.id(), user = Json.id();
         sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
-        messages.saveAndFlush(new ChatMessageEntity(user, chat, 1, 123, "{}"));
+        messages.saveAndFlush(new ChatMessageEntity(user, chat, 123, "{}"));
         turns.saveAndFlush(new ChatTurnEntity(turn, chat, "client", "hash", "old", 0, 0, user));
         assertThat(turns.takeOver(turn, "new", 1000, 1, null, 0)).isEqualTo(1);
         assertThat(turns.takeOver(turn, "other", 1000, 1, null, 0)).isZero();
@@ -345,5 +396,27 @@ class JpaPersistenceTest {
         assertThat(turns.complete(turn, "new", "{\"done\":true}")).isEqualTo(1);
         assertThat(turns.complete(turn, "new", "{}")).isZero();
         assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo("{\"done\":true}");
+    }
+
+    @Test
+    void timestampsStayCausalIfTheWallClockIsBehindPersistedMessages() {
+        String chat = repository.open("owner").getChatId();
+        long future = System.currentTimeMillis() + 60_000;
+        jdbc.update("UPDATE chat_message SET created_at=? WHERE chat_id=?", future, chat);
+        var started = repository.start(chat, "owner", text("time", "hello"), "time-hash");
+        var response = repository.finish(chat, "owner", started, new ProcessedTurn(null, "reply"));
+        assertThat(
+                        java.time.Instant.parse(response.getMessages().getFirst().getCreatedAt())
+                                .toEpochMilli())
+                .isEqualTo(future + 1);
+        assertThat(
+                        java.time.Instant.parse(response.getMessages().getLast().getCreatedAt())
+                                .toEpochMilli())
+                .isEqualTo(future + 2);
+        assertThat(repository.replay(chat, "owner", "time", "time-hash")).isEqualTo(response);
+        assertThat(repository.history(chat, "owner", 20, null).getItems())
+                .endsWith(
+                        response.getMessages()
+                                .toArray(vn.sacompay.chat.generated.model.ChatMessage[]::new));
     }
 }

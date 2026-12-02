@@ -29,9 +29,10 @@ final class BankingHttp {
         return !baseUrl.isBlank();
     }
 
-    JsonNode list(String query, String owner) {
+    JsonNode list(String query, String customerId) {
         if (!enabled()) throw new BankingFailure("Banking endpoint is not configured");
-        if (owner == null || owner.isBlank()) throw new BankingFailure("Missing banking owner");
+        if (customerId == null || customerId.isBlank())
+            throw new BankingFailure("Missing banking customerId");
         try {
             var request =
                     HttpRequest.newBuilder(
@@ -40,7 +41,7 @@ final class BankingHttp {
                                                     + IntegrationContract.BANKING_PREFIX
                                                     + query
                                                     + URLEncoder.encode(
-                                                            owner, StandardCharsets.UTF_8)))
+                                                            customerId, StandardCharsets.UTF_8)))
                             .timeout(timeout)
                             .header(IntegrationContract.INTERNAL_KEY_HEADER, key)
                             .header("Accept", "application/json")

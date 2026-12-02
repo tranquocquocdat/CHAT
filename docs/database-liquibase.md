@@ -102,3 +102,27 @@ Test tự động gồm fresh schema, repeat startup, tiếp nhận V1/V2 bảo 
 ## V4: loại phiếu
 
 Changeset `004-draft-task-type` thêm `transfer_draft.task_type` (VARCHAR32, NOT NULL, default `transfer.domestic`). Check constraint nhận thêm `mobile.topup`. Body, replay và lịch sử cũ giữ nguyên. Entity `TaskDraftEntity` vẫn map bảng vật lý `transfer_draft`. Xem [nạp điện thoại](mobile-topup.md).
+
+## V6: định danh tin trong phiên
+
+Changeset `006-scoped-message-identity` giữ nguyên dữ liệu và JSON, thay PK
+chat_message bằng `(chat_id,message_id)` và FK lượt bằng `(chat_id,user_message_id)`.
+USER mới dùng UUID client làm message_id; lượt cũ giữ liên kết vật lý cũ. Không thêm
+bảng/cột. Có kiểm tra tham chiếu sai phiên trước DDL. Thử migration và restart trên
+bản sao DB trước khi nâng; Oracle DDL có implicit commit. Xem [quy tắc ID](user-message-id.md).
+## Sửa phiếu và kết quả giao dịch
+
+Changeset `007-draft-lifecycle` giữ nguyên bốn bảng và JSON cũ. `chat_turn.operation`
+mặc định MESSAGE; EDIT_DRAFT và UPDATE_RESULT không có user_message_id. CHECK
+`ck_turn_operation` chỉ cho phép MESSAGE có USER và hai thao tác typed không USER.
+`transaction_key` có unique constraint, chứa taskType + transactionId cho kết quả cuối.
+Snapshot phiên bản đã xác nhận được tra trong tin SAMI lịch sử, không thêm bảng version.
+Kết quả lưu nguyên tử: trạng thái cuối của phiếu, một tin SAMI có transaction và replay.
+Không giữ transaction DB khi gọi banking hoặc tra cứu kết quả upstream.
+
+## Định danh khách hàng
+
+`ChatSessionEntity.customerId` là mã khách hàng lấy từ token đã xác thực, dùng để
+kiểm quyền phiên và gọi BankInfo/Bene. Property này vẫn map vào cột `owner_id` hiện
+có để giữ nguyên dữ liệu và migration đã áp dụng; không lưu access token vào DB.
+

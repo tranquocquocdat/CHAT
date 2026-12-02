@@ -12,7 +12,7 @@ const draft: Draft = {
   beneficiaryName: 'NGUYEN THI LAN', amount: 500000, transferContent: 'Tien cho', missingFields: [],
 };
 const sami = (id: string, sequence: number, current: Draft | null): ChatMessage => ({
-  messageId: id, sequence, role: 'SAMI', createdAt: '2026-11-26T00:00:00Z', text: 'Bạn kiểm tra phiếu nhé.', draft: current,
+  messageId: id, role: 'SAMI', createdAt: new Date(Date.UTC(2026, 10, 26) + sequence).toISOString(), text: 'Bạn kiểm tra phiếu nhé.', draft: current,
 });
 
 describe('compact message presentation', () => {
@@ -24,7 +24,7 @@ describe('compact message presentation', () => {
     const controller = new ChatController({
       create: async () => ({ chatId: 'c1', messages: [sami('s1', 1, snapshot)] }),
       post: async () => { throw new Error('unused'); },
-      history: async () => ({ items: [], nextCursor: null, hasMore: false }), close: async () => {},
+      history: async () => ({ items: [], nextCursor: null, hasMore: false }), close: async () => {}, editDraft: async () => { throw Error('unused'); }, syncTransactionResult: async () => { throw Error('unused'); },
     });
     await controller.open();
     const html = renderToStaticMarkup(<ChatPanel controller={controller} state={controller.getSnapshot()} />);
@@ -33,13 +33,13 @@ describe('compact message presentation', () => {
     expect(html).not.toContain('NGUYEN THI LAN');
     expect(html).not.toContain('supplement-form');
     expect(html).not.toContain('form bên dưới');
-    if (snapshot.missingFields.length) expect(html).toContain('Số tiền cần chuyển');
+    if (snapshot.missingFields.length) expect(html).not.toContain('Sami cần thêm thông tin:');
     expect(controller.getSnapshot().confirmation).toBeNull();
   });
 
   it('preserves leading zeros and version in edits and sends only changed fields', () => {
     expect(supplementInput(draft, { bankCode: '970418', accountNo: '0011223344', amount: '600000', reference: 'Tien cho', sourceAccountRef: 'reserve' })).toEqual({
-      type: 'ACTION', action: { type: 'EDIT_DRAFT', draftId: 'd1', version: 2, changes: { bankCode: '970418', accountNo: '0011223344', amount: 600000, sourceAccountRef: 'reserve' } },
+      draftId: 'd1', version: 2, changes: { bankCode: '970418', accountNo: '0011223344', amount: 600000, sourceAccountRef: 'reserve' },
     });
     expect(supplementInput(draft, { amount: '500000', reference: 'Tien cho' })).toBeNull();
     for (const amount of ['0', '1.5', '9007199254740992']) expect(supplementInput(draft, { amount })).toBeNull();
@@ -49,7 +49,7 @@ describe('compact message presentation', () => {
   });
 
   it('allows valid virtual-account prefixes while rejecting malformed identifiers', () => {
-    expect(supplementInput(draft, { accountNo: 'V0888309634187' })?.action?.changes).toEqual({ accountNo: 'V0888309634187' });
+    expect(supplementInput(draft, { accountNo: 'V0888309634187' })?.changes).toEqual({ accountNo: 'V0888309634187' });
     for (const accountNo of ['notanaccount', '12', 'ABC/123', 'A'.repeat(35) + '1']) expect(supplementInput(draft, { accountNo })).toBeNull();
   });
 
@@ -65,7 +65,7 @@ describe('compact message presentation', () => {
     const controller = new ChatController({
       create: async () => ({ chatId: 'c1', messages: [sami('latest', 3, null)] }),
       post: async () => { throw new Error('unused'); },
-      history: async () => ({ items: [sami('old', 1, draft)], nextCursor: null, hasMore: false }), close: async () => {},
+      history: async () => ({ items: [sami('old', 1, draft)], nextCursor: null, hasMore: false }), close: async () => {}, editDraft: async () => { throw Error('unused'); }, syncTransactionResult: async () => { throw Error('unused'); },
     });
     await controller.open();
     await controller.loadHistory();

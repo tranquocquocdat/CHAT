@@ -146,14 +146,108 @@ class ChatApiTest {
         return openResponse().path("chatId").asText();
     }
 
+    @Test
+    void greetingUsesLanguageHeaderInsteadOfAcceptLanguageOrSystemLocale() throws Exception {
+        for (String language : List.of("vi", "vi-VN", "en", "en-US")) {
+            boolean vietnamese = language.startsWith("vi");
+            var result =
+                    mvc.perform(
+                                    post("/sami/v1/chats")
+                                            .header("Authorization", "Bearer demo-alice")
+                                            .header("X-LanguageCode", language)
+                                            .header(
+                                                    "Accept-Language",
+                                                    vietnamese ? "en-US" : "vi-VN"))
+                            .andExpect(status().isCreated())
+                            .andReturn()
+                            .getResponse();
+            var body = json.readTree(result.getContentAsString());
+            String welcome = body.path("messages").get(0).path("text").asText();
+            assertThat(welcome)
+                    .startsWith(vietnamese ? "Xin chào!" : "Hello!")
+                    .doesNotContain(vietnamese ? "Hello!" : "Xin chào!");
+            var history =
+                    mvc.perform(
+                                    get("/sami/v1/chats/"
+                                                    + body.path("chatId").asText()
+                                                    + "/messages")
+                                            .header("Authorization", "Bearer demo-alice")
+                                            .header("X-LanguageCode", vietnamese ? "en" : "vi"))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse();
+            assertThat(
+                            json.readTree(history.getContentAsString())
+                                    .path("items")
+                                    .get(0)
+                                    .path("text")
+                                    .asText())
+                    .isEqualTo(welcome);
+        }
+    }
+
+    @Test
+    void greetingDefaultsToVietnameseWhenLanguageHeaderIsAbsent() throws Exception {
+        var response =
+                mvc.perform(
+                                post("/sami/v1/chats")
+                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("Accept-Language", "en-US"))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse();
+        assertThat(
+                        json.readTree(response.getContentAsString())
+                                .path("messages")
+                                .get(0)
+                                .path("text")
+                                .asText())
+                .startsWith("Xin chào!")
+                .doesNotContain("Hello!");
+    }
+
     Map<String, Object> text(String id, String value) {
-        return Map.of("clientMessageId", id, "type", "TEXT", "text", value);
+        return Map.of("clientMessageId", clientId(id), "type", "TEXT", "text", value);
+    }
+
+    @Test
+    void rejectsNonUuidClientIdsBeforeCallingAi() throws Exception {
+        String chat = open();
+        int before = calls.get();
+        for (String id : List.of("abc", "65edf0d200a0460687f9b2bbe8b8edcf", "1-1-1-1-1")) {
+            mvc.perform(
+                            post("/sami/v1/chats/" + chat + "/messages")
+                                    .header("Authorization", "Bearer demo-alice")
+                                    .contentType("application/json")
+                                    .content(
+                                            json.writeValueAsString(
+                                                    Map.of(
+                                                            "clientMessageId",
+                                                            id,
+                                                            "type",
+                                                            "TEXT",
+                                                            "text",
+                                                            "hello"))))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(calls.get()).isEqualTo(before);
+    }
+
+    String clientId(String label) {
+        return UUID.nameUUIDFromBytes(label.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .toString();
     }
 
     JsonNode send(String chat, Object payload) throws Exception {
         return json.readTree(
                 mvc.perform(
-                                post("/sami/v1/chats/" + chat + "/messages")
+                                (payload instanceof Map<?, ?> map && map.containsKey("requestId")
+                                                ? patch(
+                                                        "/sami/v1/chats/"
+                                                                + chat
+                                                                + "/drafts/"
+                                                                + editDraftId)
+                                                : post("/sami/v1/chats/" + chat + "/messages"))
                                         .header("Authorization", "Bearer demo-alice")
                                         .contentType("application/json")
                                         .content(json.writeValueAsString(payload)))
@@ -178,27 +272,24 @@ class ChatApiTest {
     }
 
     JsonNode sami(JsonNode response) {
-        return response.path("messages").get(1);
+        return response.path("messages").get(response.path("messages").size() - 1);
     }
 
     JsonNode draft(JsonNode response) {
         return sami(response).path("draft");
     }
 
+    private String editDraftId;
+
     Map<String, Object> edit(String id, JsonNode draft, Map<String, Object> changes) {
+        editDraftId = draft.path("draftId").asText();
         return Map.of(
-                "clientMessageId",
-                id,
-                "type",
-                "ACTION",
-                "action",
-                Map.of(
-                        "draftId",
-                        draft.path("draftId").asText(),
-                        "version",
-                        draft.path("version").asInt(),
-                        "changes",
-                        changes));
+                "requestId",
+                clientId(id),
+                "version",
+                draft.path("version").asInt(),
+                "changes",
+                changes);
     }
 
     @Test
@@ -207,7 +298,7 @@ class ChatApiTest {
         assertThat(opening.size()).isEqualTo(3);
         assertThat(opening.has("phase")).isFalse();
         JsonNode greeting = opening.path("messages").get(0);
-        assertThat(greeting.path("sequence").asInt()).isEqualTo(1);
+        assertThat(greeting.has("sequence")).isFalse();
         assertThat(greeting.has("draft")).isTrue();
         assertThat(greeting.path("draft").isNull()).isTrue();
         String chat = opening.path("chatId").asText();
@@ -223,8 +314,9 @@ class ChatApiTest {
         JsonNode ready = draft(complete);
         assertThat(complete.size()).isEqualTo(2);
         assertThat(complete.path("messages").size()).isEqualTo(2);
-        assertThat(complete.path("messages").get(0).path("clientMessageId").asText())
-                .isEqualTo("second");
+        assertThat(complete.path("messages").get(0).path("messageId").asText())
+                .isEqualTo(clientId("second"));
+        assertThat(complete.path("messages").get(0).has("clientMessageId")).isFalse();
         assertThat(ready.path("draftId")).isEqualTo(initial.path("draftId"));
         assertThat(ready.path("version").asInt()).isEqualTo(2);
         assertThat(ready.path("amount").asLong()).isEqualTo(500000);
@@ -301,7 +393,7 @@ class ChatApiTest {
                                 .header("Authorization", "Bearer demo-alice")
                                 .contentType("application/json")
                                 .content(
-                                        "{\"clientMessageId\":\"gif\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/gif\",\"dataBase64\":\"AA==\"}}"))
+                                        "{\"clientMessageId\":\"c8939110-ee3d-4e03-a970-e40495ec8259\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/gif\",\"dataBase64\":\"AA==\"}}"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_IMAGE"));
         mvc.perform(
@@ -309,7 +401,7 @@ class ChatApiTest {
                                 .header("Authorization", "Bearer demo-alice")
                                 .contentType("application/json")
                                 .content(
-                                        "{\"clientMessageId\":\"empty\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/png\",\"dataBase64\":\"\"}}"))
+                                        "{\"clientMessageId\":\"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/png\",\"dataBase64\":\"\"}}"))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.code").value("IMAGE_TOO_LARGE"));
         assertThat(
@@ -333,7 +425,11 @@ class ChatApiTest {
         assertThat(send(chat, edit)).isEqualTo(updated);
         assertThat(calls.get()).isEqualTo(before);
         mvc.perform(
-                        post("/sami/v1/chats/" + chat + "/messages")
+                        patch(
+                                        "/sami/v1/chats/"
+                                                + chat
+                                                + "/drafts/"
+                                                + original.path("draftId").asText())
                                 .header("Authorization", "Bearer demo-alice")
                                 .contentType("application/json")
                                 .content(
@@ -342,7 +438,11 @@ class ChatApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("STALE_DRAFT"));
         mvc.perform(
-                        post("/sami/v1/chats/" + chat + "/messages")
+                        patch(
+                                        "/sami/v1/chats/"
+                                                + chat
+                                                + "/drafts/"
+                                                + original.path("draftId").asText())
                                 .header("Authorization", "Bearer demo-alice")
                                 .contentType("application/json")
                                 .content(
@@ -376,21 +476,28 @@ class ChatApiTest {
     }
 
     @Test
-    void sequenceCursorSurvivesTimestampTiesAndNewMessagesBetweenPages() throws Exception {
+    void timestampCursorSurvivesTiesAndNewMessagesBetweenPages() throws Exception {
         String chat = open();
         send(chat, text("first", "VCB STK 0123456789"));
         send(chat, text("second", "500k"));
-        jdbc.update("UPDATE chat_message SET created_at=123 WHERE chat_id=?", chat);
+        jdbc.update("UPDATE chat_message SET created_at=0 WHERE chat_id=?", chat);
+        var expected =
+                jdbc.queryForList(
+                        "SELECT message_id FROM chat_message WHERE chat_id=? ORDER BY created_at,message_id",
+                        String.class,
+                        chat);
         JsonNode newest = history(chat, null);
         assertThat(newest.path("hasMore").asBoolean()).isTrue();
-        assertThat(newest.path("items").get(0).path("sequence").asInt()).isEqualTo(4);
+        assertThat(newest.path("items").get(0).has("sequence")).isFalse();
         send(chat, text("new", "hello"));
         JsonNode older = history(chat, newest.path("nextCursor").asText());
         JsonNode oldest = history(chat, older.path("nextCursor").asText());
-        assertThat(older.path("items").get(0).path("sequence").asInt()).isEqualTo(2);
-        assertThat(older.path("items").get(1).path("sequence").asInt()).isEqualTo(3);
+
         assertThat(oldest.path("items").size()).isEqualTo(1);
-        assertThat(oldest.path("items").get(0).path("sequence").asInt()).isEqualTo(1);
+        var actual = new java.util.ArrayList<String>();
+        for (var page : List.of(oldest, older, newest))
+            page.path("items").forEach(item -> actual.add(item.path("messageId").asText()));
+        assertThat(actual).containsExactlyElementsOf(expected);
         assertThat(oldest.path("hasMore").asBoolean()).isFalse();
         assertThat(oldest.path("nextCursor").isNull()).isTrue();
         String other = open();
@@ -502,7 +609,7 @@ class ChatApiTest {
                         chat,
                         Map.of(
                                 "clientMessageId",
-                                "image",
+                                clientId("image"),
                                 "type",
                                 "IMAGE",
                                 "image",
@@ -554,7 +661,7 @@ class ChatApiTest {
                                         .contentType("application/json")
                                         .content(
                                                 """
-                    {"clientMessageId":"header-language","type":"TEXT","text":"500k","language":"vi"}
+                    {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
                     """))
                         .andExpect(status().isOk())
                         .andReturn()
@@ -573,7 +680,7 @@ class ChatApiTest {
                                         .contentType("application/json")
                                         .content(
                                                 """
-                    {"clientMessageId":"header-language","type":"TEXT","text":"500k","language":"vi"}
+                    {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
                     """))
                         .andExpect(status().isOk())
                         .andExpect(header().string("X-TraceId", "retry-trace"))

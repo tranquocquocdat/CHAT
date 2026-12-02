@@ -12,9 +12,9 @@ function deferred<T>() {
 const message = (
   id: string, sequence: number, role: 'USER' | 'SAMI' = 'SAMI', clientId?: string,
 ): ChatMessage => {
-  const base = { messageId: id, sequence, createdAt: '2026-11-15T08:00:00Z' };
+  const base = { messageId: id, createdAt: new Date(Date.UTC(2026, 10, 15) + sequence).toISOString() };
   return role === 'USER'
-    ? { ...base, role, clientMessageId: clientId, text: '500k', draft: null }
+    ? { ...base, messageId: clientId || id, role, text: '500k', draft: null }
     : { ...base, role, text: `Tin ${sequence}`, draft: null };
 };
 const response = (payload: SendPayload): PostResponse => ({
@@ -30,6 +30,8 @@ function apiWith(overrides: Partial<ChatApi> = {}): ChatApi {
     post: async (_chat, payload) => response(payload),
     history: async () => ({ items: [message('greeting', 1)], nextCursor: null, hasMore: false }),
     close: async () => undefined,
+    editDraft: async () => { throw Error('Not configured in this test'); },
+    syncTransactionResult: async () => { throw Error('Not configured in this test'); },
     ...overrides,
   };
 }
@@ -66,39 +68,13 @@ describe('ChatController session and delivery behavior', () => {
   });
 
 
-  it('keeps the exact typed edit for retry and applies the current draft snapshot', async () => {
+  it('keeps text retry unchanged after a network loss', async () => {
     const sent: SendPayload[] = [];
-    const controller = new ChatController(
-      apiWith({
-        post: async (_id, payload) => {
-          sent.push(payload);
-          if (sent.length === 1) throw new Error('response lost');
-          const completed = response(payload);
-          return completed;
-        },
-      }),
-    );
+    const controller = new ChatController(apiWith({ post: async (_chat, payload) => { sent.push(payload); if (sent.length === 1) throw Error('lost'); return response(payload); } }));
     await controller.open();
-    const changes = { amount: 700000, reference: 'Tien cho' };
-    await controller.send({
-      type: 'ACTION',
-      action: { type: 'EDIT_DRAFT', draftId: 'd1', version: 2, changes },
-    });
-    changes.amount = 1;
-    expect(controller.getSnapshot().messages.at(-1)?.text).toBe('Cập nhật phiếu');
-    const action = controller.getSnapshot().pending?.payload.action;
-    expect(action?.type).toBe('EDIT_DRAFT');
-    if (action?.type === 'EDIT_DRAFT') expect(Object.isFrozen(action.changes)).toBe(true);
+    await controller.send({ type: 'TEXT', text: '500k' });
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
-    expect(sent[1].action).toEqual({
-      type: 'EDIT_DRAFT',
-      draftId: 'd1',
-      version: 2,
-      changes: { amount: 700000, reference: 'Tien cho' },
-    });
-    expect(sent[1]).not.toHaveProperty('text');
-    expect(controller.getSnapshot().messages.at(-1)?.draft).toBeNull();
   });
 
   it('rejects overlong composer text and disabled images without adding a turn', async () => {
@@ -157,14 +133,14 @@ describe('ChatController session and delivery behavior', () => {
     expect(sent[1].image?.dataBase64).toBe('original-image');
     expect(controller.getSnapshot().messages.map((item) => item.messageId)).toEqual([
       'greeting',
-      'user-2',
+      sent[0].clientMessageId,
       'sami-3',
     ]);
     expect(controller.getSnapshot().messages[1].localImage).toContain('original-image');
     await controller.loadHistory();
     expect(controller.getSnapshot().messages.map((item) => item.messageId)).toEqual([
       'greeting',
-      'user-2',
+      sent[0].clientMessageId,
       'sami-3',
     ]);
     expect(controller.getSnapshot().messages[1].localImage).toContain('original-image');
@@ -242,7 +218,7 @@ describe('ChatController session and delivery behavior', () => {
     expect(controller.getSnapshot().pending).toBeNull();
   });
 
-  it('prepends cursor pages by sequence with equal timestamps and interleaved new messages', async () => {
+  it('prepends cursor pages by timestamp with interleaved messages and interleaved new messages', async () => {
     const cursors: (string | null)[] = [];
     const controller = new ChatController(
       apiWith({
@@ -271,7 +247,7 @@ describe('ChatController session and delivery behavior', () => {
     await controller.send({ type: 'TEXT', text: '500k' });
     await controller.loadHistory();
     expect(cursors).toEqual([null, 'cursor-3']);
-    expect(controller.getSnapshot().messages.map((item) => item.sequence)).toEqual([
+    expect(controller.getSnapshot().messages.map((item) => Date.parse(item.createdAt) - Date.UTC(2026, 10, 15))).toEqual([
       1, 2, 3, 4, 5, 6,
     ]);
     expect(controller.getSnapshot().hasMore).toBe(false);

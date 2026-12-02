@@ -1,7 +1,9 @@
+import { compareMessages } from './message-order';
 import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import { activeDraft } from './response-model';
 import { canConfirm } from './business-flow';
 import type {
+  EditDraftInput, EditDraftPayload, ResultPayload,
   ChatConfig,
   ChatMessage,
   HistoryPage,
@@ -26,16 +28,22 @@ export class ApiError extends Error {
 export interface ChatApi {
   create(): Promise<OpenResponse>;
   post(chatId: string, payload: SendPayload): Promise<PostResponse>;
+  editDraft(chatId: string, draftId: string, payload: EditDraftPayload): Promise<PostResponse>;
+  syncTransactionResult(chatId: string, draftId: string, payload: ResultPayload): Promise<PostResponse>;
   history(chatId: string, before: string | null): Promise<HistoryPage>;
   close(chatId: string): Promise<void>;
 }
 
-export type PendingTurn = {
-  payload: SendPayload;
+export type PendingOperation =
+  | { operation: 'message'; payload: SendPayload }
+  | { operation: 'edit'; draftId: string; payload: EditDraftPayload }
+  | { operation: 'result'; draftId: string; payload: ResultPayload };
+export type PendingTurn = PendingOperation & {
   status: 'sending' | 'waiting' | 'failed';
   error?: string;
 };
 export type ChatState = {
+  simulating: boolean;
   open: boolean;
   status: 'closed' | 'opening' | 'ready' | 'error';
   chatId: string | null;
@@ -51,6 +59,7 @@ export type ChatState = {
 
 function initialState(): ChatState {
   return {
+    simulating: false,
     open: false,
     status: 'closed',
     chatId: null,
@@ -72,14 +81,7 @@ function initialState(): ChatState {
 function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const merged = [...current];
   for (const item of incoming) {
-    const index = merged.findIndex(
-      (existing) =>
-        existing.messageId === item.messageId ||
-        (item.role === MESSAGE_ROLE.USER &&
-          item.clientMessageId &&
-          existing.role === MESSAGE_ROLE.USER &&
-          existing.clientMessageId === item.clientMessageId),
-    );
+    const index = merged.findIndex(existing => existing.messageId === item.messageId);
     const prior = index >= 0 ? merged[index] : undefined;
     const updated: ChatMessage = {
       ...item,
@@ -89,7 +91,11 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
     if (index >= 0) merged[index] = updated;
     else merged.push(updated);
   }
-  return merged.sort((a, b) => a.sequence - b.sequence || a.messageId.localeCompare(b.messageId));
+  return merged.sort((a, b) => {
+    const pendingA = a.delivery === 'sent' ? 0 : 1;
+    const pendingB = b.delivery === 'sent' ? 0 : 1;
+    return pendingA - pendingB || compareMessages(a, b);
+  });
 }
 
 const errorText = (error: unknown) =>
@@ -175,7 +181,6 @@ export class ChatController {
   async send(input: SendInput, localImage?: string): Promise<void> {
     if (!this.state.chatId || this.state.status !== 'ready' || this.state.pending) return;
     if (
-      input.type !== MESSAGE_TYPE.ACTION &&
       (input.text?.length || 0) > Math.min(CHAT_LIMITS.TEXT, this.state.config.textLimit)
     ) {
       this.update({
@@ -187,39 +192,53 @@ export class ChatController {
       this.update({ error: 'Phiên này chưa hỗ trợ gửi ảnh.' });
       return;
     }
-    // A form edit sends only its typed changes, preserving the exact retry payload.
-    const wireInput: SendInput =
-      input.type === MESSAGE_TYPE.ACTION
-        ? { type: MESSAGE_TYPE.ACTION, action: input.action }
-        : input;
-    const payload = structuredClone({
-      ...wireInput,
-      clientMessageId: crypto.randomUUID(),
-    });
+    const payload = structuredClone({ ...input, clientMessageId: crypto.randomUUID() });
     if (payload.image) Object.freeze(payload.image);
-    if (payload.action) Object.freeze(payload.action.changes);
-    if (payload.action) Object.freeze(payload.action);
     Object.freeze(payload);
     const optimistic: ChatMessage = {
-      messageId: `local-${payload.clientMessageId}`,
-      clientMessageId: payload.clientMessageId,
-      sequence: Number.MAX_SAFE_INTEGER,
+      messageId: payload.clientMessageId,
       role: MESSAGE_ROLE.USER,
       createdAt: new Date().toISOString(),
-      text: input.type === MESSAGE_TYPE.ACTION ? 'Cập nhật phiếu' : input.text,
+      text: input.text,
       attachment: input.image ? { mediaType: input.image.mediaType } : undefined,
       localImage: localImage,
       delivery: 'sending',
     };
     this.update({
       messages: [...this.state.messages, optimistic],
-      pending: { payload, status: 'sending' },
+      pending: { operation: 'message', payload, status: 'sending' },
       error: null,
     });
-    await this.deliver(payload);
+    await this.deliver({ operation: 'message', payload });
   }
 
-  returnToChat = () => this.update({ confirmation: null });
+  async editDraft(input: EditDraftInput): Promise<void> {
+    if (!this.state.chatId || this.state.pending || this.state.status !== 'ready') return;
+    const operation: PendingOperation = { operation: 'edit', draftId: input.draftId, payload: structuredClone({ requestId: crypto.randomUUID(), version: input.version, changes: input.changes }) };
+    this.update({ pending: { ...operation, status: 'sending' }, error: null });
+    await this.deliver(operation);
+  }
+
+  async syncTransactionResult(draftId: string, executedVersion: number, transactionId: string): Promise<void> {
+    if (!this.state.chatId || this.state.pending) return;
+    const operation: PendingOperation = { operation: 'result', draftId, payload: { requestId: crypto.randomUUID(), executedVersion, transactionId } };
+    this.update({ pending: { ...operation, status: 'sending' }, error: null });
+    await this.deliver(operation);
+  }
+
+  async simulateTransaction(): Promise<void> {
+    const draft = this.state.confirmation;
+    const chatId = this.state.chatId;
+    if (!chatId || !canConfirm(draft) || !draft || this.state.pending || this.state.simulating) return;
+    const generation = this.generation;
+    this.update({ simulating: true, error: null });
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    if (!this.current(generation, chatId)) return;
+    this.update({ simulating: false });
+    await this.syncTransactionResult(draft.draftId, draft.version, `DEMO-${crypto.randomUUID()}`);
+  }
+
+  returnToChat = () => { if (!this.state.simulating) this.update({ confirmation: null }); };
 
   openConfirmation = () => {
     const draft = activeDraft(this.state.messages);
@@ -231,23 +250,27 @@ export class ChatController {
     const pending = this.state.pending;
     if (!pending || pending.status === 'sending') return;
     this.update({
-      pending: { payload: pending.payload, status: 'sending' },
+      pending: { ...pending, status: 'sending' },
       error: null,
       messages: this.state.messages.map((item) =>
-        item.clientMessageId === pending.payload.clientMessageId
+        pending.operation === 'message' && item.messageId === pending.payload.clientMessageId
           ? { ...item, delivery: 'sending' }
           : item,
       ),
     });
-    await this.deliver(pending.payload);
+    await this.deliver(pending);
   }
 
-  private async deliver(payload: SendPayload): Promise<void> {
+  private async deliver(operation: PendingOperation): Promise<void> {
     const chatId = this.state.chatId;
     if (!chatId) return;
     const generation = this.generation;
     try {
-      const result = await this.api.post(chatId, payload);
+      let result: PostResponse;
+      if (operation.operation === 'message') result = await this.api.post(chatId, operation.payload);
+      else if (operation.operation === 'edit' && this.api.editDraft) result = await this.api.editDraft(chatId, operation.draftId, operation.payload);
+      else if (operation.operation === 'result' && this.api.syncTransactionResult) result = await this.api.syncTransactionResult(chatId, operation.draftId, operation.payload);
+      else throw new ApiError(400, 'UNSUPPORTED_OPERATION', 'This service does not support draft lifecycle APIs.', false);
       if (!this.current(generation, chatId)) return;
       const messages = mergeMessages(this.state.messages, result.messages);
       const draft = activeDraft(messages);
@@ -255,18 +278,21 @@ export class ChatController {
       const key = draft ? `${draft.draftId}:${draft.version}` : '';
       const previousKey = previous ? `${previous.draftId}:${previous.version}` : '';
       const handoff =
+        operation.operation !== 'result' &&
         canConfirm(draft) &&
         !this.handedOff.has(key) &&
         (key !== previousKey || !canConfirm(previous));
       if (handoff) this.handedOff.add(key);
       const editingTransfer =
-        payload.type === MESSAGE_TYPE.ACTION &&
-        this.state.confirmation?.taskType === 'transfer.domestic' &&
-        draft?.taskType === 'transfer.domestic' &&
+        operation.operation === 'edit' &&
+        this.state.confirmation &&
+        draft &&
         draft.draftId === this.state.confirmation.draftId;
       this.update({
         messages,
-        confirmation: handoff || editingTransfer ? structuredClone(draft) : null,
+        confirmation: operation.operation === 'result'
+          ? result.messages.some(item => item.transaction?.draftId === this.state.confirmation?.draftId) ? null : this.state.confirmation
+          : handoff || editingTransfer ? structuredClone(draft) : null,
         pending: null,
         error: null,
       });
@@ -278,9 +304,9 @@ export class ChatController {
       const status = waiting ? 'waiting' : 'failed';
       this.update({
         messages: this.state.messages.map((item) =>
-          item.clientMessageId === payload.clientMessageId ? { ...item, delivery: status } : item,
+          operation.operation === 'message' && item.messageId === operation.payload.clientMessageId ? { ...item, delivery: status } : item,
         ),
-        pending: retryable ? { payload, status, error: errorText(error) } : null,
+        pending: retryable ? { ...operation, status, error: errorText(error) } : null,
         error: retryable ? null : errorText(error),
       });
     }

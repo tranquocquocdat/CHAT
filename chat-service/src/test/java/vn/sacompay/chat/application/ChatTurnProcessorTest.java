@@ -10,7 +10,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.ai.AiClient;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.model.TaskDraft;
 import vn.sacompay.chat.support.*;
@@ -34,13 +37,13 @@ class ChatTurnProcessorTest {
             };
     final ChatTurnProcessor router =
             new ChatTurnProcessor(
-                    fixtures,
-                    ai,
-                    new TransferProcessor(fixtures),
-                    new MobileTopupProcessor(fixtures));
+                    ai, new TransferProcessor(fixtures), new MobileTopupProcessor(fixtures));
 
     MessageRequest text(String value) {
-        return new MessageRequest("test", MessageType.TEXT, value, "vi", null, null);
+        return new MessageRequest("test", MessageRequest.TypeEnum.TEXT)
+                .text(value)
+                .language("vi")
+                .image(null);
     }
 
     Map<String, Object> candidate(Object value, String evidence) {
@@ -77,18 +80,18 @@ class ChatTurnProcessorTest {
         assertThat(result.draft()).isInstanceOf(MobileTopupDraft.class);
         assertThat(result.draft().status()).isEqualTo(DraftStatus.PENDING_CONFIRM.name());
         assertThat(calls).hasValue(1);
-        var action =
-                new ActionInput(
-                        ActionType.EDIT_DRAFT,
-                        result.draft().draftId(),
-                        result.draft().version(),
-                        new DraftChanges(null, null, 100000L, null, null, null));
         var edited =
-                router.process(
-                        "demo-alice",
-                        "edit",
-                        new MessageRequest("edit", MessageType.ACTION, null, "vi", null, action),
-                        result.draft());
+                new MobileTopupProcessor(new vn.sacompay.chat.demo.Fixtures("sacompay"))
+                        .edit(
+                                "demo-alice",
+                                (MobileTopupDraft) result.draft(),
+                                new DraftChanges()
+                                        .bankCode(null)
+                                        .accountNo(null)
+                                        .amount(100000L)
+                                        .reference(null)
+                                        .sourceAccountRef(null)
+                                        .phoneNumber(null));
         assertThat(edited.draft().amount()).isEqualTo(100000L);
         assertThat(calls).hasValue(1);
     }
@@ -128,13 +131,13 @@ class ChatTurnProcessorTest {
         reply("mobile.topup", "new", Map.of());
         var previous = router.process("demo-alice", "t", text("Nạp điện thoại"), null).draft();
         var image =
-                new MessageRequest(
-                        "image",
-                        MessageType.IMAGE,
-                        null,
-                        "vi",
-                        new ImageInput("image/png", "original-image"),
-                        null);
+                new MessageRequest("image", MessageRequest.TypeEnum.IMAGE)
+                        .text(null)
+                        .language("vi")
+                        .image(
+                                new ImageInput(
+                                        ImageInput.MediaTypeEnum.fromValue("image/png"),
+                                        "original-image"));
         calls.set(0);
         response.set(new AiClient.Answer(null, ErrorCode.AI_TIMEOUT));
         var result = router.process("demo-alice", "image", image, previous);
@@ -165,13 +168,12 @@ class ChatTurnProcessorTest {
                         UnderstandResponse.class);
         response.set(new AiClient.Answer(body, null));
         var input =
-                new MessageRequest(
-                        "image",
-                        MessageType.IMAGE,
-                        "50k",
-                        "vi",
-                        new ImageInput("image/png", "image"),
-                        null);
+                new MessageRequest("image", MessageRequest.TypeEnum.IMAGE)
+                        .text("50k")
+                        .language("vi")
+                        .image(
+                                new ImageInput(
+                                        ImageInput.MediaTypeEnum.fromValue("image/png"), "image"));
         var result = router.process("demo-alice", "image", input, null);
         assertThat(result.draft()).isNull();
         assertThat(result.text()).contains("Chưa đọc được ảnh");

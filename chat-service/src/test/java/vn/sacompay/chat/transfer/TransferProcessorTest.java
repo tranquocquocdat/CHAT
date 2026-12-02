@@ -1,12 +1,17 @@
 package vn.sacompay.chat.transfer;
 
+import vn.sacompay.chat.api.ChatResponses;
+
 import static org.assertj.core.api.Assertions.*;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.sacompay.chat.ai.dto.UnderstandResponse;
 import vn.sacompay.chat.ai.UnderstandRequestMapper;
-import vn.sacompay.chat.api.dto.*;
+import vn.sacompay.chat.generated.model.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.generated.model.DraftChanges;
+import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.application.ProcessedTurn;
 import vn.sacompay.chat.demo.Fixtures;
 import vn.sacompay.chat.model.SourceAccountOption;
@@ -20,6 +25,77 @@ class TransferProcessorTest {
     private final TransferProcessor processor = new TransferProcessor(fixtures);
 
     @Test
+    void typedEditVerifiesTheDraftWithoutAnAiResponse() throws Exception {
+        var previous = ready();
+        var result =
+                processor.edit(
+                        "demo-alice",
+                        previous,
+                        new DraftChanges()
+                                .bankCode(null)
+                                .accountNo(null)
+                                .amount(600000L)
+                                .reference("Updated")
+                                .sourceAccountRef(null)
+                                .phoneNumber(null));
+        assertThat(draft(result).draftId()).isEqualTo(previous.draftId());
+        assertThat(draft(result).amount()).isEqualTo(600000);
+        assertThat(draft(result).beneficiaryName()).isNotBlank();
+        assertThat(draft(result).status()).isEqualTo("PENDING_CONFIRM");
+        assertThat(previous.amount()).isEqualTo(500000);
+        assertThatThrownBy(
+                        () ->
+                                processor.edit(
+                                        "demo-alice",
+                                        previous,
+                                        new DraftChanges()
+                                                .bankCode(null)
+                                                .accountNo(null)
+                                                .amount(null)
+                                                .reference(null)
+                                                .sourceAccountRef(null)
+                                                .phoneNumber("0981234567")))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void amountQuestionIncludesVerifiedAccountAndBank() throws Exception {
+        var result =
+                processor.process(
+                        "demo-alice", text("Chuyển mẹ tiền chợ"), null, ai("new", Map.of()));
+        var value = draft(result);
+        assertThat(value.progress().missingFields()).containsExactly("amount");
+        assertThat(result.text())
+                .isEqualTo(
+                        "Quý khách cung cấp số tiền cần chuyển cho "
+                                + value.account()
+                                + " tại "
+                                + value.bank().name()
+                                + " nhé.");
+    }
+
+    @Test
+    void missingAllTransferDetailsAsksForAllThreeWithoutOfferingTheWholeAddressBook()
+            throws Exception {
+        var result =
+                processor.process(
+                        "demo-alice", text("Chuyển tiền giúp tôi"), null, ai("new", Map.of()));
+        var value = draft(result);
+        assertThat(value.progress().missingFields()).contains("bank", "account_no", "amount");
+        assertThat(value.beneficiaryOptions()).isEmpty();
+        assertThat(result.text())
+                .contains(
+                        "Sami cần thêm thông tin:",
+                        "Số tiền cần chuyển",
+                        "Số tài khoản thụ hưởng",
+                        "Tên ngân hàng thụ hưởng",
+                        "gửi ảnh");
+        var next = new UnderstandRequestMapper().map("next", text("500k"), value);
+        assertThat(next.taskState().lastQuestion().askedFields())
+                .containsExactlyInAnyOrder("bank", "account_no", "amount");
+    }
+
+    @Test
     void sourceRemovedAfterValidationCannotLeaveTheDraftReadyOrCrashTheFormEdit() throws Exception {
         var original = ready();
         var unavailable =
@@ -29,11 +105,16 @@ class TransferProcessorTest {
                         return List.of();
                     }
                 };
-        var changes = new DraftChanges(null, null, 600000L, null, "source-demo", null);
+        var changes =
+                new DraftChanges()
+                        .bankCode(null)
+                        .accountNo(null)
+                        .amount(600000L)
+                        .reference(null)
+                        .sourceAccountRef("source-demo")
+                        .phoneNumber(null);
         var result =
-                draft(
-                        new TransferProcessor(unavailable)
-                                .process("demo-alice", edit(original, changes), original, null));
+                draft(new TransferProcessor(unavailable).edit("demo-alice", original, changes));
         assertThat(result.sourceAccount()).isNull();
         assertThat(result.progress().missingFields()).contains("source_account");
         assertThat(result.status()).isEqualTo("PENDING_INPUT");
@@ -64,27 +145,19 @@ class TransferProcessorTest {
     }
 
     private MessageRequest text(String value) {
-        return new MessageRequest("client", MessageType.TEXT, value, "vi", null, null);
+        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                .text(value)
+                .language("vi")
+                .image(null);
     }
 
     private MessageRequest image(String caption) {
-        return new MessageRequest(
-                "client",
-                MessageType.IMAGE,
-                caption,
-                "vi",
-                new ImageInput("image/png", "test-image"),
-                null);
-    }
-
-    private MessageRequest edit(TransferDraft draft, DraftChanges changes) {
-        return new MessageRequest(
-                "client",
-                MessageType.ACTION,
-                null,
-                "vi",
-                null,
-                new ActionInput(null, draft.draftId(), draft.version(), changes));
+        return new MessageRequest("client", MessageRequest.TypeEnum.IMAGE)
+                .text(caption)
+                .language("vi")
+                .image(
+                        new ImageInput(
+                                ImageInput.MediaTypeEnum.fromValue("image/png"), "test-image"));
     }
 
     private Map<String, Object> candidate(Object value, String evidence) {
@@ -439,9 +512,14 @@ class TransferProcessorTest {
     void typedFormEditUsesOfficialLookupAndEnforcesTheCurrentTaskAndVersion() throws Exception {
         var original = ready();
         var changes =
-                new DraftChanges("MB", "0000123456", 600000L, "tiền nhà", "source-reserve", null);
-        var changed =
-                draft(processor.process("demo-alice", edit(original, changes), original, null));
+                new DraftChanges()
+                        .bankCode("MB")
+                        .accountNo("0000123456")
+                        .amount(600000L)
+                        .reference("tiền nhà")
+                        .sourceAccountRef("source-reserve")
+                        .phoneNumber(null);
+        var changed = draft(processor.edit("demo-alice", original, changes));
         assertThat(changed.draftId()).isEqualTo(original.draftId());
         assertThat(changed.bankCode()).isEqualTo("970422");
         assertThat(changed.account()).isEqualTo("0000123456");
@@ -450,23 +528,15 @@ class TransferProcessorTest {
         assertThat(changed.reference()).isEqualTo("tien nha");
         assertThat(changed.sourceAccount().ref()).isEqualTo("source-reserve");
         assertThat(original.account()).isEqualTo("0123456789");
-        var stale =
-                new MessageRequest(
-                        "client",
-                        MessageType.ACTION,
-                        null,
-                        "vi",
-                        null,
-                        new ActionInput(null, original.draftId(), 999, changes));
-        assertThatThrownBy(() -> processor.process("demo-alice", stale, original, null))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("STALE_DRAFT"));
-        var wrongTask = new DraftChanges(null, null, null, null, null, "0981234567");
-        assertThatThrownBy(
-                        () ->
-                                processor.process(
-                                        "demo-alice", edit(original, wrongTask), original, null))
+        var wrongTask =
+                new DraftChanges()
+                        .bankCode(null)
+                        .accountNo(null)
+                        .amount(null)
+                        .reference(null)
+                        .sourceAccountRef(null)
+                        .phoneNumber("0981234567");
+        assertThatThrownBy(() -> processor.edit("demo-alice", original, wrongTask))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -517,5 +587,73 @@ class TransferProcessorTest {
                                                 List.of(candidate(30000000, "30tr")))));
         assertThat(draft(dailyLimit).progress().missingFields()).isEmpty();
         assertThat(draft(dailyLimit).status()).isEqualTo("PENDING_INPUT");
+    }
+
+    @Test
+    void duplicateSavedRecipientsReturnChoicesWithoutInventingAnOfficialName() throws Exception {
+        var result =
+                processor.process(
+                        "demo-duplicate",
+                        text("Chuyen me 500k"),
+                        null,
+                        ai("new", Map.of("amount", List.of(candidate(500000, "500k")))));
+        var wire = json.valueToTree(ChatResponses.draft(result.draft()));
+        assertThat(wire.path("beneficiaryOptions").size()).isEqualTo(2);
+        assertThat(wire.path("beneficiaryName").isNull()).isTrue();
+        assertThat(wire.path("amount").asLong()).isEqualTo(500000);
+        assertThat(wire.path("status").asText()).isEqualTo("PENDING_INPUT");
+    }
+
+    @Test
+    void choicesAreOwnerScopedAndOfficialNameIsLookedUpOnlyAfterSelection() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var data =
+                new Fixtures("legacy") {
+                    @Override
+                    public vn.sacompay.chat.banking.Recipient lookup(String bank, String account) {
+                        calls.incrementAndGet();
+                        return super.lookup(bank, account);
+                    }
+                };
+        var p = new TransferProcessor(data);
+        var pending =
+                draft(
+                        p.process(
+                                "demo-alice",
+                                text("Chuyen 500k"),
+                                null,
+                                ai("new", Map.of("amount", List.of(candidate(500000, "500k"))))));
+        assertThat(pending.beneficiaryOptions()).hasSize(1);
+        assertThat(calls).hasValue(0);
+        assertThat(pending.beneficiaryName()).isNull();
+        var selected = pending.beneficiaryOptions().getFirst();
+        var ready =
+                draft(
+                        p.edit(
+                                "demo-alice",
+                                pending,
+                                new DraftChanges()
+                                        .bankCode(selected.bankCode())
+                                        .accountNo(selected.accountNo())
+                                        .amount(null)
+                                        .reference(null)
+                                        .sourceAccountRef(null)
+                                        .phoneNumber(null)));
+        assertThat(calls).hasValue(1);
+        assertThat(ready.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
+        assertThat(ready.beneficiaryOptions()).isEmpty();
+        assertThat(ready.status()).isEqualTo("PENDING_CONFIRM");
+        var empty =
+                draft(
+                        p.process(
+                                "demo-empty",
+                                text("Chuyen 500k"),
+                                null,
+                                ai("new", Map.of("amount", List.of(candidate(500000, "500k"))))));
+        assertThat(empty.beneficiaryOptions()).isEmpty();
+        var request =
+                json.writeValueAsString(
+                        new UnderstandRequestMapper().map("next", text("hello"), pending));
+        assertThat(request).doesNotContain("beneficiaryOptions", "displayName", "0123456789");
     }
 }

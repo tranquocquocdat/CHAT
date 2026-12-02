@@ -1,10 +1,13 @@
-# Default profile for running ChatApplication directly from the IDE.
+chat:
+  transaction:
+    demo-enabled: ${TRANSACTION_DEMO_ENABLED:true}
+  security:
+    mode: ${CHAT_SECURITY_MODE:demo}
 spring:
   config:
-    # Support working directories at the repository root or chat-service module.
     import:
-      - "optional:file:../.local/ai-remote.env[.properties]"
-      - "optional:file:./.local/ai-remote.env[.properties]"
+      - optional:file:../.local/ai-remote.env[.properties]
+      - optional:file:./.local/ai-remote.env[.properties]
   datasource:
     url: ${LOCAL_DB_URL:jdbc:h2:file:./.local/chat;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE}
     username: sa

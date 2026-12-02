@@ -3,7 +3,7 @@ export const MESSAGE_TYPE = {
   IMAGE: 'IMAGE',
   ACTION: 'ACTION',
 } as const;
-export const MESSAGE_ROLE = { USER: 'USER', SAMI: 'SAMI' } as const;
+export const MESSAGE_ROLE = { USER: 'USER', SAMI: 'SAMI', TRANSFER_SYSTEM: 'TRANSFER_SYSTEM', TOPUP_SYSTEM: 'TOPUP_SYSTEM' } as const;
 export const DRAFT_STATUS = {
   INPUT: 'PENDING_INPUT',
   CONFIRM: 'PENDING_CONFIRM',

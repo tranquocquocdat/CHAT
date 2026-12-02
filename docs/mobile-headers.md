@@ -27,6 +27,10 @@ sang AI. Authorization do lớp xác thực xử lý, không dùng thiết bị/
   trong contract riêng. Body `language` deprecated, được nhận nhưng bỏ qua.
   `Accept-Language` không ghi đè. Một số câu hỏi nghiệp vụ còn hardcode tiếng Việt,
   chưa cam kết mọi câu trả lời đều được dịch khi chọn `en`.
+  Lời chào khi POST mở phiên lấy đúng một ngôn ngữ từ header này: `vi`/`vi-VN`
+  trả “Xin chào!”, `en`/`en-US` trả “Hello!”. Không ghép cả hai ngôn ngữ và không
+  fallback theo ngôn ngữ máy chủ. Lời chào được lưu theo ngôn ngữ lúc mở phiên;
+  đọc lịch sử với header khác không dịch lại tin đã lưu.
 - `X-TraceId` được echo ở response header; server hiện sinh UUID nếu thiếu.
 - RequestTime, DeviceId, Nonce, AppVersion, Device-Platform là metadata. Bản triển
   khai hiện dùng ISO-8601 UTC; chuẩn ký và danh mục nền tảng cần xác nhận.
@@ -45,10 +49,19 @@ X-TraceId, X-Nonce, X-AppVersion, X-Device-Platform và X-LanguageCode; thiếu 
 Authorization vẫn luôn bắt buộc. User-Agent/X-Forwarded-For do tầng transport cung
 cấp, không bắt client tự khai. Các header được giới hạn độ dài theo OpenAPI.
 
-Mobile cần dùng AccessToken do hệ thống xác thực cấp và chữ ký do signer hợp lệ
-tính toán. Xác minh token, thuật toán/key/canonical string ký, cửa sổ thời gian,
-kiểm nonce và danh sách proxy tin cậy chưa tích hợp hoàn chỉnh; kiểm đủ header không thay
-thế các kiểm tra này. Không gửi credential hoặc metadata thiết bị/IP sang AI.
+Mobile dùng AccessToken do hệ thống xác thực cấp. Chat lấy customerId từ claim của
+JWT đã xác thực; không nhận customerId/owner từ body hoặc header tự khai.
+Token được refresh nhưng customerId không đổi thì vẫn dùng được cùng phiên chat.
+
+Trong `chat.security`, mode=`jwt` bật kiểm chữ ký, issuer và thời hạn token.
+`customer-id-claim` mặc định `customerId`; đổi thành `sub` hoặc tên claim chuẩn của
+hệ thống nếu cần. Cấu hình qua CHAT_SECURITY_MODE, JWT_CUSTOMER_ID_CLAIM,
+JWT_ISSUER_URI, JWT_JWK_SET_URI và JWT_AUDIENCE. JwtDecoder của platform có thể
+được cung cấp thay adapter mặc định. Local/demo vẫn có mode=`demo` để chạy Postman/UI.
+
+Chữ ký request, cửa sổ thời gian, nonce và danh sách proxy tin cậy vẫn cần tích hợp
+với platform; kiểm đủ header không thay thế các kiểm tra này. Không gửi token,
+customerId hoặc metadata thiết bị/IP sang AI.
 
 ## Body và retry
 
@@ -69,3 +82,12 @@ Sử dụng collection ChatPay/Nạp điện thoại với environment của mô
 Điền base URL, AccessToken và metadata được cấp. Timestamp/trace/nonce tự tạo ở
 pre-request; Signature phải do signer chuẩn tính lại. Key/token thật chỉ để trong
 environment private bị ignore. Contract AI và các dịch vụ nghiệp vụ giữ riêng.
+# Token cố định để chạy local
+
+FE (hồ sơ Alice) và environment Postman `SAMI Local` đã điền sẵn JWT mẫu có
+`customerId: "demo-alice"`. Import lại `postman/SAMI-Local.postman_environment.json`
+và chọn environment này; header dùng `Authorization: Bearer {{AccessToken}}`.
+Token mẫu được khai báo tại `security/LocalAccessToken.java`, chỉ được chấp nhận
+nguyên giá trị trong chế độ `demo` của profile `local`/`demo`. Sửa claim hoặc chữ ký
+sẽ bị từ chối. Chế độ `jwt` tiếp tục xác thực token bằng decoder đã cấu hình.
+

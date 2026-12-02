@@ -131,6 +131,30 @@
                         <tableExists tableName="transfer_draft_version" />
                     </not>
                 </and>
+                <and>
+                    <changeSetExecuted changeLogFile="db/changelog/db.changelog-master.xml" author="sami" id="005-message-timeline" />
+                    <tableExists tableName="chat_session" />
+                    <columnExists tableName="chat_session" columnName="chat_id" />
+                    <columnExists tableName="chat_session" columnName="owner_id" />
+                    <columnExists tableName="chat_session" columnName="state" />
+                    <columnExists tableName="chat_session" columnName="current_draft_id" />
+                    <not><columnExists tableName="chat_session" columnName="next_seq" /></not>
+                    <tableExists tableName="chat_message" />
+                    <columnExists tableName="chat_message" columnName="message_id" />
+                    <columnExists tableName="chat_message" columnName="chat_id" />
+                    <columnExists tableName="chat_message" columnName="created_at" />
+                    <columnExists tableName="chat_message" columnName="body_json" />
+                    <not><columnExists tableName="chat_message" columnName="seq" /></not>
+                    <indexExists tableName="chat_message" indexName="ix_chat_message_timeline" />
+                    <tableExists tableName="chat_turn" />
+                    <primaryKeyExists tableName="chat_session" />
+                    <primaryKeyExists tableName="chat_message" />
+                    <primaryKeyExists tableName="chat_turn" />
+                    <uniqueConstraintExists tableName="chat_turn" constraintName="uq_turn_client" />
+                    <tableExists tableName="transfer_draft" />
+                    <columnExists tableName="transfer_draft" columnName="task_type" />
+                    <foreignKeyConstraintExists foreignKeyName="fk_session_draft" foreignKeyTableName="chat_session" />
+                </and>
             </or>
         </and>
     </preConditions>
@@ -176,5 +200,32 @@
             </column>
         </addColumn>
         <sql>ALTER TABLE transfer_draft ADD CONSTRAINT ck_draft_task CHECK (task_type IN ('transfer.domestic','mobile.topup'))</sql>
+    </changeSet>
+    <changeSet author="sami" id="005-message-timeline" dbms="h2,oracle">
+        <customChange class="vn.sacompay.chat.persistence.migration.MessageTimelineMigration" />
+        <dropUniqueConstraint tableName="chat_message" constraintName="uq_message_seq" />
+        <sql>ALTER TABLE chat_session DROP CONSTRAINT ck_session_seq</sql>
+        <dropColumn tableName="chat_message" columnName="seq" />
+        <dropColumn tableName="chat_session" columnName="next_seq" />
+        <createIndex tableName="chat_message" indexName="ix_chat_message_timeline">
+            <column name="chat_id" /><column name="created_at" /><column name="message_id" />
+        </createIndex>
+    </changeSet>
+    <changeSet author="sami" id="006-scoped-message-identity" dbms="h2,oracle">
+        <customChange class="vn.sacompay.chat.persistence.migration.ScopedMessageIdentityMigration" />
+        <dropPrimaryKey tableName="chat_message" />
+        <addPrimaryKey tableName="chat_message" columnNames="chat_id,message_id" constraintName="pk_chat_message" />
+        <addForeignKeyConstraint baseTableName="chat_turn" baseColumnNames="chat_id,user_message_id"
+            referencedTableName="chat_message" referencedColumnNames="chat_id,message_id"
+            constraintName="fk_turn_user_message" />
+    </changeSet>
+    <changeSet author="sami" id="007-draft-lifecycle" dbms="h2,oracle">
+        <dropNotNullConstraint tableName="chat_turn" columnName="user_message_id" columnDataType="VARCHAR(64)" />
+        <addColumn tableName="chat_turn">
+            <column name="operation" type="VARCHAR(24)" defaultValue="MESSAGE"><constraints nullable="false" /></column>
+            <column name="transaction_key" type="VARCHAR(200)" />
+        </addColumn>
+        <addUniqueConstraint tableName="chat_turn" columnNames="transaction_key" constraintName="uq_turn_transaction" />
+        <sql>ALTER TABLE chat_turn ADD CONSTRAINT ck_turn_operation CHECK ((operation='MESSAGE' AND user_message_id IS NOT NULL) OR (operation IN ('EDIT_DRAFT','UPDATE_RESULT') AND user_message_id IS NULL))</sql>
     </changeSet>
 </databaseChangeLog>

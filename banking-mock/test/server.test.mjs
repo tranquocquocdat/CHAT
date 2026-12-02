@@ -46,6 +46,18 @@ test('directory distinguishes supported banks', async () => {
   assert.equal(body.data.filter((bank) => bank.supported).length, 22);
   assert.equal(body.data.find((bank) => bank.provider_code === 'VCB').code, '970436');
 });
+
+test('two saved recipients named Cuong can be selected and officially verified', async () => {
+  const { data } = await (await call('/beneficiaries?customer_id=demo-alice')).json();
+  const choices = data.filter(item => item.display_name === 'Cường');
+  assert.equal(choices.length, 2);
+  assert.equal(new Set(choices.map(item => `${item.bank_code}:${item.account_no}`)).size, 2);
+  for (const item of choices) {
+    const response = await call('/name-inquiry', { bank_code: item.bank_code, account_no: item.account_no });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.name, item.name);
+  }
+});
 test('inquiry uses the bank/account pair and keeps leading zeros', async () => {
   const response = await call('/name-inquiry', { bank_code: '970436', account_no: '0123456789' });
   assert.equal(response.status, 200);

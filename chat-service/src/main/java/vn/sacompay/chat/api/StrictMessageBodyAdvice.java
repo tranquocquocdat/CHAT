@@ -9,7 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAdapter;
 import tools.jackson.core.JacksonException;
-import vn.sacompay.chat.api.dto.InboundMessage;
+import vn.sacompay.chat.api.request.InboundMessage;
 import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.support.Json;
 import vn.sacompay.chat.validation.MessageValidator;
@@ -51,15 +51,8 @@ public class StrictMessageBodyAdvice extends RequestBodyAdviceAdapter {
         byte[] body = input.getBody().readAllBytes();
         try {
             var decoded = json.mapper.readValue(body, InboundMessage.class);
-            var value = decoded.message();
-            var message =
-                    new vn.sacompay.chat.api.dto.MessageRequest(
-                            value.clientMessageId(),
-                            value.type(),
-                            value.text(),
-                            RequestContext.from(request).languageCode(),
-                            value.image(),
-                            value.action());
+            var message = decoded.message();
+            message.setLanguage(RequestContext.from(request).languageCode());
             // Hash only the original JSON body. Transport metadata can change on retry.
             var inbound = new InboundMessage(message, decoded.payloadHash());
             validator.validateFields(message);

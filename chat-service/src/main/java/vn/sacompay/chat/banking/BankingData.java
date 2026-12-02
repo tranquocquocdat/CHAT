@@ -7,13 +7,18 @@ import vn.sacompay.chat.topup.TopupLimits;
 
 /** Business data required by Chat, independent of demo fixtures and upstream JSON. */
 public interface BankingData {
-    List<SourceAccountOption> sources(String owner);
+    List<SourceAccountOption> sources(String customerId);
 
-    default SourceAccountOption source(String owner, String ref) {
-        return sources(owner).stream().filter(s -> s.ref().equals(ref)).findFirst().orElse(null);
+    default SourceAccountOption source(String customerId, String ref) {
+        return sources(customerId).stream()
+                .filter(s -> s.ref().equals(ref))
+                .findFirst()
+                .orElse(null);
     }
 
-    List<Recipient> matchingRecipients(String owner, String text);
+    List<Recipient> matchingRecipients(String customerId, String text);
+
+    List<Beneficiary> beneficiaries(String customerId);
 
     String bankCode(String value);
 
@@ -27,9 +32,9 @@ public interface BankingData {
 
     long dailyLimit();
 
-    long dailyUsed(String owner);
+    long dailyUsed(String customerId);
 
     TopupCatalog topupCatalog();
 
-    TopupLimits topupLimits(String owner);
+    TopupLimits topupLimits(String customerId);
 }

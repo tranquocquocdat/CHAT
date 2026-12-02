@@ -1,145 +1,80 @@
 # SAMI ChatPay — API và dữ liệu hiện hành
 
-Cập nhật ngày 26/11/2026. Demo hỗ trợ chuyển tiền và nạp điện thoại đến phiếu
-kiểm tra: text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry. Luồng source
-chi tiết ở [typed-chat-flow.md](typed-chat-flow.md); schema wire đầy đủ ở
-[Chat OpenAPI](../contracts/chat-service.openapi.json).
+Nguồn chuẩn: [OpenAPI](../contracts/chat-service.openapi.json),
+[contract Mobile–Chat](team-contract.md), [header](mobile-headers.md).
 
-## HTTP API
+## HTTP API và model tin nhắn
 
-Mọi endpoint kiểm chủ phiên. Profile local/demo dùng bearer giả
-`demo-alice`, `demo-bob`, `demo-empty` hoặc `demo-duplicate`; đây không phải xác
-thực production.
-
-| Method/path | Kết quả |
+| Method/path | Response |
 | --- | --- |
-| `POST /sami/v1/chats` | 201: `{chat_id,messages,config}`; lời chào là sequence 1 |
-| `POST /sami/v1/chats/{chatId}/messages` | 200: `{chat_id,messages:[user,sami]}` sau khi commit hoặc replay |
-| `GET /sami/v1/chats/{chatId}/messages?limit=20&before=<cursor>` | 200: `{items,next_cursor,has_more}` |
-| `DELETE /sami/v1/chats/{chatId}` | 204: đóng phiên, đánh dấu lượt PENDING là FAILED |
-
-Open không cần nội dung nghiệp vụ. Config gồm `image_enabled`, `image_limit_bytes`
-và `text_limit`. Giới hạn mặc định là 500 ký tự và 2 MiB PNG/JPEG. Tiền dùng số
-nguyên VND; STK và SĐT dùng chuỗi để giữ số 0 đầu.
-
-```json
-{
-  "client_msg_id": "client-turn-1",
-  "type": "TEXT",
-  "text": "Chuyển mẹ tiền chợ",
-  "language": "vi"
-}
-```
-
-IMAGE dùng `image:{media_type,data_base64}` và text tùy chọn trong cùng request.
-Chat kiểm định dạng/kích thước, gửi ảnh gốc đến AI; không giải mã QR cục bộ hoặc
-fallback khi AI lỗi. Azure có thể trả QR đã đọc qua `image.qr_transfer`. Với chữ
-trong ảnh, ứng viên vẫn cần evidence thuộc phần chữ AI mô tả. Chat kiểm trường,
-ngân hàng hỗ trợ và Name Inquiry trước khi cho phiếu đủ thông tin.
-
-Form gửi ACTION sửa đúng phiếu/phiên bản; không gọi AI cho ACTION:
-
-```json
-{
-  "client_msg_id": "client-edit-1",
-  "type": "ACTION",
-  "action": {
-    "type": "EDIT_DRAFT",
-    "draft_id": "draft-1",
-    "version": 1,
-    "changes": {"amount": 500000}
-  }
-}
-```
-
-`action.type` có thể bỏ qua và được hiểu là EDIT_DRAFT. Các trường sửa được là
-bank_code/account_no/amount/reference/source_account_ref cho chuyển tiền và
-phone_number/amount/source_account_ref cho nạp điện thoại. Không có action chọn
-option, xác nhận thanh toán hoặc MFA.
-
-## Tin nhắn và phiếu
-
-POST, lời chào và history dùng cùng model tin nhắn:
+| POST /sami/v1/chats | 201 `{chatId,messages,config}` |
+| POST /sami/v1/chats/{chatId}/messages | 200 `{chatId,messages:[USER,SAMI]}` |
+| GET /sami/v1/chats/{chatId}/messages | 200 `{items,nextCursor,hasMore}` |
+| DELETE /sami/v1/chats/{chatId} | 204, body rỗng |
 
 | Field | Ý nghĩa |
 | --- | --- |
-| `message_id` | ID server ổn định, dùng để merge POST/history/replay |
-| `sequence` | Thứ tự duy nhất trong phiên, không dựa vào timestamp |
-| `role` | USER hoặc SAMI |
-| `created_at` | Thời điểm hiển thị |
-| `client_msg_id` | Liên hệ tin USER với request của client khi có |
-| `text` | Nội dung để render trực tiếp |
-| `attachment` | Metadata media_type khi có ảnh; không có ảnh gốc trong history |
-| `draft` | Luôn object/null trên SAMI; USER trả null |
+| messageId | USER bằng UUID client của request; SAMI do server sinh. Ổn định để merge POST/history/replay |
+| role | USER hoặc SAMI |
+| createdAt | Thời gian do server cấp, ISO-8601; là khóa thứ tự chính |
+| text | Nội dung hiển thị |
+| attachment | Metadata mediaType của ảnh, không chứa ảnh gốc |
+| draft | Snapshot typed hoặc null; tin Sami mới nhất quyết định phiếu hiện tại |
 
-Mỗi tin SAMI phản ánh phiếu hiện tại sau lượt đó. Tin SAMI có sequence mới nhất
-quyết định form đang mở; null đóng form dù history còn snapshot cũ. React chỉ cho
-sửa thẻ của tin SAMI mới nhất. Không có blocks, active_draft, phase hoặc turn_id
-ở response public.
+Thứ tự tăng dần là (createdAt,messageId). Phải so thời điểm sau parse ISO-8601;
+không so chuỗi ngày giờ. Cùng khóa này dùng để phân trang và chọn phiếu mới nhất.
+Mỗi lần ghi, dưới khóa dòng session, Chat dùng max(clock, timestamp mới nhất + 1 ms).
+Không giữ bộ đếm thứ tự riêng; giữ tính nhân quả khi đồng hồ lùi.
 
-Hai loại phiếu cùng có `task_type`, `draft_id`, `version`, `status`,
-`missing_fields`, `source_account` và `amount`. Trạng thái là PENDING_INPUT hoặc
-PENDING_CONFIRM; đủ ô chưa đủ để bỏ qua kiểm hạn mức/số dư.
+## Phiếu và bàn giao nghiệp vụ
 
-| task_type | Trường hiển thị riêng |
-| --- | --- |
-| `transfer.domestic` | target_bank, target_account, beneficiary_name, transfer_content |
-| `mobile.topup` | phone_number, provider_code, provider_name, fee, total_amount |
+Phiếu có taskType, draftId, version, status, missingFields, sourceAccount, amount.
+Transfer dùng targetBank/targetAccount/beneficiaryName/transferContent; topup dùng
+phoneNumber/providerCode/providerName/fee/totalAmount. Tiền là số nguyên VND,
+STK/SĐT là chuỗi. Tên chính thức lấy từ tra cứu, không do Mobile/AI tự quyết định.
 
-Tên người nhận lấy từ Name Inquiry. Nhà mạng/phí/tổng tiền lấy từ catalog và quy
-tắc nghiệp vụ. AI không sở hữu nguồn tiền, số dư, danh bạ hoặc kết quả lookup.
+Chat hiển thị tin và hướng dẫn bổ sung; form chỉnh sửa nằm ở màn nghiệp vụ.
+PENDING_CONFIRM cùng dữ liệu hợp lệ cho phép Mobile bàn giao, không xác nhận
+đã thực thi hoặc thành công. ACTION EDIT_DRAFT không gọi AI.
 
 ## Bốn bảng nghiệp vụ
 
-Oracle là DB của profile demo; local dùng H2 ở chế độ Oracle. Spring Data JPA giữ
-entity/repository; Liquibase quản lý schema và Hibernate chỉ validate. Các entity
-DB tách khỏi record AI/API.
-
-| Bảng | Cột và vai trò chính |
+| Bảng | Cột/vai trò chính |
 | --- | --- |
-| `chat_session` | chat_id, owner_id, state, next_seq, current_draft_id; điểm khóa dòng để điều phối phiên |
-| `chat_message` | message_id, chat_id, seq, created_at, body_json CLOB; snapshot tin bất biến |
-| `chat_turn` | turn_id, chat_id, client_message_id, payload_hash, state, attempt_token, deadline, base_draft_id, base_version, user_message_id, replay_json CLOB |
-| `transfer_draft` | draft_id, chat_id, version, task_type, body_json CLOB; một dòng hiện tại cho mỗi phiếu chuyển tiền hoặc nạp điện thoại |
+| chat_session | chat_id, owner_id, state, current_draft_id; khóa dòng điều phối phiên |
+| chat_message | PK (chat_id,message_id), created_at, body_json CLOB; lưu tin/snapshot |
+| chat_turn | turn_id, chat_id, client_message_id, payload_hash, state, attempt_token, deadline, base_draft_id, base_version, user_message_id, replay_json |
+| transfer_draft | draft_id, chat_id, version, task_type, body_json; trạng thái phiếu hiện tại |
 
-Unique `(chat_id,seq)` giữ thứ tự tin; index `(chat_id,seq DESC)` phục vụ history.
-Unique `(chat_id,client_message_id)` chống trùng lượt; index
-`(chat_id,state,deadline)` hỗ trợ tìm lượt chờ. Session chỉ trỏ current_draft_id;
-lịch sử phiên bản nằm trong tin SAMI, kết quả retry nằm trong replay_json.
+Index (chat_id,created_at,message_id) phục vụ history/keyset.
+Unique (chat_id,client_message_id) bảo vệ chống trùng lượt.
+FK chat_turn(chat_id,user_message_id) trỏ đúng dòng tin trong phiên. Với tin mới,
+user_message_id bằng client_message_id; giữ liên kết riêng để đọc/tiếp quản dữ liệu
+cũ. Không có clientMessageId trong response. Xem [migration 006](user-message-id.md).
+Index (chat_id,state,deadline) phục vụ lượt chờ.
+JPA entity tách khỏi DTO; Liquibase quản lý schema, Hibernate validate.
 
-Changelog đã áp dụng không bị sửa khi đơn giản hóa source. Cột image_failures cũ
-có thể còn vật lý nhưng không được map/dùng trong runtime. `StoredChatJson` chiếu
-snapshot/replay JSON cũ về model hiện tại khi đọc, không ghi lại lịch sử. Xem
-[database-liquibase.md](database-liquibase.md) về tiếp nhận DB cũ và migration.
+## Hai transaction và cursor
 
-## Hai transaction, retry và cursor
+1. Khóa phiên, kiểm chủ phiên/state/ID/hash; ghi USER và lượt PENDING rồi commit.
+2. Gọi AI hoặc xử lý ACTION/tra cứu nghiệp vụ ngoài transaction.
+3. Khóa phiên, kiểm attempt/deadline/base draft/version; ghi SAMI/phiếu/replay,
+   chuyển COMPLETE rồi commit. Không giữ transaction xuyên HTTP.
 
-1. Khóa dòng session, kiểm ownership/state và lượt trùng; ghi tin khách cùng lượt
-   PENDING. Commit trước lời gọi AI hoặc banking HTTP.
-2. Xử lý một lượt ở ngoài transaction. TEXT/IMAGE gọi AI một lần; ACTION sửa form
-   được xử lý cục bộ. Kiểm ứng viên, lookup và điều kiện nghiệp vụ.
-3. Transaction cuối khóa session, kiểm attempt token/deadline cùng base draft
-   ID/version; ghi snapshot SAMI, draft hiện tại và replay rồi chuyển COMPLETE.
+GET xác minh cursor gắn đúng phiên và mốc thời gian/ID tồn tại. Truy vấn các cặp
+nhỏ hơn cursor, lấy limit+1 theo thứ tự giảm dần rồi đảo trang thành cũ → mới.
+nextCursor đại diện tin cũ nhất đã trả; hết trang là null/false.
+Mobile merge theo messageId, prepend và giữ vị trí cuộn. Cursor phiên bản cũ hết
+hiệu lực, phải tải lại trang mới nhất. Không tự dựng cursor từ messageId.
 
-Không giữ transaction xuyên lời gọi ngoài, không dùng Redis/local lease. Cùng ID
-và payload replay kết quả COMPLETE với cùng ID tin và phiên bản phiếu. Payload
-khác trả IDEMPOTENCY_CONFLICT. PENDING còn hạn trả TURN_IN_PROGRESS; sau deadline,
-retry đúng ID/payload có thể tiếp quản nếu base còn khớp. Attempt cũ hoặc phiên đã
-đóng không được hoàn tất muộn. Lượt FAILED trả TURN_FAILED và cần tin mới.
+Lịch sử/snapshot/replay cũ được đọc qua StoredChatJson, không ghi lại payload khi
+đọc. Khi nâng cấp schema, migration bảo toàn thứ tự lịch sử theo thời gian.
+Cần sao lưu và dừng writer phiên bản cũ trước nâng cấp; không chạy lẫn schema.
+DB H2 local đã nâng cấp; Oracle chưa được kiểm thử thực tế.
 
-History kiểm chủ phiên, cursor thuộc đúng chat và sequence có thật. Truy vấn
-sequence nhỏ hơn cursor, lấy limit+1 tin mới nhất rồi trả items theo thứ tự cũ →
-mới. `next_cursor` trỏ tin cũ nhất đã trả; hết trang là null/false. React merge ID,
-prepend và giữ vị trí cuộn; response đến sau khi đóng/đổi phiên bị bỏ qua.
+Service vẫn lưu phiên, phiếu, lịch sử và replay trong DB. Instance không cần giữ
+trạng thái phiên trong RAM; việc bỏ bộ đếm không xóa cơ chế chống trùng hoặc fencing.
 
-Lỗi API dùng `{code,message,retryable}`. Các lỗi cần phân biệt gồm INVALID_REQUEST,
-CHAT_NOT_FOUND, STALE_DRAFT, IDEMPOTENCY_CONFLICT, TURN_IN_PROGRESS, TURN_FAILED và
-INVALID_CURSOR. HTTP status và giới hạn đầy đủ nằm trong OpenAPI.
+## Lựa chọn trong phiếu — 01/12/2026
 
-## Adapter Chat từ xa
-
-`frontend/src/remote-api.ts` là boundary riêng cho API Chat triển khai từ xa: wire
-gốc có blocks/multipart và envelope khác. Adapter chỉ xuất model compact ở trên
-cho UI. Remote history được chia trang từ danh sách server; không phải Oracle
-keyset của Chat local. Đóng popup chỉ dọn state adapter vì API remote không công
-bố DELETE. Xem [remote-chat-integration.md](remote-chat-integration.md).
+Bổ sung typed `beneficiaryOptions` và `amountOptions/defaultAmount` trong DTO và snapshot JSON hiện có. Không thêm bảng/cột/migration. Default không tự điền amount. [Chi tiết Mobile](draft-options.md).

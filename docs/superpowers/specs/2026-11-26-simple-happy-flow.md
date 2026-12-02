@@ -1,5 +1,8 @@
 # Happy-case ChatPay
 
+> Tài liệu lịch sử của đợt triển khai. Không dùng các field/schema cũ bên dưới
+> làm contract hiện hành; xem [team-contract](../../team-contract.md).
+
 User-approved scope: transfer and phone topup, text/images, supplementation, form edits, history and basic retry. Remove amount suggestions, option selection, complex correction heuristics, local QR decoding and QR fallback.
 
 POST returns `{chat_id,messages:[user,sami]}`. Open returns chat_id/messages/config. History keeps items/next_cursor/has_more. Messages have stable message_id, sequence, role, created_at, text, optional client_msg_id/attachment and a typed draft. Every Sami message carries current draft object or explicit null; latest Sami owns active draft, so no separate active_draft/blocks/phase is needed. Edit-only ACTION keeps draft_id/version/changes. Both draft views include task_type.

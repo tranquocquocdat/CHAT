@@ -99,46 +99,48 @@ public class Fixtures implements BankingData {
         return usesHttp() ? banking.bank(value) : catalog.bank(value);
     }
 
-    private List<Beneficiary> saved(String owner) {
-        if (bene != null && bene.enabled()) return bene.beneficiaries(owner);
-        if ("demo-empty".equals(owner)) return List.of();
+    @Override
+    public List<Beneficiary> beneficiaries(String customerId) {
+        if (bene != null && bene.enabled()) return bene.beneficiaries(customerId);
+        if ("demo-empty".equals(customerId)) return List.of();
         if (catalog == null)
-            return "demo-duplicate".equals(owner)
+            return "demo-duplicate".equals(customerId)
                     ? List.of(new Beneficiary("Mẹ", mother), new Beneficiary("Mẹ", second))
                     : List.of(new Beneficiary("Mẹ", mother));
-        if (!"demo-duplicate".equals(owner)) return catalog.saved;
+        if (!"demo-duplicate".equals(customerId)) return catalog.saved;
         var result = new ArrayList<>(catalog.saved);
         result.add(new Beneficiary("Mẹ", second));
         return result;
     }
 
-    public DemoCatalog demoCatalog(String owner) {
-        List<DemoCatalog.Bank> banks =
+    public vn.sacompay.chat.generated.model.DemoCatalog demoCatalog(String customerId) {
+        List<vn.sacompay.chat.generated.model.DemoBank> banks =
                 catalog == null
                         ? List.of(
-                                new DemoCatalog.Bank(
+                                new vn.sacompay.chat.generated.model.DemoBank(
                                         "970436",
                                         "VCB",
                                         "Vietcombank",
                                         "Ngoại thương Việt Nam",
                                         true),
-                                new DemoCatalog.Bank("970422", "MBB", "MB", "Quân đội", true))
+                                new vn.sacompay.chat.generated.model.DemoBank(
+                                        "970422", "MBB", "MB", "Quân đội", true))
                         : banks().stream()
                                 .map(
                                         b ->
-                                                new DemoCatalog.Bank(
+                                                new vn.sacompay.chat.generated.model.DemoBank(
                                                         b.bin(),
                                                         b.provider(),
                                                         b.name(),
                                                         b.description(),
                                                         b.supported()))
                                 .toList();
-        List<DemoCatalog.Beneficiary> beneficiaries = new ArrayList<>();
-        for (var saved : saved(owner)) {
+        List<vn.sacompay.chat.generated.model.DemoBeneficiary> beneficiaries = new ArrayList<>();
+        for (var saved : beneficiaries(customerId)) {
             Recipient recipient = saved.recipient(),
                     official = lookup(recipient.bank(), recipient.account());
             beneficiaries.add(
-                    new DemoCatalog.Beneficiary(
+                    new vn.sacompay.chat.generated.model.DemoBeneficiary(
                             "demo-beneficiary-" + beneficiaries.size(),
                             saved.alias(),
                             official == null ? recipient.name() : official.name(),
@@ -146,11 +148,20 @@ public class Fixtures implements BankingData {
                             Objects.toString(bankName(recipient.bank()), recipient.bank()),
                             recipient.account()));
         }
-        return new DemoCatalog(dataset, banks, List.copyOf(beneficiaries), sources(owner));
+        return new vn.sacompay.chat.generated.model.DemoCatalog(
+                dataset,
+                banks,
+                List.copyOf(beneficiaries),
+                sources(customerId).stream()
+                        .map(
+                                a ->
+                                        new vn.sacompay.chat.generated.model.SourceAccountOption(
+                                                a.ref(), a.display(), a.balance()))
+                        .toList());
     }
 
-    public List<Recipient> matchingRecipients(String owner, String text) {
-        return saved(owner).stream()
+    public List<Recipient> matchingRecipients(String customerId, String text) {
+        return beneficiaries(customerId).stream()
                 .filter(
                         s ->
                                 aliasMatches(text, s.alias())
@@ -161,11 +172,11 @@ public class Fixtures implements BankingData {
     }
 
     public boolean mentionsSavedAlias(String text) {
-        return saved("demo-alice").stream().anyMatch(s -> aliasMatches(text, s.alias()));
+        return beneficiaries("demo-alice").stream().anyMatch(s -> aliasMatches(text, s.alias()));
     }
 
-    public boolean isSaved(String owner, String bank, String account) {
-        return saved(owner).stream()
+    public boolean isSaved(String customerId, String bank, String account) {
+        return beneficiaries(customerId).stream()
                 .anyMatch(
                         s ->
                                 s.recipient().bank().equals(bank)
@@ -214,29 +225,32 @@ public class Fixtures implements BankingData {
                 : catalog.unsafe.contains(new SacompayCatalog.AccountKey(bank, account));
     }
 
-    public List<SourceAccountOption> sources(String owner) {
-        if (bankInfo != null && bankInfo.enabled()) return bankInfo.accounts(owner);
+    public List<SourceAccountOption> sources(String customerId) {
+        if (bankInfo != null && bankInfo.enabled()) return bankInfo.accounts(customerId);
         return List.of(
                 new SourceAccountOption("source-demo", "SacomPay •• 6789", 20000000L),
                 new SourceAccountOption("source-reserve", "SacomPay •• 4321", 200000000L));
     }
 
-    public SourceAccountOption source(String owner, String ref) {
-        return sources(owner).stream().filter(s -> ref.equals(s.ref())).findFirst().orElse(null);
+    public SourceAccountOption source(String customerId, String ref) {
+        return sources(customerId).stream()
+                .filter(s -> ref.equals(s.ref()))
+                .findFirst()
+                .orElse(null);
     }
 
-    public long dailyUsed(String owner) {
-        return "demo-bob".equals(owner) ? 75000000L : 0L;
+    public long dailyUsed(String customerId) {
+        return "demo-bob".equals(customerId) ? 75000000L : 0L;
     }
 
     public TopupCatalog topupCatalog() {
         return usesHttp() ? banking.topupCatalog() : TopupCatalog.demo();
     }
 
-    public TopupLimits topupLimits(String owner) {
+    public TopupLimits topupLimits(String customerId) {
         return usesHttp()
-                ? banking.topupLimits(owner)
-                : new TopupLimits(500000, "demo-bob".equals(owner) ? 20000 : 1000000);
+                ? banking.topupLimits(customerId)
+                : new TopupLimits(500000, "demo-bob".equals(customerId) ? 20000 : 1000000);
     }
 
     public String bankName(String code) {

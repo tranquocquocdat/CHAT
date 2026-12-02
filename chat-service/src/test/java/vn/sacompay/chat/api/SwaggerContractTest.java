@@ -1,5 +1,10 @@
 package vn.sacompay.chat.api;
 
+import vn.sacompay.chat.generated.model.HistoryPage;
+import vn.sacompay.chat.generated.model.OpenChatResponse;
+import vn.sacompay.chat.generated.model.SendResponse;
+import vn.sacompay.chat.generated.model.ChatMessage;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -125,5 +130,18 @@ class SwaggerContractTest {
             assertThat(Class.forName("vn.sacompay.chat.generated.model." + name)).isNotNull();
         assertThat(Class.forName("vn.sacompay.chat.generated.api.ChatApiDelegate")).isInterface();
         assertThat(Class.forName("vn.sacompay.chat.generated.api.ApiUtil")).isNotNull();
+    }
+
+    @Test
+    void publicMessageSchemaDoesNotExposeSequence() throws Exception {
+        var yaml =
+                mvc.perform(get("/api.yaml"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        Map<?, ?> schemas =
+                map(map(Yaml.mapper().readValue(yaml, Map.class).get("components")).get("schemas"));
+        assertThat(map(map(schemas.get("ChatMessage")).get("properties")).containsKey("sequence"))
+                .isFalse();
     }
 }

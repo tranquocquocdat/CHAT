@@ -1,5 +1,8 @@
 # SAMI ChatPay demo design
 
+> Tài liệu lịch sử của đợt triển khai. Không dùng các field/schema cũ bên dưới
+> làm contract hiện hành; xem [team-contract](../../team-contract.md).
+
 Authority: `AGENTS.md` and the user's request to build the complete demo. The workspace initially contains only that file; there is no existing Git checkout, contract, parent POM or implementation. `SAMI_CHATPAY_CODEX.md` is referenced by the IDE but absent on disk.
 
 The chosen stack is React + TypeScript, Java 21 + Spring Boot, Oracle for business records, Redis for per-chat leases, and a separate Node HTTP AI mock. This follows the user's supplied architecture. A test/local profile may use H2 Oracle compatibility mode and process-local leases so the demo can be verified without Docker; it must never be presented as Oracle verification. No real transfer or confirmation endpoint is implemented.

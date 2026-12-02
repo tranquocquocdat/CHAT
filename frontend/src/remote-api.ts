@@ -138,14 +138,14 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
     const prior = map.get(id), user = value.role === 'user';
     const base = {
       messageId: id,
-      sequence: prior?.sequence ?? map.size + 1,
-      createdAt: string(value.createdAt),
+      createdAt: prior?.createdAt || new Date(Math.max(Date.parse(string(value.createdAt)),
+        ...[...map.values()].map(item => Date.parse(item.createdAt) + 1))).toISOString(),
       text: string(value.text) || mapped.text,
       ...(array(value.blocks).some((block) => object(block).type === 'image')
         ? { attachment: { mediaType: 'image/*' } } : {}),
     };
     const item: ChatMessage = user
-      ? { ...base, role: MESSAGE_ROLE.USER, clientMessageId: client || prior?.clientMessageId }
+      ? { ...base, messageId: client || prior?.messageId || string(value.clientMessageId) || id, role: MESSAGE_ROLE.USER }
       : { ...base, role: MESSAGE_ROLE.SAMI, draft: mapped.draft !== undefined
         ? mapped.draft : prior?.role === MESSAGE_ROLE.SAMI ? prior.draft : current };
     map.set(id, item);
@@ -153,30 +153,16 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
   }
   function ordered(chat: string): ChatMessage[] {
     return [...cache(chat).values()].sort((a, b) =>
-      Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.sequence - b.sequence,
+      Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.messageId < b.messageId ? -1 : a.messageId > b.messageId ? 1 : 0),
     );
   }
   function wire(payload: SendPayload): ObjectValue {
     const base = { client_message_id: payload.clientMessageId, language: payload.language || 'vi' };
-    if (payload.type === MESSAGE_TYPE.ACTION) {
-      const action = payload.action;
-      if (!action || (action.type && action.type !== 'EDIT_DRAFT') ||
-        !action.changes || !Object.keys(action.changes).length) {
-        throw new ApiError(400, 'UNSUPPORTED_ACTION', 'Demo chỉ hỗ trợ chỉnh sửa phiếu.', false);
-      }
-      const fields: ObjectValue = {
-        ...(action.changes.amount !== undefined ? {amount: action.changes.amount} : {}),
-        ...(action.changes.bankCode !== undefined ? {bank_code: action.changes.bankCode} : {}),
-        ...(action.changes.accountNo !== undefined ? {account_no: action.changes.accountNo} : {}),
-        ...(action.changes.reference !== undefined ? {reference: action.changes.reference} : {}),
-        ...(action.changes.sourceAccountRef !== undefined ? {source_account_no: action.changes.sourceAccountRef} : {}),
-      };
-      return { ...base, type: 'action', action: 'save', draft_id: action.draftId,
-        draft_version: action.version, fields };
-    }
     return { ...base, type: 'text', ...(payload.text ? { text: payload.text } : {}) };
   }
   return {
+    async editDraft() { throw new ApiError(400, 'UNSUPPORTED_OPERATION', 'The legacy remote chat has no typed draft API.', false); },
+    async syncTransactionResult() { throw new ApiError(400, 'UNSUPPORTED_OPERATION', 'The legacy remote chat has no result API.', false); },
     async create() {
       const data = await request('/chats', { method: 'POST', body: JSON.stringify({ language: 'vi' }) });
       if (data.featureEnabled === false)
@@ -206,7 +192,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
       const user = data.userMessage
         ? message(chat, data.userMessage, payload.clientMessageId)
         : message(chat, { messageId: echoId, role: 'user', createdAt: echoTime,
-          text: payload.type === MESSAGE_TYPE.ACTION ? 'Cập nhật phiếu' : payload.text || '',
+          text: payload.text || '',
           blocks: payload.image ? [{ type: 'image' }] : [],
         }, payload.clientMessageId);
       const assistant = message(chat, data.message || { messageId: `ack-${payload.clientMessageId}`,
@@ -241,8 +227,10 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         const [item] = list.splice(index, 1);
         list.splice(list.findIndex((saved) => saved.messageId === anchor), 0, item);
       }
-      list.forEach((item, index) => {
-        item.sequence = index + 1;
+      let previousTime = -1;
+      list.forEach((item) => {
+        previousTime = Math.max(Date.parse(item.createdAt), previousTime + 1);
+        item.createdAt = new Date(previousTime).toISOString();
         cache(chat).set(item.messageId, item);
       });
       const last = list.filter((item) => item.role === MESSAGE_ROLE.SAMI).at(-1);

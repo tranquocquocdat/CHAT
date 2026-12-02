@@ -1,5 +1,41 @@
 # Postman cho demo ChatPay local
 
+**Biến phiên:** Open session tự lưu response.chatId vào collection và environment
+đang chọn dưới tên samiChatId. Các request sau lấy state ở collection, ghi vào
+request scope để environment cũ không ghi đè. URL vẫn hiển thị placeholder
+`{{samiChatId}}`; Postman thay giá trị khi gửi, không cần tự nhập query param.
+Close session xóa state và samiChatId trong environment. Nếu chưa mở/đã đóng
+phiên, script báo chạy Open session trước; không tự tạo phiên ngầm. Import lại
+collection để nhận script mới, chạy Open session rồi mới gọi các bước tiếp theo.
+
+**Mapping Mobile cập nhật:** ChatPay có 15 folder / 77 request; Mobile-Topup có
+6 folder / 29 request. Chọn SAMI Local và chạy từ bước mở phiên. Các ca cần xem:
+
+| Folder ChatPay | Ca kiểm tra |
+|---|---|
+| 08 | Retry/conflict, quyền phiên, cursor và clientMessageId sai UUID |
+| 09 | Trùng biệt danh mẹ → chọn bằng TEXT → replay → lịch sử |
+| 10 | Thiếu mệnh giá → chỉ gợi ý mặc định → khách chọn bằng TEXT |
+| 11 | Thiếu ngân hàng/STK, danh bạ trống → bổ sung bằng TEXT |
+| 12 | Chuyển anh Cường 500k → hai người nhận → chọn bằng TEXT |
+| 13 | Đã có mệnh giá nhưng thiếu SĐT → không hiện lưới → bổ sung SĐT |
+| 14 | Thiếu cả số tiền/STK/ngân hàng → một đoạn hướng dẫn từ Chat → bổ sung cùng phiếu |
+| 15 | Nạp thiếu SĐT/mệnh giá → nhập SĐT → hiện lưới 3 cột → chọn bằng TEXT → replay → lịch sử |
+
+Postman chỉ kiểm dữ liệu, không tự render UI. [Mapping Chat → Mobile](../docs/mobile-rendering.md)
+quy định khi nào hiện/ẩn option và bàn giao nghiệp vụ. Response USER chỉ có
+messageId bằng UUID client; retry giữ nguyên UUID và payload.
+
+**Định danh USER cập nhật 01/12/2026:** request gửi clientMessageId UUID chuẩn viết
+thường; USER.messageId trong response bằng UUID đó, không còn clientMessageId
+trong response. Import lại collection; script kiểm cả hai điều kiện. Chạy BE đã
+nâng Liquibase 006; retry giữ nguyên UUID/body. Xem [chi tiết](../docs/user-message-id.md).
+
+**Thứ tự tin nhắn:** lịch sử được kiểm theo
+`(createdAt,messageId)`, cursor mới do server cấp. Các collection trong source
+phải gọi BE đã build cùng bản thử. BE và DB H2 local đã được cập nhật sau khi sao lưu.
+Checkpoint trước thay đổi là `1de55ca`. Xem [thiết kế thử nghiệm](../docs/superpowers/plans/2026-11-30-message-timeline.md).
+
 Controller và model BE được Maven sinh từ `static/api.yaml`; collection giữ nguyên
 URL/payload. Sau khi sửa spec, chạy `mvn clean compile` rồi reload Maven trong IDE.
 
@@ -101,3 +137,25 @@ AI, banking upstream và bộ Remote Chat có contract riêng, vẫn giữ wire 
 StoredChatJson đọc snapshot/replay snake_case cũ thành DTO camelCase, không cập nhật DB
 khi đọc. Request live chỉ nhận camelCase; request cũ phải dùng đúng phiên bản service
 tương ứng. Không đổi payload của cùng clientMessageId khi retry, kể cả sau nâng cấp.
+
+## Chọn người nhận và mệnh giá — 01/12/2026
+
+Import lại collection ChatPay (14 folder, 70 request) và Mobile-Topup (5 folder, 22 request). Folder 09 kiểm người nhận trùng tên → chọn → retry → lịch sử; folder 10 kiểm mệnh giá gợi ý → khách chọn → lịch sử. Folder 09 dùng chủ phiên demo-duplicate riêng. Chạy từ bước mở phiên. Default là gợi ý, không tự điền tiền; xem [contract](../docs/draft-options.md).
+
+Folder 08–13 có 33 response mẫu lấy từ lần chạy live với dữ liệu giả lập. Mở
+request rồi xem **Examples** để đối chiếu. File nguồn mẫu ở
+[examples/mobile-mapping.responses.json](examples/mobile-mapping.responses.json);
+generator giữ lại các mẫu khi sinh collection. Header xác thực đã loại khỏi mẫu.
+# API sửa phiếu và đồng bộ kết quả
+
+Collection hiện dùng POST messages chỉ cho TEXT/IMAGE. Sửa form, bấm người nhận
+và chọn mệnh giá đều dùng PATCH /chats/{chatId}/drafts/{draftId}, gửi
+requestId/version/changes và nhận một tin SAMI. Không sinh tin USER cho thao tác này.
+Các request có script sinh UUID; retry giữ nguyên UUID, version và body.
+
+Folder **16 - Verified transaction result** chuẩn bị phiếu rồi gọi POST
+.../drafts/{draftId}/result. Điền samiTransactionId từ dịch vụ giao dịch thật.
+Khi chưa có adapter tra cứu chính thức, response là 503 RESULT_LOOKUP_UNAVAILABLE;
+không có giao dịch tài chính hoặc biên nhận thành công giả. Có thể retry đồng bộ
+sau khi cấu hình adapter, không thực thi lại chuyển tiền/nạp tiền.
+

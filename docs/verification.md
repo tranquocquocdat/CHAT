@@ -1,5 +1,37 @@
 # Verification record
 
+## 2026-12-01: chuyển tiền thiếu cả ba thông tin
+
+BE build/verify: 172 tests đạt; FE: 57 tests và build đạt. Chrome qua Azure thực
+kiểm Chuyển tiền giúp tôi → một đoạn hướng dẫn cả ba, không lặp ghi chú/danh bạ
+mặc định → bổ sung ngân hàng/STK → 500k → xác nhận cùng draftId. Folder Postman
+14 chạy live đạt. Không đổi schema DB. Logs `.local/missing-three-verify.log`,
+`.local/missing-three-browser.log`, `.local/missing-three-postman.log`.
+
+## 2026-12-01: đồng bộ mapping Mobile và Postman
+
+Newman chạy live folder 08–13 với BE local và Azure: 33 request, 95 assertion,
+0 lỗi. Có ca thiếu bank/account_no với danh bạ trống, hai người tên Cường, thiếu
+mệnh giá, thiếu SĐT khi đã có tiền, retry/history, UUID sai. Lưu 33 response mẫu
+không có header xác thực; generator gắn vào Examples. ChatPay 13 folder/65 request,
+Mobile-Topup 5 folder/22 request. Log `.local/mobile-mapping-postman.log`.
+Mapping và bốn cặp request/response thực tế đã cập nhật vào Confluence v24.
+
+## 2026-12-01: một ID công khai cho tin USER
+
+- Java 21 build/fmt/verify: 171 tests, 0 failures/errors; FE: 56 tests và production build đạt.
+- OpenAPI-first generated API/model đã sinh lại; Postman UUID checks: 2 tests đạt.
+- E2E DB riêng + Azure thực + Chrome: chuyển tiền/nạp ở 375px và 1440px đạt;
+  USER.messageId bằng UUID request, không có clientMessageId trong response.
+- API local sau nâng DB: POST/replay/history giống nhau, UUID sai trả 400,
+  payload khác cùng ID trả 409, cursor và tái sử dụng UUID giữa hai phiên đều đạt.
+- Bản sao DB local đã nâng Liquibase 006 và khởi động lại; fingerprint dữ liệu
+  cả bốn bảng (bao gồm JSON/CLOB) giống trước migration. DB local thật đã áp dụng
+  006 thành công. Bản sao trước nâng: `.local/backups/before-message-identity-20261201/chat.mv.db`.
+- Confluence SRS MOBILE phiên bản 23: 8 mẫu USER không còn field ID trùng; giữ 16 ảnh.
+- Logs: `.local/identity-verify.log`, `.local/identity-e2e.log`,
+  `.local/identity-live-api.log`, `.local/identity-upgrade.log`. Oracle live chưa chạy.
+
 ## 2026-11-27: hỏi ô thiếu và bàn giao màn xác nhận demo
 
 - React hiển thị missing_fields thành hướng dẫn khách bổ sung; phiếu approved
@@ -604,3 +636,32 @@ During development, failure-first regressions exposed and fixed amount ambiguity
 - Header locale reaches AI; sensitive transport metadata is excluded. Required metadata mode and unsupported language errors tested.
 - OpenAPI/generated sources and SRS MOBILE version 17 updated; 16 existing images retained.
 - Signature cryptography, nonce replay protection, trusted proxy handling and production token validation remain integration work; demo presence checks are not security verification.
+
+## Message timeline experiment — 30/11/2026
+
+- Baseline committed on main as `1de55ca`; experimental changes remain uncommitted for review.
+- BE: 164 tests passed, package/format checks passed in `.local/timeline-build`.
+- Additional epoch-zero cursor and legacy snapshot regression checks passed after the final boundary fix.
+- FE build and 52 tests passed; Postman UUID/transport tests passed.
+- Chrome + real Azure + isolated ports/in-memory DB: transfer/topup passed at 375/1440 px; temporary processes cleaned up.
+- Migration tests cover timestamp ties/backward clocks, removal of both ordering columns, unchanged stored payloads, repeat startup and legacy schema adoption. Existing changesets were preserved.
+- Cursor v2 uses chat/timestamp/message ID. Old cursors must be discarded; no mixed deployment with the old schema writers.
+- No migration was applied to the running file database. Oracle execution is not verified; test on a copy and back up before adopting the schema change.
+- The service still owns durable session/draft/history/replay state in DB. This experiment removes counters, not persistence or concurrency controls.
+
+### Local restart after user requested it
+
+Rebuilt BE/FE, stopped only recorded demo processes, made and hash-verified the
+cold DB backup `.local/backups/before-timeline-20261130-162556/chat.mv.db`, then
+started the new build. Liquibase 005 completed successfully on the existing local
+H2 database. Live UI proxy checks passed: no sequence, real Azure topup ready,
+strictly ordered timestamps, identical replay and cursor history. Swagger returned
+HTTP 200. The temporary verification chat was closed; other data was retained.
+
+## Lựa chọn Mobile — 01/12/2026
+
+Chỉnh sửa UX tiếp theo: nút chọn điền câu vào ô nhập và tự gửi TEXT qua AI. 55 test FE và production build đạt; Chrome ở 375/1440px xác nhận nội dung trong composer trùng tin USER, cùng draft được bổ sung rồi chuyển màn xác nhận. Bốn ca đều PASS, log `.local/options-text-smoke.log`. Postman folder 09/10 đã đổi sang TEXT. EDIT_DRAFT chỉ còn dùng sửa trên màn nghiệp vụ; kết quả ACTION bên dưới là kiểm thử phiên bản trước chỉnh sửa này.
+
+Bản chạy local đã restart và kiểm lại bốn ca Chrome (hai nghiệp vụ × hai kích thước), đều PASS. Confluence SRS MOBILE đã đồng bộ phiên bản 21, giữ 16 hình minh họa. Kiểm cú pháp 68 request và 116 script Postman thành công; log UI local: `.local/options-live-smoke.log`.
+
+Build Java biệt lập `.local/options-build`: 168 tests, 0 lỗi; frontend: 55 tests và production build thành công. Chrome headless kiểm chuyển tiền/nạp ở 375px và 1440px: lựa chọn → EDIT_DRAFT đúng version → màn xác nhận; nút tin cũ bị khóa, không có form trong chat. E2E dùng Azure thực, BankInfo/Bene độc lập và DB in-memory riêng; không dùng DB/IntelliJ của người dùng. Log: `.local/options-verify.log`, `.local/options-fe-tests.log`, `.local/options-fe-build.log`, `.local/options-e2e.log`. Postman đã sinh lại; không tuyên bố toàn bộ collection đã chạy live.

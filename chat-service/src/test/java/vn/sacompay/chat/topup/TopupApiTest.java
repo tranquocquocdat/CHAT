@@ -145,7 +145,13 @@ class TopupApiTest {
     JsonNode send(String chat, Map<String, Object> body, int expected) throws Exception {
         return JSON.readTree(
                 mvc.perform(
-                                post("/sami/v1/chats/" + chat + "/messages")
+                                (body.containsKey("requestId")
+                                                ? patch(
+                                                        "/sami/v1/chats/"
+                                                                + chat
+                                                                + "/drafts/"
+                                                                + editDraftId)
+                                                : post("/sami/v1/chats/" + chat + "/messages"))
                                         .header("Authorization", "Bearer demo-alice")
                                         .contentType("application/json")
                                         .content(JSON.writeValueAsString(body)))
@@ -156,25 +162,20 @@ class TopupApiTest {
     }
 
     JsonNode draft(JsonNode response) {
-        return response.path("messages").get(1).path("draft");
+        return response.path("messages").get(response.path("messages").size() - 1).path("draft");
     }
 
+    private String editDraftId;
+
     Map<String, Object> edit(JsonNode draft, Map<String, Object> changes) {
+        editDraftId = draft.path("draftId").asText();
         return Map.of(
-                "clientMessageId",
+                "requestId",
                 UUID.randomUUID().toString(),
-                "type",
-                "ACTION",
-                "action",
-                Map.of(
-                        "type",
-                        "EDIT_DRAFT",
-                        "draftId",
-                        draft.path("draftId").asText(),
-                        "version",
-                        draft.path("version").asInt(),
-                        "changes",
-                        changes));
+                "version",
+                draft.path("version").asInt(),
+                "changes",
+                changes);
     }
 
     @Test

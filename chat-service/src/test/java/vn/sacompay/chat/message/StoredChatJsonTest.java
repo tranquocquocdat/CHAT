@@ -1,12 +1,13 @@
 package vn.sacompay.chat.message;
 
+import vn.sacompay.chat.api.ChatResponses;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import vn.sacompay.chat.api.dto.TopupDraftView;
 import vn.sacompay.chat.persistence.ChatMessageEntity;
 import vn.sacompay.chat.persistence.ChatMessageJpaRepository;
 import vn.sacompay.chat.persistence.StoredChatJson;
@@ -18,6 +19,33 @@ import java.util.List;
 import java.util.Optional;
 
 class StoredChatJsonTest {
+    @Test
+    void olderReceiptsWithoutSimulationFlagKeepTheirFalseDefault() {
+        var message =
+                stored.message(
+                        """
+            {"messageId":"old-result","role":"TRANSFER_SYSTEM","createdAt":"2026-12-02T06:00:00Z","draft":null,
+             "transaction":{"draftId":"transfer","executedVersion":1,"taskType":"transfer.domestic",
+             "transactionId":"official","status":"SUCCEEDED","amount":100000,"completedAt":null}}
+            """);
+        assertThat(message.getTransaction().getSimulated()).isFalse();
+    }
+
+    @Test
+    void explicitNullLegacyTopupOptionsStillNormalizeToTheExistingWireDefaults() {
+        var message =
+                stored.message(
+                        """
+            {"messageId":"legacy-null","role":"SAMI","createdAt":"2026-12-02T06:00:00Z","draft":{
+              "draftId":"topup","version":1,"taskType":"mobile.topup","status":"PENDING_INPUT",
+              "fee":null,"missingFields":["amount"],"amountOptions":null,"defaultAmount":777}}
+            """);
+        var snapshot = (vn.sacompay.chat.generated.model.TopupDraft) message.getDraft();
+        assertThat(snapshot.getAmountOptions()).isEmpty();
+        assertThat(snapshot.getDefaultAmount()).isNull();
+        assertThat(snapshot.getFee()).isZero();
+    }
+
     private final Json json = new Json(new ObjectMapper());
     private final StoredChatJson stored = new StoredChatJson(json);
 
@@ -39,11 +67,11 @@ class StoredChatJsonTest {
             {"role":"SAMI","active_draft":{"draft_id":"d","version":3},
              "blocks":[{"type":"text","content":"How can I help?"}]}
             """;
-        var message = reader.message(new ChatMessageEntity("m", "c", 9, 123, source));
-        assertThat(message.messageId()).isEqualTo("m");
-        assertThat(message.text()).isEqualTo("How can I help?");
-        assertThat(message.draft().draftId()).isEqualTo("d");
-        assertThat(message.draft().version()).isEqualTo(3);
+        var message = reader.message(new ChatMessageEntity("m", "c", 123, source));
+        assertThat(message.getMessageId()).isEqualTo("m");
+        assertThat(message.getText()).isEqualTo("How can I help?");
+        assertThat(ChatResponses.draftId(message.getDraft())).isEqualTo("d");
+        assertThat(ChatResponses.version(message.getDraft())).isEqualTo(3);
         assertThat(json.node(json.write(message)).path("draft").path("amount").asLong())
                 .isEqualTo(500000);
         verifyNoInteractions(messages);
@@ -69,8 +97,8 @@ class StoredChatJsonTest {
             {"role":"SAMI","blocks":[{"type":"transfer_draft","draft":{
               "draft_id":"d","version":3,"amount":500000,"target_account":"0123456789"}}]}
             """;
-        when(messages.findByChatIdAndSeqLessThanOrderBySeqDesc(eq("c"), eq(9L), any()))
-                .thenReturn(List.of(new ChatMessageEntity("old", "c", 5, 100, historical)));
+        when(messages.before(eq("c"), eq(Long.MAX_VALUE), eq(""), any()))
+                .thenReturn(List.of(new ChatMessageEntity("old", "c", 100, historical)));
         String replay =
                 """
             {"chat_id":"c","assistant_message":{"message_id":"m","sequence":9,"role":"SAMI",
@@ -78,10 +106,10 @@ class StoredChatJsonTest {
              "active_draft":{"draft_id":"d","version":3}}
             """;
         var result = reader.replay(replay);
-        assertThat(result.messages().getLast().draft().draftId()).isEqualTo("d");
-        assertThat(result.messages().getLast().draft().version()).isEqualTo(3);
+        assertThat(ChatResponses.draftId(result.getMessages().getLast().getDraft())).isEqualTo("d");
+        assertThat(ChatResponses.version(result.getMessages().getLast().getDraft())).isEqualTo(3);
         assertThat(json.write(result)).contains("500000").doesNotContain("600000");
-        verify(messages).findByChatIdAndSeqLessThanOrderBySeqDesc(eq("c"), eq(9L), any());
+        verify(messages).before(eq("c"), eq(Long.MAX_VALUE), eq(""), any());
         assertThat(historical).contains("transfer_draft");
         assertThat(replay).contains("active_draft");
     }
@@ -105,10 +133,9 @@ class StoredChatJsonTest {
                                         new ChatMessageEntity(
                                                 "closed",
                                                 "c",
-                                                9,
                                                 123,
                                                 "{\"role\":\"SAMI\",\"active_draft\":null,\"blocks\":[]}"))
-                                .draft())
+                                .getDraft())
                 .isNull();
         verifyNoInteractions(messages, drafts);
     }
@@ -128,14 +155,13 @@ class StoredChatJsonTest {
               {"type":"option_list","options":[{"ref":"r","label":"retired option"}]},
               {"type":"amount_suggestions","values":[50000]}]}
             """;
-        var message = stored.message(new ChatMessageEntity("m1", "chat", 5, 123, source));
-        assertThat(message.messageId()).isEqualTo("m1");
-        assertThat(message.sequence()).isEqualTo(5);
-        assertThat(message.createdAt()).isEqualTo("1970-01-01T00:00:00.123Z");
-        assertThat(message.text()).isEqualTo("Review your transfer\nCheck the recipient");
-        assertThat(message.draft().draftId()).isEqualTo("d1");
-        assertThat(message.draft().version()).isEqualTo(2);
-        assertThat(message.draft().taskType()).isEqualTo("transfer.domestic");
+        var message = stored.message(new ChatMessageEntity("m1", "chat", 123, source));
+        assertThat(message.getMessageId()).isEqualTo("m1");
+        assertThat(message.getCreatedAt()).isEqualTo("1970-01-01T00:00:00.123Z");
+        assertThat(message.getText()).isEqualTo("Review your transfer\nCheck the recipient");
+        assertThat(ChatResponses.draftId(message.getDraft())).isEqualTo("d1");
+        assertThat(ChatResponses.version(message.getDraft())).isEqualTo(2);
+        assertThat(message.getDraft().getTaskType()).isEqualTo("transfer.domestic");
         assertThat(json.write(message))
                 .contains("0012345", "missingFields")
                 .doesNotContain(
@@ -162,8 +188,9 @@ class StoredChatJsonTest {
               "target_account":"not-a-topup-field","_last_question":"internal"}}]}
             """;
         var message = stored.message(source);
-        assertThat(message.draft()).isInstanceOf(TopupDraftView.class);
-        assertThat(message.draft().taskType()).isEqualTo("mobile.topup");
+        assertThat(message.getDraft())
+                .isInstanceOf(vn.sacompay.chat.generated.model.TopupDraft.class);
+        assertThat(message.getDraft().getTaskType()).isEqualTo("mobile.topup");
         assertThat(json.write(message))
                 .contains("0981234567", "totalAmount")
                 .doesNotContain("_last_question", "target_account", "blocks");
@@ -178,9 +205,8 @@ class StoredChatJsonTest {
                {"type":"transfer_draft","draft":{"draft_id":"d1","version":2}}]}
             """;
         var message = stored.message(source);
-        assertThat(message.messageId()).isEqualTo("closed");
-        assertThat(message.sequence()).isEqualTo(7);
-        assertThat(message.draft()).isNull();
+        assertThat(message.getMessageId()).isEqualTo("closed");
+        assertThat(message.getDraft()).isNull();
         assertThat(json.node(json.write(message)).has("draft")).isTrue();
         assertThat(json.node(json.write(message)).path("draft").isNull()).isTrue();
     }
@@ -198,13 +224,13 @@ class StoredChatJsonTest {
              "active_draft":null,"blocks":[],"draft_status":"CLOSED"}
             """;
         var replay = stored.replay(source);
-        assertThat(replay.chatId()).isEqualTo("c");
-        assertThat(replay.messages())
-                .extracting(message -> message.messageId())
-                .containsExactly("u", "s");
-        assertThat(replay.messages().getFirst().clientMessageId()).isEqualTo("client");
-        assertThat(replay.messages().getLast().draft()).isNull();
-        assertThat(replay.messages().getLast().text()).isEqualTo("Cancelled");
+        assertThat(replay.getChatId()).isEqualTo("c");
+        assertThat(replay.getMessages())
+                .extracting(message -> message.getMessageId())
+                .containsExactly("client", "s");
+        assertThat(replay.getMessages().getFirst().getMessageId()).isEqualTo("client");
+        assertThat(replay.getMessages().getLast().getDraft()).isNull();
+        assertThat(replay.getMessages().getLast().getText()).isEqualTo("Cancelled");
         assertThat(json.node(json.write(replay)).size()).isEqualTo(2);
         assertThat(json.write(replay)).doesNotContain("active_draft", "blocks", "turn_id", "phase");
     }
@@ -219,9 +245,10 @@ class StoredChatJsonTest {
               {"type":"topup_draft","draft":{"draft_id":"current","version":3,
                 "phone_number":"0981234567","amount":50000}}]}
             """);
-        assertThat(message.draft().draftId()).isEqualTo("current");
-        assertThat(message.draft().version()).isEqualTo(3);
-        assertThat(message.draft()).isInstanceOf(TopupDraftView.class);
+        assertThat(ChatResponses.draftId(message.getDraft())).isEqualTo("current");
+        assertThat(ChatResponses.version(message.getDraft())).isEqualTo(3);
+        assertThat(message.getDraft())
+                .isInstanceOf(vn.sacompay.chat.generated.model.TopupDraft.class);
     }
 
     @Test
@@ -237,8 +264,9 @@ class StoredChatJsonTest {
             """;
         var replay = stored.replay(source);
         assertThat(stored.replay(json.write(replay))).isEqualTo(replay);
-        assertThat(replay.messages().getFirst().attachment().mediaType()).isEqualTo("image/png");
-        assertThat(replay.messages().getLast().draft().version()).isEqualTo(1);
+        assertThat(replay.getMessages().getFirst().getAttachment().getMediaType())
+                .isEqualTo("image/png");
+        assertThat(ChatResponses.version(replay.getMessages().getLast().getDraft())).isEqualTo(1);
         assertThat(json.write(replay)).doesNotContain("blocks", "active_draft");
     }
 
@@ -270,11 +298,12 @@ class StoredChatJsonTest {
                  "phone_number":"0981234567","fee":0,"missing_fields":["amount"]}}]}
             """;
         var replay = stored.replay(legacy);
-        assertThat(replay.chatId()).isEqualTo("chat-1");
-        assertThat(replay.messages().getFirst().messageId()).isEqualTo("user-1");
-        assertThat(replay.messages().getFirst().clientMessageId()).isEqualTo("client-1");
-        assertThat(replay.messages().getFirst().attachment().mediaType()).isEqualTo("image/png");
-        assertThat(replay.messages().getLast().draft().draftId()).isEqualTo("draft-1");
+        assertThat(replay.getChatId()).isEqualTo("chat-1");
+        assertThat(replay.getMessages().getFirst().getMessageId()).isEqualTo("client-1");
+        assertThat(replay.getMessages().getFirst().getAttachment().getMediaType())
+                .isEqualTo("image/png");
+        assertThat(ChatResponses.draftId(replay.getMessages().getLast().getDraft()))
+                .isEqualTo("draft-1");
         assertThat(json.write(replay))
                 .contains("chatId", "messageId", "phoneNumber")
                 .doesNotContain("chat_id", "message_id", "phone_number");

@@ -8,10 +8,9 @@ import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
 
-import vn.sacompay.chat.api.dto.ImageInput;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.ImageInput;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.support.Json;
-import vn.sacompay.chat.support.MessageType;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +19,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 class AiClientTest {
     private static MessageRequest text(String value) {
-        return new MessageRequest("client", MessageType.TEXT, value, null, null, null);
+        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
+                .text(value)
+                .language(null)
+                .image(null);
     }
 
     @Test
@@ -59,13 +61,13 @@ class AiClientTest {
             var answer =
                     client.understand(
                             "turn",
-                            new MessageRequest(
-                                    "client",
-                                    MessageType.IMAGE,
-                                    null,
-                                    null,
-                                    new ImageInput("image/png", "fixture"),
-                                    null),
+                            new MessageRequest("client", MessageRequest.TypeEnum.IMAGE)
+                                    .text(null)
+                                    .language(null)
+                                    .image(
+                                            new ImageInput(
+                                                    ImageInput.MediaTypeEnum.fromValue("image/png"),
+                                                    "fixture")),
                             null);
             assertThat(answer.failed()).isFalse();
             assertThat(received.get().path("message").path("text").asText()).isEmpty();

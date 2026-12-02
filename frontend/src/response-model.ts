@@ -1,11 +1,10 @@
+import { compareMessages } from './message-order';
 import {
-  ACTION_TYPE,
   CHAT_LIMITS,
   DRAFT_STATUS,
   MESSAGE_ROLE,
-  MESSAGE_TYPE,
 } from './constants';
-import type { ChatMessage, Draft, DraftChanges, SendInput, TaskDraft } from './types';
+import type { ChatMessage, Draft, DraftChanges, EditDraftInput, TaskDraft } from './types';
 
 export function reviewReady(draft: Draft): boolean {
   return (
@@ -23,12 +22,13 @@ export function reviewReady(draft: Draft): boolean {
 
 export type DraftFormValues = Partial<Record<keyof DraftChanges, string>>;
 
-export function supplementInput(draft: Draft, values: DraftFormValues): SendInput | null {
+export function supplementInput(draft: TaskDraft, values: DraftFormValues): EditDraftInput | null {
   const original: DraftFormValues = {
-    bankCode: draft.targetBank?.code || '',
-    accountNo: draft.targetAccount || '',
+    bankCode: draft.taskType === 'transfer.domestic' ? draft.targetBank?.code || '' : '',
+    accountNo: draft.taskType === 'transfer.domestic' ? draft.targetAccount || '' : '',
     amount: draft.amount === null ? '' : String(draft.amount),
-    reference: draft.transferContent || '',
+    reference: draft.taskType === 'transfer.domestic' ? draft.transferContent || '' : '',
+    phoneNumber: draft.taskType === 'mobile.topup' ? draft.phoneNumber || '' : '',
     sourceAccountRef: draft.sourceAccount?.ref || '',
   };
   const changes: DraftChanges = {};
@@ -52,13 +52,10 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
   }
   return Object.keys(changes).length
     ? {
-        type: MESSAGE_TYPE.ACTION,
-        action: {
-          type: ACTION_TYPE.EDIT,
+
           draftId: draft.draftId,
           version: draft.version,
           changes,
-        },
       }
     : null;
 }
@@ -66,7 +63,7 @@ export function supplementInput(draft: Draft, values: DraftFormValues): SendInpu
 /** The newest Sami message owns current state, including an explicit null after closure. */
 export function activeDraft(messages: ChatMessage[]): TaskDraft | null {
   const latest = messages
-    .filter((item) => item.role === MESSAGE_ROLE.SAMI)
-    .sort((a, b) => b.sequence - a.sequence || b.messageId.localeCompare(a.messageId))[0];
+    .filter((item) => item.role !== MESSAGE_ROLE.USER)
+    .sort((a, b) => compareMessages(b, a))[0];
   return latest?.draft ?? null;
 }

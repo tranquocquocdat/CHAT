@@ -1,7 +1,7 @@
 package vn.sacompay.chat.ai;
 
 import vn.sacompay.chat.ai.dto.UnderstandRequest;
-import vn.sacompay.chat.api.dto.MessageRequest;
+import vn.sacompay.chat.generated.model.MessageRequest;
 import vn.sacompay.chat.model.*;
 import vn.sacompay.chat.transfer.TransferDraft;
 import vn.sacompay.chat.topup.MobileTopupDraft;
@@ -12,20 +12,22 @@ import java.util.*;
 public final class UnderstandRequestMapper {
     public UnderstandRequest map(String turn, MessageRequest input, TaskDraft draft) {
         var image =
-                input.image() == null
+                input.getImage() == null
                         ? null
                         : new UnderstandRequest.Image(
-                                Json.id(), input.image().mediaType(), input.image().dataBase64());
+                                Json.id(),
+                                input.getImage().getMediaType().getValue(),
+                                input.getImage().getDataBase64());
         return new UnderstandRequest(
                 AiContract.SCHEMA_VERSION,
                 Json.id(),
                 turn,
-                input.language() == null ? ChatProtocol.LANGUAGE_VI : input.language(),
+                input.getLanguage() == null ? ChatProtocol.LANGUAGE_VI : input.getLanguage(),
                 List.of(
                         AiContract.INTENT_TRANSFER,
                         AiContract.INTENT_TOPUP,
                         AiContract.INTENT_UNKNOWN),
-                new UnderstandRequest.Message(Objects.toString(input.text(), ""), image),
+                new UnderstandRequest.Message(Objects.toString(input.getText(), ""), image),
                 taskState(draft),
                 new UnderstandRequest.History("", List.of()));
     }
@@ -54,7 +56,11 @@ public final class UnderstandRequestMapper {
                 fields,
                 missing,
                 new UnderstandRequest.LastQuestion(
-                        missing.isEmpty() ? List.of() : List.of(missing.getFirst()),
+                        transfer != null
+                                        && vn.sacompay.chat.transfer.TransferForm
+                                                .missingAllTransferDetails(missing)
+                                ? List.of(DraftField.AMOUNT, DraftField.ACCOUNT_NO, DraftField.BANK)
+                                : missing.isEmpty() ? List.of() : List.of(missing.getFirst()),
                         Objects.toString(progress.lastQuestion(), ""),
                         List.of()));
     }

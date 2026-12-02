@@ -1,5 +1,8 @@
 # Spring Data JPA persistence migration
 
+> Tài liệu lịch sử của đợt triển khai. Không dùng các field/schema cũ bên dưới
+> làm contract hiện hành; xem [team-contract](../../team-contract.md).
+
 **Goal:** Adopt the user's project standard of JPA entities and Spring Data repositories while preserving ChatPay behavior and the existing Flyway schema.
 
 **Approach:** Keep ChatRepository as the persistence facade called by the application. Map chat_session, chat_message, chat_turn and transfer_draft_version with explicit column names and CLOB mappings. Use Spring Data for inserts/lookups/keyset paging and JPQL conditional updates for attempt ownership/version fencing. Keep TransactionTemplate backed by JpaTransactionManager, with separate start/finish transactions and no transaction over remote AI. Disable Open EntityManager in View and let Flyway own DDL, using Hibernate validation only. Retain the explicit business draft_version rather than introducing a new ORM version column.

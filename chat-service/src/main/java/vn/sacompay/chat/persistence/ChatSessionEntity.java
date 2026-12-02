@@ -23,22 +23,18 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     private String chatId;
 
     @Column(name = "owner_id", length = 64, nullable = false)
-    private String ownerId;
+    private String customerId;
 
     @Column(name = "state", length = 16, nullable = false)
     private String state;
-
-    @Column(name = "next_seq", nullable = false)
-    private long nextSeq;
 
     @Column(name = "current_draft_id", length = 64)
     private String currentDraftId;
 
     @Builder
-    public ChatSessionEntity(String chatId, String ownerId) {
+    public ChatSessionEntity(String chatId, String customerId) {
         this.chatId = chatId;
-        this.ownerId = ownerId;
+        this.customerId = customerId;
         this.state = SessionState.ACTIVE.name();
-        this.nextSeq = 2;
     }
 }
