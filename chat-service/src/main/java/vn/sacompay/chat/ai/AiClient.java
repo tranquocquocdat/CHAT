@@ -1,5 +1,6 @@
 package vn.sacompay.chat.ai;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,10 +20,10 @@ public class AiClient {
         }
     }
 
-    private final UnderstandModel model;
-    private final UnderstandRequestMapper requestMapper;
+    private UnderstandModel model;
+    private UnderstandRequestMapper requestMapper;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public AiClient(UnderstandModel model) {
         this.requestMapper = new UnderstandRequestMapper();
         this.model = model;

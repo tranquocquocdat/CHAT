@@ -49,6 +49,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             : Locale.forLanguageTag(language).getLanguage();
             if (!ChatProtocol.LANGUAGES.contains(language))
                 throw ApiException.bad("X-LanguageCode phải là vi hoặc en.");
+            String customerId = header(request, RequestHeader.CUSTOMER_ID, 128, true);
             String trace = header(request, RequestHeader.TRACE_ID, 128, requireMetadata);
             context =
                     new RequestContext(
@@ -59,6 +60,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             header(request, RequestHeader.APP_VERSION, 128, requireMetadata),
                             header(request, RequestHeader.PLATFORM, 128, requireMetadata),
                             language,
+                            customerId,
                             header(request, RequestHeader.FORWARDED_FOR, 512, false),
                             header(request, RequestHeader.USER_AGENT, 512, false),
                             header(request, RequestHeader.SIGNATURE, 2048, requireMetadata)

@@ -1,7 +1,6 @@
 package vn.sacompay.chat.validation;
 
-import lombok.RequiredArgsConstructor;
-
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
@@ -22,13 +21,18 @@ import javax.imageio.stream.ImageInputStream;
 
 /** Business validation after strict wire decoding; image bytes never enter persisted state. */
 @Component
-@RequiredArgsConstructor
 public class MessageValidator {
     private static final String CLIENT_MESSAGE_ID_PATTERN =
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
     private final MessageService messageService;
     private final ChatConfiguration config;
+
+    @Autowired
+    public MessageValidator(MessageService messageService, ChatConfiguration config) {
+        this.messageService = messageService;
+        this.config = config;
+    }
 
     public byte[] validate(MessageRequest payload) {
         validateFields(payload);

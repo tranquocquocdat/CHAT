@@ -1,6 +1,6 @@
 package vn.sacompay.chat.application;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vn.sacompay.chat.ai.*;
 import vn.sacompay.chat.generated.model.MessageRequest;
@@ -13,11 +13,23 @@ import vn.sacompay.chat.topup.*;
 
 /** One AI call for each accepted text/image message. */
 @Component
-@RequiredArgsConstructor
 public class ChatTurnProcessor {
     private final AiClient ai;
     private final TransferProcessor transfer;
     private final MobileTopupProcessor topup;
+    private MessageService messages;
+
+    @Autowired
+    public ChatTurnProcessor(
+            AiClient ai,
+            TransferProcessor transfer,
+            MobileTopupProcessor topup,
+            MessageService messages) {
+        this.ai = ai;
+        this.transfer = transfer;
+        this.topup = topup;
+        this.messages = messages;
+    }
 
     public ProcessedTurn process(
             String customerId, String turn, MessageRequest input, TaskDraft previous) {
@@ -38,12 +50,12 @@ public class ChatTurnProcessor {
             return new ProcessedTurn(previous, "Bạn muốn chuyển tiền hay nạp điện thoại?");
         if (AiContract.CHANGE_CANCEL.equals(output.change_type())) {
             if (previous != null && previous.taskType() != type)
-                return new ProcessedTurn(previous, "Bạn hãy nêu rõ phiếu muốn hủy.");
-            return new ProcessedTurn(null, "Đã hủy phiếu. Bạn có thể nhập yêu cầu mới.", true);
+                return new ProcessedTurn(previous, messages.getMessage("transfer.cancel"));
+            return new ProcessedTurn(null, messages.getMessage("transfer.cancelled"), true);
         }
         if (AiContract.RELATION_OTHER.equals(output.relation())
                 || AiContract.CHANGE_NONE.equals(output.change_type()))
-            return new ProcessedTurn(previous, "Bạn hãy nhập thông tin cần bổ sung.");
+            return new ProcessedTurn(previous, messages.getMessage("validation.missing_info"));
         var result = dispatch(type, customerId, input, previous, output);
         if (previous != null
                 && result.draft() != null

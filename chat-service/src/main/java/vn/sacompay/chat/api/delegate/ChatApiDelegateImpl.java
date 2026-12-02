@@ -35,7 +35,7 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
     public ResponseEntity<SendResponse> sendMessage(String chat, MessageRequest body) {
         // Keep the raw-decoded payload: generated binding alone loses omitted-vs-null presence.
         var input = StrictMessageBodyAdvice.inbound(request);
-        return ResponseEntity.ok(service.send(chat, customerId(), input));
+        return ResponseEntity.ok(service.send(chat, input));
     }
 
     @Override

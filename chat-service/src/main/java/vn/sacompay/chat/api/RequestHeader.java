@@ -11,6 +11,7 @@ public final class RequestHeader {
     public static final String APP_VERSION = "X-AppVersion";
     public static final String PLATFORM = "X-Device-Platform";
     public static final String LANGUAGE = "X-LanguageCode";
+    public static final String CUSTOMER_ID = "X-User-ID";
     public static final String FORWARDED_FOR = "X-Forwarded-For";
     public static final String USER_AGENT = "User-Agent";
 }

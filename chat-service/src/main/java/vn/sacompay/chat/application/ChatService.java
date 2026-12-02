@@ -2,8 +2,8 @@ package vn.sacompay.chat.application;
 
 import vn.sacompay.chat.generated.model.SendResponse;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import vn.sacompay.chat.api.request.*;
 import vn.sacompay.chat.config.ChatConfiguration;
@@ -13,16 +13,31 @@ import vn.sacompay.chat.validation.MessageValidator;
 
 /** Validate -> replay/start -> AI/task -> save. No image decoding, storage or fallback. */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class ChatService {
-    private final ChatRepository repository;
-    private final ChatTurnProcessor processor;
-    private final ChatConfiguration config;
-    private final MessageService messages;
-    private final MessageValidator validator;
+    private ChatRepository repository;
+    private ChatTurnProcessor processor;
+    private ChatConfiguration config;
+    private MessageService messages;
+    private MessageValidator validator;
 
-    public SendResponse send(String chat, String customerId, InboundMessage incoming) {
+    @Autowired
+    public ChatService(
+            ChatRepository repository,
+            ChatTurnProcessor processor,
+            ChatConfiguration config,
+            MessageService messages,
+            MessageValidator validator) {
+        this.repository = repository;
+        this.processor = processor;
+        this.config = config;
+        this.messages = messages;
+        this.validator = validator;
+    }
+
+    public SendResponse send(String chat, InboundMessage incoming) {
+        var context = UserContext.getCurrent();
+        var customerId = context.getCustomerId();
         var request = incoming.message();
         validator.validate(request);
         var replay =
