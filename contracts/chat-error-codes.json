@@ -1,0 +1,26 @@
+{
+  "servicePrefix": "013.S01",
+  "reserved400Numbers": [1, 2, 3, 4, 5, 6],
+  "errors": [
+    {"constant":"INVALID_REQUEST","code":"013.S01.400.07","http":400,"en":"Invalid request.","vi":"Yêu cầu không hợp lệ."},
+    {"constant":"INVALID_CURSOR","code":"013.S01.400.08","http":400,"en":"Invalid history cursor.","vi":"Con trỏ lịch sử không hợp lệ."},
+    {"constant":"AUTHENTICATION_REQUIRED","code":"013.S01.401.01","http":401,"en":"Valid access token is required.","vi":"Cần token truy cập hợp lệ."},
+    {"constant":"ADMIN_LOCK","code":"013.S01.403.01","http":403,"en":"Customer access is locked by an administrator.","vi":"Quyền truy cập của khách hàng bị quản trị viên khóa."},
+    {"constant":"CHAT_NOT_FOUND","code":"013.S01.404.01","http":404,"en":"Chat session was not found.","vi":"Không tìm thấy phiên hội thoại."},
+    {"constant":"IDEMPOTENCY_CONFLICT","code":"013.S01.409.01","http":409,"en":"Request ID was already used with different content.","vi":"Mã yêu cầu đã được dùng với nội dung khác."},
+    {"constant":"TURN_IN_PROGRESS","code":"013.S01.409.02","http":409,"en":"The request is still being processed.","vi":"Yêu cầu đang được xử lý."},
+    {"constant":"STALE_DRAFT","code":"013.S01.409.03","http":409,"en":"The draft version or state has changed.","vi":"Phiên bản hoặc trạng thái phiếu đã thay đổi."},
+    {"constant":"TURN_FAILED","code":"013.S01.409.04","http":409,"en":"The previous request cannot be resumed.","vi":"Không thể tiếp tục yêu cầu trước đó."},
+    {"constant":"TURN_OBSOLETE","code":"013.S01.409.05","http":409,"en":"The request no longer matches the current draft.","vi":"Yêu cầu không còn phù hợp với phiếu hiện tại."},
+    {"constant":"TRANSACTION_NOT_FINAL","code":"013.S01.409.06","http":409,"en":"The transaction has no final result yet.","vi":"Giao dịch chưa có kết quả cuối cùng."},
+    {"constant":"TRANSACTION_MISMATCH","code":"013.S01.409.07","http":409,"en":"The verified result does not match the approved draft.","vi":"Kết quả đã xác minh không khớp phiếu được duyệt."},
+    {"constant":"TRANSACTION_ALREADY_LINKED","code":"013.S01.409.08","http":409,"en":"The transaction is already linked to another draft.","vi":"Giao dịch đã được liên kết với phiếu khác."},
+    {"constant":"IMAGE_TOO_LARGE","code":"013.S01.413.01","http":413,"en":"The image exceeds the permitted size.","vi":"Ảnh vượt quá dung lượng cho phép."},
+    {"constant":"IMAGE_DISABLED","code":"013.S01.415.01","http":415,"en":"Image messages are disabled.","vi":"Chức năng gửi ảnh đang tắt."},
+    {"constant":"UNSUPPORTED_IMAGE","code":"013.S01.415.02","http":415,"en":"The image format is not supported.","vi":"Định dạng ảnh không được hỗ trợ."},
+    {"constant":"SAMI_UNAVAILABLE","code":"013.S01.503.01","http":503,"en":"Chat service is temporarily unavailable.","vi":"Dịch vụ hội thoại tạm thời không sẵn sàng."},
+    {"constant":"PERSISTENCE_UNAVAILABLE","code":"013.S01.503.02","http":503,"en":"Chat data storage is temporarily unavailable.","vi":"Hệ thống lưu dữ liệu hội thoại tạm thời không sẵn sàng."},
+    {"constant":"RESULT_LOOKUP_UNAVAILABLE","code":"013.S01.503.03","http":503,"en":"Transaction result lookup is unavailable.","vi":"Chưa thể tra cứu kết quả giao dịch."},
+    {"constant":"INTERNAL_SERVER_ERROR","code":"002.S00.500.00","http":500,"en":"Internal Server Error.","vi":"Lỗi hệ thống."}
+  ]
+}

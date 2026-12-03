@@ -6,8 +6,8 @@ import io.marketplace.services.chat.common.constant.AiJsonField;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.constant.IntegrationContract;
-import io.marketplace.services.chat.model.ai.UnderstandRequest;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.request.UnderstandRequest;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.utils.Json;
 import java.io.IOException;
 import java.net.URI;
@@ -15,15 +15,26 @@ import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.springframework.ai.model.*;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.type.LogicalType;
 
 /** Spring AI adapter for the Azure business API; no chat memory. */
 public final class UnderstandModel
         implements Model<UnderstandModel.Request, UnderstandModel.Response> {
+    private static final Validator PAYLOAD_VALIDATOR =
+            Validation.buildDefaultValidatorFactory().getValidator();
+
     public record Request(UnderstandRequest input) implements ModelRequest<UnderstandRequest> {
         public UnderstandRequest getInstructions() {
             return input;
@@ -80,9 +91,28 @@ public final class UnderstandModel
     private final String key;
     private final Duration timeout;
     private final Json json;
+    private final ObjectMapper responseMapper;
 
     public UnderstandModel(Json json, String baseUrl, String key, long timeoutMs) {
         this.json = json;
+        this.responseMapper =
+                json.mapper
+                        .rebuild()
+                        .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                        .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                        .withCoercionConfig(
+                                LogicalType.Textual,
+                                config ->
+                                        config.setCoercion(
+                                                        CoercionInputShape.Integer,
+                                                        CoercionAction.Fail)
+                                                .setCoercion(
+                                                        CoercionInputShape.Float,
+                                                        CoercionAction.Fail)
+                                                .setCoercion(
+                                                        CoercionInputShape.Boolean,
+                                                        CoercionAction.Fail))
+                        .build();
         this.key = key;
         this.timeout = Duration.ofMillis(timeoutMs);
         this.http =
@@ -96,6 +126,8 @@ public final class UnderstandModel
     public Response call(Request input) {
         UnderstandRequest payload = input.input;
         try {
+            if (!PAYLOAD_VALIDATOR.validate(payload).isEmpty())
+                throw new Failure(ErrorCode.AI_BAD_REQUEST);
             HttpRequest.Builder builder =
                     HttpRequest.newBuilder(uri)
                             .timeout(timeout)
@@ -130,7 +162,9 @@ public final class UnderstandModel
                         .retain(supportedFields(node.path(AiJsonField.INTENT).asText()));
             UnderstandResponse output;
             try {
-                output = json.mapper.treeToValue(cleaned, UnderstandResponse.class);
+                output = responseMapper.treeToValue(cleaned, UnderstandResponse.class);
+                require(PAYLOAD_VALIDATOR.validate(output).isEmpty());
+                require(payload.intentsEnabled().contains(output.intent()));
             } catch (Exception e) {
                 throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
             }
@@ -154,6 +188,7 @@ public final class UnderstandModel
     private static void checkRequestId(JsonNode node, UnderstandRequest request) {
         // Keep response correlation; upstream owns its extraction schema and metadata.
         require(request.requestId().equals(node.path(AiJsonField.REQUEST_ID).asText()));
+        require(node.path(AiJsonField.SCHEMA_VERSION).isIntegralNumber());
     }
 
     private static List<String> supportedFields(String intent) {

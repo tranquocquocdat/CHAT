@@ -63,9 +63,9 @@ await session(async path => {
   assert.ok(Date.parse(a.createdAt) < Date.parse(b.createdAt) || (Date.parse(a.createdAt) === Date.parse(b.createdAt) && a.messageId < b.messageId));
   assert.deepEqual(older.items.map(m => m.messageId), second.messages.map(m => m.messageId));
   const conflict = await call('POST', path, { ...payload, text: '600k' }, 409);
-  assert.equal(conflict.code, 'IDEMPOTENCY_CONFLICT');
+  assert.equal(conflict.code, '013.S01.409.01');
   const stale = await call('POST', path, { ...edit, clientMessageId: randomUUID() }, 409);
-  assert.equal(stale.code, 'STALE_DRAFT');
+  assert.equal(stale.code, '013.S01.409.03');
   await call('GET', path + '?limit=2', undefined, 404, 'demo-bob');
 });
 for (const [fixture, amount] of [

@@ -12,7 +12,7 @@ import io.marketplace.services.chat.mapper.CandidateValues;
 import io.marketplace.services.chat.model.BankInfo;
 import io.marketplace.services.chat.model.FundingAccountOption;
 import io.marketplace.services.chat.model.ProcessedTurn;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.banking.Recipient;

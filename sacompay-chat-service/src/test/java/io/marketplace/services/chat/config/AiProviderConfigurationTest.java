@@ -1,7 +1,9 @@
 package io.marketplace.services.chat.config;
 
+import io.marketplace.services.chat.model.ai.request.component.AiRequestMessage;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestHistory;
 import com.sun.net.httpserver.HttpServer;
-import io.marketplace.services.chat.model.ai.UnderstandRequest;
+import io.marketplace.services.chat.model.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.service.client.ai.UnderstandModel;
 import io.marketplace.services.chat.utils.Json;
 import java.net.InetSocketAddress;
@@ -89,9 +91,9 @@ class AiProviderConfigurationTest {
                                                     "turn",
                                                     "vi",
                                                     List.of("unknown"),
-                                                    new UnderstandRequest.Message("Xin chào", null),
+                                                    new AiRequestMessage("Xin chào", null),
                                                     null,
-                                                    new UnderstandRequest.History("", List.of()));
+                                                    new AiRequestHistory("", List.of()));
                                     assertThat(
                                                     ctx.getBean(UnderstandModel.class)
                                                             .call(

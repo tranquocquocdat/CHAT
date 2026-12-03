@@ -131,9 +131,7 @@ class DraftLifecycleTest {
         try {
             String id = Json.id(), chat = seed("owner", id);
             when(lookup.lookup(any(), any()))
-                    .thenThrow(
-                            new ApiException(
-                                    503, "RESULT_LOOKUP_UNAVAILABLE", "Unavailable", true));
+                    .thenThrow(new ApiException(503, "013.S01.503.03", "Unavailable", true));
             assertThatThrownBy(
                             () ->
                                     results.sync(
@@ -144,7 +142,7 @@ class DraftLifecycleTest {
                                                     Json.id(), 1, "DEMO-" + Json.id())))
                     .isInstanceOfSatisfying(
                             ApiException.class,
-                            e -> assertThat(e.code).isEqualTo("RESULT_LOOKUP_UNAVAILABLE"));
+                            e -> assertThat(e.code).isEqualTo("013.S01.503.03"));
             assertThat(repository.history(chat, "owner", 100, null).getItems()).hasSize(3);
         } finally {
             ReflectionTestUtils.setField(results, "demoEnabled", true);
@@ -297,8 +295,7 @@ class DraftLifecycleTest {
                                 null));
         assertThatThrownBy(() -> results.sync(chat, id, "owner", request))
                 .isInstanceOfSatisfying(
-                        ApiException.class,
-                        e -> assertThat(e.code).isEqualTo("TRANSACTION_NOT_FINAL"));
+                        ApiException.class, e -> assertThat(e.code).isEqualTo("013.S01.409.06"));
         assertThat(repository.history(chat, "owner", 100, null).getItems()).hasSize(3);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
@@ -310,8 +307,7 @@ class DraftLifecycleTest {
                                 null));
         assertThatThrownBy(() -> results.sync(chat, id, "owner", request))
                 .isInstanceOfSatisfying(
-                        ApiException.class,
-                        e -> assertThat(e.code).isEqualTo("TRANSACTION_MISMATCH"));
+                        ApiException.class, e -> assertThat(e.code).isEqualTo("013.S01.409.07"));
         assertThat(repository.history(chat, "owner", 100, null).getItems()).hasSize(3);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
@@ -487,7 +483,7 @@ class DraftLifecycleTest {
     void unavailableLookupDoesNotCreateAReceiptOrChangeTheDraft() {
         String id = Json.id(), chat = seed("owner", id);
         when(lookup.lookup(any(), any()))
-                .thenThrow(new ApiException(503, "RESULT_LOOKUP_UNAVAILABLE", "Unavailable", true));
+                .thenThrow(new ApiException(503, "013.S01.503.03", "Unavailable", true));
         assertThatThrownBy(
                         () ->
                                 results.sync(

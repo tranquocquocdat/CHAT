@@ -13,12 +13,18 @@ if (IdentityConstant.ADMIN_LOCK.equals(customerProfile.lockType())) {
 Kết quả HTTP **403**:
 
 ```json
-{"errors":[{"code":"<giá trị IdentityConstant.ADMIN_LOCK>","message":"","showMessage":true}]}
+{"errors":[{"code":"013.S01.403.01","message":"","showMessage":true}]}
 ```
 
 Ba tham số là `(code, message, showMessage)`. Message rỗng được giữ nguyên;
 muốn trả câu thông báo thì truyền text từ `MessageService`. HTTP status không
 quyết định lại `showMessage` của exception nghiệp vụ.
+
+Constant phải có giá trị mã số, ví dụ `ErrorCode.ADMIN_LOCK = "013.S01.403.01"`.
+Tên constant không được dùng làm giá trị `errors[].code`. Có thể dùng
+`throw new ForbiddenException(ErrorCode.ADMIN_LOCK, "", true);`.
+Đây là ví dụ ném lỗi; chưa thêm nghiệp vụ tra trạng thái khóa khách hàng.
+Xem [bảng mã EN/VIE](error-codes.md).
 
 | Exception | HTTP |
 |---|---|

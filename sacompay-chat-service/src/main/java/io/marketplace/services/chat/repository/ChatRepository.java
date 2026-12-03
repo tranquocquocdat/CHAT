@@ -443,7 +443,7 @@ public class ChatRepository {
                 || linked.getBaseVersion() != version)
             throw new ApiException(
                     409,
-                    "TRANSACTION_ALREADY_LINKED",
+                    ErrorCode.TRANSACTION_ALREADY_LINKED,
                     "Transaction already belongs to another draft.",
                     false);
         return stored.replay(linked.getReplayJson());
@@ -502,7 +502,7 @@ public class ChatRepository {
                             .contains(Objects.toString(verified.status(), "")))
                         throw new ApiException(
                                 409,
-                                "TRANSACTION_NOT_FINAL",
+                                ErrorCode.TRANSACTION_NOT_FINAL,
                                 "Transaction has no final result yet.",
                                 true);
                     String key = approved.getTaskType() + ":" + verified.transactionId();
@@ -513,7 +513,7 @@ public class ChatRepository {
                                 || linked.getBaseVersion() != request.getExecutedVersion())
                             throw new ApiException(
                                     409,
-                                    "TRANSACTION_ALREADY_LINKED",
+                                    ErrorCode.TRANSACTION_ALREADY_LINKED,
                                     "Transaction already belongs to another draft.",
                                     false);
                         return stored.replay(linked.getReplayJson());
@@ -649,7 +649,7 @@ public class ChatRepository {
     private static ApiException resultMismatch() {
         return new ApiException(
                 409,
-                "TRANSACTION_MISMATCH",
+                ErrorCode.TRANSACTION_MISMATCH,
                 "Verified result does not match the approved draft.",
                 false);
     }

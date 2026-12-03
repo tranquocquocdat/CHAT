@@ -5,7 +5,7 @@ import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.TaskDraft;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.topup.MobileTopupDraft;
 import io.marketplace.services.chat.model.transfer.TransferDraftState;

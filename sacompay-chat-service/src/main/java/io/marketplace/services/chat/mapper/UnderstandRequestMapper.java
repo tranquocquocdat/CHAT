@@ -1,12 +1,19 @@
 package io.marketplace.services.chat.mapper;
 
+import io.marketplace.services.chat.model.ai.request.component.AiRequestTaskState;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestTaskFields;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestMessage;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestLastQuestion;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestImage;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestHistory;
+import io.marketplace.services.chat.model.ai.request.component.AiRequestFieldState;
 import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.model.DraftProgress;
 import io.marketplace.services.chat.model.TaskDraft;
-import io.marketplace.services.chat.model.ai.UnderstandRequest;
+import io.marketplace.services.chat.model.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.topup.MobileTopupDraft;
 import io.marketplace.services.chat.model.transfer.TransferDraftState;
@@ -20,7 +27,7 @@ public final class UnderstandRequestMapper {
         var image =
                 input.getImage() == null
                         ? null
-                        : new UnderstandRequest.Image(
+                        : new AiRequestImage(
                                 Json.id(),
                                 input.getImage().getMediaType().getValue(),
                                 input.getImage().getDataBase64());
@@ -33,12 +40,12 @@ public final class UnderstandRequestMapper {
                         AiContract.INTENT_TRANSFER,
                         AiContract.INTENT_TOPUP,
                         AiContract.INTENT_UNKNOWN),
-                new UnderstandRequest.Message(Objects.toString(input.getText(), ""), image),
+                new AiRequestMessage(Objects.toString(input.getText(), ""), image),
                 taskState(draft),
-                new UnderstandRequest.History("", List.of()));
+                new AiRequestHistory("", List.of()));
     }
 
-    private static UnderstandRequest.TaskState taskState(TaskDraft draft) {
+    private static AiRequestTaskState taskState(TaskDraft draft) {
         if (draft == null) return null;
         var progress = draft.progress() == null ? new DraftProgress() : draft.progress();
         var missing =
@@ -46,13 +53,13 @@ public final class UnderstandRequestMapper {
         TransferDraftState transfer = draft instanceof TransferDraftState d ? d : null;
         MobileTopupDraft topup = draft instanceof MobileTopupDraft d ? d : null;
         var fields =
-                new UnderstandRequest.TaskFields(
+                new AiRequestTaskFields(
                         transfer == null ? null : state(transfer.bank() != null),
                         transfer == null ? null : state(transfer.account() != null),
                         state(draft.amount() != null),
                         transfer == null ? null : state(transfer.reference() != null),
                         topup == null ? null : state(topup.phoneNumber() != null));
-        return new UnderstandRequest.TaskState(
+        return new AiRequestTaskState(
                 draft.taskType().code(),
                 draft.version(),
                 draft.status(),
@@ -61,7 +68,7 @@ public final class UnderstandRequestMapper {
                         : AiContract.PHASE_INFORMATION,
                 fields,
                 missing,
-                new UnderstandRequest.LastQuestion(
+                new AiRequestLastQuestion(
                         transfer != null && TransferForm.missingAllTransferDetails(missing)
                                 ? List.of(DraftField.AMOUNT, DraftField.ACCOUNT_NO, DraftField.BANK)
                                 : missing.isEmpty() ? List.of() : List.of(missing.getFirst()),
@@ -69,8 +76,8 @@ public final class UnderstandRequestMapper {
                         List.of()));
     }
 
-    private static UnderstandRequest.FieldState state(boolean present) {
-        return new UnderstandRequest.FieldState(
+    private static AiRequestFieldState state(boolean present) {
+        return new AiRequestFieldState(
                 present ? ChatProtocol.STATE_FILLED : ChatProtocol.STATE_MISSING);
     }
 }

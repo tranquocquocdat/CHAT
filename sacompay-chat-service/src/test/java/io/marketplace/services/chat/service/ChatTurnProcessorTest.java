@@ -4,7 +4,7 @@ import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.model.TaskDraft;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;

@@ -150,7 +150,15 @@ class AiClientTest {
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "key",
                             1000);
-            for (String invalid : List.of("fields", "amount-overflow")) {
+            for (String invalid :
+                    List.of(
+                            "version",
+                            "language",
+                            "fields",
+                            "amount-overflow",
+                            "amount-string",
+                            "amount-fraction",
+                            "account-number")) {
                 mode.set(invalid);
                 assertThat(client.understand("t", text("500k"), null).error())
                         .as(invalid)

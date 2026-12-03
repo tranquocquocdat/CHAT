@@ -2,7 +2,7 @@ package io.marketplace.services.chat.mapper;
 
 import io.marketplace.services.chat.model.ai.TopupAiFields;
 import io.marketplace.services.chat.model.ai.TransferAiFields;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 
 /**
  * Explicit candidate projection after ChatTurnProcessor routes on response.intent(). This mapper

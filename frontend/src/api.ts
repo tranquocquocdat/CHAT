@@ -1,3 +1,4 @@
+import { CHAT_ERROR_CODE } from './error-codes';
 import { CHAT_API, CHAT_LIMITS } from './constants';
 import { ApiError, type ChatApi } from './chat-state';
 import type { HistoryPage, OpenResponse, PostResponse } from './types';
@@ -22,7 +23,7 @@ export function createApi(identity: string): ChatApi {
         error?.code || 'HTTP_ERROR',
         error?.showMessage && error.message ? error.message : `Không thể xử lý yêu cầu (${result.status}).`,
         result.status >= 500 || result.status === 408 || result.status === 429
-          || error?.code === 'TURN_IN_PROGRESS' || error?.code === 'TRANSACTION_NOT_FINAL',
+          || error?.code === CHAT_ERROR_CODE.TURN_IN_PROGRESS || error?.code === CHAT_ERROR_CODE.TRANSACTION_NOT_FINAL,
       );
     }
     return result.status === 204 ? (undefined as T) : (result.json() as Promise<T>);

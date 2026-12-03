@@ -139,7 +139,7 @@ class JpaPersistenceTest {
         assertThatThrownBy(() -> repository.start(chat, "owner", payload, "stale-hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("TURN_OBSOLETE"));
+                        error -> assertThat(error.code).isEqualTo("013.S01.409.05"));
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
                 .isEqualTo(replacement.draftId());
     }
@@ -154,17 +154,17 @@ class JpaPersistenceTest {
         assertThatThrownBy(() -> repository.start(chat, "owner", payload, "hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("TURN_FAILED"));
+                        error -> assertThat(error.code).isEqualTo("013.S01.409.04"));
         assertThatThrownBy(() -> repository.replay(chat, "owner", "failed", "hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("TURN_FAILED"));
+                        error -> assertThat(error.code).isEqualTo("013.S01.409.04"));
         var complete = repository.start(chat, "owner", text("complete", "hello"), "complete-hash");
         repository.finish(chat, "owner", complete, new ProcessedTurn(null, "Hello"));
         assertThatThrownBy(() -> repository.replay(chat, "owner", "complete", "different-hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
-                        error -> assertThat(error.code).isEqualTo("IDEMPOTENCY_CONFLICT"));
+                        error -> assertThat(error.code).isEqualTo("013.S01.409.01"));
     }
 
     @Test

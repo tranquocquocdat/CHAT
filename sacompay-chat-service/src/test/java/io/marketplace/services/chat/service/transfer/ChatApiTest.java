@@ -345,7 +345,7 @@ class ChatApiTest {
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(text("second", "different"))))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errors[0].code").value("IDEMPOTENCY_CONFLICT"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.409.01"));
     }
 
     @Test
@@ -361,7 +361,7 @@ class ChatApiTest {
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(changed)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errors[0].code").value("IDEMPOTENCY_CONFLICT"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.409.01"));
         assertThat(send(chat, payload)).isEqualTo(original);
     }
 
@@ -375,7 +375,7 @@ class ChatApiTest {
                                 .content(
                                         json.writeValueAsString(text("too-long", "a".repeat(501)))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.07"))
                 .andExpect(jsonPath("$.errors[0].showMessage").value(true));
         assertThat(
                         jdbc.queryForObject(
@@ -395,7 +395,7 @@ class ChatApiTest {
                                 .content(
                                         "{\"clientMessageId\":\"c8939110-ee3d-4e03-a970-e40495ec8259\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/gif\",\"dataBase64\":\"AA==\"}}"))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.errors[0].code").value("UNSUPPORTED_IMAGE"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.415.02"));
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
                                 .header("Authorization", "Bearer demo-alice")
@@ -403,7 +403,7 @@ class ChatApiTest {
                                 .content(
                                         "{\"clientMessageId\":\"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/png\",\"dataBase64\":\"\"}}"))
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.errors[0].code").value("IMAGE_TOO_LARGE"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.413.01"));
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
@@ -436,7 +436,7 @@ class ChatApiTest {
                                         json.writeValueAsString(
                                                 edit("stale", original, Map.of("amount", 700000)))))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errors[0].code").value("STALE_DRAFT"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.409.03"));
         mvc.perform(
                         patch(
                                         "/sami/v1/chats/"
@@ -506,7 +506,7 @@ class ChatApiTest {
                                 .header("Authorization", "Bearer demo-alice")
                                 .param("before", newest.path("nextCursor").asText()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].code").value("INVALID_CURSOR"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.08"));
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
                                 .header("Authorization", "Bearer demo-alice")
@@ -572,7 +572,7 @@ class ChatApiTest {
                                         .contentType("application/json")
                                         .content(json.writeValueAsString(text("next", "500k"))))
                         .andExpect(status().isConflict())
-                        .andExpect(jsonPath("$.errors[0].code").value("TURN_IN_PROGRESS"));
+                        .andExpect(jsonPath("$.errors[0].code").value("013.S01.409.02"));
                 mvc.perform(
                                 delete("/sami/v1/chats/" + chat)
                                         .header("Authorization", "Bearer demo-alice"))
@@ -697,6 +697,6 @@ class ChatApiTest {
                                 .header("Authorization", "Bearer demo-alice")
                                 .header("X-LanguageCode", "xx"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+                .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.07"));
     }
 }

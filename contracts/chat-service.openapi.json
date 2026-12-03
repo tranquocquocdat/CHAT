@@ -1704,7 +1704,9 @@
         ],
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9]{3}\\.S[0-9]{2}\\.[0-9]{3}\\.[0-9]{2}$",
+            "description": "Numeric service error code. See contracts/chat-error-codes.json for constant names and messages."
           },
           "message": {
             "type": "string"

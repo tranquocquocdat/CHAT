@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.service.client.ai;
 
 import io.marketplace.services.chat.mapper.AiIntentMapper;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import tools.jackson.databind.ObjectMapper;

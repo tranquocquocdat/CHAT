@@ -59,7 +59,9 @@ public class ApiErrors {
                     .headers(framework.getHeaders())
                     .body(
                             ErrorResponses.of(
-                                    status, "HTTP_" + status, framework.getBody().getDetail()));
+                                    status,
+                                    ErrorCode.httpError(status),
+                                    framework.getBody().getDetail()));
         }
         log.error("Unhandled API failure", e);
         return ResponseEntity.status(500)

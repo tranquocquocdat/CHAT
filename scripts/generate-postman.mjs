@@ -219,11 +219,11 @@ const negative = {
     request('02 - Create a complete draft', 'POST', messages, 'Base state for negative checks.', { body: negativePayload, tests: success(ready(500000)) }),
     request('03 - Changed payload with same client ID', 'POST', messages, 'Expected conflict.', {
       reuseMessageId: true,
-      body: { ...negativePayload, text: 'Chuyển mẹ 600k tiền chợ' }, tests: `${status(409)}\n${parsed}\npm.test('IDEMPOTENCY_CONFLICT', () => pm.expect(data.errors[0].code).to.eql('IDEMPOTENCY_CONFLICT'));`,
+      body: { ...negativePayload, text: 'Chuyển mẹ 600k tiền chợ' }, tests: `${status(409)}\n${parsed}\npm.test('013.S01.409.01', () => pm.expect(data.errors[0].code).to.eql('013.S01.409.01'));`,
     }),
-    request('04 - Stale form version', 'POST', messages, 'Expected conflict; current draft remains unchanged.', { body: edit('stale', { amount: 600000 }, 999999), tests: `${status(409)}\n${parsed}\npm.test('STALE_DRAFT', () => pm.expect(data.errors[0].code).to.eql('STALE_DRAFT'));` }),
+    request('04 - Stale form version', 'POST', messages, 'Expected conflict; current draft remains unchanged.', { body: edit('stale', { amount: 600000 }, 999999), tests: `${status(409)}\n${parsed}\npm.test('013.S01.409.03', () => pm.expect(data.errors[0].code).to.eql('013.S01.409.03'));` }),
     request('05 - Other owner reads this session', 'GET', messages + '?limit=2', 'Expected 404 for demo-bob.', { token: 'demo-bob', tests: status(404) }),
-    request('06 - Invalid history cursor', 'GET', messages + '?limit=2&before=invalid-cursor', 'Expected 400.', { tests: `${status(400)}\n${parsed}\npm.test('INVALID_CURSOR', () => pm.expect(data.errors[0].code).to.eql('INVALID_CURSOR'));` }),
+    request('06 - Invalid history cursor', 'GET', messages + '?limit=2&before=invalid-cursor', 'Expected 400.', { tests: `${status(400)}\n${parsed}\npm.test('013.S01.400.08', () => pm.expect(data.errors[0].code).to.eql('013.S01.400.08'));` }),
     request('07 - Reject non-UUID client ID', 'POST', messages, 'Canonical lowercase UUID required; reject before calling AI.', {
       body: { clientMessageId: 'not-a-uuid', type: 'TEXT', text: 'Chuyển mẹ 500k' }, tests: status(400),
     }),
@@ -362,7 +362,7 @@ const resultFolder = { name: '16 - Verified transaction result (requires real ex
     body: { requestId: turn('transaction-result'), executedVersion: '{{samiDraftVersion}}', transactionId: '{{samiTransactionId}}' },
     tests: `pm.test('Verified receipt or explicit missing integration', () => {
       const data=pm.response.json();
-      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('RESULT_LOOKUP_UNAVAILABLE');
+      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('013.S01.503.03');
       else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }
     });`,
   }),

@@ -3,7 +3,7 @@ package io.marketplace.services.chat.service.client.ai;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.mapper.UnderstandRequestMapper;
 import io.marketplace.services.chat.model.TaskDraft;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 import lombok.extern.slf4j.Slf4j;

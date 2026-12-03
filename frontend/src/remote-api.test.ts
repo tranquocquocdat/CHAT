@@ -144,7 +144,7 @@ describe('deployed Chat Service adapter', () => {
       detail: { code: 'SAMI_TURN_IN_PROGRESS', message: 'Đang xử lý' },
     }), { status: 409 })));
     await expect(createRemoteApi().post('cht-test', payload)).rejects.toMatchObject({
-      code: 'TURN_IN_PROGRESS', retryable: true, status: 409,
+      code: '013.S01.409.02', retryable: true, status: 409,
     });
   });
 

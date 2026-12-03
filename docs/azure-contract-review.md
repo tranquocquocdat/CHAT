@@ -25,6 +25,8 @@ chưa hỗ trợ toàn bộ tính năng trong contract chung của AI.
 | /answer, /summarize, FAQ/handoff/account inquiry | Ngoài phạm vi hai nghiệp vụ hiện tại |
 | Kiểm chứng evidence tại Chat | Đã bỏ theo yêu cầu chủ dự án tin tưởng upstream ngày 02/12; khác hướng dẫn trong tài liệu AI |
 
+Rà soát field bắt buộc/null theo API AI phiên bản 9: xem [ma trận validation](ai-field-validation.md). Model đã tách request/response và component; kiểm Bean Validation khi gửi/nhận. Đây là kiểm cấu trúc, không khôi phục kiểm bằng chứng nghiệp vụ.
+
 Không tự khôi phục bước kiểm evidence, đếm ảnh lỗi hoặc kho ảnh chỉ vì tài liệu cũ
 còn mô tả: đây là các lựa chọn tinh gọn đã chốt. Với ảnh NOT_A_DOCUMENT có text,
 code hiện hỏi gửi lại ảnh; chưa dùng riêng phần text như nhánh đầy đủ của tài liệu.

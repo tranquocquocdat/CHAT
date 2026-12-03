@@ -19,8 +19,9 @@ HTTP status giữ nguyên theo lỗi. Body dùng một cấu trúc chung:
 Mobile chỉ hiển thị `message` khi `showMessage = true`; nếu false thì hiển thị
 thông báo chung của ứng dụng. Điều hướng dựa vào HTTP status và `errors[].code`,
 không so chuỗi message. Không còn `code`, `message`, `retryable` ở cấp ngoài.
-Các mã nghiệp vụ hiện tại giữ nguyên cho đến khi có bảng mã SacomPay chính thức.
-Retry cơ bản: HTTP 408/429/5xx hoặc mã `TURN_IN_PROGRESS`/`TRANSACTION_NOT_FINAL`.
+Code trả ra là mã số; tên constant chỉ dùng trong source và bảng mô tả.
+Xem [bảng mã EN/VIE](error-codes.md). Retry cơ bản: HTTP 408/429/5xx hoặc
+`013.S01.409.02` (TURN_IN_PROGRESS), `013.S01.409.06` (TRANSACTION_NOT_FINAL).
 
 ## Request header
 

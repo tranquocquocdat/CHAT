@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.common.security;
 
+import io.marketplace.services.chat.common.constant.ErrorCode;
+
 import io.marketplace.services.chat.common.exception.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -22,6 +24,10 @@ public record CurrentCustomer(String customerId) implements Principal {
     public static String customerId(HttpServletRequest request) {
         if (request.getUserPrincipal() instanceof CurrentCustomer customer)
             return customer.customerId();
-        throw new ApiException(401, "UNAUTHORIZED", "Authenticated customerId is required.", false);
+        throw new ApiException(
+                401,
+                ErrorCode.AUTHENTICATION_REQUIRED,
+                "Authenticated customerId is required.",
+                false);
     }
 }

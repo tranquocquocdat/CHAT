@@ -4616,7 +4616,7 @@
                   "(() => {",
                   "pm.test('Verified receipt or explicit missing integration', () => {",
                   "      const data=pm.response.json();",
-                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('RESULT_LOOKUP_UNAVAILABLE');",
+                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('013.S01.503.03');",
                   "      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }",
                   "    });",
                   "})();"

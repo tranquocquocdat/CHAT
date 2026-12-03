@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApi } from './api';
 afterEach(() => vi.unstubAllGlobals());
 it('reads standard errors and derives retry from HTTP status and error code', async () => {
- vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({errors:[{code:'TURN_IN_PROGRESS',message:'Please wait.',showMessage:true}]}),{status:409})));
- await expect(createApi('alice').create()).rejects.toMatchObject({code:'TURN_IN_PROGRESS',message:'Please wait.',retryable:true});
+ vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({errors:[{code:'013.S01.409.02',message:'Please wait.',showMessage:true}]}),{status:409})));
+ await expect(createApi('alice').create()).rejects.toMatchObject({code:'013.S01.409.02',message:'Please wait.',retryable:true});
 });
 it('does not display upstream text when showMessage is false', async () => {
  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({errors:[{code:'002.S00.500.00',message:'Internal Server Error.',showMessage:false}]}),{status:500})));

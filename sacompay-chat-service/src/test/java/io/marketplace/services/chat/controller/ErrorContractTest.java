@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.controller;
 
 import io.marketplace.services.chat.TestServices;
+import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.BadRequestException;
 import io.marketplace.services.chat.common.exception.ConflictException;
@@ -21,6 +22,12 @@ import static org.assertj.core.api.Assertions.*;
 import tools.jackson.databind.ObjectMapper;
 
 class ErrorContractTest {
+    @Test
+    void mobileErrorConstantsAreNumericServiceCodes() {
+        assertThat(ErrorCode.INVALID_REQUEST).isEqualTo("013.S01.400.07");
+        assertThat(ErrorCode.STALE_DRAFT).isEqualTo("013.S01.409.03");
+    }
+
     private final ApiErrors handler = new ApiErrors(TestServices.messages());
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -28,7 +35,7 @@ class ErrorContractTest {
     static class LockedAccountController {
         @GetMapping("/test/admin-lock")
         void locked() {
-            throw new ForbiddenException("ADMIN_LOCK", "", true);
+            throw new ForbiddenException("013.S01.403.01", "", true);
         }
     }
 
@@ -42,27 +49,29 @@ class ErrorContractTest {
                 .andExpect(
                         MockMvcResultMatchers.content()
                                 .json(
-                                        "{\"errors\":[{\"code\":\"ADMIN_LOCK\",\"message\":\"\",\"showMessage\":true}]}"));
+                                        "{\"errors\":[{\"code\":\"013.S01.403.01\",\"message\":\"\",\"showMessage\":true}]}"));
     }
 
     @Test
     void forbiddenUsesTheCallersCodeMessageAndDisplayFlag() {
-        var response = handler.error(new ForbiddenException("ADMIN_LOCK", "", true));
+        var response = handler.error(new ForbiddenException("013.S01.403.01", "", true));
         assertThat(response.getStatusCode().value()).isEqualTo(403);
         assertThat(mapper.writeValueAsString(response.getBody()))
                 .isEqualTo(
-                        "{\"errors\":[{\"code\":\"ADMIN_LOCK\",\"message\":\"\",\"showMessage\":true}]}");
+                        "{\"errors\":[{\"code\":\"013.S01.403.01\",\"message\":\"\",\"showMessage\":true}]}");
     }
 
     @Test
     void exceptionTypesSelectStatusAndKeepExplicitDisplayPolicy() {
         for (var exception :
                 List.of(
-                        new BadRequestException("BAD", "Invalid input", false),
-                        new UnauthorizedException("AUTH", "Login required", true),
-                        new NotFoundException("MISSING", "Not found", true),
-                        new ConflictException("CONFLICT", "Changed", true),
-                        new ServiceUnavailableException("DOWN", "Try later", false))) {
+                        new BadRequestException(ErrorCode.INVALID_REQUEST, "Invalid input", false),
+                        new UnauthorizedException(
+                                ErrorCode.AUTHENTICATION_REQUIRED, "Login required", true),
+                        new NotFoundException(ErrorCode.CHAT_NOT_FOUND, "Not found", true),
+                        new ConflictException(ErrorCode.STALE_DRAFT, "Changed", true),
+                        new ServiceUnavailableException(
+                                ErrorCode.SAMI_UNAVAILABLE, "Try later", false))) {
             var response = handler.error(exception);
             assertThat(response.getStatusCode().value()).isEqualTo(exception.getStatus());
             assertThat(response.getBody().getErrors().getFirst().getShowMessage())
@@ -72,9 +81,10 @@ class ErrorContractTest {
 
     @Test
     void businessErrorUsesTheStandardErrorsArray() {
-        var response = handler.error(new ApiException(409, "STALE_DRAFT", "Draft changed.", false));
+        var response =
+                handler.error(new ApiException(409, "013.S01.409.03", "Draft changed.", false));
         var json = mapper.valueToTree(response.getBody());
-        assertThat(json.path("errors").get(0).path("code").asText()).isEqualTo("STALE_DRAFT");
+        assertThat(json.path("errors").get(0).path("code").asText()).isEqualTo("013.S01.409.03");
         assertThat(json.path("errors").get(0).path("showMessage").asBoolean()).isTrue();
         assertThat(json.has("code")).isFalse();
         assertThat(json.has("retryable")).isFalse();

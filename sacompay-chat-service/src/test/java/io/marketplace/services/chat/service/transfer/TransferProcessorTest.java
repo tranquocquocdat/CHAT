@@ -6,7 +6,7 @@ import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.mapper.UnderstandRequestMapper;
 import io.marketplace.services.chat.model.FundingAccountOption;
 import io.marketplace.services.chat.model.ProcessedTurn;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;

@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.common.filter;
 
+import io.marketplace.services.chat.common.constant.ErrorCode;
+
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.context.UserContext;
 import io.marketplace.services.chat.common.security.CurrentCustomer;
@@ -89,7 +91,7 @@ public class CustomerAuthenticationFilter extends OncePerRequestFilter {
                             json.write(
                                     ErrorResponses.of(
                                             401,
-                                            "UNAUTHORIZED",
+                                            ErrorCode.AUTHENTICATION_REQUIRED,
                                             "Valid access token with customerId required.")));
             return;
         }

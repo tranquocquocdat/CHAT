@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.service;
 
+import io.marketplace.services.chat.common.constant.ErrorCode;
+
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.model.api.SendResponse;
@@ -70,7 +72,7 @@ public class TransactionResultService {
         } catch (RuntimeException error) {
             throw new ApiException(
                     503,
-                    "RESULT_LOOKUP_UNAVAILABLE",
+                    ErrorCode.RESULT_LOOKUP_UNAVAILABLE,
                     "Unable to verify the transaction result.",
                     true);
         }

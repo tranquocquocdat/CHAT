@@ -1,3 +1,4 @@
+import { CHAT_ERROR_CODE } from './error-codes';
 import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import { ApiError, type ChatApi } from './chat-state';
 import type { ChatMessage, HistoryPage, PostResponse, SendPayload, TransferDraftData } from './types';
@@ -121,10 +122,10 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
       const root = object(data), detail = object(root.detail), nested = object(root.error);
       const error = Object.keys(detail).length ? detail : Object.keys(nested).length ? nested : root;
       const rawCode = string(error.code);
-      const code = rawCode === 'SAMI_TURN_IN_PROGRESS' ? 'TURN_IN_PROGRESS' : rawCode || 'HTTP_ERROR';
+      const code = (rawCode === 'SAMI_TURN_IN_PROGRESS' || rawCode === 'TURN_IN_PROGRESS') ? CHAT_ERROR_CODE.TURN_IN_PROGRESS : rawCode || 'HTTP_ERROR';
       throw new ApiError(response.status, code,
         string(error.message) || string(root.detail) || `API Chat trả lỗi ${response.status}.`,
-        code === 'TURN_IN_PROGRESS' || response.status >= 500,
+        code === CHAT_ERROR_CODE.TURN_IN_PROGRESS || response.status >= 500,
       );
     }
     return object(remoteValue(data));
@@ -166,7 +167,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
     async create() {
       const data = await request('/chats', { method: 'POST', body: JSON.stringify({ language: 'vi' }) });
       if (data.featureEnabled === false)
-        throw new ApiError(503, 'SAMI_UNAVAILABLE', 'Sami đang tạm ngưng phục vụ.', false);
+        throw new ApiError(503, CHAT_ERROR_CODE.SAMI_UNAVAILABLE, 'Sami đang tạm ngưng phục vụ.', false);
       const chat = string(data.chatId);
       if (!chat) throw new ApiError(502, 'REMOTE_SCHEMA_ERROR', 'Response thiếu chatId.', false);
       const messages = data.greetingMessage ? [message(chat, data.greetingMessage)] : [];
@@ -240,7 +241,7 @@ export function createRemoteApi(basePath = '/remote-chat/sami/v1'): ChatApi {
         active.set(chat, last.draft);
       }
       const end = before === null ? list.length : list.findIndex((item) => item.messageId === before);
-      if (end < 0) throw new ApiError(400, 'INVALID_CURSOR', 'Cursor lịch sử không hợp lệ.', false);
+      if (end < 0) throw new ApiError(400, CHAT_ERROR_CODE.INVALID_CURSOR, 'Cursor lịch sử không hợp lệ.', false);
       const items = list.slice(Math.max(0, end - CHAT_LIMITS.HISTORY_PAGE_SIZE), end);
       const more = end > CHAT_LIMITS.HISTORY_PAGE_SIZE;
       return { items, nextCursor: more ? items[0].messageId : null, hasMore: more };

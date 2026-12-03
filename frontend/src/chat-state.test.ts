@@ -152,7 +152,7 @@ describe('ChatController session and delivery behavior', () => {
       apiWith({
         post: async (_chat, payload) => {
           sent.push(payload);
-          if (sent.length === 1) throw new ApiError(409, 'TURN_IN_PROGRESS', 'Đang xử lý', true);
+          if (sent.length === 1) throw new ApiError(409, '013.S01.409.02', 'Đang xử lý', true);
           return response(payload);
         },
       }),

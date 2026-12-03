@@ -207,7 +207,7 @@
     "body": {
       "errors": [
         {
-          "code": "IDEMPOTENCY_CONFLICT",
+          "code": "013.S01.409.01",
           "message": "Message ID already used with different content.",
           "showMessage": true
         }
@@ -270,7 +270,7 @@
     "body": {
       "errors": [
         {
-          "code": "STALE_DRAFT",
+          "code": "013.S01.409.03",
           "message": "Phiếu đã thay đổi. Hãy tải phiên bản mới nhất trước khi sửa.",
           "showMessage": true
         }
@@ -329,7 +329,7 @@
     "body": {
       "errors": [
         {
-          "code": "CHAT_NOT_FOUND",
+          "code": "013.S01.404.01",
           "message": "Không tìm thấy phiên đang mở.",
           "showMessage": true
         }
@@ -392,7 +392,7 @@
     "body": {
       "errors": [
         {
-          "code": "INVALID_CURSOR",
+          "code": "013.S01.400.08",
           "message": "Invalid cursor format or belongs to different session.",
           "showMessage": true
         }
@@ -455,7 +455,7 @@
     "body": {
       "errors": [
         {
-          "code": "INVALID_REQUEST",
+          "code": "013.S01.400.07",
           "message": "clientMessageId must be a canonical lowercase UUID.",
           "showMessage": true
         }

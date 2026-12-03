@@ -1,6 +1,9 @@
 package io.marketplace.services.chat.service.client.ai;
 
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.component.AiResponseQrTransfer;
+import io.marketplace.services.chat.model.ai.response.component.AiResponseCandidateFields;
+import io.marketplace.services.chat.model.ai.response.component.AiResponseCandidate;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -41,10 +44,8 @@ class UnderstandResponseTest {
 
     @Test
     void candidateListsAreImmutableAndMissingFieldsAreEmpty() {
-        var values =
-                new ArrayList<>(
-                        List.of(new UnderstandResponse.Candidate<>(500000L, "500k", "text")));
-        var fields = new UnderstandResponse.CandidateFields(null, null, null, values, null);
+        var values = new ArrayList<>(List.of(new AiResponseCandidate<>(500000L, "500k", "text")));
+        var fields = new AiResponseCandidateFields(null, null, null, values, null);
         values.clear();
         assertEquals(1, fields.amount().size());
         assertThrows(UnsupportedOperationException.class, () -> fields.amount().clear());
@@ -81,7 +82,7 @@ class UnderstandResponseTest {
         var tree = json.valueToTree(output).path("image");
         assertTrue(tree.has("qr_status"));
         assertTrue(tree.path("qr_transfer").has("bank_bin"));
-        var withoutAmount = new UnderstandResponse.QrTransfer("970436", "0012345678", null, null);
+        var withoutAmount = new AiResponseQrTransfer("970436", "0012345678", null, null);
         assertNull(withoutAmount.amount());
     }
 }

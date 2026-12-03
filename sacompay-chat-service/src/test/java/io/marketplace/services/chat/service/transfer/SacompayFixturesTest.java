@@ -3,7 +3,7 @@ package io.marketplace.services.chat.service.transfer;
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.model.ProcessedTurn;
-import io.marketplace.services.chat.model.ai.UnderstandResponse;
+import io.marketplace.services.chat.model.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.model.api.DemoBank;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;

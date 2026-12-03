@@ -1,3 +1,4 @@
+import { CHAT_ERROR_CODE } from './error-codes';
 import { compareMessages } from './message-order';
 import { CHAT_LIMITS, MESSAGE_ROLE, MESSAGE_TYPE } from './constants';
 import { activeDraft } from './response-model';
@@ -299,7 +300,7 @@ export class ChatController {
     } catch (error) {
       if (!this.current(generation, chatId)) return;
       const waiting =
-        error instanceof ApiError && error.status === 409 && error.code === 'TURN_IN_PROGRESS';
+        error instanceof ApiError && error.status === 409 && error.code === CHAT_ERROR_CODE.TURN_IN_PROGRESS;
       const retryable = !(error instanceof ApiError) || error.retryable;
       const status = waiting ? 'waiting' : 'failed';
       this.update({

@@ -22,7 +22,7 @@ class RequestContextFilterTest {
         new RequestContextFilter(new Json(new ObjectMapper()), true, TestServices.messages())
                 .doFilter(request, response, (req, res) -> calls.incrementAndGet());
         assertThat(response.getStatus()).isEqualTo(400);
-        assertThat(response.getContentAsString()).contains("INVALID_REQUEST");
+        assertThat(response.getContentAsString()).contains("013.S01.400.07");
         assertThat(calls).hasValue(0);
     }
 
