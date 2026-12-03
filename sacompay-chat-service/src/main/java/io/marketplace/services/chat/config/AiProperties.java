@@ -9,16 +9,10 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "chat.ai")
 @Validated
 public record AiProperties(
-        @NotNull Provider provider,
-        @Positive long timeoutMs,
-        @Valid @NotNull Azure azure,
-        @Valid @NotNull Ollama ollama) {
+        @NotNull Provider provider, @Positive long timeoutMs, @Valid @NotNull Azure azure) {
     public enum Provider {
-        AZURE,
-        OLLAMA
+        AZURE
     }
 
     public record Azure(@NotBlank String baseUrl, String key) {}
-
-    public record Ollama(@NotBlank String baseUrl, @NotBlank String model) {}
 }

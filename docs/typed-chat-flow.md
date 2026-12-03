@@ -26,7 +26,7 @@ text/ảnh, bổ sung thông tin, sửa qua form, lịch sử và retry cơ bả
 ```mermaid
 flowchart LR
   A[TEXT / IMAGE] --> B[UnderstandRequestMapper]
-  B --> C[AI Azure / Ollama]
+  B --> C[AI Azure]
   C --> D[UnderstandResponse]
   D --> E[AiIntentMapper]
   E --> F[TransferProcessor / MobileTopupProcessor]

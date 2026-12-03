@@ -55,7 +55,7 @@ try {
     @{ root = $projectRoot; processes = $startedProcesses } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$stateDirectory/processes.json" -Encoding UTF8
     Write-Output 'Local demo starting: http://127.0.0.1:5173 (H2 + DB turn coordination).'
     Write-Output "Business fixture dataset: $FixtureDataset"
-    Write-Output 'AI configuration: chat.ai in application.yml (Azure by default; Ollama is optional).'
+    Write-Output 'AI configuration: chat.ai in application.yml (Azure only).'
     Write-Output 'Logs: .local/chat.log, .local/web.log'
     Write-Output 'Verify after Java is ready: node scripts/remote-ai-smoke.mjs'
     Write-Output 'Stop: powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1'

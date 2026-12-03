@@ -1,9 +1,9 @@
 # Model Chat → Azure AI
 
-Azure là mặc định; vẫn có thể chọn Ollama qua cấu hình provider. Với Azure,
+Nhánh main chỉ dùng Azure. Với Azure,
 text và ảnh mới đi qua `/internal/ai/v1/understand` một lần. `UnderstandRequestMapper`
 dựng request stateless; `AiClient`/`UnderstandModel` xử lý HTTP, timeout và kiểm
-schema. ACTION chỉnh form, replay và GET lịch sử không gọi AI.
+request_id. API typed sửa phiếu, replay và GET lịch sử không gọi AI.
 
 Request chứa `schema_version`, `request_id`, `turn_id`, `language`,
 `intents_enabled:[transfer.domestic,mobile.topup,unknown]`, `message`, `task_state`

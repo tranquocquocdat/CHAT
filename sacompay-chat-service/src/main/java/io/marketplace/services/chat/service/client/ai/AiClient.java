@@ -32,11 +32,6 @@ public class AiClient {
         this(new UnderstandModel(json, url, key, timeout));
     }
 
-    public AiClient(
-            Json json, String url, String key, String provider, String model, long timeout) {
-        this(new UnderstandModel(json, url, key, timeout, provider, model));
-    }
-
     public Answer understand(String turn, MessageRequest input, TaskDraft draft) {
         var request = requestMapper.map(turn, input, draft);
         try {

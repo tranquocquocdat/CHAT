@@ -13,10 +13,9 @@ import org.springframework.context.annotation.*;
 public class AiModelConfiguration {
     @Bean
     UnderstandModel understandModel(Json json, AiProperties settings) {
-        boolean local = settings.provider() == AiProperties.Provider.OLLAMA;
-        String baseUrl = local ? settings.ollama().baseUrl() : settings.azure().baseUrl();
-        String key = local ? "" : settings.azure().key();
-        if (!local && (key == null || key.isBlank()))
+        String baseUrl = settings.azure().baseUrl();
+        String key = settings.azure().key();
+        if (key == null || key.isBlank())
             throw new IllegalArgumentException(
                     "Set AI_INTERNAL_KEY or chat.ai.azure.key for Azure AI.");
         URI uri = URI.create(baseUrl);
@@ -25,17 +24,10 @@ public class AiModelConfiguration {
                 || uri.getUserInfo() != null)
             throw new IllegalArgumentException(
                     "AI base URL must be HTTP(S) without embedded credentials.");
-        if (!local
-                && !"https".equals(uri.getScheme())
+        if (!"https".equals(uri.getScheme())
                 && !Set.of("127.0.0.1", "localhost", "::1", "[::1]").contains(uri.getHost()))
             throw new IllegalArgumentException(
                     "Azure AI requires HTTPS outside loopback test endpoints.");
-        return new UnderstandModel(
-                json,
-                baseUrl,
-                key,
-                settings.timeoutMs(),
-                local ? AiContract.PROVIDER_OLLAMA : AiContract.PROVIDER_AZURE,
-                settings.ollama().model());
+        return new UnderstandModel(json, baseUrl, key, settings.timeoutMs());
     }
 }

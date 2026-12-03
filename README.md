@@ -105,8 +105,7 @@ Oracle của lần refactor này. Không Redis/distributed lock; DB quản lý l
 xử lý và chống ghi trùng.
 
 Azure được gọi qua Spring AI Generic Model và API nghiệp vụ `/understand`.
-Có thể chọn `chat.ai.provider=ollama` trong YAML hoặc `AI_PROVIDER=ollama`.
-Ollama text mặc định `qwen2.5:3b`; đọc ảnh cần model vision qua `OLLAMA_MODEL`.
+`main` chỉ dùng Azure. Bản có Ollama được lưu riêng ở nhánh `feature/ollama-support`.
 Xem [cấu hình AI](docs/ai-providers.md).
 
 ## Postman và kiểm tra

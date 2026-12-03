@@ -50,11 +50,10 @@ class AiProviderConfigurationTest {
     }
 
     @Test
-    void providerSelectsItsOwnEndpointAndOnlyAzureReceivesAKey() throws Exception {
-        for (String provider : List.of("azure", "ollama")) {
+    void azureSendsBusinessContractAndInternalKey() throws Exception {
+        for (String provider : List.of("azure")) {
             var path = new AtomicReference<String>();
             var key = new AtomicReference<String>();
-            var modelName = new AtomicReference<String>();
             var mapper = new ObjectMapper();
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext(
@@ -63,14 +62,9 @@ class AiProviderConfigurationTest {
                         path.set(exchange.getRequestURI().getPath());
                         key.set(exchange.getRequestHeaders().getFirst("X-Internal-Key"));
                         var request = mapper.readTree(exchange.getRequestBody());
-                        modelName.set(request.path("model").asText());
                         String response =
                                 "{\"schema_version\":1,\"request_id\":\"config-test\",\"intent\":\"unknown\",\"relation\":\"other\",\"change_type\":\"none\",\"language\":\"vi\",\"fields\":{},\"meta\":{\"prompt_version\":\"test\"}}";
-                        byte[] bytes =
-                                mapper.writeValueAsBytes(
-                                        provider.equals("ollama")
-                                                ? Map.of("message", Map.of("content", response))
-                                                : mapper.readTree(response));
+                        byte[] bytes = mapper.writeValueAsBytes(mapper.readTree(response));
                         exchange.sendResponseHeaders(200, bytes.length);
                         exchange.getResponseBody().write(bytes);
                         exchange.close();
@@ -84,9 +78,7 @@ class AiProviderConfigurationTest {
                                 "chat.ai.azure.base-url="
                                         + (provider.equals("azure") ? base : "http://127.0.0.1:1"),
                                 "chat.ai.azure.key=azure-private-test-key",
-                                "chat.ai.ollama.base-url="
-                                        + (provider.equals("ollama") ? base : "http://127.0.0.1:1"),
-                                "chat.ai.ollama.model=configured-local-model")
+                                "chat.ai.provider=azure")
                         .run(
                                 ctx -> {
                                     assertThat(ctx).hasNotFailed();
@@ -109,17 +101,8 @@ class AiProviderConfigurationTest {
                                                             .getOutput()
                                                             .intent())
                                             .isEqualTo("unknown");
-                                    assertThat(path)
-                                            .hasValue(
-                                                    provider.equals("azure")
-                                                            ? "/internal/ai/v1/understand"
-                                                            : "/api/chat");
-                                    if (provider.equals("azure"))
-                                        assertThat(key).hasValue("azure-private-test-key");
-                                    else {
-                                        assertThat(key.get()).isNull();
-                                        assertThat(modelName).hasValue("configured-local-model");
-                                    }
+                                    assertThat(path).hasValue("/internal/ai/v1/understand");
+                                    assertThat(key).hasValue("azure-private-test-key");
                                 });
             } finally {
                 server.stop(0);
@@ -128,13 +111,11 @@ class AiProviderConfigurationTest {
     }
 
     @Test
-    void azureRequiresAKeyButOllamaDoesNot() {
+    void azureRequiresAKeyAndRejectsUnsupportedProviders() {
         context()
                 .withPropertyValues("chat.ai.provider=azure", "chat.ai.azure.key=")
                 .run(ctx -> assertThat(ctx).hasFailed());
-        context()
-                .withPropertyValues("chat.ai.provider=ollama", "chat.ai.azure.key=")
-                .run(ctx -> assertThat(ctx).hasNotFailed());
+
         context()
                 .withPropertyValues("chat.ai.provider=unsupported")
                 .run(ctx -> assertThat(ctx).hasFailed());

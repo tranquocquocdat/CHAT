@@ -44,14 +44,11 @@ chat:
   enabled: ${SAMI_ENABLED:true}
   image-enabled: ${IMAGE_ENABLED:true}
   ai:
-    provider: ${AI_PROVIDER:azure}
+    provider: azure
     timeout-ms: ${AI_TIMEOUT_MS:17000}
     azure:
       base-url: ${AI_BASE_URL:https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io}
       key: ${AI_INTERNAL_KEY:}
-    ollama:
-      base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
-      model: ${OLLAMA_MODEL:qwen2.5:3b}
   turn-timeout-ms: ${TURN_TIMEOUT_MS:25000}
   image-limit: ${IMAGE_LIMIT_BYTES:2097152}
   policy:

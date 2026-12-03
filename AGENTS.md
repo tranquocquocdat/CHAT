@@ -34,6 +34,11 @@ các mô tả thứ tự cũ bên dưới.
 
 ## Phạm vi hiện hành — chốt với chủ dự án ngày 26/11/2026
 
+**Cập nhật 03/12/2026:** `main` chỉ dùng AI Azure theo API nghiệp vụ hiện có.
+Adapter/cấu hình Ollama đã giữ ở nhánh `feature/ollama-support` (56023c9).
+Các mô tả đa provider bên dưới là lịch sử; không đưa local model trở lại main.
+Đối chiếu contract: `docs/azure-contract-review.md`.
+
 **Cập nhật 02/12/2026:** tin tưởng contract typed của AI/banking. Không kiểm chứng lại
 evidence/OCR hoặc parse lại amount đã trích xuất; không kiểm schema/metadata và định
 dạng từng field upstream lần nữa. Giữ requestId correlation, HTTP/JSON lỗi, quyền

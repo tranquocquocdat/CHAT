@@ -48,9 +48,8 @@ option selections, amount suggestions or separate active-draft markers.
 Azure calls the business endpoint `POST /internal/ai/v1/understand`; it is not an
 Azure OpenAI endpoint. AI_INTERNAL_KEY is required for Azure. The local profile
 can import ignored `.local/ai-remote.env` from the repository or module working
-directory. AI_PROVIDER=ollama selects native `/api/chat`; OLLAMA_BASE_URL and
-OLLAMA_MODEL are independent of the Azure URL/key. No Azure credentials are sent
-to Ollama, no provider switch occurs on failure, and no AI mock runs in the app.
+directory. Main uses Azure only, without runtime provider switching or AI mocks.
+The local-model implementation is preserved on branch `feature/ollama-support`.
 
 TEXT/IMAGE calls AI once. Requests contain the current message/image and minimal
 state-only draft context, omitting owner, tokens, contacts, balances and stored
