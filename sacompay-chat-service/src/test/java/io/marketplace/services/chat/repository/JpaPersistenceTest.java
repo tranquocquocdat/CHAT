@@ -1,34 +1,41 @@
 package io.marketplace.services.chat.repository;
 
+import static org.assertj.core.api.Assertions.*;
+
+import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
 import io.marketplace.services.chat.utils.Json;
-import java.time.Instant;
-import java.util.Map;
-import java.util.concurrent.*;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import static org.assertj.core.api.Assertions.*;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.*;
 
 @SpringBootTest(
         properties =
                 "spring.datasource.url=jdbc:h2:mem:jpa-persistence;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("local")
 class JpaPersistenceTest {
+    @MockitoBean TransactionResultClient transactionResultClient;
+
     @Autowired ChatSessionJpaRepository sessions;
     @Autowired ChatMessageJpaRepository messages;
     @Autowired ChatTurnJpaRepository turns;

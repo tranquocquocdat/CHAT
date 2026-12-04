@@ -1,13 +1,16 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.service.ChatService;
 import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.TransactionResultService;
+
+import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
 
 class GeneratedResponseUsageTest {
     @Test

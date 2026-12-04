@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.mapper;
 
+import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.model.BankInfo;
 import io.marketplace.services.chat.model.FundingAccount;
 import io.marketplace.services.chat.model.TaskDraft;
@@ -12,8 +14,7 @@ import io.marketplace.services.chat.model.api.SourceAccount;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.model.api.TransferDraft;
-import io.marketplace.services.chat.model.topup.MobileTopupDraft;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
+
 import java.util.List;
 
 /** Assemble the OpenAPI response directly from verified business data. */

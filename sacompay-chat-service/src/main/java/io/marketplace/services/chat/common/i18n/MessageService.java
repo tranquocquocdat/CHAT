@@ -1,11 +1,14 @@
 package io.marketplace.services.chat.common.i18n;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
-import java.util.Locale;
+import io.marketplace.services.chat.utils.ContextUtils;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
+
+import java.util.Locale;
 
 /**
  * Service for internationalized message retrieval. Provides methods to get messages in the current
@@ -18,13 +21,12 @@ public class MessageService {
 
     /** Get message in current locale. */
     public String getMessage(String code, Object... args) {
-        return messageSource.getMessage(code, args, LocaleContextHolder.getLocale());
+        return messageSource.getMessage(code, args, ContextUtils.locale());
     }
 
     /** Get message with fallback. */
     public String getMessage(String code, String defaultMessage, Object... args) {
-        return messageSource.getMessage(
-                code, args, defaultMessage, LocaleContextHolder.getLocale());
+        return messageSource.getMessage(code, args, defaultMessage, ContextUtils.locale());
     }
 
     /** Get message for both Vietnamese and English. */

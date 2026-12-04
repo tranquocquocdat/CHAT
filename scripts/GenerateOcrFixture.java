@@ -1,6 +1,7 @@
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
+
 import javax.imageio.ImageIO;
 
 /** Deterministic synthetic fixture, not a general OCR implementation. */

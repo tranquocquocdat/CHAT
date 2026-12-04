@@ -1,13 +1,14 @@
 package vn.sacompay.chat.persistence.migration;
 
-import java.sql.Connection;
-import java.util.ArrayList;
 import liquibase.change.custom.CustomTaskChange;
 import liquibase.database.Database;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.exception.CustomChangeException;
 import liquibase.exception.ValidationErrors;
 import liquibase.resource.ResourceAccessor;
+
+import java.sql.Connection;
+import java.util.ArrayList;
 
 /** Preserve the previous causal order before retiring the ordering counter. */
 public final class MessageTimelineMigration implements CustomTaskChange {

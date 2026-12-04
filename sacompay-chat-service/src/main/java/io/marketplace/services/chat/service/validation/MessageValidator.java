@@ -7,48 +7,33 @@ import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import java.io.*;
-import java.util.*;
-import javax.imageio.*;
-import javax.imageio.stream.ImageInputStream;
-import javax.imageio.stream.MemoryCacheImageInputStream;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
+import java.io.*;
+import java.util.*;
+
+import javax.imageio.*;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+
 /** Business validation after strict wire decoding; image bytes never enter persisted state. */
 @Component
+@RequiredArgsConstructor
 public class MessageValidator {
-    private static final String CLIENT_MESSAGE_ID_PATTERN =
-            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-
     private final MessageService messageService;
     private final ChatConfiguration config;
 
-    @Autowired
-    public MessageValidator(MessageService messageService, ChatConfiguration config) {
-        this.messageService = messageService;
-        this.config = config;
+    /** Field checks run at the HTTP boundary; binary image inspection runs once in the service. */
+    public void validateImage(MessageRequest payload) {
+        if (payload.getType() == MessageRequest.TypeEnum.IMAGE) inspectImage(payload.getImage());
     }
 
-    public byte[] validate(MessageRequest payload) {
-        validateFields(payload);
-        return payload.getType() == MessageRequest.TypeEnum.IMAGE
-                ? decodeImage(payload.getImage())
-                : null;
-    }
-
-    /** Cheap field checks shared with the generated HTTP binding boundary. */
+    /** Cross-field rules only; generated model annotations enforce scalar constraints. */
     public void validateFields(MessageRequest payload) {
-        if (payload.getClientMessageId() == null
-                || !payload.getClientMessageId().matches(CLIENT_MESSAGE_ID_PATTERN))
-            bad("error.invalid_client_msg_id");
-        if (payload.getType() == null) bad("error.invalid_message_type");
-        if (payload.getLanguage() != null
-                && !ChatProtocol.LANGUAGES.contains(payload.getLanguage()))
-            bad("error.invalid_language");
-        if (payload.getText() != null && payload.getText().length() > ChatProtocol.TEXT_LIMIT)
-            bad("error.text_too_long");
         switch (payload.getType()) {
             case TEXT -> {
                 if (payload.getText() == null
@@ -68,28 +53,15 @@ public class MessageValidator {
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.IMAGE_DISABLED,
                     "error.image_disabled");
-        if (image.getMediaType() == null
-                || !Set.of(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)
-                        .contains(image.getMediaType().getValue())
-                || image.getDataBase64() == null)
-            throw error(
-                    ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-                    ErrorCode.UNSUPPORTED_IMAGE,
-                    "error.unsupported_image");
         String encoded = image.getDataBase64();
         if (encoded.length() > ((long) config.imageLimit() + 2) / 3 * 4)
             throw error(
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
                     "error.image_too_large");
-        if (encoded.isEmpty())
-            throw error(
-                    ErrorCode.PAYLOAD_TOO_LARGE,
-                    ErrorCode.IMAGE_TOO_LARGE,
-                    "error.image_empty_or_large");
     }
 
-    private byte[] decodeImage(ImageInput image) {
+    private void inspectImage(ImageInput image) {
         String encoded = image.getDataBase64();
         byte[] bytes;
         try {
@@ -126,7 +98,6 @@ public class MessageValidator {
         } catch (IOException e) {
             bad("error.image_unreadable");
         }
-        return bytes;
     }
 
     private void bad(String key) {

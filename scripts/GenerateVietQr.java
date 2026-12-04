@@ -1,10 +1,12 @@
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.qrcode.QRCodeWriter;
-import javax.imageio.ImageIO;
+
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.Map;
+
+import javax.imageio.ImageIO;
 
 /** Run with Java 21 and the ZXing core jar on the classpath. All account data is fake. */
 public class GenerateVietQr {

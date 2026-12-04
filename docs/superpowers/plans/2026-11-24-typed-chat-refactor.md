@@ -86,7 +86,7 @@ Package `vn.sacompay.chat.api.dto` (records, snake_case JSON):
 
 ### 5. Integrate, simplify frontend/contracts, verify
 
-- [ ] Typed ChatService/ChatTurnProcessor/ProcessedTurn; remove duplicate mapper chains and transient helper code.
+- [ ] Typed ChatService/ConversationOrchestrator/ProcessedTurn; remove duplicate mapper chains and transient helper code.
 - [ ] Trim local FE draft types/branches for removed fields; isolate richer remote adapter models if needed.
 - [ ] Update generators/contracts/Postman/docs only for deliberate redundant-field removals; retain public flow compatibility.
 - [ ] Full Java/Node/FE tests and builds, architecture search forbidding dynamic payload maps.

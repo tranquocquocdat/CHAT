@@ -1,11 +1,14 @@
 package io.marketplace.services.chat.repository;
 
 import io.marketplace.services.chat.entity.ChatSessionEntity;
+
 import jakarta.persistence.LockModeType;
-import java.util.*;
+
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
 
 @Transactional(readOnly = true)
 public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntity, String> {

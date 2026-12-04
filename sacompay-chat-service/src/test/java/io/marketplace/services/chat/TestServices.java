@@ -1,10 +1,12 @@
 package io.marketplace.services.chat;
 
 import io.marketplace.services.chat.common.i18n.MessageService;
-import io.marketplace.services.chat.service.transfer.DraftActions;
-import java.util.Locale;
+import io.marketplace.services.chat.service.validation.DraftActions;
+
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
+
+import java.util.Locale;
 
 /** Real message bundles for plain unit tests that construct services outside Spring. */
 public final class TestServices {

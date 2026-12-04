@@ -27,22 +27,11 @@
         <service.build.directory>${project.basedir}/target</service.build.directory>
         <!-- Keep existing local demo databases compatible; Oracle uses its BOM-managed driver. -->
         <h2.version>2.3.232</h2.version>
-        <spring-ai.version>2.0.3</spring-ai.version>
+
         <openapi-generator.version>7.26.0</openapi-generator.version>
         <springdoc.version>3.1.1</springdoc.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-bom</artifactId>
-                <version>${spring-ai.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springframework.security</groupId>
@@ -53,10 +42,6 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-model</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -87,7 +72,7 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <scope>runtime</scope>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -140,8 +125,8 @@
                                 <sourceFolder>src/main/java</sourceFolder>
                                 <delegatePattern>true</delegatePattern>
                                 <useTags>true</useTags>
-                        <useSpringBoot4>true</useSpringBoot4>
-                        <implicitHeaders>true</implicitHeaders>
+                                <useSpringBoot4>true</useSpringBoot4>
+                                <implicitHeaders>true</implicitHeaders>
                                 <useJackson3>true</useJackson3>
                                 <useOneOfInterfaces>true</useOneOfInterfaces>
                                 <openApiNullable>false</openApiNullable>
@@ -189,8 +174,8 @@
                     <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
                     <testSourceDirectory>${project.basedir}/src/test/java</testSourceDirectory>
                     <style>aosp</style>
-                    <skipSortingImports>true</skipSortingImports>
-                    <skipRemovingUnusedImports>true</skipRemovingUnusedImports>
+                    <skipSortingImports>false</skipSortingImports>
+                    <skipRemovingUnusedImports>false</skipRemovingUnusedImports>
                     <skipReflowingLongStrings>true</skipReflowingLongStrings>
                     <additionalSourceDirectories>
                         <param>${project.basedir}/../scripts</param>

@@ -3,6 +3,7 @@ import java.awt.Font;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
 import javax.imageio.ImageIO;
 
 /** Synthetic printed-text fixture for mobile topup image understanding. */

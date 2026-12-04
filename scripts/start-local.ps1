@@ -35,20 +35,22 @@ function Invoke-LocalCommand([string]$Directory, [string]$Executable, [string[]]
 }
 if (-not (Test-Path "$projectRoot/frontend/node_modules/vite")) { Invoke-LocalCommand "$projectRoot/frontend" 'npm.cmd' @('ci','--no-audit','--no-fund') }
 if (-not $SkipBuild) {
-    & "$PSScriptRoot/mvn.ps1" package
+    & "$PSScriptRoot/mvn.ps1" test-compile dependency:build-classpath '-Dmdep.includeScope=test' "-Dmdep.outputFile=$stateDirectory/test-runtime-classpath.txt"
     if ($LASTEXITCODE -ne 0) { throw 'Backend build or tests failed.' }
 }
-$artifact = Join-Path $projectRoot 'sacompay-chat-service/target/sacompay-chat-service-0.1.0.jar'
-if (-not (Test-Path $artifact)) { throw 'Backend jar missing. Run scripts/mvn.ps1 package first.' }
-$runtimeArtifact = Join-Path $stateDirectory 'chat-service.jar'
-Copy-Item -LiteralPath $artifact -Destination $runtimeArtifact -Force
+$classpathFile = Join-Path $stateDirectory 'test-runtime-classpath.txt'
+if (-not (Test-Path $classpathFile)) { throw 'Test classpath missing. Run this script without -SkipBuild.' }
+$testClasses = Join-Path $projectRoot 'sacompay-chat-service/target/test-classes'
+$mainClasses = Join-Path $projectRoot 'sacompay-chat-service/target/classes'
+$testClasspath = "$testClasses;$mainClasses;" + (Get-Content -LiteralPath $classpathFile -Raw).Trim()
 if ($PSBoundParameters.ContainsKey('AiTimeoutMs')) { $env:AI_TIMEOUT_MS = "$AiTimeoutMs" }
 $env:DEMO_FIXTURE_DATASET = $FixtureDataset
 $dbFile = (Join-Path $stateDirectory 'chat').Replace('\','/')
 $env:LOCAL_DB_URL = "jdbc:h2:file:$dbFile;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE"
+$env:SPRING_DATASOURCE_URL = $env:LOCAL_DB_URL
 $startedProcesses = @()
 try {
-    $chat = Start-Process -FilePath $javaExecutable -ArgumentList @('-jar', ('"' + $runtimeArtifact + '"'), '--spring.profiles.active=local', '--server.address=127.0.0.1', '--debug=false') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/chat.log" -RedirectStandardError "$stateDirectory/chat.err.log"
+    $chat = Start-Process -FilePath $javaExecutable -ArgumentList @('-cp', ('"' + $testClasspath + '"'), 'io.marketplace.services.chat.ChatApplication', '--spring.profiles.active=local', '--server.address=127.0.0.1', '--debug=false') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/chat.log" -RedirectStandardError "$stateDirectory/chat.err.log"
     $startedProcesses += @{ id = $chat.Id; name = 'chat'; executable = $javaExecutable }
     $web = Start-Process -FilePath $nodeExecutable -ArgumentList @(('"' + "$projectRoot/frontend/node_modules/vite/bin/vite.js" + '"'), '--host', '127.0.0.1', '--port', '5173', '--strictPort') -WorkingDirectory "$projectRoot/frontend" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/web.log" -RedirectStandardError "$stateDirectory/web.err.log"
     $startedProcesses += @{ id = $web.Id; name = 'web'; executable = $nodeExecutable }

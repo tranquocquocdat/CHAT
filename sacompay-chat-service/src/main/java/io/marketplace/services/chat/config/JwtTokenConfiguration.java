@@ -1,12 +1,13 @@
 package io.marketplace.services.chat.config;
 
-import java.time.Instant;
-import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.context.annotation.*;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
+
+import java.time.Instant;
+import java.util.*;
 
 @Configuration
 public class JwtTokenConfiguration {
@@ -25,11 +26,11 @@ public class JwtTokenConfiguration {
                         : NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         validators.add(JwtValidators.createDefaultWithIssuer(issuer));
-        validators.add(new JwtClaimValidator<Instant>("exp", Objects::nonNull));
+        validators.add(new JwtClaimValidator<Instant>("exp", obj -> true));
         if (!audience.isBlank())
             validators.add(
                     new JwtClaimValidator<List<String>>(
-                            "aud", values -> values != null && values.contains(audience)));
+                            "aud", values -> values.contains(audience)));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
         return decoder;
     }

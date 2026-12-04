@@ -1,5 +1,166 @@
 # Verification record
 
+## 2026-12-04: rút gọn constructor và dependency injection
+
+- Rà constructor của bean runtime. Json, AiClient và ChatRepository dùng @RequiredArgsConstructor; AiClient đánh @Autowired trên constructor Lombok vì còn constructor hỗ trợ standalone test, theo mẫu StoredChatJson đã có.
+- ClientConfiguration cung cấp UnderstandRequestMapper bean gắn với intents_enabled của ConversationHandlerRegistry. AiClient inject mapper thay vì tự dựng trong constructor runtime. Config test cung cấp registry fixture tường minh.
+- Repository inject DraftActions và TransactionTemplate từ Spring Boot; bỏ constructor gán field dài và new DraftActions trong đường xử lý edit. Đã kiểm implementation auto-configuration Boot 4.1.1 trong dependency local: tạo TransactionTemplate từ PlatformTransactionManager. Repository không thay đổi thuộc tính template.
+- Giữ constructor có logic/cấu hình @Value của JWT, filter, HTTP client, registry và các constructor dữ liệu entity/record. AiResponseMapper không có dependency nên giữ static, không thêm bean hình thức.
+- Maven fmt/verify đạt 237 tests, không lỗi/bỏ qua; target mặc định test-compile đạt khi không có Java sử dụng target. 122 hash contract/FE/AI DTO/Postman/migration không đổi, git diff --check đạt. Review độc lập không có material finding/DI cycle.
+- Log `.local/constructor-injection-verify.log`, `.local/constructor-injection-default-compile.log`. Không commit, restart hoặc dừng BE/FE/banking/IntelliJ.
+
+## 2026-12-04: gom phần đọc/chuyển đổi response AI
+
+- AiResponseMapper thay AiIntentMapper và CandidateValues. Tập trung control typed (intent/relation/changeType/promptAttack/imageStatus), candidate transfer/topup, QR hợp lệ của lượt hiện tại, bankResolutions, nhận biết người nhận chưa xác định/dữ liệu mới và chọn/chuẩn hóa giá trị candidate.
+- Orchestrator/resolver lấy enum qua control(); processor lấy projection, QR, resolution và giá trị qua mapper. Đối chiếu directory/Name Inquiry, ghép phiếu, policy/số dư và quyết định action vẫn ở phần nghiệp vụ. Không thêm xử lý cho field AI trước đó chưa hỗ trợ, không thay cơ chế JSON sang Gson.
+- Regression tests mapping control/QR thất bại trước khi có mapper mới; test projection/candidate và các test điều phối/ảnh/ngân hàng cũ giữ kỳ vọng. Maven fmt/verify đạt 237 tests, không lỗi/bỏ qua. 122 hash contract/FE/AI DTO/Postman/migration không đổi; git diff --check đạt.
+- JAR chứa AiResponseMapper/Control, không còn AiIntentMapper/CandidateValues. Target mặc định đã clean/test-compile khi không có Java sử dụng; không restart BE/FE/banking/IntelliJ, không commit.
+- Log `.local/ai-response-mapper-red.log`, `.local/ai-response-mapper-verify.log`, `.local/ai-response-mapper-default-clean.log`.
+
+## 2026-12-04: đơn giản lại dispatch handler theo yêu cầu chủ dự án
+
+- Giữ resolver tập trung quy tắc CREATE/UPDATE/CANCEL/KEEP. ConversationHandlerRegistry chỉ quản lý business handler theo intent, kiểm intent thiếu/trùng và cung cấp intents_enabled. Bỏ actions(), forAction() và validation chồng phạm vi action.
+- DraftLifecycleHandler không tham gia registry, được inject trực tiếp. Orchestrator switch 4 action: CREATE/UPDATE gọi business handler; KEEP/CANCEL gọi lifecycle. Giữ chung thư mục handler, không đổi quyết định nghiệp vụ/DB.
+- Điều chỉnh test registry cho cấu trúc đơn giản, các test điều phối/phiếu/replay giữ nguyên. Maven fmt/verify đạt 235 tests không lỗi/bỏ qua; biên dịch target mặc định đạt sau khi kiểm tra không có Java dùng target. 122 hash contract/FE/AI DTO/Postman/migration không đổi; git diff --check đạt.
+- Log `.local/simple-routing-final.log`, `.local/simple-routing-default-compile.log`. Không commit hoặc restart dịch vụ/IntelliJ. Các mục registry theo action bên dưới là ghi nhận lịch sử, đã được thay thế bằng cách dispatch đơn giản này.
+
+## 2026-12-04: thống nhất interface và registry của handler
+
+- ConversationHandler thay IntentHandler: khai báo intent (null cho action chung), actions, draftType và handle(IntentContext). Ba implementation cùng interface và đăng ký @Component. ConversationHandlerRegistry thay registry cũ, giữ một danh sách bean Spring cho cả nghiệp vụ và KEEP/CANCEL.
+- Registry chọn theo intent + action, loại intent null khỏi intents_enabled; trùng intent nghiệp vụ hoặc chồng action/phạm vi làm startup lỗi. Orchestrator gọi registry.forAction(...).handle(context), bỏ switch action và dependency lifecycle riêng. AI client lấy danh mục từ cùng registry, không thêm intent giả.
+- Test registry thất bại trước sửa do chưa có cấu trúc/action lookup. Full Maven fmt/verify sau sửa đạt 235 tests, không lỗi/bỏ qua, gồm tạo/sửa/giữ/hủy qua registry thực trong Spring context và test chống đăng ký trùng. Review độc lập không có material finding hoặc vòng DI.
+- 122 hash contract/FE/AI DTO/Postman/migration không đổi; git diff --check đạt. Log `.local/unified-handlers-red.log`, `.local/unified-handlers-verify.log`. Không commit hoặc restart dịch vụ/IntelliJ.
+
+## 2026-12-04: tập trung handler tại orchestrator/handler
+
+- Chuyển DomesticTransferHandler và MobileTopupHandler từ feature sang orchestrator/handler, cạnh DraftLifecycleHandler; cập nhật import và tài liệu. Giữ intent trong orchestrator/intent theo source hiện tại, bổ sung import còn thiếu cho test registry. Không đổi logic.
+- Maven fmt/verify đạt 234 tests, không lỗi/bỏ qua; 122 hash contract/FE/AI DTO/Postman/migration không đổi. Clean/biên dịch target mặc định đạt sau khi kiểm tra Java không sử dụng target, không còn handler package cũ.
+- Log `.local/handler-package-final.log`, `.local/handler-package-default-final.log`. Không commit hoặc restart dịch vụ/IntelliJ.
+
+## 2026-12-04: gom intent vào orchestrator
+
+- Chuyển IntentContext, IntentHandler, IntentHandlerRegistry cùng test registry từ package intent sang orchestrator. Cập nhật import, giữ nguyên logic registry/decision/handler và intents_enabled.
+- Maven fmt/verify output riêng đạt 234 tests, không lỗi/bỏ qua. JAR có ba class trong orchestrator, không còn package intent cũ. 122 hash contract/FE/AI DTO/Postman/migration giữ nguyên; git diff --check đạt.
+- Sau khi xác nhận không có Java dùng target, clean/build mặc định và chạy IntentHandlerRegistryTest đạt; tránh class cũ gây trùng bean. Không dừng/restart IntelliJ hoặc BE đang chạy. Log `.local/intent-package-verify.log`, `.local/intent-package-default-clean.log`.
+
+## 2026-12-04: gọi Azure thật kiểm bốn action điều phối
+
+- Gọi 8 lượt độc lập qua UnderstandRequestMapper → AiHttpClient → ConversationDecisionResolver của bản decision-handlers-build đã verify. Dùng phiếu mẫu transfer/topup thiếu tiền và đủ thông tin; taskState theo mapper hiện tại, history rỗng. Không khởi động lại BE hoặc ghi DB/giao dịch.
+- Azure prompt understand.v5 trả đúng cả hai intent: tạo mới new/fill → CREATE_DRAFT; bổ sung continue/fill → UPDATE_DRAFT; giữ nguyên continue/none → KEEP_DRAFT; hủy continue/cancel → CANCEL_DRAFT. 8/8 ca khớp mong đợi, quan sát đủ 4 action.
+- Câu giữ nguyên nêu rõ không thay đổi phiếu; câu hủy chỉ rõ nghiệp vụ. Đây là kết quả thực nghiệm cho các câu/ngữ cảnh đã thử, không bảo đảm mọi cách diễn đạt đều cho cùng phân loại.
+- AI không trả field action của Chat: action được resolver tính từ response và snapshot mẫu. Đây là test AI thật + mapper/resolver, không phải kiểm DB end-to-end. Không thay đổi source/contract.
+- Kết quả typed response và request ID ở `.local/ai-four-actions-azure-results.json`; log `.local/ai-four-actions-probe.log`. Script/probe ở `.local`, credential chỉ đọc từ môi trường/file riêng, không ghi vào báo cáo.
+
+## 2026-12-04: tập trung quyết định response AI + phiếu DB
+
+- ConversationDecisionResolver quyết định CREATE/UPDATE/CANCEL/KEEP; IntentContext mang decision nội bộ. DomesticTransferHandler/MobileTopupHandler chỉ truyền phiếu hiện tại hoặc null theo action; DraftLifecycleHandler xử lý giữ/hủy. Không tạo registry action hoặc field wire mới.
+- Chỉ PENDING_INPUT/PENDING_CONFIRM được coi là phiếu đang mở. Terminal draft không gửi làm taskState và không bị sửa/hủy lại. NEW_RECIPIENT + CONTINUE tạo ID mới, không mang tiền/nội dung cũ; hủy không có phiếu trả thông báo chưa có phiếu thay vì khẳng định đã hủy.
+- Test bảng 15 relation/change rows với 10 context mỗi row (không phiếu, hai trạng thái mở × hai nghiệp vụ, năm trạng thái kết thúc), thêm continuation thiếu dữ liệu, dữ liệu chỉ phone/QR/bank resolution, cancel phạm vi và guard AI/ảnh hiện có.
+- Test API kiểm chuyển tiền → hủy → nạp: A CLOSED, session trỏ B, B không mang tiền của A, lịch sử giữ A/B. Replay không tăng lượt AI/message/version. Banking lỗi khi tạo phiếu thay thế giữ nguyên status/version/body/session pointer của A và replay lỗi không gọi lại AI.
+- Thêm mock TransactionResultClient tường minh chỉ trong Spring test contexts do production fallback đã được bỏ theo yêu cầu trước đó. Không thêm lại fallback runtime; bản tích hợp vẫn bắt buộc cung cấp adapter.
+- Maven fmt/verify đạt 234 tests, không lỗi/bỏ qua; 27 script/mock tests đạt. JAR có resolver/lifecycle handler và không chứa Mockito/H2/fixture/launcher local. 122 hash contract/FE/AI DTO/Postman/migration không đổi; git diff --check đạt. Review độc lập không có material finding; hai gợi ý test đã bổ sung và chạy lại đạt.
+- Log `.local/decision-handlers-red.log`, `.local/decision-handlers-unit.log`, `.local/decision-handlers-final.log`, `.local/decision-handlers-script-tests.log`. Kiểm trên H2/HTTP AI stub, chưa kiểm trên Oracle/Azure live trong lần này. Không commit, không dừng/restart BE/FE/banking/IntelliJ.
+- Bảng điều phối hiện hành: [conversation-decisions.md](conversation-decisions.md). Guard NOT_A_DOCUMENT/safety.location và tính năng AI mở rộng giữ phạm vi cũ, chưa sửa trong lần này.
+
+## 2026-12-04: enum trạng thái phân tích AI
+
+- Thêm AiRelation, AiChangeType, AiImageStatus cho quyết định điều phối trong orchestrator và hai processor. Bỏ constant chuỗi tương ứng khỏi AiContract. DTO/wire JSON AI, registry intent và contract Mobile giữ nguyên.
+- Ảnh thiếu/không nhận diện status tiếp tục bị chặn, không sử dụng candidates; test hiện có với UNREADABLE đã phát hiện khác biệt ở lần đầu chuyển enum, đã sửa và chạy lại đạt.
+- 71 tests liên quan AI, enum, orchestrator, hai processor và đồng bộ phiếu đạt, không lỗi/bỏ qua. Maven format đạt; 122 file contract/FE/AI DTO/Postman/migration không đổi, git diff --check đạt. Log `.local/ai-state-enums-final.log`. Không restart BE đang chạy.
+
+## 2026-12-04: gọn thư mục config
+
+- Từ 8 còn 6 class: ClientConfiguration gom khởi tạo AI HTTP client và fallback port kết quả giao dịch; OpenApiConfiguration chứa cả customizer nullable. Giữ điều kiện bean, metadata Swagger, thuật toán schema, kiểm URL/key AI và JWT.
+- Locale resolver chỉ lấy RequestContext hoặc mặc định vi; bỏ các setter không được dùng bởi resolveLocale override. Rút gọn comment cấu hình Chat, giữ nguyên property/default và YAML.
+- Maven fmt/verify đạt 210 tests, không lỗi/bỏ qua, gồm startup/JWT/locale/Swagger. Clean/test-compile target mặc định đạt và không còn ba configuration class đã bỏ; kiểm trước không có Java dùng target, không dừng IntelliJ.
+- 122 file contract/FE/AI DTO/Postman/migration không đổi, git diff --check đạt. Log `.local/config-clean-verify.log`, `.local/config-clean-default-compile.log`. Không restart BE đang chạy.
+
+## 2026-12-04: dùng validation từ model OpenAPI
+
+- Bỏ rule UUID/độ dài text trong MessageValidator; bỏ khoảng amount, độ dài và regex STK trong DraftActions. Model sinh từ OpenAPI cùng @Valid ở controller thực hiện các rule này. Language lấy từ header, không kiểm lại compatibility body field.
+- Giữ rule chéo TEXT/IMAGE, giới hạn ảnh cấu hình/nội dung file, phiếu sửa không rỗng, field đúng nghiệp vụ, chuỗi trắng và chuẩn hóa số điện thoại. Strict JSON boundary vẫn chặn sai kiểu/field lạ. ApiErrors ánh xạ lỗi Bean Validation của ảnh rỗng về lỗi 413 hiện có.
+- Bổ sung test PATCH với amount ngoài khoảng, STK sai định dạng và chuỗi vượt độ dài: HTTP 400, không cập nhật version/không gọi AI. Test STK nội bộ chuyển sang kiểm annotation trên model sinh.
+- Maven fmt/verify đạt 210 tests, không lỗi/bỏ qua. 122 file contract/FE/AI DTO/Postman/migration giữ nguyên; git diff --check đạt. Log `.local/openapi-validation-final.log`. Không restart BE đang chạy trong lần sửa này.
+
+## 2026-12-04: đơn giản hóa lời gọi AI và cách đọc luồng
+
+- Bỏ UnderstandModel cùng các lớp Model/Result/Metadata và dependency Spring AI. AiClient dựng request, AiHttpClient gọi API nghiệp vụ HTTP và trả UnderstandResponse trực tiếp. Giữ header, request_id, timeout, kiểm kiểu/schema và mapping lỗi hiện có; task_state/history không đổi.
+- Gọn phần đọc metadata trong RequestContextFilter, bỏ scope dư trong hai processor, constant không dùng và các lệnh builder gán null không cần thiết. Format source và cập nhật tài liệu đường dẫn package/luồng hiện hành.
+- Maven fmt/verify với output riêng đạt 209 tests, không lỗi/bỏ qua; FE đạt 68 tests và build; 27 script/mock tests đạt. Đối chiếu SHA-256 của 122 file contract, Postman chia sẻ, FE, AI DTO và migration: không đổi so với trước lần refactor này.
+- JAR production có AiHttpClient/AiClientConfiguration; không còn Spring AI, UnderstandModel, cấu hình model cũ, launcher/profile local/debug, fixture hoặc H2. Clean/test-compile target mặc định đạt, không còn class cũ gây xung đột bean.
+- Probe riêng cổng 18182 gọi Azure thật và Bene fixture cho “Chuyển mẹ tiền chợ”: đúng người nhận, chỉ thiếu amount. Đóng phiên và dừng probe sau kiểm tra; giữ BE8080 và IntelliJ. Oracle và adapter ngân hàng production chưa được kiểm trên hạ tầng thật.
+- Log `.local/clear-flow-verify.log`, `.local/clear-flow-default-compile.log`, `.local/clear-flow-node.log`, `.local/clear-flow-probe-result.log`. Không đổi API/DB/migration, không commit hoặc restart dịch vụ đang chạy.
+
+## 2026-12-04: cấu hình IntelliJ debug local riêng
+
+- Log được gửi dừng ở khởi tạo JwtCustomerAuthenticator và bị cắt trước nguyên nhân sâu nhất. Run ChatApplication dùng đường production; không đổi JWT production sang token giả để né lỗi.
+- Thêm LocalChatApplication trong src/test và application-debug.yml: kích hoạt local,debug; cổng mặc định 18080, H2 memory riêng, URL/key Azure từ môi trường hoặc file riêng. Run configuration module: SAMI Local Debug. Chuẩn hóa file credential local sang UTF-8 không BOM, giữ nguyên giá trị; không đưa credential vào source.
+- 8 test startup/configuration đạt. Khởi động launcher thật trên cổng kiểm thử 18181, mở chat bằng auth test và gọi Azure+Bene fixture cho mẹ đạt (chỉ thiếu amount). Dừng đúng probe sau kiểm tra; không dừng BE8080 hoặc IntelliJ.
+- Package đạt; JAR production không chứa launcher, profile local/debug/demo, fixture authenticator hoặc H2. Log `.local/local-debug-launcher-build.log`, `.local/local-debug-package.log`, `.local/local-debug-probe.log`.
+
+## 2026-12-04: người thụ hưởng đã lưu với no_match rỗng từ AI
+
+- Azure thực cho “Chuyển mẹ tiền chợ” trả transfer.domestic/new/fill, không có bank/account candidate, một bank_resolutions no_match với mã/STK null và evidence rỗng. Bene mock có một biệt danh Mẹ. Metadata ở `.local/saved-mother-diagnostic.json`.
+- Sửa điều kiện đối sánh Bene: mục no_match hoàn toàn rỗng không chặn biệt danh và không xóa ngân hàng đã xác định khi chỉ bổ sung tiền. Vẫn chặn ghi đè qua biệt danh khi có bank/account/QR, evidence hoặc nhiều nhóm resolution.
+- Regression test thất bại trước sửa; Maven fmt/verify đạt 209 tests không lỗi sau sửa. Có kiểm mẹ duy nhất, lượt 500k cùng phiếu, mẹ trùng tên giữ lựa chọn, ngân hàng nhập rõ không bị thay bằng ngân hàng của mẹ; các ca resolution/QR lỗi cũ vẫn đạt.
+- Đã restart BE do script quản lý, sao lưu DB, giữ FE/banking. Live Azure+Bene: mẹ → NGUYEN THI MAI/VietinBank/STK ***1234, chỉ thiếu amount; 500k → cùng phiếu PENDING_CONFIRM, replay nguyên trạng. Phiên kiểm thử đã đóng.
+- Log `.local/beneficiary-alias-red.log`, `.local/beneficiary-alias-verify.log`; kết quả `.local/saved-mother-live-result.json`. Không đổi API/DB/migration.
+
+## 2026-12-04: đổi nghiệp vụ khi phiếu nạp còn thiếu SĐT
+
+- Gọi Azure thực với câu “chuyển tiền cho anh NAM”: có task_state nạp đang mở trả transfer.domestic / other / fill; không có phiếu trả transfer.domestic / new / fill. Không log key hoặc toàn bộ payload. Metadata chẩn đoán ở `.local/topup-intent-switch-diagnostic.json`.
+- Nguyên nhân: orchestrator chặn toàn bộ relation=other trước handler, nên giữ phiếu nạp. Sửa cho phép đổi sang nghiệp vụ khác đã hỗ trợ khi có thay đổi nghiệp vụ; vẫn giữ phiếu với unknown, change_type=none hoặc relation=other của cùng nghiệp vụ.
+- Test regression thất bại trước sửa. Test MVC tái hiện nạp 100k thiếu phone → chuyển anh NAM, kiểm phiếu nạp CLOSED, phiếu chuyển mới không mang số tiền/ô thiếu SĐT, retry cũ không đổi. Kiểm thêm chiều chuyển tiền → nạp, câu không liên quan và một lời gọi AI/lượt.
+- Maven fmt/verify đạt: 206 tests, không lỗi; git diff --check sạch. Không đổi API/DB/migration, không khởi động lại/dừng IntelliJ.
+- Log `.local/intent-switch-red.log`, `.local/intent-switch-verify.log`.
+
+## 2026-12-03: bỏ annotation replay, gom DTO vào client
+
+- ChatService gọi repository.replay trực tiếp; InboundMessageDeserializer tính hash JSON gốc. Bỏ hai annotation, aspect/port replay, advice fingerprint, cấu hình AOP và dependency AspectJ khai báo trực tiếp. Giữ kiểm tra start/finish cùng transaction DB và thuật toán hash cũ.
+- AI request/response/component và mapper chuyển vào client/ai. VerifiedTransactionResult và TransactionDetails chuyển vào client/transaction/response(/component). Không giữ lớp alias hoặc DTO cũ trùng nhau.
+- DTO AccountResponse/BeneficiaryResponse/NameInquiryRequest của banking-mock tách vào client/banking/request,response trong test; bỏ bản lồng trong client và helper text dư. Bỏ imageDescription helper không có caller; giữ field contract AI và Spring AI adapter.
+- Maven fmt/verify đạt: 202 tests, không lỗi; 27 script/mock tests đạt; git diff --check sạch. JAR executable có DTO mới, không có package DTO cũ hoặc class annotation/AOP đã bỏ, không có H2 runtime. Thư viện framework transitive giữ theo BOM.
+- Log `.local/simple-client-verify.log`, `.local/simple-client-node.log`. Không đổi API/DB/migration, không khởi động/dừng IntelliJ.
+
+## 2026-12-03: annotation kiểm tra replay
+
+- Delegate gửi tin dùng @Idempotent(scope="#chat", key="#body.clientMessageId"); annotation bao gồm fingerprint. Aspect đọc qua RequestReplay và tự trả replay trước khi gọi delegate/service.
+- ChatService bỏ truy vấn replay đầu luồng; start/finish giữ kiểm tra đồng thời và lưu response cùng transaction DB. Không thêm Redis hoặc thay wire/schema.
+- Maven fmt/verify đạt: 209 tests, không lỗi; 27 script/mock tests đạt. Có test replay không gọi nghiệp vụ, request mới đi tiếp, lỗi conflict/owner không đi tiếp, chặn return type không hỗ trợ. Các test MVC retry/hash conflict và kiểm fencing đồng thời vẫn đạt.
+- Log `.local/idempotency-verify.log`, `.local/idempotency-node.log`. Phạm vi/giới hạn Redis trong docs/request-fingerprint.md.
+
+## 2026-12-03: annotation fingerprint ở delegate
+
+- Thêm @RequestFingerprint và RequestBodyAdvice dùng chung; deserializer không tự tính hash. API gửi tin đánh annotation trên delegate, controller OpenAPI giữ nguyên.
+- Test tái hiện handler Spring giữ bean name đã thất bại trước sửa và đạt sau khi dùng createWithResolvedBean. Có kiểm API không đánh annotation, JSON gốc/null-presence, tương thích hash cũ, retry/conflict qua MVC.
+- Maven fmt/verify đạt: 205 tests, không lỗi; 27 script/mock tests đạt. Không đổi schema hoặc wire contract. Chưa tích hợp Redis; xem docs/request-fingerprint.md.
+- Log `.local/fingerprint-final.log`, `.local/fingerprint-node.log`.
+
+## 2026-12-03: tập trung HTTP client
+
+- AI HTTP/Spring AI adapter và AiClient chuyển về client/ai; DTO/mapper giữ ở ai/dto và ai/mapper.
+- HTTP client banking-mock và test tương ứng chuyển về src/test/.../client/banking. Banking/transaction port production giữ dưới client.
+- Maven fmt/verify đạt: 202 tests, không lỗi. 27 script/mock tests đạt, gồm kiểm tra transport HTTP nghiệp vụ chỉ nằm dưới client. Không đổi API/payload/nghiệp vụ.
+- Log `.local/centralized-client-final.log`, `.local/centralized-client-node.log`.
+
+## 2026-12-03: dọn code sau khi gộp filter
+
+- Chỉ còn RequestContext; ContextUtils giữ context cho request hiện tại. Bỏ UserContext/timezone, accessor danh tính và wrapper delegate lặp lại.
+- TextValues chuyển sang test; bỏ hai exception không có caller (InternalServerErrorException, UnprocessableEntityException).
+- Maven fmt tự dọn/sắp xếp import. `verify` đạt, 202 tests không lỗi; 26 script/mock tests đạt; git diff --check sạch.
+- Kiểm JAR: không còn các class đã bỏ, TextValues, fixture/token giả hoặc H2. Không đổi API/DB/migration.
+- Log `.local/final-cleanup-final.log`, `.local/final-cleanup-script-tests.log`.
+
+## 2026-12-03: tách demo khỏi BE bàn giao
+
+- Maven `fmt:format verify` với Java 21, build directory riêng: 200 tests, không lỗi.
+- React: 68 tests và build đạt. Script/Postman/banking-mock: 26 tests đạt.
+- Kiểm JAR: không có fixture, token cố định, H2, controller demo hoặc application-local/demo.yml.
+- Changelog lịch sử giữ nguyên; kiểm hash bằng project-layout test đạt.
+- Đã đối chiếu AI Service API v9 và thêm typed bank_resolutions; kiểm mapping mã NAPAS sang mã ngân hàng nhà cung cấp bằng unit test.
+- Chưa chạy kết nối Oracle/JWT/banking/transaction production; cần adapter nội bộ. Chưa chạy Docker test image hoặc launcher local sau khi chuyển sang test classpath.
+- Log build: `.local/production-clean-final.log`. React/banking-mock giữ riêng ngoài module BE; dữ liệu giả chỉ trong src/test.
+
 ## 2026-12-01: chuyển tiền thiếu cả ba thông tin
 
 BE build/verify: 172 tests đạt; FE: 57 tests và build đạt. Chrome qua Azure thực
@@ -85,7 +246,7 @@ Mapping và bốn cặp request/response thực tế đã cập nhật vào Conf
 
 ## 2026-11-26: làm rõ điều phối Chat → AI → nghiệp vụ
 
-- ChatService tách rõ validate/replay/start/process/finish. ChatTurnProcessor
+- ChatService tách rõ validate/replay/start/process/finish. ConversationOrchestrator
   tách ACTION, lỗi AI, kết quả hiểu câu, đổi phiếu và dispatch processor.
 - UnderstandRequestMapper giữ phần dựng request/ảnh/QR/task_state; AiClient giữ
   lời gọi model và lỗi transport. Request mapping vẫn ngoài try/catch transport.

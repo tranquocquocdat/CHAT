@@ -1,19 +1,25 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.swagger.v3.core.util.Yaml;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import tools.jackson.databind.ObjectMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 @SpringBootTest(
         properties =
@@ -21,6 +27,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class SwaggerContractTest {
+    @MockitoBean TransactionResultClient transactionResultClient;
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
 
@@ -70,11 +78,8 @@ class SwaggerContractTest {
         assertThat(map(spec.get("info")).get("title")).isEqualTo("SAMI Chat Service");
         Map<?, ?> paths = map(spec.get("paths"));
         assertContainsKeys(
-                paths,
-                "/sami/v1/chats",
-                "/sami/v1/chats/{chat}",
-                "/sami/v1/chats/{chat}/messages",
-                "/sami/v1/demo/catalog");
+                paths, "/sami/v1/chats", "/sami/v1/chats/{chat}", "/sami/v1/chats/{chat}/messages");
+        assertThat(paths.containsKey("/sami/v1/demo/catalog")).isFalse();
         Map<?, ?> components = map(spec.get("components"));
         assertContainsKeys(
                 map(components.get("schemas")),

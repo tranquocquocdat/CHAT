@@ -1,0 +1,49 @@
+package io.marketplace.services.chat.client.ai;
+
+import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
+import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.common.constant.ErrorCode;
+import io.marketplace.services.chat.model.TaskDraft;
+import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.utils.Json;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
+public class AiClient {
+    public record Answer(UnderstandResponse body, String error) {
+        public boolean failed() {
+            return error != null;
+        }
+    }
+
+    private final AiHttpClient httpClient;
+    private final UnderstandRequestMapper requestMapper;
+
+    /** Standalone construction for tests; Spring injects the two final dependencies. */
+    public AiClient(Json json, String url, String key, long timeout) {
+        this(new AiHttpClient(json, url, key, timeout), new UnderstandRequestMapper());
+    }
+
+    public Answer understand(String turn, MessageRequest input, TaskDraft draft) {
+        var request = requestMapper.map(turn, input, draft);
+        try {
+            return new Answer(httpClient.understand(request), null);
+        } catch (AiHttpClient.Failure e) {
+            log.warn("AI understand failed: request_id={}, code={}", request.requestId(), e.code);
+            return new Answer(null, e.code);
+        } catch (Exception e) {
+            log.warn(
+                    "AI understand failed: request_id={}, code={}",
+                    request.requestId(),
+                    ErrorCode.AI_UNAVAILABLE);
+            return new Answer(null, ErrorCode.AI_UNAVAILABLE);
+        }
+    }
+}

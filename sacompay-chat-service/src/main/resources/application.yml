@@ -2,7 +2,7 @@ server:
   port: ${CHAT_PORT:8080}
 spring:
   profiles:
-    default: local
+    default: sacompay
   application:
     name: sami-chat-service
   messages:
@@ -32,29 +32,16 @@ springdoc:
 chat:
   headers:
     require-metadata: ${CHAT_REQUIRE_METADATA_HEADERS:false}
-  fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
-  bank-info:
-    base-url: ${BANK_INFO_BASE_URL:${BANKING_BASE_URL:}}
-    key: ${BANK_INFO_KEY:${BANKING_MOCK_KEY:demo-banking-key}}
-    timeout-ms: ${BANK_INFO_TIMEOUT_MS:${BANKING_TIMEOUT_MS:2000}}
-  bene:
-    base-url: ${BENE_BASE_URL:${BANKING_BASE_URL:}}
-    key: ${BENE_KEY:${BANKING_MOCK_KEY:demo-banking-key}}
-    timeout-ms: ${BENE_TIMEOUT_MS:${BANKING_TIMEOUT_MS:2000}}
   enabled: ${SAMI_ENABLED:true}
   image-enabled: ${IMAGE_ENABLED:true}
   ai:
     provider: azure
     timeout-ms: ${AI_TIMEOUT_MS:17000}
     azure:
-      base-url: ${AI_BASE_URL:https://ai-service.proudglacier-05bf3bcc.southeastasia.azurecontainerapps.io}
+      base-url: ${AI_BASE_URL:}
       key: ${AI_INTERNAL_KEY:}
   turn-timeout-ms: ${TURN_TIMEOUT_MS:25000}
   image-limit: ${IMAGE_LIMIT_BYTES:2097152}
-  policy:
-    minimum-amount: ${DEMO_MINIMUM_AMOUNT:2000}
-    per-transfer-limit: ${DEMO_PER_TRANSFER_LIMIT:50000000}
-    daily-limit: ${DEMO_DAILY_LIMIT:100000000}
   security:
     mode: ${CHAT_SECURITY_MODE:jwt}
     customer-id-claim: ${JWT_CUSTOMER_ID_CLAIM:customerId}

@@ -2,45 +2,43 @@ package io.marketplace.services.chat.mapper;
 
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.Attachment;
-import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.ChatMessage;
+import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
-import io.marketplace.services.chat.model.topup.MobileTopupDraft;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
 import io.marketplace.services.chat.repository.ChatMessageJpaRepository;
 import io.marketplace.services.chat.repository.TaskDraftJpaRepository;
 import io.marketplace.services.chat.utils.Json;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Component;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Component;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /** Read-only compatibility for saved drafts, block messages and completed-turn replays. */
 @Component
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 public class StoredChatJson {
     private final Json json;
     private final ChatMessageJpaRepository messages;
     private final TaskDraftJpaRepository drafts;
-
-    @Autowired
-    public StoredChatJson(
-            Json json, ChatMessageJpaRepository messages, TaskDraftJpaRepository drafts) {
-        this.json = json;
-        this.messages = messages;
-        this.drafts = drafts;
-    }
 
     public StoredChatJson(Json json) {
         this(json, null, null);
@@ -130,7 +128,6 @@ public class StoredChatJson {
 
     private TransactionReceipt transaction(JsonNode value) {
         ObjectNode receipt = publicKeys(value);
-        if (!receipt.hasNonNull("simulated")) receipt.put("simulated", false);
         return bind(receipt, TransactionReceipt.class);
     }
 

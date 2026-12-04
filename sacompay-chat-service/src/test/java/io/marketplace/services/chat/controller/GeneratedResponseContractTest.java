@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.model.BankInfo;
 import io.marketplace.services.chat.model.FundingAccount;
@@ -12,11 +14,13 @@ import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransferDraft;
 import io.marketplace.services.chat.utils.Json;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.ObjectMapper;
+
 import java.util.Arrays;
 import java.util.List;
-import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
-import tools.jackson.databind.ObjectMapper;
 
 class GeneratedResponseContractTest {
     private final Json json = new Json(new ObjectMapper());

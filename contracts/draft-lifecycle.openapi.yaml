@@ -280,8 +280,6 @@ components:
             - "null"
           format: date-time
           description: Official transaction timestamp; null if upstream does not provide it
-        simulated:
-          type: boolean
     DraftLifecycleMessage:
       type: object
       additionalProperties: false

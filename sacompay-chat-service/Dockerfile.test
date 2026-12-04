@@ -1,0 +1,16 @@
+# Test harness only. Never deploy this image into a production environment.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY sacompay-chat-service/pom.xml ./pom.xml
+COPY sacompay-chat-service/src ./src
+COPY contracts/chat-service.openapi.json /contracts/chat-service.openapi.json
+RUN mvn -B test-compile dependency:copy-dependencies -DincludeScope=test -DoutputDirectory=target/test-libs
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /build/target/classes /app/classes
+COPY --from=build /build/target/test-classes /app/test-classes
+COPY --from=build /build/target/test-libs /app/lib
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-cp", "/app/test-classes:/app/classes:/app/lib/*", "io.marketplace.services.chat.ChatApplication"]

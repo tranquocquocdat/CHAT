@@ -1,31 +1,42 @@
 package io.marketplace.services.chat.common.filter;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
+import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.constant.RequestHeader;
 import io.marketplace.services.chat.common.context.RequestContext;
-import io.marketplace.services.chat.common.context.UserContext;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
+import io.marketplace.services.chat.common.security.CurrentCustomer;
+import io.marketplace.services.chat.common.security.CustomerAuthenticator;
 import io.marketplace.services.chat.mapper.ErrorResponses;
+import io.marketplace.services.chat.utils.ContextUtils;
 import io.marketplace.services.chat.utils.Json;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.util.Locale;
-import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.security.Principal;
+import java.util.Locale;
+import java.util.UUID;
 
 /** Header presence/format checks are not signature or token verification. */
 @Component("samiRequestContextFilter")
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RequestContextFilter extends OncePerRequestFilter {
     private final Json json;
+    private final CustomerAuthenticator authenticator;
 
     private final boolean requireMetadata;
 
@@ -34,7 +45,9 @@ public class RequestContextFilter extends OncePerRequestFilter {
     public RequestContextFilter(
             Json json,
             @Value("${chat.headers.require-metadata:false}") boolean requireMetadata,
-            MessageService messages) {
+            MessageService messages,
+            CustomerAuthenticator authenticator) {
+        this.authenticator = authenticator;
         this.json = json;
         this.requireMetadata = requireMetadata;
         this.messages = messages;
@@ -50,55 +63,91 @@ public class RequestContextFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        RequestContext context;
+        var previousLocale = LocaleContextHolder.getLocaleContext();
         try {
-            String language = header(request, RequestHeader.LANGUAGE, 128, requireMetadata);
-            language =
-                    language == null
-                            ? ChatProtocol.LANGUAGE_VI
-                            : Locale.forLanguageTag(language).getLanguage();
-            if (!ChatProtocol.LANGUAGES.contains(language))
-                throw ApiException.bad(messages.getMessage("filter.language_invalid"));
+            RequestContext context;
+            CurrentCustomer customer;
+            try {
+                context = readContext(request);
+            } catch (ApiException error) {
+                response.setStatus(error.status);
+                response.setContentType(ChatProtocol.JSON_UTF8);
+                response.getWriter().write(json.write(ErrorResponses.of(error)));
+                return;
+            }
+            try {
+                customer = authenticator.authenticate(request);
+            } catch (JwtException | IllegalArgumentException error) {
+                response.setStatus(401);
+                response.setContentType(ChatProtocol.JSON_UTF8);
+                response.setHeader("WWW-Authenticate", "Bearer");
+                response.getWriter()
+                        .write(
+                                json.write(
+                                        ErrorResponses.of(
+                                                401,
+                                                ErrorCode.AUTHENTICATION_REQUIRED,
+                                                "Valid access token with customerId required.")));
+                return;
+            }
+            context = context.toBuilder().customerId(customer.customerId()).build();
+            request.setAttribute(RequestContext.ATTRIBUTE, context);
+            response.setHeader(RequestHeader.TRACE_ID, context.traceId());
 
-            // Set locale in UserContext early for validation messages
-            UserContext.setCurrent(new UserContext(null, new Locale(language), null));
+            ContextUtils.set(context);
 
-            // Identity is supplied by CustomerAuthenticationFilter after token verification.
-            String customerId = null;
-            String trace = header(request, RequestHeader.TRACE_ID, 128, requireMetadata);
-            context =
-                    new RequestContext(
-                            header(request, RequestHeader.REQUEST_TIME, 128, requireMetadata),
-                            header(request, RequestHeader.DEVICE_ID, 128, requireMetadata),
-                            trace == null ? UUID.randomUUID().toString() : trace,
-                            header(request, RequestHeader.NONCE, 128, requireMetadata),
-                            header(request, RequestHeader.APP_VERSION, 128, requireMetadata),
-                            header(request, RequestHeader.PLATFORM, 128, requireMetadata),
-                            language,
-                            customerId,
-                            header(request, RequestHeader.FORWARDED_FOR, 512, false),
-                            header(request, RequestHeader.USER_AGENT, 512, false),
-                            header(request, RequestHeader.SIGNATURE, 2048, requireMetadata)
-                                    != null);
-        } catch (ApiException error) {
-            response.setStatus(error.status);
-            response.setContentType(ChatProtocol.JSON_UTF8);
-            response.getWriter().write(json.write(ErrorResponses.of(error)));
-            UserContext.clear(); // Clean up on error
-            return;
-        }
-        request.setAttribute(RequestContext.ATTRIBUTE, context);
-        response.setHeader(RequestHeader.TRACE_ID, context.traceId());
+            chain.doFilter(
+                    new HttpServletRequestWrapper(request) {
+                        @Override
+                        public Principal getUserPrincipal() {
+                            return customer;
+                        }
 
-        // Update UserContext with full context
-        UserContext.setCurrent(
-                new UserContext(context.customerId(), new Locale(context.languageCode()), null));
+                        @Override
+                        public String getRemoteUser() {
+                            return customer.customerId();
+                        }
 
-        try {
-            chain.doFilter(request, response);
+                        @Override
+                        public String getAuthType() {
+                            return "Bearer";
+                        }
+                    },
+                    response);
         } finally {
-            UserContext.clear(); // Always clean up after request
+            ContextUtils.clear();
+            LocaleContextHolder.setLocaleContext(previousLocale);
         }
+    }
+
+    private RequestContext readContext(HttpServletRequest request) {
+        String language = metadataHeader(request, RequestHeader.LANGUAGE);
+        language =
+                language == null
+                        ? ChatProtocol.LANGUAGE_VI
+                        : Locale.forLanguageTag(language).getLanguage();
+        if (!ChatProtocol.LANGUAGES.contains(language))
+            throw ApiException.bad(messages.getMessage("filter.language_invalid"));
+
+        LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
+        String trace = metadataHeader(request, RequestHeader.TRACE_ID);
+        return RequestContext.builder()
+                .requestTime(metadataHeader(request, RequestHeader.REQUEST_TIME))
+                .deviceId(metadataHeader(request, RequestHeader.DEVICE_ID))
+                .traceId(trace == null ? UUID.randomUUID().toString() : trace)
+                .nonce(metadataHeader(request, RequestHeader.NONCE))
+                .appVersion(metadataHeader(request, RequestHeader.APP_VERSION))
+                .devicePlatform(metadataHeader(request, RequestHeader.PLATFORM))
+                .languageCode(language)
+                .forwardedFor(header(request, RequestHeader.FORWARDED_FOR, 512, false))
+                .userAgent(header(request, RequestHeader.USER_AGENT, 512, false))
+                .signaturePresent(
+                        header(request, RequestHeader.SIGNATURE, 2048, requireMetadata) != null)
+                .build();
+    }
+
+    private String metadataHeader(HttpServletRequest request, String name) {
+        return header(request, name, 128, requireMetadata);
     }
 
     private String header(HttpServletRequest request, String name, int limit, boolean required) {

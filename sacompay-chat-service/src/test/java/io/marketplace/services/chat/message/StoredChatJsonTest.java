@@ -1,5 +1,9 @@
 package io.marketplace.services.chat.message;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
 import io.marketplace.services.chat.mapper.ChatResponses;
@@ -8,17 +12,31 @@ import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.repository.ChatMessageJpaRepository;
 import io.marketplace.services.chat.repository.TaskDraftJpaRepository;
 import io.marketplace.services.chat.utils.Json;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.ObjectMapper;
+
 import java.util.List;
 import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-import tools.jackson.databind.ObjectMapper;
 
 class StoredChatJsonTest {
     @Test
-    void olderReceiptsWithoutSimulationFlagKeepTheirFalseDefault() {
+    void historicalSimulationFlagIsIgnoredWithoutChangingStoredJson() {
+        String source =
+                """
+            {"messageId":"old-result","role":"TRANSFER_SYSTEM","createdAt":"2026-12-02T06:00:00Z","draft":null,
+             "transaction":{"draftId":"transfer","executedVersion":1,"taskType":"transfer.domestic",
+             "transactionId":"official","status":"SUCCEEDED","amount":100000,"completedAt":null,"simulated":true}}
+            """;
+        var message = stored.message(source);
+        assertThat(message.getTransaction().getTransactionId()).isEqualTo("official");
+        assertThat(json.node(json.write(message)).path("transaction").has("simulated")).isFalse();
+        assertThat(source).contains("\"simulated\":true");
+    }
+
+    @Test
+    void olderReceiptsWithoutSimulationFlagRemainReadable() {
         var message =
                 stored.message(
                         """
@@ -26,7 +44,8 @@ class StoredChatJsonTest {
              "transaction":{"draftId":"transfer","executedVersion":1,"taskType":"transfer.domestic",
              "transactionId":"official","status":"SUCCEEDED","amount":100000,"completedAt":null}}
             """);
-        assertThat(message.getTransaction().getSimulated()).isFalse();
+        assertThat(message.getTransaction().getTransactionId()).isEqualTo("official");
+        assertThat(json.node(json.write(message)).path("transaction").has("simulated")).isFalse();
     }
 
     @Test

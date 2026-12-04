@@ -11,7 +11,7 @@ nạp điện thoại, API FE và bốn bảng hiện hành.
 
 ## Hiện trạng đã kiểm tra
 
-- `TransferProcessor`, `MobileTopupProcessor`, `ChatTurnProcessor` và
+- `TransferProcessor`, `MobileTopupProcessor`, `ConversationOrchestrator` và
   `CandidateValues` đang phụ thuộc trực tiếp `Fixtures`.
 - `Fixtures` chọn dữ liệu nội bộ hoặc `BankingClient` theo một base URL.
   `BankingClient` đang dùng contract `/mock/banking/v1`, không phải contract

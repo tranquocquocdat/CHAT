@@ -116,7 +116,7 @@ Postman hiện có giữ nguyên URL, payload và thứ tự gọi.
 
 ## Nền tảng và IDE
 
-Dùng Java 21, Boot 4.1.1, Spring AI 2.0.3, springdoc 3.1.1 và Jackson 3 bằng
+Dùng Java 21, Boot 4.1.1, springdoc 3.1.1 và Jackson 3 bằng
 dependency công khai. H2 local giữ 2.3.232 vì 2.4.240 gây lỗi closed-session
 constraint trong test migration cũ; Oracle/JPA/Liquibase vẫn theo cấu hình hiện
 có. Chưa kiểm chứng trên Oracle thật trong lần chuyển build này.
@@ -125,10 +125,15 @@ Metadata `api.*` trong POM giữ vai trò nhãn service; `info`, route và schem
 YAML là contract công khai. Không có starter bảo mật/đăng ký gateway nội bộ và
 không thêm Kafka/Netty/ModelMapper khi source chưa dùng.
 
-Reload Maven trong IntelliJ sau khi đổi POM, chọn JDK 21. Chạy main
-`io.marketplace.services.chat.ChatApplication` như trước. Nếu IDE chưa nhận generated source,
-chạy `mvn clean compile` rồi Reload Maven. Không tạo Java thủ công trong thư mục
-output để chữa lỗi compile.
+Reload Maven trong IntelliJ sau khi đổi POM, chọn JDK 21. `ChatApplication` là
+entry point production, cần Oracle, JWT và adapter nghiệp vụ. Debug local bằng
+**SAMI Local Debug** hoặc main `LocalChatApplication` trong `src/test`; launcher
+dùng profile `local,debug`, cổng 18080 và H2 memory riêng. Nếu IDE chưa nhận
+generated source, chạy `mvn clean test-compile` rồi Reload Maven. Không tạo Java
+thủ công trong thư mục output để chữa lỗi compile.
+
+AI Service cung cấp API nghiệp vụ HTTP. `AiHttpClient` nhận `UnderstandRequest`
+và trả `UnderstandResponse` trực tiếp; không cần lớp bọc model của Spring AI.
 
 Khi IDE đang compile `target`, có thể kiểm tra bằng output riêng:
 

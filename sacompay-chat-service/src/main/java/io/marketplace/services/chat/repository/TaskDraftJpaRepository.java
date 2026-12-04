@@ -1,10 +1,12 @@
 package io.marketplace.services.chat.repository;
 
 import io.marketplace.services.chat.entity.TaskDraftEntity;
-import java.util.Optional;
+
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Transactional(readOnly = true)
 public interface TaskDraftJpaRepository extends JpaRepository<TaskDraftEntity, String> {

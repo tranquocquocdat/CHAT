@@ -1,20 +1,26 @@
 package io.marketplace.services.chat.config;
 
-import io.marketplace.services.chat.model.ai.request.component.AiRequestMessage;
-import io.marketplace.services.chat.model.ai.request.component.AiRequestHistory;
+import static org.assertj.core.api.Assertions.*;
+
 import com.sun.net.httpserver.HttpServer;
-import io.marketplace.services.chat.model.ai.request.UnderstandRequest;
-import io.marketplace.services.chat.service.client.ai.UnderstandModel;
+
+import io.marketplace.services.chat.client.ai.AiHttpClient;
+import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
+import io.marketplace.services.chat.client.ai.request.component.AiRequestHistory;
+import io.marketplace.services.chat.client.ai.request.component.AiRequestMessage;
+import io.marketplace.services.chat.orchestrator.ConversationHandlerRegistry;
 import io.marketplace.services.chat.utils.Json;
-import java.net.InetSocketAddress;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
-import static org.assertj.core.api.Assertions.*;
+
 import tools.jackson.databind.ObjectMapper;
+
+import java.net.InetSocketAddress;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 class AiProviderConfigurationTest {
     ApplicationContextRunner context() {
@@ -34,20 +40,25 @@ class AiProviderConfigurationTest {
                             }
                         })
                 .withBean(Json.class, () -> new Json(new ObjectMapper()))
-                .withUserConfiguration(AiModelConfiguration.class);
+                .withBean(
+                        ConversationHandlerRegistry.class,
+                        () -> new ConversationHandlerRegistry(List.of()))
+                .withUserConfiguration(ClientConfiguration.class);
     }
 
     @Test
     void yamlDefaultsToAzure() {
         context()
-                .withPropertyValues("chat.ai.azure.key=test-only-key")
+                .withPropertyValues(
+                        "chat.ai.azure.key=test-only-key",
+                        "chat.ai.azure.base-url=https://ai.example.internal")
                 .run(
                         ctx -> {
-                            assertThat(ctx).hasNotFailed().hasSingleBean(UnderstandModel.class);
+                            assertThat(ctx).hasNotFailed().hasSingleBean(AiHttpClient.class);
                             assertThat(ctx.getEnvironment().getProperty("chat.ai.provider"))
                                     .isEqualTo("azure");
                             assertThat(ctx.getEnvironment().getProperty("chat.ai.azure.base-url"))
-                                    .startsWith("https://ai-service.");
+                                    .isEqualTo("https://ai.example.internal");
                         });
     }
 
@@ -95,12 +106,8 @@ class AiProviderConfigurationTest {
                                                     null,
                                                     new AiRequestHistory("", List.of()));
                                     assertThat(
-                                                    ctx.getBean(UnderstandModel.class)
-                                                            .call(
-                                                                    new UnderstandModel.Request(
-                                                                            payload))
-                                                            .getResult()
-                                                            .getOutput()
+                                                    ctx.getBean(AiHttpClient.class)
+                                                            .understand(payload)
                                                             .intent())
                                             .isEqualTo("unknown");
                                     assertThat(path).hasValue("/internal/ai/v1/understand");

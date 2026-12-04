@@ -1,5 +1,9 @@
 # SAMI ChatPay
 
+**Bản BE bàn giao:** xem [hướng dẫn tích hợp SacomPay](docs/sacompay-source-handoff.md).
+Runtime mặc định dùng profile `sacompay`, Oracle và JWT; fixture/H2/token giả chỉ ở `src/test`.
+React và banking-mock bên dưới là công cụ kiểm thử riêng, không thuộc JAR BE.
+
 BE nằm trong **`sacompay-chat-service`**, package **`io.marketplace.services.chat`**.
 Xem [cấu trúc dự án](docs/project-structure.md). IntelliJ import Maven từ
 `sacompay-chat-service/pom.xml` và chạy `io.marketplace.services.chat.ChatApplication`.
@@ -51,10 +55,11 @@ Log và PID nằm trong `.local/`; dừng các tiến trình do script tạo:
 powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
 ```
 
-Nếu debug bằng IntelliJ, chạy `io.marketplace.services.chat.ChatApplication` với cấu hình mặc
-định. **Active profiles** để trống hoặc chỉ nhập `local`; không nhập cả
-`--spring.profiles.active=local` vào ô này. Java tự đọc file key riêng ở working
-directory gốc repo hoặc module chat-service. Chạy React riêng:
+Nếu debug bằng IntelliJ, Reload Maven và chọn **SAMI Local Debug**, hoặc chạy
+main `LocalChatApplication` trong `src/test`. Launcher dùng profile `local,debug`,
+cổng 18080 và H2 memory riêng. `ChatApplication` mặc định là production và cần
+Oracle/JWT/adapter nghiệp vụ. Key local được đọc từ file riêng ở root repo.
+Chạy React riêng:
 
 ```powershell
 cd frontend
@@ -69,7 +74,7 @@ npm.cmd run dev -- --host 127.0.0.1
 3. Thử “Nạp điện thoại cho 0981234567”, rồi “50k”; sửa mệnh giá/SĐT bằng form.
 4. Gửi ảnh QR hoặc ảnh thông tin chuyển tiền/nạp điện thoại. Chat gửi nguyên ảnh
    cho AI; không giải mã QR hay fallback tại Chat. AI lỗi thì giữ nguyên phiếu.
-5. Cuộn lên tải lịch sử; retry giữ nguyên `client_msg_id` và payload.
+5. Cuộn lên tải lịch sử; retry giữ nguyên `clientMessageId` và payload.
 
 POST gửi tin trả response thống nhất:
 
@@ -94,17 +99,19 @@ form sửa nằm trên màn nghiệp vụ. Không có blocks, phase hoặc activ
 
 | File | Mục đích |
 | --- | --- |
-| `application.yml` | Cấu hình chung, Azure mặc định, timeout và hạn mức demo |
-| `application-local.yml` | Mặc định khi chạy main: DB local và đọc file key riêng |
-| `application-demo.yml` | Oracle qua ORACLE_URL/ORACLE_USER/ORACLE_PASSWORD |
+| `src/main/resources/application.yml` | Cấu hình chung, mặc định profile sacompay và AI Azure |
+| `src/main/resources/application-sacompay.yml` | Oracle qua ORACLE_URL/ORACLE_USER/ORACLE_PASSWORD |
+| `src/test/resources/application-local.yml` | H2 và fixture dành cho kiểm thử local |
+| `src/test/resources/application-debug.yml` | Cổng 18080 và H2 memory riêng cho IntelliJ |
 
 DB nghiệp vụ dùng Spring Data JPA; Liquibase migration, Hibernate chỉ validate.
 Bốn bảng là `chat_session`, `chat_message`, `chat_turn`, `transfer_draft`.
-Local dùng H2 để chạy nhanh; profile demo dùng Oracle. Chưa có kết quả kiểm thử
+Local test dùng H2; runtime bàn giao dùng Oracle. Chưa có kết quả kiểm thử
 Oracle của lần refactor này. Không Redis/distributed lock; DB quản lý lượt đang
 xử lý và chống ghi trùng.
 
-Azure được gọi qua Spring AI Generic Model và API nghiệp vụ `/understand`.
+Azure được gọi qua `AiHttpClient` và API nghiệp vụ `/internal/ai/v1/understand`,
+nhận/trả DTO typed trực tiếp, không cần lớp bọc Spring AI.
 `main` chỉ dùng Azure. Bản có Ollama được lưu riêng ở nhánh `feature/ollama-support`.
 Xem [cấu hình AI](docs/ai-providers.md).
 

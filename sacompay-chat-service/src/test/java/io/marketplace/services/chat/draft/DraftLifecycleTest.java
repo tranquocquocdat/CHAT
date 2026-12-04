@@ -1,6 +1,16 @@
 package io.marketplace.services.chat.draft;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import io.marketplace.services.chat.client.ai.AiClient;
+import io.marketplace.services.chat.client.transaction.TransactionResultClient;
+import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
+import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
+import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
@@ -8,39 +18,31 @@ import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
-import io.marketplace.services.chat.model.topup.MobileTopupDraft;
-import io.marketplace.services.chat.model.transaction.TransactionDetails;
-import io.marketplace.services.chat.model.transaction.VerifiedTransactionResult;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
 import io.marketplace.services.chat.repository.TaskDraftJpaRepository;
 import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.TransactionResultService;
-import io.marketplace.services.chat.service.client.ai.AiClient;
-import io.marketplace.services.chat.service.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.utils.Json;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.Executors;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executors;
 
 @SpringBootTest(
         properties = {
             "spring.datasource.url=jdbc:h2:mem:lifecycle;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-            "chat.fixture-dataset=legacy",
-            "chat.transaction.demo-enabled=true"
+            "chat.fixture-dataset=legacy"
         })
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
@@ -88,6 +90,7 @@ class DraftLifecycleTest {
                         .build();
         repository.finish(chat, "owner", start, new ProcessedTurn(draft, "Review"));
         var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        verifiedResult(chat, id, "owner", request.getTransactionId());
         var response = results.sync(chat, id, "owner", request);
         var message = response.getMessages().getFirst();
         assertThat(message.getRole().name()).isEqualTo("TOPUP_SYSTEM");
@@ -97,13 +100,15 @@ class DraftLifecycleTest {
         assertThat(results.sync(chat, id, "owner", request)).isEqualTo(response);
         assertThat(repository.history(chat, "owner", 100, null).getItems().getLast())
                 .isEqualTo(message);
-        verifyNoInteractions(ai, lookup);
+        verifyNoInteractions(ai);
+        verify(lookup).lookup(TaskType.TOPUP, request.getTransactionId());
     }
 
     @Test
     void resultHttpReturnsAndHistoryRetainsTheSystemRole() throws Exception {
         String id = Json.id(), chat = seed("demo-alice", id);
         var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        verifiedResult(chat, id, "demo-alice", request.getTransactionId());
         mvc.perform(
                         MockMvcRequestBuilders.post(
                                         "/sami/v1/chats/" + chat + "/drafts/" + id + "/result")
@@ -115,51 +120,56 @@ class DraftLifecycleTest {
                         MockMvcResultMatchers.jsonPath("messages[0].role").value("TRANSFER_SYSTEM"))
                 .andExpect(
                         MockMvcResultMatchers.jsonPath("messages[0].transaction.simulated")
-                                .value(true));
+                                .doesNotExist());
         mvc.perform(
                         MockMvcRequestBuilders.get("/sami/v1/chats/" + chat + "/messages?limit=1")
                                 .header("Authorization", "Bearer demo-alice"))
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(
                         MockMvcResultMatchers.jsonPath("items[0].role").value("TRANSFER_SYSTEM"));
-        verifyNoInteractions(ai, lookup);
+        verifyNoInteractions(ai);
+        verify(lookup).lookup(TaskType.TRANSFER, request.getTransactionId());
     }
 
     @Test
-    void demoIdsDoNotBypassLookupWhenSimulationIsDisabled() {
-        ReflectionTestUtils.setField(results, "demoEnabled", false);
-        try {
-            String id = Json.id(), chat = seed("owner", id);
-            when(lookup.lookup(any(), any()))
-                    .thenThrow(new ApiException(503, "013.S01.503.03", "Unavailable", true));
-            assertThatThrownBy(
-                            () ->
-                                    results.sync(
-                                            chat,
-                                            id,
-                                            "owner",
-                                            new UpdateDraftResultRequest(
-                                                    Json.id(), 1, "DEMO-" + Json.id())))
-                    .isInstanceOfSatisfying(
-                            ApiException.class,
-                            e -> assertThat(e.code).isEqualTo("013.S01.503.03"));
-            assertThat(repository.history(chat, "owner", 100, null).getItems()).hasSize(3);
-        } finally {
-            ReflectionTestUtils.setField(results, "demoEnabled", true);
-        }
+    void demoIdsNeverBypassUnavailableTrustedLookup() {
+        String id = Json.id(), chat = seed("owner", id);
+        when(lookup.lookup(any(), any()))
+                .thenThrow(new ApiException(503, "013.S01.503.03", "Unavailable", true));
+        assertThatThrownBy(
+                        () ->
+                                results.sync(
+                                        chat,
+                                        id,
+                                        "owner",
+                                        new UpdateDraftResultRequest(
+                                                Json.id(), 1, "DEMO-" + Json.id())))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.code).isEqualTo("013.S01.503.03"));
+        assertThat(repository.history(chat, "owner", 100, null).getItems()).hasSize(3);
+        assertThat(drafts.findById(id).orElseThrow().getVersion()).isEqualTo(1);
+        verify(lookup).lookup(eq(TaskType.TRANSFER), startsWith("DEMO-"));
     }
 
     @Test
-    void localDemoResultIsPersistedAsTransferSystem() {
+    void trustedResultWithDemoPrefixedIdIsPersistedAsTransferSystem() {
         String id = Json.id(), chat = seed("owner", id);
         var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        verifiedResult(chat, id, "owner", request.getTransactionId());
         var response = results.sync(chat, id, "owner", request);
         assertThat(response.getMessages().getFirst().getRole().name()).isEqualTo("TRANSFER_SYSTEM");
-        assertThat(response.getMessages().getFirst().getTransaction().getSimulated()).isTrue();
+        assertThat(
+                        json.node(json.write(response))
+                                .path("messages")
+                                .get(0)
+                                .path("transaction")
+                                .has("simulated"))
+                .isFalse();
         assertThat(repository.history(chat, "owner", 100, null).getItems().getLast())
                 .isEqualTo(response.getMessages().getFirst());
         assertThat(results.sync(chat, id, "owner", request)).isEqualTo(response);
-        verifyNoInteractions(ai, lookup);
+        verifyNoInteractions(ai);
+        verify(lookup).lookup(TaskType.TRANSFER, request.getTransactionId());
     }
 
     @Autowired ChatRepository repository;
@@ -171,6 +181,34 @@ class DraftLifecycleTest {
     @Autowired Json json;
     @Autowired TaskDraftJpaRepository drafts;
     @Autowired ChatSessionJpaRepository sessions;
+
+    @Test
+    void generatedConstraintsRejectInvalidDraftValuesBeforeAnyUpdate() throws Exception {
+        String id = Json.id(), chat = seed("demo-alice", id);
+        for (var changes :
+                List.of(
+                        new DraftChanges().amount(0L),
+                        new DraftChanges().amount(1000000000000L),
+                        new DraftChanges().accountNo("abc"),
+                        new DraftChanges().bankCode("a".repeat(129)),
+                        new DraftChanges().reference("a".repeat(191)),
+                        new DraftChanges().sourceAccountRef("a".repeat(129)),
+                        new DraftChanges().phoneNumber("1".repeat(129)))) {
+            mvc.perform(
+                            MockMvcRequestBuilders.patch("/sami/v1/chats/" + chat + "/drafts/" + id)
+                                    .header("Authorization", "Bearer demo-alice")
+                                    .contentType("application/json")
+                                    .content(
+                                            json.write(
+                                                    new EditDraftRequest(Json.id(), 1, changes))))
+                    .andExpect(MockMvcResultMatchers.status().isBadRequest())
+                    .andExpect(
+                            MockMvcResultMatchers.jsonPath("errors[0].code")
+                                    .value("013.S01.400.07"));
+        }
+        assertThat(drafts.findById(id).orElseThrow().getVersion()).isEqualTo(1);
+        verifyNoInteractions(ai);
+    }
 
     @Test
     void patchHttpContractIsStrictAndReturnsOnlySami() throws Exception {
@@ -422,6 +460,18 @@ class DraftLifecycleTest {
         assertThat(repository.history(chat, "owner", 100, null).getItems().getLast())
                 .isEqualTo(response.getMessages().getFirst());
         verifyNoInteractions(ai);
+    }
+
+    private void verifiedResult(String chat, String draft, String owner, String transactionId) {
+        var approved = repository.executedSnapshot(chat, owner, draft, 1);
+        when(lookup.lookup(any(), eq(transactionId)))
+                .thenReturn(
+                        new VerifiedTransactionResult(
+                                owner,
+                                transactionId,
+                                TransactionDetails.from(approved),
+                                "SUCCEEDED",
+                                "2026-12-02T06:00:00Z"));
     }
 
     private String seed(String owner, String id) {

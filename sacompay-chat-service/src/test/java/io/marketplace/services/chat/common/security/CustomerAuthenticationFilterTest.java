@@ -1,24 +1,30 @@
 package io.marketplace.services.chat.common.security;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.*;
-import io.marketplace.services.chat.common.filter.CustomerAuthenticationFilter;
+
+import io.marketplace.services.chat.TestServices;
+import io.marketplace.services.chat.common.filter.RequestContextFilter;
 import io.marketplace.services.chat.utils.Json;
+
 import jakarta.servlet.http.HttpServletRequest;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.web.*;
+import org.springframework.security.oauth2.jwt.*;
+
+import tools.jackson.databind.json.JsonMapper;
+
 import java.security.*;
 import java.security.interfaces.*;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
-import org.springframework.mock.web.*;
-import org.springframework.security.oauth2.jwt.*;
-import static org.assertj.core.api.Assertions.*;
-import tools.jackson.databind.json.JsonMapper;
 
 class CustomerAuthenticationFilterTest {
     private final KeyPair key = key();
@@ -46,17 +52,17 @@ class CustomerAuthenticationFilterTest {
         return token.serialize();
     }
 
-    private CustomerAuthenticationFilter filter(String claim) {
+    private RequestContextFilter filter(String claim) {
         var decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) key.getPublic()).build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("test-issuer"));
         var beans = new StaticListableBeanFactory();
         beans.addBean("decoder", decoder);
-        return new CustomerAuthenticationFilter(
-                new MockEnvironment(),
-                "jwt",
-                claim,
-                beans.getBeanProvider(JwtDecoder.class),
-                new Json(JsonMapper.shared()));
+        return new RequestContextFilter(
+                new Json(JsonMapper.shared()),
+                false,
+                TestServices.messages(),
+                new JwtCustomerAuthenticator(
+                        "jwt", claim, beans.getBeanProvider(JwtDecoder.class)));
     }
 
     @Test
@@ -75,7 +81,11 @@ class CustomerAuthenticationFilterTest {
                         request,
                         response,
                         (req, res) ->
-                                seen.set(CurrentCustomer.customerId((HttpServletRequest) req)));
+                                seen.set(
+                                        ((CurrentCustomer)
+                                                        ((HttpServletRequest) req)
+                                                                .getUserPrincipal())
+                                                .customerId()));
         assertThat(seen).hasValue("customer-001");
     }
 
@@ -118,7 +128,11 @@ class CustomerAuthenticationFilterTest {
                         request,
                         new MockHttpServletResponse(),
                         (req, res) ->
-                                seen.set(CurrentCustomer.customerId((HttpServletRequest) req)));
+                                seen.set(
+                                        ((CurrentCustomer)
+                                                        ((HttpServletRequest) req)
+                                                                .getUserPrincipal())
+                                                .customerId()));
         assertThat(seen).hasValue("different-subject");
     }
 }

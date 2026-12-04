@@ -1,16 +1,17 @@
 package io.marketplace.services.chat.utils;
 
-import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Component;
+
 import tools.jackson.databind.*;
 
+import java.util.UUID;
+
 @Component
+@RequiredArgsConstructor
 public class Json {
     public final ObjectMapper mapper;
-
-    public Json(ObjectMapper mapper) {
-        this.mapper = mapper;
-    }
 
     public String write(Object value) {
         try {

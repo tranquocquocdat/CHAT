@@ -1,8 +1,15 @@
 # Model Chat → Azure AI
 
+Sau deserialize, các chỗ dùng response đều lấy dữ liệu qua
+`client/ai/mapper/AiResponseMapper`: control (intent/enum/an toàn/ảnh),
+transfer/topup (candidate), QR, bank resolution, nhận biết dữ liệu và chuẩn hóa
+giá trị. Resolver quyết định action; processor đối chiếu banking/Name Inquiry,
+điền form và kiểm policy. Mapper không gọi dịch vụ hoặc cập nhật phiếu.
+Các field contract chưa dùng vẫn không được tự bật trong lần gom mapper này.
+
 Nhánh main chỉ dùng Azure. Với Azure,
 text và ảnh mới đi qua `/internal/ai/v1/understand` một lần. `UnderstandRequestMapper`
-dựng request stateless; `AiClient`/`UnderstandModel` xử lý HTTP, timeout và kiểm
+dựng request stateless; `AiClient`/`AiHttpClient` xử lý HTTP, timeout và kiểm
 request_id. API typed sửa phiếu, replay và GET lịch sử không gọi AI.
 
 Request chứa `schema_version`, `request_id`, `turn_id`, `language`,
@@ -13,10 +20,10 @@ phase suy ra từ status, trạng thái field, missing và câu hỏi trước. 
 giá trị field, customer context, danh bạ, JWT, tài khoản nguồn hoặc số dư.
 
 Response giữ intent/relation/change_type và các mảng candidate `{value,evidence,from}`.
-STK/SĐT là chuỗi; tiền VND là số nguyên. Text evidence kiểm với tin khách;
-image evidence kiểm với description khi `image.status="OK"`. Chuẩn hóa giá trị
-được kiểm với evidence trước khi dùng. Tên người nhận chính thức do banking
-lookup cung cấp.
+STK/SĐT là chuỗi; tiền VND là số nguyên. Chat kiểm cấu trúc, kiểu dữ liệu,
+trường bắt buộc và request_id tại HTTP boundary; lấy candidate typed của đúng
+intent để điền form. Không phân tích lại evidence bằng bộ quy tắc riêng.
+Tên người nhận chính thức do Name Inquiry cung cấp.
 
 Azure còn trả extension ảnh đã xác minh trực tiếp ngày 26/11/2026:
 

@@ -196,7 +196,7 @@ Phương án đặt topup vào bảng transfer_draft chỉ là lựa chọn gi�
 
 ### 4. Router và processor topup
 
-- [x] Tách lời gọi AI và điều phối lượt ra ChatTurnProcessor/IntentRouter nhỏ;
+- [x] Tách lời gọi AI và điều phối lượt ra ConversationOrchestrator/IntentRouter nhỏ;
       TransferProcessor nhận kết quả đã phân tích thay vì gọi AI lần thứ hai.
 - [x] Chuẩn hóa kết quả xử lý dùng chung, ví dụ ProcessedTurn, để persistence
       không phụ thuộc tên TransferProcessor.Result.

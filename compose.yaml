@@ -1,3 +1,4 @@
+# Development/test harness only; production uses the BE Dockerfile and real adapters.
 name: sami-chatpay-demo
 services:
   oracle:
@@ -32,7 +33,7 @@ services:
   chat:
     build:
       context: .
-      dockerfile: sacompay-chat-service/Dockerfile
+      dockerfile: sacompay-chat-service/Dockerfile.test
     environment:
       SPRING_PROFILES_ACTIVE: demo
       ORACLE_URL: jdbc:oracle:thin:@oracle:1521/FREEPDB1
@@ -44,8 +45,6 @@ services:
       AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:-}
       AI_TIMEOUT_MS: 17000
       TURN_TIMEOUT_MS: 25000
-      IMAGE_TEMP_DIR: /app/tmp-images
-      IMAGE_ENCRYPTION_KEY: ZGVtby1rZXktMzItYnl0ZXMtb25seS1mb3ItdGVzdHM=
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

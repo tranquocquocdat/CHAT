@@ -1,6 +1,5 @@
 package vn.sacompay.chat.persistence.migration;
 
-import java.util.ArrayList;
 import liquibase.change.custom.CustomTaskChange;
 import liquibase.database.Database;
 import liquibase.database.jvm.JdbcConnection;
@@ -8,6 +7,8 @@ import liquibase.exception.CustomChangeException;
 import liquibase.exception.ValidationErrors;
 import liquibase.resource.ResourceAccessor;
 import liquibase.structure.core.Table;
+
+import java.util.ArrayList;
 
 /** Retire the legacy unscoped FK before replacing the message primary key. */
 public final class ScopedMessageIdentityMigration implements CustomTaskChange {

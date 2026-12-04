@@ -3,11 +3,14 @@ package io.marketplace.services.chat.controller;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.BusinessException;
+import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.mapper.ErrorResponses;
 import io.marketplace.services.chat.model.api.ErrorResponse;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -26,7 +29,10 @@ public class ApiErrors {
     ResponseEntity<ErrorResponse> error(BusinessException e) {
         var response = ResponseEntity.status(e.status);
         if (e.status == 401) response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        return response.body(ErrorResponses.of(e));
+        var body = ErrorResponses.of(e);
+        if (e instanceof LocalizedApiException localized)
+            body.getErrors().getFirst().setMessage(messages.getMessage(localized.messageKey()));
+        return response.body(body);
     }
 
     @ExceptionHandler({
@@ -36,6 +42,15 @@ public class ApiErrors {
         MethodArgumentTypeMismatchException.class
     })
     ResponseEntity<ErrorResponse> invalid(Exception e) {
+        // Preserve the image error contract while @Size on the generated model checks emptiness.
+        if (e instanceof MethodArgumentNotValidException validation
+                && validation.getBindingResult().hasFieldErrors("image.dataBase64"))
+            return error(
+                    new ApiException(
+                            ErrorCode.PAYLOAD_TOO_LARGE,
+                            ErrorCode.IMAGE_TOO_LARGE,
+                            messages.getMessage("error.image_empty_or_large"),
+                            false));
         for (Throwable cause = e; cause != null; cause = cause.getCause())
             if (cause instanceof BusinessException business) return error(business);
         return error(ApiException.bad(messages.getMessage("api.invalid_json_or_params")));

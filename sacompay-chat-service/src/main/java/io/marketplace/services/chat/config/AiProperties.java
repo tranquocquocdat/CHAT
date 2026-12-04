@@ -2,6 +2,7 @@ package io.marketplace.services.chat.config;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 

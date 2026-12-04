@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.entity;
 
 import jakarta.persistence.*;
+
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;

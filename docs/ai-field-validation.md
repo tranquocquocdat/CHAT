@@ -51,6 +51,10 @@ Phạm vi code đang dùng là `/internal/ai/v1/understand` cho chuyển tiền 
 | image.description | Có thể null | Không ép có mô tả khi AI chưa đọc được |
 | image.qr_status, qr_transfer | Tùy chọn/null | Không áp enum QR cũ vì tài liệu mới và payload quan sát có biến thể |
 | qr_transfer.bank_bin/account_no/amount/reference | Có thể vắng/null ở projection hiện hành | Amount nếu có phải dương. Chat vẫn cần đủ ngân hàng/STK hợp lệ và tên chính thức trước khi bàn giao |
+| bank_resolutions | Tùy chọn; vắng/null thành danh sách rỗng | Mỗi phần tử là DTO typed; chỉ một kết quả resolved được dùng để điền ngân hàng |
+| bank_resolutions[].bankCode | Có thể null khi chưa phân giải được | Khi có giá trị phải là NAPAS 6 số; tra đúng bankNapasCode để lấy mã ngân hàng SacomPay |
+| bank_resolutions[].account_no | Có thể null | Khi có phải khớp tài khoản đang xử lý; không tự đổi tài khoản từ metadata |
+| bank_resolutions[].directory_version, evidence | Metadata tùy chọn | Không dùng làm fallback khi phân giải thất bại |
 
 Validation được chạy trước khi gửi HTTP và sau khi bind response, không chỉ thêm annotation. Request dựng sai không được gửi; response thiếu field bắt buộc được phân loại `AI_OUTPUT_INVALID`, phiếu không bị cập nhật từ dữ liệu lỗi. Không ghi payload/base64 hoặc nội dung vi phạm vào lỗi/log.
 
@@ -60,4 +64,4 @@ Không khôi phục bước đối chiếu evidence với text/OCR đã được
 
 ## Điểm chưa phủ toàn bộ contract upstream
 
-Các phần `bank_resolutions`, `image.image_id`, `images[]`, `secondary`, tham chiếu tài khoản/ứng viên, metadata chi tiết và các API `/answer`, `/summarize` chưa được model hóa đầy đủ trong flow hiện hành. Trường mở rộng response vẫn được bỏ qua bằng `@JsonIgnoreProperties(ignoreUnknown=true)`. Không gắn constraint bắt buộc cho các phần chưa sử dụng và không tuyên bố đã tích hợp toàn bộ API AI.
+Các phần `image.image_id`, `images[]`, `secondary`, tham chiếu tài khoản/ứng viên, metadata chi tiết và các API `/answer`, `/summarize` chưa được model hóa đầy đủ trong flow hiện hành. Trường mở rộng response vẫn được bỏ qua bằng `@JsonIgnoreProperties(ignoreUnknown=true)`. Không gắn constraint bắt buộc cho các phần chưa sử dụng và không tuyên bố đã tích hợp toàn bộ API AI.

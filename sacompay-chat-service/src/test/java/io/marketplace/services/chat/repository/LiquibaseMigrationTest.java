@@ -1,10 +1,12 @@
 package io.marketplace.services.chat.repository;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.utils.Json;
-import java.util.Map;
-import javax.sql.DataSource;
+
 import liquibase.exception.LiquibaseException;
 import liquibase.integration.spring.SpringLiquibase;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
@@ -12,8 +14,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import static org.assertj.core.api.Assertions.*;
+
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.Map;
+
+import javax.sql.DataSource;
 
 class LiquibaseMigrationTest {
     @Test

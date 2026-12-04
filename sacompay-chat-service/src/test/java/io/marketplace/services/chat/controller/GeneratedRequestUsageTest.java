@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.common.request.InboundMessage;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
@@ -9,14 +11,16 @@ import io.marketplace.services.chat.service.LifecycleRequests;
 import io.marketplace.services.chat.service.TransactionResultService;
 import io.marketplace.services.chat.service.validation.MessageValidator;
 import io.marketplace.services.chat.utils.Json;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.ObjectMapper;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
-import tools.jackson.databind.ObjectMapper;
 
 class GeneratedRequestUsageTest {
     @Test

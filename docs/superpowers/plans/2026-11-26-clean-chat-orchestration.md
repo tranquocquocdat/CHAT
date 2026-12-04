@@ -2,7 +2,7 @@
 
 **Goal:** Make the existing send -> AI -> task -> save flow easy to read without changing behavior, wire payloads, or DB rules.
 
-**Design:** ChatService exposes validation/replay/start/process/finish stages. ChatTurnProcessor separates ACTION, AI failure, supported-intent processing and task replacement into named methods. UnderstandRequestMapper owns request/image/task-state construction; AiClient remains the model call boundary. Keep public constructors for existing tests and preserve the latest user edits that route directly on the AI intent without lexical overrides.
+**Design:** ChatService exposes validation/replay/start/process/finish stages. ConversationOrchestrator separates ACTION, AI failure, supported-intent processing and task replacement into named methods. UnderstandRequestMapper owns request/image/task-state construction; AiClient remains the model call boundary. Keep public constructors for existing tests and preserve the latest user edits that route directly on the AI intent without lexical overrides.
 
 - [x] Pin request projection/privacy and phase/last-question priorities with focused tests.
 - [x] Extract request mapping and flatten service/router stages without new strategy/engine abstractions.

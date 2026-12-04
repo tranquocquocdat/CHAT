@@ -1,8 +1,14 @@
 package io.marketplace.services.chat.common.security;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
 import io.marketplace.services.chat.utils.Json;
-import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,10 +17,8 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.Instant;
 
 @SpringBootTest(
         properties = {
@@ -24,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class CustomerSessionIsolationTest {
+    @MockitoBean TransactionResultClient transactionResultClient;
+
     @Autowired MockMvc mvc;
     @Autowired Json json;
     @Autowired ChatSessionJpaRepository sessions;

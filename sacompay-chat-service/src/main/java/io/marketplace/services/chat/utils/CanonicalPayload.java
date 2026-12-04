@@ -1,10 +1,11 @@
 package io.marketplace.services.chat.utils;
 
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.*;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import tools.jackson.databind.*;
-import tools.jackson.databind.node.*;
 
 /** Hash the original JSON shape, before defaults or DTO null omission can change it. */
 public final class CanonicalPayload {

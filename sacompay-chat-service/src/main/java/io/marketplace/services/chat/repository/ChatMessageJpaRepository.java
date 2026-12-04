@@ -2,11 +2,13 @@ package io.marketplace.services.chat.repository;
 
 import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.MessageKey;
-import java.util.*;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
 
 @Transactional(readOnly = true)
 public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntity, MessageKey> {

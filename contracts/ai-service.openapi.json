@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SAMI AI demo subset — locally authored",
-    "version": "0.3.0-demo",
-    "description": "Local integration subset, not the upstream generated schema. Original images have no locally decoded qr field. image.qr_status and image.qr_transfer are AI-owned response extensions observed on Azure on 2026-11-26. Task state contains field states only, never field values or customer context."
+    "title": "SAMI AI integration subset (locally authored)",
+    "version": "1.1.0",
+    "description": "Projection used by Chat, checked against AI API Confluence page 2524020838 version 9; not the complete upstream schema. Raw images and bank_resolutions are owned by AI; Chat maps NAPAS codes through the authoritative SacomPay directory."
   },
   "paths": {
     "/internal/ai/v1/understand": {
@@ -787,6 +787,69 @@
                 "type": "null"
               }
             ]
+          },
+          "bank_resolutions": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "bankCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{6}$"
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "account_no": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "directory_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "evidence": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source_type": {
+                        "type": "string"
+                      },
+                      "source_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source_type",
+                      "value"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [

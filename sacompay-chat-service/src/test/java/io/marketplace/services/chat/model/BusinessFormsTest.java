@@ -1,10 +1,12 @@
 package io.marketplace.services.chat.model;
 
-import io.marketplace.services.chat.model.topup.MobileTopupForm;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
-import io.marketplace.services.chat.model.transfer.TransferForm;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+
+import io.marketplace.services.chat.feature.topup.model.MobileTopupForm;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
+import io.marketplace.services.chat.feature.transfer.model.TransferForm;
+
+import org.junit.jupiter.api.Test;
 
 class BusinessFormsTest {
     private final FundingAccount source = new FundingAccount("source-demo", "Demo account");

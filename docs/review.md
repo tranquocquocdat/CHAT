@@ -48,7 +48,7 @@ The current code explicitly constructs `MemoryCacheImageInputStream`, matching t
 
 ### P2 — Explicit recipient input left an obsolete beneficiary selection active (fixed)
 
-Locations: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/TransferProcessor.java:48`, `:69` and `:103`.
+Locations: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/feature/transfer/service/TransferProcessor.java:48`, `:69` and `:103`.
 
 Reproduction: use `demo-duplicate`, send `Chuyển mẹ tiền chợ`, then send `VCB STK 0123456789 500k`. The second message continues the existing draft, supplies one verified destination and resolves its official name. However, `_options` from the first message is removed only by ACTION or QR handling, so the old beneficiary choices remain active. `render` computes `ready` without excluding active selection. The resulting response can have `phase=NEED_SELECTION` together with `draft.status=PENDING_CONFIRM`, `missing_fields=[]` and a UI slip marked complete.
 
@@ -58,7 +58,7 @@ Resolution: the backend now clears obsolete options after explicit destination l
 
 ### P1 — Alias matching overwrites a verified explicit recipient correction (fixed)
 
-Locations: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/TransferProcessor.java:48` and `:57`.
+Locations: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/feature/transfer/service/TransferProcessor.java:48` and `:57`.
 
 Reproduction: use `demo-alice`, send `Chuyển mẹ tiền chợ`, then send `đổi mẹ sang MB STK 0000123456 500k`. The mock returns a continuation/correction with verified MB bank, account `0000123456` and amount `500000`. Chat first applies that explicit destination, then sees the word `mẹ` and unconditionally replaces it with the saved mother's Vietcombank account `0123456789`. It can consequently return a complete draft for `NGUYEN THI LAN` even though the user's verified correction specified the second fixture, whose lookup name is `TRAN THI MAI`.
 

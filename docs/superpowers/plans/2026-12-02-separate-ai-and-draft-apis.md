@@ -58,10 +58,10 @@ trong sáu API tích hợp này.
 ### Task 1: Tách processor AI và chỉnh sửa typed
 
 **Files:**
-- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/TransferProcessor.java`
-- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/topup/MobileTopupProcessor.java`
-- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/ChatTurnProcessor.java`
-- Reuse/refactor: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/transfer/DraftActions.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/feature/transfer/service/TransferProcessor.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/feature/topup/service/MobileTopupProcessor.java`
+- Modify: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/ConversationOrchestrator.java`
+- Reuse/refactor: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/validation/DraftActions.java`
 - Test: các `TransferProcessorTest`, `MobileTopupProcessorTest` và test application mới.
 
 **Interfaces:** mỗi processor cung cấp `edit(String owner, DraftType previous,
@@ -119,7 +119,7 @@ trả DraftLifecycleResponse một tin SAMI. Không gọi lại API message ho�
 **Files:**
 - Modify: `sacompay-chat-service/src/main/resources/static/api.yaml` (bổ sung result và TransactionReceipt).
 - Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/TransactionResultService.java`
-- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/client/transaction/TransactionResultClient.java`
+- Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/client/transaction/TransactionResultClient.java`
 - Create: `sacompay-chat-service/src/main/java/io/marketplace/services/chat/model/transaction/VerifiedTransactionResult.java`
 - Modify: delegate lifecycle, ChatMessage DTO/mapper, history mapping, draft status/model.
 - Test: `sacompay-chat-service/src/test/java/vn/sacompay/chat/transaction/TransactionResultApiTest.java`.
@@ -159,7 +159,7 @@ PendingOperation là union typed theo ba operation; retry không đổi route/bo
 
 **Files:**
 - Modify: OpenAPI MessageRequest/MessageType, generated model/delegate, `api/dto/MessageRequest.java`, `InboundMessageDeserializer.java`, MessageValidator.
-- Modify: ChatService/ChatTurnProcessor/ChatRepository và FE SendInput/SendPayload chỉ còn TEXT/IMAGE.
+- Modify: ChatService/ConversationOrchestrator/ChatRepository và FE SendInput/SendPayload chỉ còn TEXT/IMAGE.
 - Remove khi không còn caller runtime: ActionInput/ActionType và các nhánh dispatch ACTION; validator form typed vẫn giữ.
 - Keep: StoredChatJson read compatibility cho snapshot/replay JSON cũ.
 - Modify: Postman, docs/team-contract.md, docs/mobile-rendering.md, docs/mobile-topup.md và Confluence.

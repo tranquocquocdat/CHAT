@@ -1,9 +1,11 @@
 package io.marketplace.services.chat.model;
 
 import com.fasterxml.jackson.annotation.*;
-import java.util.List;
+
 import lombok.*;
 import lombok.experimental.Accessors;
+
+import java.util.List;
 
 /** Minimal continuation context; all other eligibility is recalculated. */
 @Data

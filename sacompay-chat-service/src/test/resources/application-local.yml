@@ -17,11 +17,12 @@ spring:
     parameters:
       allowLegacySchema: true
 chat:
+  fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
   banking-url: ""
   ai:
     provider: azure
     azure:
-      base-url: http://127.0.0.1:1
-      key: test-only-key
+      base-url: ${AI_BASE_URL:http://127.0.0.1:1}
+      key: ${AI_INTERNAL_KEY:test-only-key}
   security:
     mode: demo

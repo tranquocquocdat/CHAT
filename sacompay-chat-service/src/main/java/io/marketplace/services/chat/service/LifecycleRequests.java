@@ -2,6 +2,7 @@ package io.marketplace.services.chat.service;
 
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.utils.Json;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

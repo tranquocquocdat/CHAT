@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.entity;
 
 import jakarta.persistence.*;
+
 import lombok.*;
 
 /** One mutable current row per draft; historical snapshots belong to messages. */

@@ -8,8 +8,8 @@ test('chat runtime has no Redis dependency or application lease layer', async ()
     [
       'sacompay-chat-service/pom.xml',
       'sacompay-chat-service/src/main/resources/application.yml',
-      'sacompay-chat-service/src/main/resources/application-local.yml',
-      'sacompay-chat-service/src/main/resources/application-demo.yml',
+      'sacompay-chat-service/src/test/resources/application-local.yml',
+      'sacompay-chat-service/src/main/resources/application-sacompay.yml',
       'sacompay-chat-service/src/main/java/io/marketplace/services/chat/service/ChatService.java',
       'compose.yaml',
     ].map((path) => readFile(new URL(path, root), 'utf8')),
@@ -29,7 +29,8 @@ test('runtime defaults to Azure without a mock process', async () => {
   );
   assert.doesNotMatch(start, /RemoteAi|ai-mock|8091|demo-internal-key/);
   assert.doesNotMatch(compose, /ai-mock|8091|demo-internal-key/);
-  assert.match(config, /base-url:.*https:\/\/ai-service\./);
+  assert.match(config, /base-url: \$\{AI_BASE_URL:\}/);
+  assert.match(config, /default: sacompay/);
   assert.match(config, /key: \$\{AI_INTERNAL_KEY:\}/);
   assert.match(config, /provider: azure/);
   assert.doesNotMatch(config + compose, /OLLAMA|ollama|11434/);

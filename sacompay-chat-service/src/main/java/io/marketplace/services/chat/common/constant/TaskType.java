@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.common.constant;
 
 import com.fasterxml.jackson.annotation.JsonValue;
+
 import io.marketplace.services.chat.model.TaskDraft;
 
 public enum TaskType {

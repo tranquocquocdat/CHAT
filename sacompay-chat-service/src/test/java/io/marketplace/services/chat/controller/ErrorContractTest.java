@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.exception.ApiException;
@@ -9,7 +11,7 @@ import io.marketplace.services.chat.common.exception.ForbiddenException;
 import io.marketplace.services.chat.common.exception.NotFoundException;
 import io.marketplace.services.chat.common.exception.ServiceUnavailableException;
 import io.marketplace.services.chat.common.exception.UnauthorizedException;
-import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -18,8 +20,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-import static org.assertj.core.api.Assertions.*;
+
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
 
 class ErrorContractTest {
     @Test

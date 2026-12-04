@@ -1,13 +1,17 @@
 package io.marketplace.services.chat.controller;
 
+import static org.assertj.core.api.Assertions.*;
+
 import io.marketplace.services.chat.common.request.InboundMessage;
 import io.marketplace.services.chat.utils.CanonicalPayload;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.*;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
-import tools.jackson.databind.*;
 
 class InboundMessageTest {
     private final ObjectMapper mapper = new ObjectMapper();
@@ -29,6 +33,7 @@ class InboundMessageTest {
                                             .digest(
                                                     mapper.writeValueAsString(canonical(raw))
                                                             .getBytes(StandardCharsets.UTF_8)));
+            assertThat(result.message().getText()).isEqualTo("500k");
             assertThat(result.payloadHash()).isEqualTo(old);
             hashes.add(result.payloadHash());
         }

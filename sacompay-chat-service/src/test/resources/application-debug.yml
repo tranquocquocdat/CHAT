@@ -1,0 +1,19 @@
+# Loaded only by LocalChatApplication on the test classpath.
+server:
+  address: 127.0.0.1
+  port: ${CHAT_DEBUG_PORT:18080}
+spring:
+  config:
+    import:
+      - "optional:file:../.local/ai-remote.env[.properties]"
+      - "optional:file:.local/ai-remote.env[.properties]"
+  datasource:
+    url: ${CHAT_DEBUG_DB_URL:jdbc:h2:mem:sami-debug;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+chat:
+  security:
+    mode: demo
+  banking-url: ${BANKING_BASE_URL:}
+  ai:
+    azure:
+      base-url: ${AI_BASE_URL}
+      key: ${AI_INTERNAL_KEY}

@@ -5,6 +5,7 @@ import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.BusinessException;
 import io.marketplace.services.chat.model.api.ApiErrorItem;
 import io.marketplace.services.chat.model.api.ErrorResponse;
+
 import java.util.List;
 
 /** One error contract for controllers and servlet filters. */

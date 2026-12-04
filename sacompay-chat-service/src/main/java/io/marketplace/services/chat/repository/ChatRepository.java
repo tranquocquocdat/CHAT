@@ -1,5 +1,7 @@
 package io.marketplace.services.chat.repository;
 
+import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
+import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.ErrorCode;
@@ -14,14 +16,16 @@ import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.MessageKey;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
+import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
+import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.mapper.StoredChatJson;
 import io.marketplace.services.chat.model.BankInfo;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.Attachment;
-import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.ChatMessage;
+import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.Config;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.DraftView;
@@ -33,26 +37,26 @@ import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.model.api.TransferDraft;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
-import io.marketplace.services.chat.model.topup.MobileTopupDraft;
-import io.marketplace.services.chat.model.transaction.TransactionDetails;
-import io.marketplace.services.chat.model.transaction.VerifiedTransactionResult;
-import io.marketplace.services.chat.model.transfer.TransferDraftState;
-import io.marketplace.services.chat.service.transfer.DraftActions;
+import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Every mutation locks the session row. No transaction spans remote HTTP work. */
 @Repository
 @Slf4j
+@RequiredArgsConstructor
 public class ChatRepository {
     record Chat(int version, String draftId, TaskDraft draft) {}
 
@@ -74,27 +78,7 @@ public class ChatRepository {
     private final TransactionTemplate tx;
     private final ChatConfiguration config;
     private final MessageService messageService;
-
-    ChatRepository(
-            ChatSessionJpaRepository sessions,
-            ChatMessageJpaRepository messages,
-            ChatTurnJpaRepository turns,
-            TaskDraftJpaRepository drafts,
-            Json json,
-            StoredChatJson stored,
-            PlatformTransactionManager manager,
-            ChatConfiguration config,
-            MessageService messageService) {
-        this.sessions = sessions;
-        this.messages = messages;
-        this.turns = turns;
-        this.drafts = drafts;
-        this.json = json;
-        this.stored = stored;
-        this.tx = new TransactionTemplate(manager);
-        this.config = config;
-        this.messageService = messageService;
-    }
+    private final DraftActions draftActions;
 
     private Chat sessionForCustomer(String id, String customerId, boolean lock) {
         ChatSessionEntity row =
@@ -382,7 +366,7 @@ public class ChatRepository {
                             || row.version != version
                             || !editable(row.draft.status()))
                         throw ApiException.stale(messageService);
-                    new DraftActions(messageService).validateChanges(changes, row.draft.taskType());
+                    draftActions.validateChanges(changes, row.draft.taskType());
                     if (old == null && turns.existsByChatIdAndState(chat, TurnState.PENDING.name()))
                         throw ApiException.pending(messageService);
                     String id = old == null ? Json.id() : old.getTurnId();
@@ -556,19 +540,17 @@ public class ChatRepository {
                                     : ((TopupDraft) approved).getAmount();
                     var receipt =
                             new TransactionReceipt(
-                                            draft,
-                                            request.getExecutedVersion(),
-                                            TransactionReceipt.TaskTypeEnum.fromValue(
-                                                    approved.getTaskType()),
-                                            verified.transactionId(),
-                                            TransactionReceipt.StatusEnum.fromValue(
-                                                    verified.status()),
-                                            amount,
-                                            verified.completedAt() == null
-                                                    ? null
-                                                    : OffsetDateTime.parse(verified.completedAt())
-                                                            .withOffsetSameInstant(ZoneOffset.UTC))
-                                    .simulated(verified.simulated());
+                                    draft,
+                                    request.getExecutedVersion(),
+                                    TransactionReceipt.TaskTypeEnum.fromValue(
+                                            approved.getTaskType()),
+                                    verified.transactionId(),
+                                    TransactionReceipt.StatusEnum.fromValue(verified.status()),
+                                    amount,
+                                    verified.completedAt() == null
+                                            ? null
+                                            : OffsetDateTime.parse(verified.completedAt())
+                                                    .withOffsetSameInstant(ZoneOffset.UTC));
                     var assistant =
                             message(
                                     chat,

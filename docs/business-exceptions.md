@@ -33,8 +33,6 @@ Xem [bảng mã EN/VIE](error-codes.md).
 | `ForbiddenException` | 403 |
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
-| `UnprocessableEntityException` | 422 |
-| `InternalServerErrorException` | 500 |
 | `ServiceUnavailableException` | 503 |
 
 Các lớp thuộc `vn.sacompay.chat.exception`, kế thừa `BusinessException`.
