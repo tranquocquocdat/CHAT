@@ -1,9 +1,8 @@
 package io.marketplace.services.chat.mapper;
 
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
-import io.marketplace.services.chat.model.BankInfo;
-import io.marketplace.services.chat.model.FundingAccount;
+import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.Attachment;
 import io.marketplace.services.chat.model.api.Bank;
@@ -14,7 +13,11 @@ import io.marketplace.services.chat.model.api.SourceAccount;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.model.api.TransferDraft;
+import io.marketplace.services.chat.model.banking.BankInfo;
+import io.marketplace.services.chat.model.banking.FundingAccount;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /** Assemble the OpenAPI response directly from verified business data. */
@@ -62,7 +65,7 @@ public final class ChatResponses {
                                                                     b.accountNo()))
                                             .toList());
         }
-        var d = (MobileTopupDraft) value;
+        var d = (TopupDraftState) value;
         List<Long> options = d.amountOptions() == null ? List.of() : List.copyOf(d.amountOptions());
         Long defaultAmount =
                 d.defaultAmount() != null && options.contains(d.defaultAmount())
@@ -83,6 +86,58 @@ public final class ChatResponses {
                 .totalAmount(d.totalAmount())
                 .amountOptions(options)
                 .defaultAmount(defaultAmount);
+    }
+
+    public static TaskDraft fromSnapshot(DraftView view) {
+        if (view instanceof TransferDraft d)
+            return TransferDraftState.builder()
+                    .draftId(d.getDraftId())
+                    .version(d.getVersion())
+                    .status(d.getStatus())
+                    .sourceAccount(storedSource(d.getSourceAccount()))
+                    .bank(
+                            d.getTargetBank() == null
+                                    ? null
+                                    : new BankInfo(
+                                            d.getTargetBank().getCode(),
+                                            d.getTargetBank().getName()))
+                    .account(d.getTargetAccount())
+                    .beneficiaryName(d.getBeneficiaryName())
+                    .amount(d.getAmount())
+                    .reference(d.getTransferContent())
+                    .build();
+        var d = (TopupDraft) view;
+        return TopupDraftState.builder()
+                .draftId(d.getDraftId())
+                .version(d.getVersion())
+                .status(d.getStatus())
+                .sourceAccount(storedSource(d.getSourceAccount()))
+                .phoneNumber(d.getPhoneNumber())
+                .providerCode(d.getProviderCode())
+                .providerName(d.getProviderName())
+                .amount(d.getAmount())
+                .fee(d.getFee())
+                .totalAmount(d.getTotalAmount())
+                .build();
+    }
+
+    public static TransactionReceipt transaction(
+            DraftView approved, VerifiedTransactionResult result) {
+        Long amount =
+                approved instanceof TransferDraft transfer
+                        ? transfer.getAmount()
+                        : ((TopupDraft) approved).getAmount();
+        return new TransactionReceipt(
+                draftId(approved),
+                version(approved),
+                TransactionReceipt.TaskTypeEnum.fromValue(approved.getTaskType()),
+                result.transactionId(),
+                TransactionReceipt.StatusEnum.fromValue(result.status()),
+                amount,
+                result.completedAt() == null
+                        ? null
+                        : OffsetDateTime.parse(result.completedAt())
+                                .withOffsetSameInstant(ZoneOffset.UTC));
     }
 
     public static SourceAccount source(FundingAccount source) {
@@ -107,5 +162,9 @@ public final class ChatResponses {
         return draft instanceof TransferDraft d
                 ? d.getVersion()
                 : ((TopupDraft) draft).getVersion();
+    }
+
+    public static String status(DraftView draft) {
+        return draft instanceof TransferDraft d ? d.getStatus() : ((TopupDraft) draft).getStatus();
     }
 }

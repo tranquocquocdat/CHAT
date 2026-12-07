@@ -2,8 +2,8 @@ package io.marketplace.services.chat.mapper;
 
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.Attachment;
 import io.marketplace.services.chat.model.api.ChatMessage;
@@ -49,7 +49,7 @@ public class StoredChatJson {
         JsonNode value = json.node(stored);
         return switch (taskType(value, null)) {
             case "transfer.domestic" -> bind(value, TransferDraftState.class);
-            case "mobile.topup" -> bind(value, MobileTopupDraft.class);
+            case "mobile.topup" -> bind(value, TopupDraftState.class);
             default -> throw new IllegalStateException("Unknown stored draft task type");
         };
     }

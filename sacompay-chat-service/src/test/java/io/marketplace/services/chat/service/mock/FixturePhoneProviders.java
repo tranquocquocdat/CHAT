@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.service.mock;
 
 import io.marketplace.services.chat.model.banking.MobileProvider;
+import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import java.util.*;
 
@@ -11,10 +12,11 @@ public final class FixturePhoneProviders {
     private static final Map<String, MobileProvider> PREFIXES = new HashMap<>();
 
     static {
-        add("VIETTEL", "Viettel", "032 033 034 035 036 037 038 039 086 096 097 098");
+        // 095 references the 2026 auction rights, not verified commercial top-up availability.
+        add("VIETTEL", "Viettel", "032 033 034 035 036 037 038 039 086 095 096 097 098");
         add("VINAPHONE", "VinaPhone", "081 082 083 084 085 088 091 094");
         add("MOBIFONE", "MobiFone", "070 076 077 078 079 089 090 093");
-        add("VIETNAMOBILE", "Vietnamobile", "056 058 092");
+        add("VIETNAMOBILE", "Vietnamobile", "052 056 058 092");
         add("GMOBILE", "Gmobile", "059 099");
     }
 
@@ -24,6 +26,7 @@ public final class FixturePhoneProviders {
     }
 
     public static MobileProvider provider(String phone) {
-        return phone == null || phone.length() < 3 ? null : PREFIXES.get(phone.substring(0, 3));
+        String normalized = PhoneNumbers.normalize(phone);
+        return normalized == null ? null : PREFIXES.get(normalized.substring(0, 3));
     }
 }

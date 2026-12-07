@@ -9,8 +9,8 @@ import io.marketplace.services.chat.client.ai.response.component.AiResponseCandi
 import io.marketplace.services.chat.client.ai.response.component.AiResponseImage;
 import io.marketplace.services.chat.client.ai.response.component.AiResponseQrTransfer;
 import io.marketplace.services.chat.common.constant.*;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -57,7 +57,7 @@ class ConversationDecisionResolverTest {
                     change,
                     same);
             assertDecision(
-                    MobileTopupDraft.builder().draftId("a").status(status).build(),
+                    TopupDraftState.builder().draftId("a").status(status).build(),
                     relation,
                     change,
                     different);

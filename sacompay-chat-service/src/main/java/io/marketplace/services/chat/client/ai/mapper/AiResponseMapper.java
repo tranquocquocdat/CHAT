@@ -3,8 +3,8 @@ package io.marketplace.services.chat.client.ai.mapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.ai.response.component.*;
 import io.marketplace.services.chat.common.constant.*;
-import io.marketplace.services.chat.feature.topup.dto.TopupAiFields;
-import io.marketplace.services.chat.feature.transfer.dto.TransferAiFields;
+import io.marketplace.services.chat.feature.topup.TopupAiFields;
+import io.marketplace.services.chat.feature.transfer.TransferAiFields;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 

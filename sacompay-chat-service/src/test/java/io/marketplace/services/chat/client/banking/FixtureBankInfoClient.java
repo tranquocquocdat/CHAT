@@ -2,7 +2,7 @@ package io.marketplace.services.chat.client.banking;
 
 import io.marketplace.services.chat.client.banking.response.AccountResponse;
 import io.marketplace.services.chat.common.constant.MockBankingContract;
-import io.marketplace.services.chat.model.FundingAccountOption;
+import io.marketplace.services.chat.model.banking.FundingAccountOption;
 import io.marketplace.services.chat.utils.Json;
 
 import org.springframework.beans.factory.annotation.Value;

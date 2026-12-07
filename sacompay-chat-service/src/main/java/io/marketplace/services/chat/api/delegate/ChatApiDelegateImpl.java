@@ -14,7 +14,11 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +29,15 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
     private final ChatRepository repository;
     private final ChatService service;
     private final HttpServletRequest request;
+
+    @Override
+    public ResponseEntity<Resource> chatMessageImage(String chat, String messageId) {
+        var image = service.image(chat, messageId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(image.mediaType()))
+                .body(new ByteArrayResource(image.data()));
+    }
 
     @Override
     public ResponseEntity<OpenChatResponse> openChat() {

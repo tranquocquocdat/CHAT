@@ -1,9 +1,9 @@
 package io.marketplace.services.chat.service;
 
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.topup.service.MobileTopupProcessor;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
-import io.marketplace.services.chat.feature.transfer.service.TransferProcessor;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.topup.TopupProcessor;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferProcessor;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.model.api.SendResponse;
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 public class DraftEditService {
     private final ChatRepository repository;
     private final TransferProcessor transfers;
-    private final MobileTopupProcessor topups;
+    private final TopupProcessor topups;
     private final Json json;
 
     public SendResponse edit(
@@ -40,7 +40,7 @@ public class DraftEditService {
                 switch (start.draft()) {
                     case TransferDraftState transfer ->
                             transfers.edit(customerId, transfer, request.getChanges());
-                    case MobileTopupDraft topup ->
+                    case TopupDraftState topup ->
                             topups.edit(customerId, topup, request.getChanges());
                     default -> throw new IllegalStateException("Unknown draft");
                 };

@@ -12,17 +12,22 @@ Chat không thực thi giao dịch hoặc MFA.
    tính năng ảnh và file ảnh thực tế. `DraftActions` kiểm phiếu sửa không rỗng,
    trường đúng nghiệp vụ, chuỗi trắng và chuẩn hóa SĐT.
 2. `service/ChatService` kiểm chủ phiên, replay và đầu vào gửi tin; gọi
-   `ChatRepository.start`, xử lý lượt, rồi `ChatRepository.finish`.
+   `ChatRepository.start`, chạy upload nền song song AI chỉ với IMAGE, join,
+   rồi `ChatRepository.finish`. Ghi file và gọi AI đều ngoài transaction DB.
 3. `orchestrator/ConversationOrchestrator` gọi AI một lần cho TEXT/IMAGE; chọn handler
-   theo `intent`. `ConversationDecisionResolver` quyết định tạo/sửa/hủy/giữ từ
+   theo `intent` qua bảng tra chỉ đọc được lập một lần lúc khởi động, không duyệt
+   danh sách mỗi lượt. `ConversationDecisionResolver` quyết định tạo/sửa/hủy/giữ từ
    response AI và phiếu còn mở trong DB. Hai business handler tạo/sửa;
    `DraftLifecycleHandler` giữ/hủy. [Bảng decision đầy đủ](conversation-decisions.md).
    Sửa form/lựa chọn typed đi qua `DraftEditService` bằng PATCH,
    gọi processor.edit trực tiếp và không gọi AI.
 4. `client/ai/mapper/UnderstandRequestMapper` dựng request từ tin và phiếu hiện tại.
-   `AiClient` gọi `AiHttpClient`, nhận trực tiếp `UnderstandResponse`. HTTP client
-   giữ timeout, header, kiểm kiểu/trường bắt buộc và request_id; không bọc thêm
-   các lớp Model/Result/Metadata. `task_state` giữ nguyên, `history` gửi rỗng.
+   `AiClient` gọi `AiHttpClient` dùng Spring `RestClient`: `.body(request)` gửi
+   `UnderstandRequest`, `.bodyTo(UnderstandResponse.class)` nhận DTO sau khi phân
+   loại HTTP status. Client giữ
+   header/key, timeout kết nối/đọc, mã lỗi và kiểm request_id. JSON converter riêng
+   giữ kiểm kiểu/trường bắt buộc và bỏ field ngoài intent, không đổi ObjectMapper
+   dùng chung. `task_state` giữ nguyên, `history` gửi rỗng.
 5. `client/ai/mapper/AiResponseMapper` tập trung phần đọc/chuyển đổi response AI:
    `control` trả intent/enum/safety/trạng thái ảnh; `transfer/topup` lấy candidate
    theo nghiệp vụ; `qr/bankResolutions` lấy dữ liệu ảnh/ngân hàng;
@@ -30,12 +35,31 @@ Chat không thực thi giao dịch hoặc MFA.
    `account/amount/phone/reference` chọn giá trị duy nhất và chuẩn hóa.
    Nhiều giá trị khác nhau vẫn cần khách làm rõ. Không còn AiIntentMapper hoặc
    CandidateValues riêng.
-6. `TransferProcessor` hoặc `MobileTopupProcessor` nhận previous=null để tạo mới,
+6. `TransferProcessor` hoặc `TopupProcessor` nhận previous=null để tạo mới,
    hoặc nhận phiếu hiện tại để cập nhật; không tự quyết định relation/change_type.
-   Processor đối chiếu
-   banking/catalog, dùng form xác định ô thiếu, dựng câu hỏi kiểm tra.
+   TransferDraftUpdater ghép dữ liệu AI vào phiếu chuyển tiền. Processor đối chiếu
+   banking/catalog, dùng form xác định ô thiếu và quyết định trạng thái; câu hỏi
+   được soạn bởi TransferReplyComposer hoặc TopupReplyComposer qua MessageService.
+   Thông báo vi phạm số dư/hạn mức vẫn được processor ưu tiên trước câu hỏi.
 7. `ProcessedTurn` chỉ có draft, text và cờ đóng phiếu cũ. Repository lưu tin,
    draft, replay rồi trả `SendResponse(chatId,messages)`.
+
+## Đọc DB và đồng bộ kết quả
+
+- `ChatRepository` kiểm chủ phiên/trạng thái phiên trước; chỉ gọi `activeDraft`
+  cho `start`, `finish`, `startEdit`. Bước kiểm phiên của lịch sử/replay không
+  tải phiếu hiện tại. Định dạng mới đọc snapshot đã lưu; `StoredChatJson` vẫn
+  có thể đọc đúng phiên bản phiếu để dựng lại dữ liệu cũ chỉ có tham chiếu.
+- `TransactionResultService` đọc snapshot đúng `draftId`/`executedVersion` từ lịch
+  sử trước khi gọi dịch vụ giao dịch. Snapshot lưu trong lịch sử không bị sửa;
+  DTO này chỉ dùng nội bộ trong cùng lời gọi, không lấy từ Mobile hoặc sửa nội dung.
+- `commitResult` nhận lại snapshot đã đọc, khóa phiên rồi kiểm chủ phiên,
+  version/trạng thái snapshot, quyền sở hữu/loại phiếu, dữ liệu giao dịch đã xác minh,
+  trạng thái cuối, lượt đang xử lý và điều kiện cập nhật version. Không quét lại
+  lịch sử trong transaction. Replay và chống gắn trùng transaction giữ nguyên.
+- `ChatResponses.fromSnapshot` chuyển snapshot về dữ liệu phiếu;
+  `ChatResponses.transaction` dựng receipt và chuẩn hóa thời gian về UTC.
+  Kết quả đến muộn vẫn dùng phiên bản đã thực thi và giữ phiếu mới đang mở.
 
 ```mermaid
 flowchart LR
@@ -43,7 +67,7 @@ flowchart LR
   B --> C[AI Azure]
   C --> D[UnderstandResponse]
   D --> E[AiResponseMapper]
-  E --> F[TransferProcessor / MobileTopupProcessor]
+  E --> F[TransferProcessor / TopupProcessor]
   G[PATCH: DraftEditService] --> F
   F --> H[Form: ô thiếu + kiểm dữ liệu]
   H --> I[DraftView + text]
@@ -70,7 +94,7 @@ tiếp tục đi qua processor hiện có. Không thêm nhánh suy luận riêng
 | Intent | DTO AI | Form và dữ liệu chính |
 | --- | --- | --- |
 | transfer.domestic | TransferAiFields: bank, accountNo, amount, reference | TransferForm: nguồn, ngân hàng, STK, tên chính thức, tiền, nội dung |
-| mobile.topup | TopupAiFields: phoneNumber, amount | MobileTopupForm: nguồn, SĐT, nhà mạng, mệnh giá, phí, tổng tiền |
+| mobile.topup | TopupAiFields: phoneNumber, amount | TopupForm: nguồn, SĐT, nhà mạng, mệnh giá, phí, tổng tiền |
 
 AI cung cấp intent, relation/change_type và ứng viên có value/evidence/from.
 Với ảnh QR, Azure còn trả `image.qr_transfer` gồm bank_bin, account_no, amount,
@@ -80,7 +104,7 @@ nghiệp vụ qua `BankingData`. Adapter fixture chỉ ở test. Nhà mạng/ph�
 do quy tắc catalog tính.
 
 `TransferForm.missingFields()` kiểm ngân hàng, STK, tiền, tên lookup
-và nguồn. Nội dung trống được điền mặc định theo ngôn ngữ. `MobileTopupForm.missingFields()`
+và nguồn. Nội dung trống được điền mặc định theo ngôn ngữ. `TopupForm.missingFields()`
 kiểm nguồn, SĐT, nhà mạng và mệnh giá hợp lệ. Phí/tổng tiền là dữ liệu tính toán.
 Sau kiểm ô thiếu, processor vẫn kiểm hạn mức/số dư trước PENDING_CONFIRM.
 Nếu nhiều ứng viên khác nhau, giữ ô chưa xác định và yêu cầu nhập rõ hơn.
@@ -103,7 +127,9 @@ có cặp `(createdAt,messageId)` mới nhất quyết định phiếu đang m�
 không phục hồi phiếu cũ. Cursor dùng cặp thời gian/ID.
 Form nghiệp vụ gửi PATCH với draftId trên URL, version/changes trong body và
 request ID ở header. Version cũ trả STALE_DRAFT. API tạo một SAMI, không tạo USER.
-Ảnh chỉ hiển thị local trong phiên; history chỉ giữ metadata đính kèm.
+Ảnh gốc lưu qua adapter local tại `chat.storage.directory`, mặc định `.local/uploads`;
+request AI vẫn dùng Base64 gốc. History/DB giữ metadata và attachment.url khi lưu
+thành công. GET URL kiểm chủ phiên; TEXT không submit upload. [Cấu hình và retry ảnh](local-image-storage.md).
 
 ## Retry và DB
 

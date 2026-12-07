@@ -1,10 +1,10 @@
 package io.marketplace.services.chat.client.banking;
 
-import io.marketplace.services.chat.feature.topup.model.TopupCatalog;
-import io.marketplace.services.chat.feature.topup.model.TopupLimits;
-import io.marketplace.services.chat.model.BankInfo;
-import io.marketplace.services.chat.model.FundingAccountOption;
+import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
+import io.marketplace.services.chat.feature.topup.support.TopupLimits;
+import io.marketplace.services.chat.model.banking.BankInfo;
 import io.marketplace.services.chat.model.banking.Beneficiary;
+import io.marketplace.services.chat.model.banking.FundingAccountOption;
 import io.marketplace.services.chat.model.banking.MobileProvider;
 import io.marketplace.services.chat.model.banking.Recipient;
 
@@ -12,7 +12,11 @@ import java.util.List;
 
 /** Business data required by Chat, independent of demo fixtures and upstream JSON. */
 public interface BankingData {
-    /** Resolve via the top-up business adapter, including number portability when supported. */
+    /**
+     * Receive a normalized, non-null Vietnamese mobile number. Resolve the supported billing
+     * operator via the top-up adapter, including number portability when supported. Null means
+     * unresolved/unsupported; Chat does not replace it with a local prefix guess.
+     */
     default MobileProvider mobileProvider(String phoneNumber) {
         return null;
     }

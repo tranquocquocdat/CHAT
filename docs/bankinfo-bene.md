@@ -4,7 +4,7 @@ Chat có hai HTTP client riêng cho tài khoản nguồn và người thụ hư�
 chạy bằng **contract banking mock hiện có**, chưa phải contract API thật.
 
 ```text
-ConversationOrchestrator → TransferProcessor / MobileTopupProcessor
+ConversationOrchestrator → TransferProcessor / TopupProcessor
                               ↓ BankingData
                          Fixtures (local/demo)
                           ├─ BankInfoClient → tài khoản nguồn, số dư

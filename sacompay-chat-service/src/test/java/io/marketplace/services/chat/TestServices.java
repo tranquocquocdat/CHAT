@@ -1,6 +1,13 @@
 package io.marketplace.services.chat;
 
+import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.common.i18n.MessageService;
+import io.marketplace.services.chat.feature.topup.TopupDraftUpdater;
+import io.marketplace.services.chat.feature.topup.TopupProcessor;
+import io.marketplace.services.chat.feature.topup.TopupReplyComposer;
+import io.marketplace.services.chat.feature.transfer.TransferDraftUpdater;
+import io.marketplace.services.chat.feature.transfer.TransferProcessor;
+import io.marketplace.services.chat.feature.transfer.TransferReplyComposer;
 import io.marketplace.services.chat.service.validation.DraftActions;
 
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -23,5 +30,25 @@ public final class TestServices {
 
     public static DraftActions draftActions() {
         return new DraftActions(messages());
+    }
+
+    public static TransferProcessor transferProcessor(BankingData banking) {
+        var messages = messages();
+        return new TransferProcessor(
+                banking,
+                messages,
+                new DraftActions(messages),
+                new TransferDraftUpdater(banking),
+                new TransferReplyComposer(messages));
+    }
+
+    public static TopupProcessor topupProcessor(BankingData banking) {
+        var messages = messages();
+        return new TopupProcessor(
+                banking,
+                messages,
+                new DraftActions(messages),
+                new TopupDraftUpdater(),
+                new TopupReplyComposer(messages));
     }
 }

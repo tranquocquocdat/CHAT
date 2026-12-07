@@ -23,5 +23,6 @@ public final class ChatProtocol {
     public static final long IMAGE_MAX_PIXELS = 16_000_000L;
     public static final int DEFAULT_IMAGE_LIMIT = 2_097_152;
     public static final long DEFAULT_TURN_TIMEOUT_MS = 17_000L;
+    public static final long DEFAULT_IMAGE_STORAGE_TIMEOUT_MS = 5_000L;
     public static final String HISTORY_PAGE_SIZE = "20";
 }

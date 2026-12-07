@@ -8,17 +8,22 @@ sacompay-chat-service/
     │   ├── ChatApplication.java
     │   ├── api/delegate/       # Implement interface do OpenAPI sinh
     │   ├── controller/         # Xử lý lỗi và advice HTTP
-    │   ├── service/            # Điều phối chat, sửa phiếu, kết quả
-    │   │   ├── transfer/       # Nghiệp vụ chuyển tiền
-    │   │   ├── topup/          # Nghiệp vụ nạp điện thoại
-    │   │   ├── client/         # HTTP AI, banking, kết quả giao dịch
-    │   │   └── mock/           # Adapter dữ liệu mẫu
-    │   ├── consumer/          # Chưa có consumer runtime
+    │   ├── service/            # Chat, sửa phiếu, đồng bộ kết quả
+    │   ├── orchestrator/       # Gọi AI, resolver, registry và switch 4 action
+    │   │   ├── handler/        # Handler chuyển tiền, nạp và giữ/hủy phiếu
+    │   │   └── intent/         # Context của một lượt
+    │   ├── feature/
+    │   │   ├── transfer/       # 6 vai trò: Processor/Updater/Reply/Form/DraftState/AiFields
+    │   │   │   └── support/    # BeneficiaryOptions, BeneficiaryChoice
+    │   │   └── topup/          # Cùng 6 vai trò với tiền tố Topup
+    │   │       └── support/    # TopupCatalog, TopupLimits
+    │   ├── client/             # AI, banking, kết quả giao dịch và lưu file
+    │   │   └── storage/        # ImageStorageClient, LocalImageStorageClient
     │   ├── repository/        # JPA repository và transaction DB
     │   ├── entity/            # Entity, khóa chính, assigned ID
-    │   ├── specification/     # Chưa cần JPA Specification
-    │   ├── mapper/            # Map AI, response và đọc JSON lịch sử
-    │   ├── model/             # Form, draft, model AI/nghiệp vụ
+    │   ├── mapper/            # Response và đọc JSON lịch sử
+    │   ├── model/             # TaskDraft, DraftProgress, ProcessedTurn
+    │   │   └── banking/       # BankInfo, FundingAccount/Option, Beneficiary/Recipient, MobileProvider
     │   ├── config/            # Spring, AI, JWT, JPA/OpenAPI
     │   ├── common/            # Constant, exception, context, filter, i18n
     │   └── utils/             # JSON, hash, chuẩn hóa dữ liệu
@@ -34,8 +39,17 @@ Không viết controller trùng endpoint; nghiệp vụ nằm trong delegate/ser
 
 Để tránh trùng tên với model OpenAPI, model nội bộ dùng `BankInfo`,
 `FundingAccount`, `FundingAccountOption`, `BeneficiaryChoice` và `TransferDraftState`.
-Model API vẫn giữ `Bank`, `SourceAccount`, `SourceAccountOption`, `BeneficiaryOption`,
-`TransferDraft`. Mapper dùng import ngắn; tên field JSON và schema API không đổi.
+Model API vẫn giữ `Bank`, `SourceAccount`, `BeneficiaryOption`, `TransferDraft`,
+`TopupDraft`. Mapper AI nằm ở `client/ai/mapper`, DTO AI có request/response và
+component riêng. Mapper dùng import ngắn; tên field JSON và schema API không đổi.
+
+BankInfo, FundingAccount và FundingAccountOption được gom vào model/banking.
+BeneficiaryChoice nằm trong feature/transfer/support; model gốc chỉ giữ ba kiểu
+workflow dùng chung. Việc chuyển package không đổi dữ liệu snapshot đang lưu.
+
+Không tạo package placeholder consumer/specification khi chưa có chức năng.
+Constant tên field JSON AI được gom trong AiContract; không có AiJsonField riêng.
+Fixture và adapter banking-mock chỉ nằm trong src/test, không đóng gói runtime.
 
 `0001-initialize-schema.xml` là toàn bộ changelog lịch sử đã có, được chuyển nguyên
 byte; giữ `logicalFilePath="db/changelog/db.changelog-master.xml"`, ID, author và
@@ -52,7 +66,8 @@ Build từ thư mục gốc repo:
 ./scripts/mvn.ps1 clean verify
 ```
 
-Trong IntelliJ, import lại `sacompay-chat-service/pom.xml` và chạy
-`io.marketplace.services.chat.ChatApplication`. DB local, ảnh tạm còn lưu và cấu hình
-IntelliJ cũ đã được chuyển sang module mới; đã kiểm tra checksum trước khi xóa dữ liệu cũ.
-`target` được sinh lại bằng Maven trong module mới, không dùng bản build ở đường dẫn cũ.
+Trong IntelliJ, import `sacompay-chat-service/pom.xml`. Debug local bằng
+`LocalChatApplication` trong src/test hoặc cấu hình SAMI Local Debug.
+`ChatApplication` là entry point production, cần Oracle, JWT và các adapter
+nghiệp vụ thực. Sau khi đổi package, Rebuild/clean target khi đã dừng phiên debug
+đang dùng target để tránh class cũ; không sửa file sinh tự động trong target.

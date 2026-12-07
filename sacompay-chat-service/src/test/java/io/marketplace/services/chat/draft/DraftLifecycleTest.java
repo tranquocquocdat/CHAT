@@ -9,8 +9,9 @@ import io.marketplace.services.chat.client.transaction.response.VerifiedTransact
 import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
+import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
@@ -25,6 +26,9 @@ import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.TransactionResultService;
 import io.marketplace.services.chat.utils.Json;
 
+import jakarta.persistence.EntityManagerFactory;
+
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -47,6 +52,87 @@ import java.util.concurrent.Executors;
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class DraftLifecycleTest {
+    @Test
+    void resultCommitDoesNotReloadHistoricalMessages() {
+        String id = Json.id(), chat = seed("owner", id);
+        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean enabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        when(lookup.lookup(TaskType.TRANSFER, "tx-read-once"))
+                .thenAnswer(
+                        invocation -> {
+                            assertThat(
+                                            TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            statistics.clear();
+                            return new VerifiedTransactionResult(
+                                    "owner",
+                                    "tx-read-once",
+                                    TransactionDetails.from(approved),
+                                    "SUCCEEDED",
+                                    "2026-12-02T13:00:00+07:00");
+                        });
+        try {
+            var response =
+                    results.sync(
+                            chat,
+                            id,
+                            "owner",
+                            new UpdateDraftResultRequest(Json.id(), 1, "tx-read-once"));
+            var result = response.getMessages().getFirst();
+            assertThat(result.getRole()).isEqualTo(RoleEnum.TRANSFER_SYSTEM);
+            assertThat(result.getTransaction().getAmount()).isEqualTo(500000L);
+            assertThat(result.getTransaction().getCompletedAt().toString())
+                    .isEqualTo("2026-12-02T06:00Z");
+            assertThat(
+                            statistics
+                                    .getEntityStatistics(ChatMessageEntity.class.getName())
+                                    .getLoadCount())
+                    .as("historical message loads after the external result lookup")
+                    .isZero();
+        } finally {
+            statistics.setStatisticsEnabled(enabled);
+        }
+    }
+
+    @Test
+    void resultUsesTheExecutedVersionWhenTheDraftIsEditedDuringLookup() {
+        String id = Json.id(), chat = seed("owner", id);
+        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        when(lookup.lookup(TaskType.TRANSFER, "tx-edited-during-lookup"))
+                .thenAnswer(
+                        invocation -> {
+                            edits.edit(
+                                    chat,
+                                    id,
+                                    "owner",
+                                    new EditDraftRequest(
+                                            Json.id(), 1, new DraftChanges().amount(600000L)));
+                            return new VerifiedTransactionResult(
+                                    "owner",
+                                    "tx-edited-during-lookup",
+                                    TransactionDetails.from(approved),
+                                    "SUCCEEDED",
+                                    null);
+                        });
+
+        var response =
+                results.sync(
+                        chat,
+                        id,
+                        "owner",
+                        new UpdateDraftResultRequest(Json.id(), 1, "tx-edited-during-lookup"));
+        var receipt = response.getMessages().getFirst().getTransaction();
+        assertThat(receipt.getExecutedVersion()).isEqualTo(1);
+        assertThat(receipt.getAmount()).isEqualTo(500000L);
+        var saved = drafts.findById(id).orElseThrow();
+        assertThat(saved.getVersion()).isEqualTo(3);
+        assertThat(json.node(saved.getBodyJson()).path("amount").asLong()).isEqualTo(500000L);
+        assertThat(json.node(saved.getBodyJson()).path("status").asText()).isEqualTo("SUCCEEDED");
+    }
+
     @Test
     void generatedResultPreservesExactReplayWithAnUpstreamTimezoneOffset() {
         String id = Json.id(), chat = seed("owner", id);
@@ -80,7 +166,7 @@ class DraftLifecycleTest {
                                 .image(null),
                         Json.id());
         var draft =
-                MobileTopupDraft.builder()
+                TopupDraftState.builder()
                         .draftId(id)
                         .phoneNumber("0981234567")
                         .providerCode("VIETTEL")
@@ -181,6 +267,7 @@ class DraftLifecycleTest {
     @Autowired Json json;
     @Autowired TaskDraftJpaRepository drafts;
     @Autowired ChatSessionJpaRepository sessions;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     @Test
     void generatedConstraintsRejectInvalidDraftValuesBeforeAnyUpdate() throws Exception {

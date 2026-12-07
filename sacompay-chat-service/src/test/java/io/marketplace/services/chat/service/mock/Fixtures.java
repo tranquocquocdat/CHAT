@@ -5,14 +5,14 @@ import io.marketplace.services.chat.client.banking.BankingClient;
 import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.client.banking.FixtureBankInfoClient;
 import io.marketplace.services.chat.client.banking.FixtureBeneClient;
-import io.marketplace.services.chat.feature.topup.model.TopupCatalog;
-import io.marketplace.services.chat.feature.topup.model.TopupLimits;
-import io.marketplace.services.chat.model.FundingAccountOption;
+import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
+import io.marketplace.services.chat.feature.topup.support.TopupLimits;
 import io.marketplace.services.chat.model.api.DemoBank;
 import io.marketplace.services.chat.model.api.DemoBeneficiary;
 import io.marketplace.services.chat.model.api.DemoCatalog;
 import io.marketplace.services.chat.model.api.SourceAccountOption;
 import io.marketplace.services.chat.model.banking.Beneficiary;
+import io.marketplace.services.chat.model.banking.FundingAccountOption;
 import io.marketplace.services.chat.model.banking.Recipient;
 import io.marketplace.services.chat.utils.TextValues;
 
@@ -283,19 +283,24 @@ public class Fixtures implements BankingData {
     }
 
     @Override
-    public io.marketplace.services.chat.model.BankInfo bankByNapasCode(String napasCode) {
+    public io.marketplace.services.chat.model.banking.BankInfo bankByNapasCode(String napasCode) {
         if (catalog != null) {
             // This historical test banking adapter uses NAPAS codes as its provider codes.
             return banks().stream()
                     .filter(b -> b.supported() && b.bin().equals(napasCode))
-                    .map(b -> new io.marketplace.services.chat.model.BankInfo(b.bin(), b.name()))
+                    .map(
+                            b ->
+                                    new io.marketplace.services.chat.model.banking.BankInfo(
+                                            b.bin(), b.name()))
                     .findFirst()
                     .orElse(null);
         }
         return switch (Objects.toString(napasCode, "")) {
             case "970436" ->
-                    new io.marketplace.services.chat.model.BankInfo("970436", "Vietcombank");
-            case "970422" -> new io.marketplace.services.chat.model.BankInfo("970422", "MB");
+                    new io.marketplace.services.chat.model.banking.BankInfo(
+                            "970436", "Vietcombank");
+            case "970422" ->
+                    new io.marketplace.services.chat.model.banking.BankInfo("970422", "MB");
             default -> null;
         };
     }

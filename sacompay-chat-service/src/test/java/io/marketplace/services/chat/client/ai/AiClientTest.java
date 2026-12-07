@@ -17,6 +17,7 @@ import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -154,9 +155,27 @@ class AiClientTest {
                         output.put("needs", false);
                         output.withObject("fields").put("recipient_name_on_image", 13);
                     }
-                    int status = mode.get().equals("http") ? 429 : 200;
-                    byte[] bytes = mapper.writeValueAsBytes(output);
-                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    if (mode.get().equals("disabled-intent"))
+                        output.put("intent", "account.inquiry");
+                    int status =
+                            mode.get().equals("http-invalid-content-type")
+                                    ? 429
+                                    : mode.get().startsWith("http-")
+                                            ? Integer.parseInt(mode.get().substring(5))
+                                            : 200;
+                    byte[] bytes =
+                            switch (mode.get()) {
+                                case "invalid-json" -> "{".getBytes(StandardCharsets.UTF_8);
+                                case "empty-body" -> new byte[0];
+                                case "null-body" -> "null".getBytes(StandardCharsets.UTF_8);
+                                default -> mapper.writeValueAsBytes(output);
+                            };
+                    exchange.getResponseHeaders()
+                            .set(
+                                    "Content-Type",
+                                    mode.get().equals("http-invalid-content-type")
+                                            ? "unknown"
+                                            : "application/json");
                     exchange.sendResponseHeaders(status, bytes.length);
                     exchange.getResponseBody().write(bytes);
                     exchange.close();
@@ -177,7 +196,11 @@ class AiClientTest {
                             "amount-overflow",
                             "amount-string",
                             "amount-fraction",
-                            "account-number")) {
+                            "account-number",
+                            "invalid-json",
+                            "empty-body",
+                            "null-body",
+                            "disabled-intent")) {
                 mode.set(invalid);
                 assertThat(client.understand("t", text("500k"), null).error())
                         .as(invalid)
@@ -189,9 +212,26 @@ class AiClientTest {
             assertThat(pruned.body().fields().accountNo()).isEmpty();
             mode.set("extension");
             assertThat(client.understand("t", text("500k"), null).failed()).isFalse();
-            mode.set("http");
+            mode.set("http-invalid-content-type");
             assertThat(client.understand("t", text("500k"), null).error())
                     .isEqualTo("AI_RATE_LIMITED");
+            for (var error :
+                    Map.of(
+                                    400, "AI_BAD_REQUEST",
+                                    401, "AI_UNAUTHORIZED",
+                                    413, "AI_IMAGE_TOO_LARGE",
+                                    422, "AI_OUTPUT_INVALID",
+                                    429, "AI_RATE_LIMITED",
+                                    504, "AI_TIMEOUT",
+                                    503, "AI_UNAVAILABLE",
+                                    201, "AI_UNAVAILABLE",
+                                    302, "AI_UNAVAILABLE")
+                            .entrySet()) {
+                mode.set("http-" + error.getKey());
+                assertThat(client.understand("t", text("500k"), null).error())
+                        .as("HTTP %s", error.getKey())
+                        .isEqualTo(error.getValue());
+            }
         } finally {
             server.stop(0);
         }
@@ -222,6 +262,61 @@ class AiClientTest {
                             "demo-internal-key",
                             75);
             AiClient.Answer answer = client.understand("turn-timeout", text("mock:timeout"), null);
+            assertThat(answer.error()).isEqualTo("AI_TIMEOUT");
+            assertThat(answer.body()).isNull();
+        } finally {
+            server.stop(0);
+            workers.close();
+        }
+    }
+
+    @Test
+    void slowResponseBodyHonorsConfiguredTimeout() throws Exception {
+        var mapper = new ObjectMapper();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var workers = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(workers);
+        server.createContext(
+                "/internal/ai/v1/understand",
+                exchange -> {
+                    var input = mapper.readTree(exchange.getRequestBody());
+                    byte[] bytes =
+                            """
+                            {"schema_version":1,"request_id":"%s","intent":"unknown",
+                             "relation":"other","change_type":"none","language":"vi",
+                             "fields":{},"meta":{"prompt_version":"fixture"}}
+                            """
+                                    .formatted(input.path("request_id").asText())
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    try {
+                        if (input.path("message").path("text").asText().equals("slow-body")) {
+                            exchange.getResponseBody().write(bytes, 0, 1);
+                            exchange.getResponseBody().flush();
+                            Thread.sleep(600);
+                            exchange.getResponseBody().write(bytes, 1, bytes.length - 1);
+                        } else {
+                            exchange.getResponseBody().write(bytes);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (java.io.IOException ignored) {
+                        // The client can close the response when its deadline expires.
+                    } finally {
+                        exchange.close();
+                    }
+                });
+        server.start();
+        try {
+            var client =
+                    new AiClient(
+                            new Json(mapper),
+                            "http://127.0.0.1:" + server.getAddress().getPort(),
+                            "test-key",
+                            200);
+            assertThat(client.understand("warmup", text("warmup"), null).failed()).isFalse();
+            var answer = client.understand("slow", text("slow-body"), null);
             assertThat(answer.error()).isEqualTo("AI_TIMEOUT");
             assertThat(answer.body()).isNull();
         } finally {

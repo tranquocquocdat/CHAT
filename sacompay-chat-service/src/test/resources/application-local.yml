@@ -17,6 +17,8 @@ spring:
     parameters:
       allowLegacySchema: true
 chat:
+  storage:
+    directory: ${java.io.tmpdir}/sami-images-${random.uuid}
   fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
   banking-url: ""
   ai:

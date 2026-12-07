@@ -8,13 +8,16 @@ import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 
+import jakarta.persistence.EntityManagerFactory;
+
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,12 +47,56 @@ class JpaPersistenceTest {
     @Autowired ChatRepository repository;
     @Autowired Json json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     private MessageRequest text(String client, String value) {
         return new MessageRequest(client, MessageRequest.TypeEnum.TEXT)
                 .text(value)
                 .language(null)
                 .image(null);
+    }
+
+    @Test
+    void historyAndReplayDoNotLoadTheCurrentDraft() {
+        String chat = repository.open("owner").getChatId();
+        var started = repository.start(chat, "owner", text("read-only", "transfer"), "read-hash");
+        var response =
+                repository.finish(
+                        chat,
+                        "owner",
+                        started,
+                        new ProcessedTurn(
+                                TransferDraftState.builder()
+                                        .draftId(Json.id())
+                                        .amount(500000L)
+                                        .build(),
+                                "Review"));
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean enabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            var history = repository.history(chat, "owner", 20, null);
+            assertThat(history.getItems().getLast()).isEqualTo(response.getMessages().getLast());
+            assertThat(
+                            statistics
+                                    .getEntityStatistics(TaskDraftEntity.class.getName())
+                                    .getLoadCount())
+                    .as("current draft loads while reading history")
+                    .isZero();
+
+            statistics.clear();
+            assertThat(repository.replay(chat, "owner", "read-only", "read-hash"))
+                    .isEqualTo(response);
+            assertThat(
+                            statistics
+                                    .getEntityStatistics(TaskDraftEntity.class.getName())
+                                    .getLoadCount())
+                    .as("current draft loads while replaying a completed turn")
+                    .isZero();
+        } finally {
+            statistics.setStatisticsEnabled(enabled);
+        }
     }
 
     @Test

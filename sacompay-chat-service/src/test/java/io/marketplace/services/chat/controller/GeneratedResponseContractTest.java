@@ -3,8 +3,6 @@ package io.marketplace.services.chat.controller;
 import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.model.BankInfo;
-import io.marketplace.services.chat.model.FundingAccount;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.Config;
 import io.marketplace.services.chat.model.api.DraftView;
@@ -13,6 +11,8 @@ import io.marketplace.services.chat.model.api.OpenChatResponse;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransferDraft;
+import io.marketplace.services.chat.model.banking.BankInfo;
+import io.marketplace.services.chat.model.banking.FundingAccount;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;

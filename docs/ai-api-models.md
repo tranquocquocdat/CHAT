@@ -44,7 +44,7 @@ trả metadata/envelope mở rộng; local integration subset nằm tại
 chính thức từ upstream.
 
 `TransferAiFields` và `TopupAiFields` chọn field đúng intent trước khi processor
-kiểm chứng. `TransferDraft`/`MobileTopupDraft` giữ nghiệp vụ; public message có
+kiểm chứng. `TransferDraftState`/`TopupDraftState` giữ nghiệp vụ; public message có
 `text` và `draft` object/null. Dữ liệu JSON cũ được đọc/chuẩn hóa tại persistence
 boundary, không viết lại lịch sử chỉ để đổi response.
 

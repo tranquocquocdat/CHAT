@@ -12,6 +12,13 @@ import java.util.*;
 
 @Transactional(readOnly = true)
 public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntity, MessageKey> {
+    @Modifying
+    @Query(
+            "update ChatMessageEntity m set m.bodyJson=:body where m.chatId=:chat and m.messageId=:message")
+    int updateBody(
+            @Param("chat") String chat,
+            @Param("message") String message,
+            @Param("body") String body);
 
     Optional<ChatMessageEntity> findByMessageIdAndChatId(String messageId, String chatId);
 

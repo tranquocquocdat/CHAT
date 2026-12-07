@@ -2,9 +2,11 @@ package io.marketplace.services.chat.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.marketplace.services.chat.feature.topup.model.MobileTopupForm;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
-import io.marketplace.services.chat.feature.transfer.model.TransferForm;
+import io.marketplace.services.chat.feature.topup.TopupForm;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferForm;
+import io.marketplace.services.chat.model.banking.BankInfo;
+import io.marketplace.services.chat.model.banking.FundingAccount;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,14 +41,12 @@ class BusinessFormsTest {
 
     @Test
     void topupSeparatesPhoneProviderAmountAndSourceFromComputedFeeAndTotal() {
-        var empty = new MobileTopupForm(null, null, null, null, null, 0, null);
+        var empty = new TopupForm(null, null, null, null, null, 0, null);
         assertThat(empty.missingFields())
                 .containsExactly("phone_number", "amount", "source_account");
-        var unknownProvider =
-                new MobileTopupForm(source, "0951234567", null, null, 50000L, 0, 50000L);
+        var unknownProvider = new TopupForm(source, "0951234567", null, null, 50000L, 0, 50000L);
         assertThat(unknownProvider.missingFields()).containsExactly("provider_code");
-        var complete =
-                new MobileTopupForm(source, "0981234567", "VIETTEL", "Viettel", 50000L, 0, 50000L);
+        var complete = new TopupForm(source, "0981234567", "VIETTEL", "Viettel", 50000L, 0, 50000L);
         assertThat(complete.missingFields()).isEmpty();
         // Completeness does not decide balance/limits; the processor still checks those.
         assertThat(complete.totalAmount()).isEqualTo(50000L);

@@ -1,5 +1,36 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Lưu ảnh local — 05/12/2026
+
+Cập nhật tiếp theo đã duyệt: chỉ IMAGE chạy upload nền song song với AI trên
+request thread, join trước finish. TEXT không submit tác vụ. USER attachment.url
+được ghi cùng SAMI/replay trong transaction cuối sau fencing. GET URL có kiểm chủ
+phiên đang mở, trả PNG/JPEG no-store. Upload timeout mặc định 5s, tối đa nửa turn
+budget; upload lỗi không áp dụng thay đổi phiếu AI, AI lỗi vẫn giữ upload/URL.
+Không backfill ảnh cũ. Phần này thay mô tả tuần tự/không có API tải ảnh bên dưới.
+
+Chủ dự án yêu cầu lưu ảnh gốc trên máy đồng thời gửi ảnh sang AI. ChatService gọi
+ImageStorageClient sau start/replay và trước AI, ngoài transaction DB. Adapter
+LocalImageStorageClient lưu dưới chat.storage.directory, mặc định .local/uploads
+tính từ working directory; IMAGE_STORAGE_DIRECTORY có thể đặt đường dẫn tuyệt đối.
+File dùng chatId/clientMessageId chuẩn UUID, PNG/JPEG gốc, atomic write; không QR
+fallback/resize. DB và response vẫn chỉ có metadata attachment, không Base64 hoặc
+đường dẫn local. Retry COMPLETE không ghi file/gọi AI lại. Chưa thêm API tải ảnh,
+retention hoặc render ảnh lịch sử. Xem docs/local-image-storage.md. Chỉ dẫn này
+thay phần cũ nói không lưu ảnh; MCP tạm dừng theo yêu cầu để quay lại source.
+
+## Handoff dùng chung với ChatGPT cá nhân — 05/12/2026
+
+Khi người dùng nói “cập nhật handoff”, cập nhật đúng `shared-context/handoff.md`:
+chạy `node tools/handoff-mcp/update-handoff.mjs` để lấy Git thực tế, rồi cập nhật
+phần công việc, test và bước tiếp theo theo bằng chứng. Giữ các quyết định còn
+hiệu lực và mã kiểm tra MCP đang dùng; ghi “chưa xác nhận” cho mục chưa biết.
+Không lấy token, `.env`, log khách hàng hay transcript Codex vào handoff.
+Chỉ file handoff được MCP chia sẻ; thư mục shared-context bị ignore khỏi Git.
+Đọc hướng dẫn `tools/handoff-mcp/README.md` khi kết nối/khởi động lại tunnel.
+Không đánh dấu MCP end-to-end hoàn tất bằng test local: phải có hai lần ChatGPT
+gọi `get_handoff()` và đọc đúng mã, với mã thứ hai được đổi local sau lần đầu.
+
 ## Cập nhật API ngày 02/12/2026
 
 Theo yêu cầu mới của chủ dự án: POST messages chỉ TEXT/IMAGE qua AI; ACTION/action

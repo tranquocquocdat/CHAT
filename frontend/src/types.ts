@@ -43,7 +43,7 @@ type MessageBase = {
   messageId: string;
   createdAt: string;
   text?: string;
-  attachment?: { mediaType: string };
+  attachment?: { mediaType: string; url?: string };
   transaction?: TransactionReceipt;
 };
 export type ChatMessage = MessageBase & (

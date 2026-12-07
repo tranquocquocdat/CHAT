@@ -1,14 +1,19 @@
 package io.marketplace.services.chat.service;
 
+import io.marketplace.services.chat.client.storage.ImageContent;
+import io.marketplace.services.chat.client.storage.ImageStorageClient;
+import io.marketplace.services.chat.client.storage.StoredImage;
 import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.common.request.InboundMessage;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.orchestrator.ConversationOrchestrator;
 import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.repository.ChatRepository.Started;
 import io.marketplace.services.chat.service.validation.MessageValidator;
 import io.marketplace.services.chat.utils.ContextUtils;
 
@@ -17,7 +22,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 
-/** Validate -> replay/start -> AI/task -> save. No image decoding, storage or fallback. */
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
+import java.util.concurrent.*;
+
+/** Shared validation/replay, then separate TEXT and IMAGE flows. */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -27,11 +36,13 @@ public class ChatService {
     private final ChatConfiguration config;
     private final MessageService messages;
     private final MessageValidator validator;
+    private final ImageStorageClient imageStorage;
+    private final ExecutorService imageStorageExecutor;
 
     public SendResponse send(String chat, InboundMessage incoming) {
         var customerId = ContextUtils.customerId();
         var request = incoming.message();
-        validator.validateImage(request);
+        byte[] image = validator.validateImage(request);
         var replay =
                 repository.replay(
                         chat, customerId, request.getClientMessageId(), incoming.payloadHash());
@@ -44,16 +55,69 @@ public class ChatService {
                     true);
         var started = repository.start(chat, customerId, request, incoming.payloadHash());
         if (started.replay() != null) return started.replay();
-        ProcessedTurn result;
+        return switch (request.getType()) {
+            case TEXT -> sendText(chat, customerId, request, started);
+            case IMAGE -> sendImage(chat, customerId, request, started, image);
+        };
+    }
+
+    private SendResponse sendText(
+            String chat, String customerId, MessageRequest request, Started started) {
+        var result = processMessage(customerId, request, started);
+        return repository.finish(chat, customerId, started, result);
+    }
+
+    private SendResponse sendImage(
+            String chat, String customerId, MessageRequest request, Started started, byte[] image) {
+        var upload = uploadImageAsync(chat, request, image);
+        var result = processMessage(customerId, request, started);
+
+        StoredImage storedImage = null;
         try {
-            result = processor.process(customerId, started.turn(), request, started.draft());
-        } catch (RuntimeException e) {
+            storedImage = upload.join();
+        } catch (CompletionException error) {
+            log.warn("Chat image upload failed: turn_id={}", started.turn());
+            result = new ProcessedTurn(started.draft(), messages.getMessage("ai.request_failed"));
+        }
+        return repository.finish(chat, customerId, started, result, storedImage);
+    }
+
+    private CompletableFuture<StoredImage> uploadImageAsync(
+            String chat, MessageRequest request, byte[] imageBytes) {
+        var image = request.getImage();
+        // Only upload leaves the request thread; AI keeps locale/customer context.
+        return CompletableFuture.supplyAsync(
+                        () ->
+                                imageStorage.store(
+                                        chat,
+                                        request.getClientMessageId(),
+                                        image.getMediaType().getValue(),
+                                        imageBytes),
+                        imageStorageExecutor)
+                .orTimeout(config.imageStorageTimeoutMs(), TimeUnit.MILLISECONDS);
+    }
+
+    private ProcessedTurn processMessage(
+            String customerId, MessageRequest request, Started started) {
+        try {
+            return processor.process(customerId, started.turn(), request, started.draft());
+        } catch (RuntimeException error) {
             log.warn(
                     "Chat turn failed: turn_id={}, error_type={}",
                     started.turn(),
-                    e.getClass().getSimpleName());
-            result = new ProcessedTurn(started.draft(), messages.getMessage("ai.request_failed"));
+                    error.getClass().getSimpleName());
+            return new ProcessedTurn(started.draft(), messages.getMessage("ai.request_failed"));
         }
-        return repository.finish(chat, customerId, started, result);
+    }
+
+    public ImageContent image(String chat, String messageId) {
+        var attachment = repository.imageAttachment(chat, ContextUtils.customerId(), messageId);
+        try {
+            return imageStorage.read(chat, messageId, attachment.getMediaType());
+        } catch (UncheckedIOException error) {
+            if (error.getCause() instanceof NoSuchFileException)
+                throw ApiException.missing(messages);
+            throw error;
+        }
     }
 }

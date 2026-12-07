@@ -20,7 +20,7 @@ import javax.imageio.*;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
-/** Business validation after strict wire decoding; image bytes never enter persisted state. */
+/** Business validation after strict wire decoding; image bytes never enter database JSON. */
 @Component
 @RequiredArgsConstructor
 public class MessageValidator {
@@ -28,8 +28,10 @@ public class MessageValidator {
     private final ChatConfiguration config;
 
     /** Field checks run at the HTTP boundary; binary image inspection runs once in the service. */
-    public void validateImage(MessageRequest payload) {
-        if (payload.getType() == MessageRequest.TypeEnum.IMAGE) inspectImage(payload.getImage());
+    public byte[] validateImage(MessageRequest payload) {
+        return payload.getType() == MessageRequest.TypeEnum.IMAGE
+                ? inspectImage(payload.getImage())
+                : null;
     }
 
     /** Cross-field rules only; generated model annotations enforce scalar constraints. */
@@ -61,7 +63,7 @@ public class MessageValidator {
                     "error.image_too_large");
     }
 
-    private void inspectImage(ImageInput image) {
+    private byte[] inspectImage(ImageInput image) {
         String encoded = image.getDataBase64();
         byte[] bytes;
         try {
@@ -98,6 +100,7 @@ public class MessageValidator {
         } catch (IOException e) {
             bad("error.image_unreadable");
         }
+        return bytes;
     }
 
     private void bad(String key) {

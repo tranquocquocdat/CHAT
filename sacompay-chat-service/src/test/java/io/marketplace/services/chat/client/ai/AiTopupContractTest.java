@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
 
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.model.DraftProgress;
-import io.marketplace.services.chat.model.FundingAccount;
 import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.model.banking.FundingAccount;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class AiTopupContractTest {
                             "demo",
                             1000);
             var draft =
-                    MobileTopupDraft.builder()
+                    TopupDraftState.builder()
                             .draftId("d")
                             .version(2)
                             .sourceAccount(new FundingAccount("private-source", "Private source"))

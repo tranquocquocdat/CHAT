@@ -10,6 +10,7 @@
 .env.*.local
 *.log
 .local/
+/shared-context/
 postman/*.private.postman_environment.json
 postman/SAMI-AI-Azure.postman_environment.json
 tmp-images/

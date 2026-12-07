@@ -10,7 +10,9 @@ import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 class ConversationHandlerRegistryTest {
     private ConversationHandler handler(String intent) {
@@ -31,6 +33,7 @@ class ConversationHandlerRegistryTest {
         var registry = new ConversationHandlerRegistry(List.of(handler("transfer.domestic"), qa));
         assertThat(registry.find("faq.answer")).containsSame(qa);
         assertThat(registry.find("unregistered")).isEmpty();
+        assertThat(registry.find(null)).isEmpty();
         var request =
                 new UnderstandRequestMapper(registry.enabledIntents())
                         .map(
@@ -41,6 +44,46 @@ class ConversationHandlerRegistryTest {
         assertThat(request.intentsEnabled())
                 .containsExactly("transfer.domestic", "faq.answer", "unknown");
         assertThat(qa.draftType()).isNull();
+    }
+
+    @Test
+    void repeatedLookupsDoNotScanHandlerMetadataAfterStartup() {
+        var metadataReads = new AtomicInteger();
+        var handlers = new ArrayList<ConversationHandler>();
+        for (int i = 0; i < 500; i++) {
+            String intent = "feature." + i;
+            handlers.add(
+                    new ConversationHandler() {
+                        public String intent() {
+                            metadataReads.incrementAndGet();
+                            return intent;
+                        }
+
+                        public ProcessedTurn handle(IntentContext context) {
+                            return new ProcessedTurn(context.previousDraft(), "answer");
+                        }
+                    });
+        }
+        var registry = new ConversationHandlerRegistry(handlers);
+        metadataReads.set(0);
+        for (int i = 0; i < 5; i++) {
+            assertThat(registry.find("feature.499")).containsSame(handlers.getLast());
+            assertThat(registry.find("unregistered")).isEmpty();
+            assertThat(registry.enabledIntents()).hasSize(501).endsWith("unknown");
+        }
+        assertThat(metadataReads.get()).as("handler metadata reads after startup").isZero();
+    }
+
+    @Test
+    void registeredUnknownPreservesOrderAndIsAdvertisedOnce() {
+        var unknown = handler("unknown");
+        var registry =
+                new ConversationHandlerRegistry(
+                        List.of(handler("mobile.topup"), unknown, handler("transfer.domestic")));
+        assertThat(registry.find("unknown")).containsSame(unknown);
+        assertThat(registry.find(null)).isEmpty();
+        assertThat(registry.enabledIntents())
+                .containsExactly("mobile.topup", "unknown", "transfer.domestic");
     }
 
     @Test

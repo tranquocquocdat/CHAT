@@ -5,38 +5,36 @@ import io.marketplace.services.chat.orchestrator.handler.ConversationHandler;
 
 import org.springframework.stereotype.Component;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 @Component
 public final class ConversationHandlerRegistry {
-    private final List<ConversationHandler> handlers;
+    private final Map<String, ConversationHandler> handlersByIntent;
+    private final List<String> enabledIntents;
 
     public ConversationHandlerRegistry(List<ConversationHandler> handlers) {
-        var names = new HashSet<String>();
+        var index = new LinkedHashMap<String, ConversationHandler>();
         for (var handler : handlers) {
-            if (handler.intent() == null
-                    || handler.intent().isBlank()
-                    || !names.add(handler.intent()))
+            String intent = handler.intent();
+            if (intent == null || intent.isBlank() || index.putIfAbsent(intent, handler) != null)
                 throw new IllegalArgumentException("Each intent must have exactly one handler");
         }
-        this.handlers = List.copyOf(handlers);
+        this.handlersByIntent = Collections.unmodifiableMap(index);
+        var intents = new ArrayList<>(index.keySet());
+        if (!index.containsKey(AiContract.INTENT_UNKNOWN)) intents.add(AiContract.INTENT_UNKNOWN);
+        this.enabledIntents = List.copyOf(intents);
     }
 
     public Optional<ConversationHandler> find(String intent) {
-        return handlers.stream()
-                .filter(handler -> Objects.equals(handler.intent(), intent))
-                .findFirst();
+        return Optional.ofNullable(handlersByIntent.get(intent));
     }
 
     public List<String> enabledIntents() {
-        return Stream.concat(
-                        handlers.stream().map(ConversationHandler::intent),
-                        Stream.of(AiContract.INTENT_UNKNOWN))
-                .distinct()
-                .toList();
+        return enabledIntents;
     }
 }

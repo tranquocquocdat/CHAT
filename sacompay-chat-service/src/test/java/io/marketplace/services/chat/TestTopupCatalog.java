@@ -1,6 +1,6 @@
 package io.marketplace.services.chat;
 
-import io.marketplace.services.chat.feature.topup.model.TopupCatalog;
+import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
 
 import tools.jackson.databind.ObjectMapper;
 

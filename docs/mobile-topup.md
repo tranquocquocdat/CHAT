@@ -83,13 +83,59 @@ TEXT/IMAGE gọi AI một lần. Azure cung cấp phone_number/amount kèm evide
 Chat kiểm kiểu và chuẩn hoá SĐT giữ số 0 đầu. Ảnh gốc gửi AI, không OCR/QR fallback
 cục bộ. AI không xác định số dư, nguồn tiền, phí hoặc tự phê duyệt nạp.
 
-Chat lấy nguồn/số dư từ BankInfo, mệnh giá/phí và hạn mức từ banking catalog;
-nhà mạng hiện xác định theo fixture đầu số, chưa tra cứu nhà mạng sau chuyển
-mạng giữ số. Cần hợp đồng tra cứu thuê bao thực tế trước tích hợp thật.
+Chat lấy nguồn/số dư từ BankInfo, mệnh giá/phí và hạn mức từ banking catalog.
+`BankingData.mobileProvider` nhận SĐT đã chuẩn hóa, khác null, và trả nhà mạng
+được nghiệp vụ hỗ trợ. Chat dùng kết quả adapter, không suy đoán lại theo đầu số.
+Chưa có API tra cứu thuê bao thật trong repo; cần nối adapter của dịch vụ nạp
+tiền để xác định nhà mạng hiện tại và khả năng nạp sau chuyển mạng giữ số.
 
 Giữ bốn bảng, hai transaction ngắn, không migration mới. Snapshot/replay giữ
 dữ liệu từng lượt. Retry giữ nguyên clientMessageId và body; version cũ trả
 STALE_DRAFT. GET lịch sử dùng items/nextCursor/hasMore; merge theo messageId.
+
+## SĐT và danh mục đầu số của 5 nhà mạng
+
+Phạm vi đã chốt: Viettel, VinaPhone, MobiFone, Vietnamobile, Gmobile. Bảng sau là
+35 đầu số tham chiếu dùng trong `FixturePhoneProviders` ở test/local;
+không phải kết quả tra cứu nhà mạng hiện tại của từng thuê bao.
+
+| Nhà mạng / mã fixture | Đầu số |
+|---|---|
+| Viettel / VIETTEL | 032, 033, 034, 035, 036, 037, 038, 039, 086, 095*, 096, 097, 098 |
+| VinaPhone / VINAPHONE | 081, 082, 083, 084, 085, 088, 091, 094 |
+| MobiFone / MOBIFONE | 070, 076, 077, 078, 079, 089, 090, 093 |
+| Vietnamobile / VIETNAMOBILE | 052, 056, 058, 092 |
+| Gmobile / GMOBILE | 059, 099 |
+
+\* `095`: Viettel trúng đấu giá quyền sử dụng mã mạng 95 theo
+[Quyết định 3144/QĐ-BKHCN ngày 16/07/2026](https://luatvietnam.vn/thong-tin/quyet-dinh-3144-qd-bkhcn-2026-phe-duyet-ket-qua-dau-gia-quyen-su-dung-ma-so-vien-thong-440653-d1.html).
+Kết quả đấu giá chưa xác nhận thuê bao đã hoạt động hoặc dịch vụ nạp tiền đã hỗ trợ;
+fixture chỉ mô phỏng nhà mạng. Khi tích hợp thật vẫn dùng kết quả adapter nghiệp vụ.
+
+Đối chiếu nguồn chính thức: [Viettel](https://www.vietteltelecom.vn/tin-tuc/tin-dich-vu/bi-quyet-chon-sim-so-dep-viettel-ban-co-biet/19762220),
+[VNPT](https://vnpt.vn/tu-van/dau-so-mang-vinaphone),
+[MobiFone](https://hcm.mobifone.vn/mbf-ecommerce/sim-mobifone),
+[shop Vietnamobile có đầu 052](https://shop.vietnamobile.com.vn/vn/so-dep),
+[quy hoạch chuyển đổi 056/058 và các mạng](https://mst.gov.vn/se-chuyen-doi-ma-mang-thue-bao-di-dong-197137230.htm),
+[Gmobile](https://gmobile.vn/hoc-vien-anh-ninh-nhan-dan-phat-dong-su-dung-mang-vien-thong-di-dong-gmobile).
+
+`PhoneNumbers` chỉ kiểm định dạng và chuẩn hóa về 10 chữ số ASCII, bắt đầu bằng 0:
+
+- Nhận dạng `0981234567`, `+84 98 123 4567`, `84 98 123 4567`, `0084 98 123 4567`.
+- Bỏ dấu cách thông thường/Unicode, dấu chấm, gạch ngang và ngoặc; không bỏ chữ
+  hoặc phần mở rộng để biến một chuỗi sai thành số hợp lệ.
+- Giữ số 0 đầu; từ chối số thiếu/thừa chữ số, cố định, sai mã quốc gia và đầu số
+  11 chữ số cũ. Không tự chuyển đổi số thuê bao cũ.
+- Fixture kiểm toàn bộ số trước khi lấy ba số đầu. Đầu không nằm trong năm mạng
+  trả null; chưa bổ sung MVNO. Danh mục fixture không làm whitelist production.
+
+[Chuyển mạng giữ số giữ nguyên đầu số](https://www.vietteltelecom.vn/tin-tuc/chi-tiet/viec-chuyen-mang-giu-so-co-thay-doi-dau-so-khong/17698196).
+Gmobile cũng đã công bố [chuyển đổi một số dải thuê bao sang hạ tầng hợp tác MobiFone](https://gmobile.vn/thong-bao-hoan-tat-viec-nang-cap-v%C3%A0-chuyen-doi-he-thong).
+Vì vậy không tự đổi mã nạp dựa vào đầu số hoặc mạng cung cấp hạ tầng; mã nhà mạng
+khi nạp phải do adapter nghiệp vụ xác định. Service trả null thì xóa provider cũ,
+giữ PENDING_INPUT và bổ sung `provider_code` vào missingFields; không fallback sang
+bảng đầu số.
+Khi thiếu hoặc chưa chuẩn hóa được SĐT, không gọi tra nhà mạng và hỏi lại số.
 
 ## Kiểm tra
 

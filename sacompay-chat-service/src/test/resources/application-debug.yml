@@ -10,6 +10,8 @@ spring:
   datasource:
     url: ${CHAT_DEBUG_DB_URL:jdbc:h2:mem:sami-debug;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
 chat:
+  storage:
+    directory: ${IMAGE_STORAGE_DIRECTORY:.local/uploads}
   security:
     mode: demo
   banking-url: ${BANKING_BASE_URL:}

@@ -1,6 +1,6 @@
 package io.marketplace.services.chat.client.banking;
 
-import io.marketplace.services.chat.model.FundingAccountOption;
+import io.marketplace.services.chat.model.banking.FundingAccountOption;
 
 import java.util.List;
 

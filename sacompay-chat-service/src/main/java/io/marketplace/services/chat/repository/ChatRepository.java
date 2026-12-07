@@ -1,5 +1,6 @@
 package io.marketplace.services.chat.repository;
 
+import io.marketplace.services.chat.client.storage.StoredImage;
 import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
 import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
@@ -16,11 +17,8 @@ import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.MessageKey;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatResponses;
 import io.marketplace.services.chat.mapper.StoredChatJson;
-import io.marketplace.services.chat.model.BankInfo;
 import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.Attachment;
@@ -33,9 +31,7 @@ import io.marketplace.services.chat.model.api.HistoryPage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
 import io.marketplace.services.chat.model.api.SendResponse;
-import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
-import io.marketplace.services.chat.model.api.TransferDraft;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
@@ -49,8 +45,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.*;
 
 /** Every mutation locks the session row. No transaction spans remote HTTP work. */
@@ -80,17 +74,17 @@ public class ChatRepository {
     private final MessageService messageService;
     private final DraftActions draftActions;
 
-    private Chat sessionForCustomer(String id, String customerId, boolean lock) {
-        ChatSessionEntity row =
-                (lock ? sessions.findByIdForUpdate(id) : sessions.findById(id))
-                        .orElseThrow(() -> ApiException.missing(messageService));
-        if (!Objects.equals(row.getCustomerId(), customerId)
-                || !SessionState.isActive(row.getState()))
-            throw ApiException.missing(messageService);
+    private ChatSessionEntity sessionForCustomer(String id, String customerId, boolean lock) {
+        var row = resultSessionForCustomer(id, customerId, lock);
+        if (!SessionState.isActive(row.getState())) throw ApiException.missing(messageService);
+        return row;
+    }
+
+    private Chat activeDraft(ChatSessionEntity row) {
         TaskDraftEntity current =
                 row.getCurrentDraftId() == null
                         ? null
-                        : drafts.findByDraftIdAndChatId(row.getCurrentDraftId(), id)
+                        : drafts.findByDraftIdAndChatId(row.getCurrentDraftId(), row.getChatId())
                                 .orElseThrow(
                                         () ->
                                                 new IllegalStateException(
@@ -152,7 +146,7 @@ public class ChatRepository {
     public Started start(String chat, String customerId, MessageRequest payload, String hash) {
         return tx.execute(
                 status -> {
-                    Chat row = sessionForCustomer(chat, customerId, true);
+                    Chat row = activeDraft(sessionForCustomer(chat, customerId, true));
                     String client = payload.getClientMessageId(), attempt = Json.id();
                     long now = System.currentTimeMillis();
                     ChatTurnEntity old =
@@ -239,9 +233,30 @@ public class ChatRepository {
 
     public SendResponse finish(
             String chat, String customerId, Started start, ProcessedTurn processed) {
+        return finish(chat, customerId, start, processed, null);
+    }
+
+    public Attachment imageAttachment(String chat, String customerId, String messageId) {
+        sessionForCustomer(chat, customerId, false);
+        var message =
+                stored.message(
+                        messages.findByMessageIdAndChatId(messageId, chat)
+                                .orElseThrow(() -> ApiException.missing(messageService)));
+        var attachment = message.getAttachment();
+        if (attachment == null || attachment.getUrl() == null)
+            throw ApiException.missing(messageService);
+        return attachment;
+    }
+
+    public SendResponse finish(
+            String chat,
+            String customerId,
+            Started start,
+            ProcessedTurn processed,
+            StoredImage image) {
         return tx.execute(
                 status -> {
-                    Chat row = sessionForCustomer(chat, customerId, true);
+                    Chat row = activeDraft(sessionForCustomer(chat, customerId, true));
                     long match =
                             turns.countValidCompletion(
                                     start.turn,
@@ -253,6 +268,12 @@ public class ChatRepository {
                             || row.version != start.baseVersion
                             || !Objects.equals(row.draftId, start.baseDraftId))
                         throw ApiException.pending(messageService);
+                    if (image != null && start.user != null) {
+                        start.user.getAttachment().setUrl(image.url());
+                        if (messages.updateBody(
+                                        chat, start.user.getMessageId(), json.write(start.user))
+                                != 1) throw ApiException.pending(messageService);
+                    }
                     TaskDraft draft =
                             processed.draft() == null && !processed.closeDraft()
                                     ? row.draft
@@ -332,7 +353,7 @@ public class ChatRepository {
             DraftChanges changes) {
         return tx.execute(
                 status -> {
-                    Chat row = sessionForCustomer(chat, customerId, true);
+                    Chat row = activeDraft(sessionForCustomer(chat, customerId, true));
                     var old = turns.findByChatIdAndClientMessageId(chat, request).orElse(null);
                     long now = System.currentTimeMillis();
                     String attempt = Json.id();
@@ -394,10 +415,7 @@ public class ChatRepository {
                 || DraftStatus.PENDING_CONFIRM.name().equals(status);
     }
 
-    /**
-     * Result callbacks are also accepted for sessionForCustomer closed sessions; they never reopen
-     * them.
-     */
+    /** Owner check shared with active-session operations; results also accept closed sessions. */
     private ChatSessionEntity resultSessionForCustomer(
             String chat, String customerId, boolean lock) {
         var session =
@@ -447,11 +465,8 @@ public class ChatRepository {
                 if (snapshot != null
                         && ChatResponses.draftId(snapshot).equals(draft)
                         && ChatResponses.version(snapshot) == version) {
-                    String state =
-                            snapshot instanceof TransferDraft transfer
-                                    ? transfer.getStatus()
-                                    : ((TopupDraft) snapshot).getStatus();
-                    if (!DraftStatus.PENDING_CONFIRM.name().equals(state)) throw resultMismatch();
+                    if (!DraftStatus.PENDING_CONFIRM.name().equals(ChatResponses.status(snapshot)))
+                        throw resultMismatch();
                     return snapshot;
                 }
             }
@@ -462,10 +477,13 @@ public class ChatRepository {
         }
     }
 
+    /**
+     * Reuse the stored snapshot loaded before HTTP; recheck mutable state while holding the lock.
+     */
     public SendResponse commitResult(
             String chat,
             String customerId,
-            String draft,
+            DraftView approved,
             UpdateDraftResultRequest request,
             String hash,
             VerifiedTransactionResult verified) {
@@ -474,8 +492,11 @@ public class ChatRepository {
                     var session = resultSessionForCustomer(chat, customerId, true);
                     var replay = resultReplay(chat, customerId, request.getRequestId(), hash);
                     if (replay != null) return replay;
-                    var approved =
-                            executedSnapshot(chat, customerId, draft, request.getExecutedVersion());
+                    String draft = ChatResponses.draftId(approved);
+                    if (ChatResponses.version(approved) != request.getExecutedVersion()
+                            || !DraftStatus.PENDING_CONFIRM
+                                    .name()
+                                    .equals(ChatResponses.status(approved))) throw resultMismatch();
                     if (verified == null
                             || !Objects.equals(customerId, verified.customerId())
                             || !Objects.equals(request.getTransactionId(), verified.transactionId())
@@ -505,6 +526,8 @@ public class ChatRepository {
                     var entity =
                             drafts.findByDraftIdAndChatId(draft, chat)
                                     .orElseThrow(() -> ApiException.missing(messageService));
+                    if (!entity.getTaskType().equals(approved.getTaskType()))
+                        throw resultMismatch();
                     var current = stored.draft(entity.getBodyJson());
                     if (Set.of("SUCCEEDED", "FAILED").contains(current.status()))
                         throw resultMismatch();
@@ -512,7 +535,7 @@ public class ChatRepository {
                             chat, draft, TurnState.PENDING.name()))
                         throw ApiException.pending(messageService);
                     TaskDraft terminal =
-                            fromSnapshot(approved)
+                            ChatResponses.fromSnapshot(approved)
                                     .withStatus(verified.status())
                                     .withVersion(entity.getVersion() + 1);
                     if (drafts.updateDraft(
@@ -534,23 +557,6 @@ public class ChatRepository {
                                                                 session.getCurrentDraftId(), chat)
                                                         .orElseThrow()
                                                         .getBodyJson()));
-                    Long amount =
-                            approved instanceof TransferDraft transfer
-                                    ? transfer.getAmount()
-                                    : ((TopupDraft) approved).getAmount();
-                    var receipt =
-                            new TransactionReceipt(
-                                    draft,
-                                    request.getExecutedVersion(),
-                                    TransactionReceipt.TaskTypeEnum.fromValue(
-                                            approved.getTaskType()),
-                                    verified.transactionId(),
-                                    TransactionReceipt.StatusEnum.fromValue(verified.status()),
-                                    amount,
-                                    verified.completedAt() == null
-                                            ? null
-                                            : OffsetDateTime.parse(verified.completedAt())
-                                                    .withOffsetSameInstant(ZoneOffset.UTC));
                     var assistant =
                             message(
                                     chat,
@@ -573,7 +579,7 @@ public class ChatRepository {
                                                             : "transaction.failed"),
                                     null,
                                     active,
-                                    receipt);
+                                    ChatResponses.transaction(approved, verified));
                     var response = new SendResponse(chat, List.of(assistant));
                     var turn =
                             ChatTurnEntity.builder()
@@ -593,39 +599,6 @@ public class ChatRepository {
                             != 1) throw ApiException.pending(messageService);
                     return response;
                 });
-    }
-
-    private TaskDraft fromSnapshot(DraftView view) {
-        if (view instanceof TransferDraft d)
-            return TransferDraftState.builder()
-                    .draftId(d.getDraftId())
-                    .version(d.getVersion())
-                    .status(d.getStatus())
-                    .sourceAccount(ChatResponses.storedSource(d.getSourceAccount()))
-                    .bank(
-                            d.getTargetBank() == null
-                                    ? null
-                                    : new BankInfo(
-                                            d.getTargetBank().getCode(),
-                                            d.getTargetBank().getName()))
-                    .account(d.getTargetAccount())
-                    .beneficiaryName(d.getBeneficiaryName())
-                    .amount(d.getAmount())
-                    .reference(d.getTransferContent())
-                    .build();
-        var d = (TopupDraft) view;
-        return MobileTopupDraft.builder()
-                .draftId(d.getDraftId())
-                .version(d.getVersion())
-                .status(d.getStatus())
-                .sourceAccount(ChatResponses.storedSource(d.getSourceAccount()))
-                .phoneNumber(d.getPhoneNumber())
-                .providerCode(d.getProviderCode())
-                .providerName(d.getProviderName())
-                .amount(d.getAmount())
-                .fee(d.getFee())
-                .totalAmount(d.getTotalAmount())
-                .build();
     }
 
     private static ApiException resultMismatch() {

@@ -7,10 +7,8 @@ import io.marketplace.services.chat.client.ai.AiClient;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.ErrorCode;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.topup.service.MobileTopupProcessor;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
-import io.marketplace.services.chat.feature.transfer.service.TransferProcessor;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
@@ -98,15 +96,8 @@ class ConversationOrchestratorTest {
                     new ConversationHandlerRegistry(
                             List.of(
                                     new DomesticTransferHandler(
-                                            new TransferProcessor(
-                                                    fixtures,
-                                                    TestServices.messages(),
-                                                    TestServices.draftActions())),
-                                    new MobileTopupHandler(
-                                            new MobileTopupProcessor(
-                                                    fixtures,
-                                                    TestServices.messages(),
-                                                    TestServices.draftActions())))),
+                                            TestServices.transferProcessor(fixtures)),
+                                    new MobileTopupHandler(TestServices.topupProcessor(fixtures)))),
                     TestServices.messages(),
                     new ConversationDecisionResolver(),
                     new io.marketplace.services.chat.orchestrator.handler.DraftLifecycleHandler(
@@ -193,7 +184,7 @@ class ConversationOrchestratorTest {
         assertThat(missing.draft()).isNull();
         assertThat(missing.closeDraft()).isFalse();
         assertThat(missing.text()).contains("chưa có phiếu");
-        var topup = MobileTopupDraft.builder().draftId("topup").amount(100000L).build();
+        var topup = TopupDraftState.builder().draftId("topup").amount(100000L).build();
         var mismatch = router.process("demo-alice", "cancel-other", text("Hủy chuyển tiền"), topup);
         assertThat(mismatch.draft()).isSameAs(topup);
         assertThat(mismatch.closeDraft()).isFalse();
@@ -212,17 +203,14 @@ class ConversationOrchestratorTest {
                         "phone_number", List.of(candidate("0981234567", "0981234567")),
                         "amount", List.of(candidate(50000, "50k"))));
         var result = router.process("demo-alice", "t", text("Nạp 50k cho 0981234567"), null);
-        assertThat(result.draft()).isInstanceOf(MobileTopupDraft.class);
+        assertThat(result.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(result.draft().status()).isEqualTo(DraftStatus.PENDING_CONFIRM.name());
         assertThat(calls).hasValue(1);
         var edited =
-                new MobileTopupProcessor(
-                                new Fixtures("sacompay"),
-                                TestServices.messages(),
-                                TestServices.draftActions())
+                TestServices.topupProcessor(new Fixtures("sacompay"))
                         .edit(
                                 "demo-alice",
-                                (MobileTopupDraft) result.draft(),
+                                (TopupDraftState) result.draft(),
                                 new DraftChanges()
                                         .bankCode(null)
                                         .accountNo(null)
@@ -247,7 +235,7 @@ class ConversationOrchestratorTest {
         var previous = router.process("demo-alice", "t", text("Chuyển tiền"), null).draft();
         reply("mobile.topup", "new", Map.of());
         var next = router.process("demo-alice", "t2", text("Nạp điện thoại"), previous);
-        assertThat(next.draft()).isInstanceOf(MobileTopupDraft.class);
+        assertThat(next.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(next.draft().draftId()).isNotEqualTo(previous.draftId());
         assertThat(next.closeDraft()).isTrue();
     }
@@ -287,7 +275,7 @@ class ConversationOrchestratorTest {
                 router.process("demo-alice", "transfer", text("Chuyển mẹ 500k"), null).draft();
         reply("mobile.topup", "other", Map.of());
         var result = router.process("demo-alice", "topup", text("Nạp điện thoại"), previous);
-        assertThat(result.draft()).isInstanceOf(MobileTopupDraft.class);
+        assertThat(result.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(result.draft().draftId()).isNotEqualTo(previous.draftId());
         assertThat(result.draft().amount()).isNull();
         assertThat(result.closeDraft()).isTrue();

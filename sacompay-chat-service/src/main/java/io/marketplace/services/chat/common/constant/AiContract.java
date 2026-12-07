@@ -4,6 +4,9 @@ package io.marketplace.services.chat.common.constant;
 public final class AiContract {
     private AiContract() {}
 
+    public static final String JSON_INTENT = "intent";
+    public static final String JSON_FIELDS = "fields";
+
     public static final String INTENT_TRANSFER = "transfer.domestic";
     public static final String INTENT_TOPUP = "mobile.topup";
     public static final String INTENT_UNKNOWN = "unknown";

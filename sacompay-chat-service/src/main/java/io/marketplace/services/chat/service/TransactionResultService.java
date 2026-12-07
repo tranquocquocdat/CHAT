@@ -61,7 +61,7 @@ public class TransactionResultService {
                     true);
         }
         try {
-            return repository.commitResult(chat, customerId, draft, request, hash, verified);
+            return repository.commitResult(chat, customerId, approved, request, hash, verified);
         } catch (DataIntegrityViolationException conflict) {
             linked =
                     repository.linkedResult(

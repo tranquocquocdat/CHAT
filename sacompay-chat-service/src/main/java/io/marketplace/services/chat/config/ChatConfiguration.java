@@ -17,13 +17,17 @@ public record ChatConfiguration(
         Boolean enabled,
         Boolean imageEnabled,
         @Positive Integer imageLimit,
-        @Positive Long turnTimeoutMs) {
+        @Positive Long turnTimeoutMs,
+        @Positive Long imageStorageTimeoutMs) {
 
     public ChatConfiguration {
         if (enabled == null) enabled = true;
         if (imageEnabled == null) imageEnabled = true;
         if (imageLimit == null) imageLimit = ChatProtocol.DEFAULT_IMAGE_LIMIT;
         if (turnTimeoutMs == null) turnTimeoutMs = ChatProtocol.DEFAULT_TURN_TIMEOUT_MS;
+        if (imageStorageTimeoutMs == null)
+            imageStorageTimeoutMs = ChatProtocol.DEFAULT_IMAGE_STORAGE_TIMEOUT_MS;
+        imageStorageTimeoutMs = Math.min(imageStorageTimeoutMs, Math.max(1L, turnTimeoutMs / 2));
     }
 
     public boolean isEnabled() {

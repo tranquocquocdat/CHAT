@@ -67,14 +67,20 @@ class AiProviderConfigurationTest {
         for (String provider : List.of("azure")) {
             var path = new AtomicReference<String>();
             var key = new AtomicReference<String>();
+            var requestId = new AtomicReference<String>();
+            var contentType = new AtomicReference<String>();
+            var text = new AtomicReference<String>();
             var mapper = new ObjectMapper();
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext(
                     "/",
                     exchange -> {
-                        path.set(exchange.getRequestURI().getPath());
+                        path.set(exchange.getRequestURI().getRawPath());
                         key.set(exchange.getRequestHeaders().getFirst("X-Internal-Key"));
+                        requestId.set(exchange.getRequestHeaders().getFirst("X-Request-Id"));
+                        contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
                         var request = mapper.readTree(exchange.getRequestBody());
+                        text.set(request.path("message").path("text").asText());
                         String response =
                                 "{\"schema_version\":1,\"request_id\":\"config-test\",\"intent\":\"unknown\",\"relation\":\"other\",\"change_type\":\"none\",\"language\":\"vi\",\"fields\":{},\"meta\":{\"prompt_version\":\"test\"}}";
                         byte[] bytes = mapper.writeValueAsBytes(mapper.readTree(response));
@@ -84,7 +90,8 @@ class AiProviderConfigurationTest {
                     });
             server.start();
             try {
-                String base = "http://127.0.0.1:" + server.getAddress().getPort();
+                String base =
+                        "http://127.0.0.1:" + server.getAddress().getPort() + "/tenant%20one///";
                 context()
                         .withPropertyValues(
                                 "chat.ai.provider=" + provider,
@@ -110,8 +117,12 @@ class AiProviderConfigurationTest {
                                                             .understand(payload)
                                                             .intent())
                                             .isEqualTo("unknown");
-                                    assertThat(path).hasValue("/internal/ai/v1/understand");
+                                    assertThat(path)
+                                            .hasValue("/tenant%20one/internal/ai/v1/understand");
                                     assertThat(key).hasValue("azure-private-test-key");
+                                    assertThat(requestId).hasValue("config-test");
+                                    assertThat(contentType.get()).startsWith("application/json");
+                                    assertThat(text).hasValue("Xin chào");
                                 });
             } finally {
                 server.stop(0);

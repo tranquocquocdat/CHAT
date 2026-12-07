@@ -133,7 +133,16 @@ generated source, chạy `mvn clean test-compile` rồi Reload Maven. Không t�
 thủ công trong thư mục output để chữa lỗi compile.
 
 AI Service cung cấp API nghiệp vụ HTTP. `AiHttpClient` nhận `UnderstandRequest`
-và trả `UnderstandResponse` trực tiếp; không cần lớp bọc model của Spring AI.
+và trả `UnderstandResponse` trực tiếp bằng Spring `RestClient`. URL/key/timeout
+được đọc từ `chat.ai.azure` và `chat.ai.timeout-ms` khi tạo bean trong
+`ClientConfiguration`. Không thêm dependency hoặc proxy `@HttpExchange`.
+
+`SimpleClientHttpRequestFactory` đặt timeout kết nối 3 giây và timeout đọc theo
+cấu hình. Timeout đọc áp dụng cả khi đang nhận body, tính cho mỗi lần chờ đọc;
+không phải giới hạn tổng thời gian của toàn bộ lời gọi. HTTP/JSON lỗi giữ mã
+AI hiện có; không tự retry hoặc đổi provider. JSON converter riêng giữ quy tắc
+typed/field theo intent và hỗ trợ upstream thiếu Content-Type, không sửa mapper
+của Mobile hoặc JSON lưu DB. Không dùng lớp bọc model của Spring AI.
 
 Khi IDE đang compile `target`, có thể kiểm tra bằng output riêng:
 

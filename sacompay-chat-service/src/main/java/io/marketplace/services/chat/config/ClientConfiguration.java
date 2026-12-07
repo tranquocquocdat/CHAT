@@ -2,18 +2,34 @@ package io.marketplace.services.chat.config;
 
 import io.marketplace.services.chat.client.ai.AiHttpClient;
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
+import io.marketplace.services.chat.client.storage.ImageStorageClient;
+import io.marketplace.services.chat.client.storage.LocalImageStorageClient;
 import io.marketplace.services.chat.orchestrator.ConversationHandlerRegistry;
 import io.marketplace.services.chat.utils.Json;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Configuration
 @EnableConfigurationProperties(AiProperties.class)
 public class ClientConfiguration {
+    @Bean(destroyMethod = "close")
+    ExecutorService imageStorageExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
+    }
+
+    @Bean
+    ImageStorageClient imageStorageClient(@Value("${chat.storage.directory}") String directory) {
+        return new LocalImageStorageClient(Path.of(directory));
+    }
+
     @Bean
     UnderstandRequestMapper understandRequestMapper(ConversationHandlerRegistry handlers) {
         return new UnderstandRequestMapper(handlers.enabledIntents());

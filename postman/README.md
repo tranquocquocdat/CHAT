@@ -159,3 +159,8 @@ Khi chưa có adapter tra cứu chính thức, response là 503 RESULT_LOOKUP_UN
 không có giao dịch tài chính hoặc biên nhận thành công giả. Có thể retry đồng bộ
 sau khi cấu hình adapter, không thực thi lại chuyển tiền/nạp tiền.
 
+## Đọc ảnh đã lưu
+
+Sau IMAGE, script lưu attachment.url vào samiImageUrl. Gọi bước
+`02b - Read stored original image` trước Close session, dùng cùng Authorization
+và header chuẩn. URL: `{{samiBaseUrl}}{{samiImageUrl}}`. TEXT không có bước upload.

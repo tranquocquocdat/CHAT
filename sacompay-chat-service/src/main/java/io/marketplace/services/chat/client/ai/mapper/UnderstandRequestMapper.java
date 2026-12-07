@@ -12,9 +12,9 @@ import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.DraftStatus;
-import io.marketplace.services.chat.feature.topup.model.MobileTopupDraft;
-import io.marketplace.services.chat.feature.transfer.model.TransferDraftState;
-import io.marketplace.services.chat.feature.transfer.model.TransferForm;
+import io.marketplace.services.chat.feature.topup.TopupDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferDraftState;
+import io.marketplace.services.chat.feature.transfer.TransferForm;
 import io.marketplace.services.chat.model.DraftProgress;
 import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -67,7 +67,7 @@ public final class UnderstandRequestMapper {
         var missing =
                 progress.missingFields() == null ? List.<String>of() : progress.missingFields();
         TransferDraftState transfer = draft instanceof TransferDraftState d ? d : null;
-        MobileTopupDraft topup = draft instanceof MobileTopupDraft d ? d : null;
+        TopupDraftState topup = draft instanceof TopupDraftState d ? d : null;
         var fields =
                 AiRequestTaskFields.builder()
                         .bank(transfer == null ? null : state(transfer.bank() != null))

@@ -1,5 +1,68 @@
 # Verification record
 
+## 2026-12-05: gom model theo trách nhiệm
+
+- Chuyển BankInfo, FundingAccount, FundingAccountOption sang model/banking; BeneficiaryChoice sang feature/transfer/support. Model gốc còn TaskDraft, DraftProgress, ProcessedTurn. Giữ tên class, fields, annotations và method bodies; không đổi generated model/api hoặc persistence contract.
+- Cập nhật import và tham chiếu trước đây cùng package trong TaskDraft/tests. Test ownership cấu trúc mới đã RED trước sửa, sau sửa 5/5 layout tests đạt. Review độc lập đối chiếu snapshot trước sửa xác nhận đúng 4 file di chuyển, 27 file Java thay đổi logic package/import/format, không có finding.
+- Maven fmt/verify cuối BUILD SUCCESS, exit 0: 287 tests, 0 failures/errors/skips; JAR ở .local/model-packages-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt. Cập nhật tài liệu kiến trúc/cấu trúc và handoff; không commit, restart hoặc clean target IDE. Log .local/model-packages-work/layout-red.log, layout-green.log và verify-release.log.
+
+## 2026-12-05: đồng nhất cấu trúc hai feature
+
+- Transfer/topup cùng 6 file cốt lõi: Processor, DraftUpdater, ReplyComposer, Form, DraftState, AiFields. Helper đặc thù ở support; không thêm file rỗng để cân tổng số file. Đổi MobileTopupProcessor/Form/Draft thành TopupProcessor/Form/DraftState; giữ riêng model OpenAPI và JSON lưu trữ hiện hành.
+- Hai processor cùng thứ tự process/edit/resolve. Updater có applyAi và applyChanges; processor giữ kiểm tra đầu vào, lấy nguồn, copy phiếu, tra cứu, form, policy/status/progress và ưu tiên thông báo nghiệp vụ. Logic ghép QR/ngân hàng, cập nhật null và trường nguồn được giữ.
+- Test cấu trúc mới đã thất bại trước sửa; sau sửa 4/4 layout tests đạt. Full fmt/verify BUILD SUCCESS, Maven exit 0: 287 Java tests, 0 failures/errors/skips. JAR trong .local/uniform-features-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt.
+- Review độc lập đối chiếu snapshot trước sửa không có finding; xác nhận serialization/discriminator, copy phiếu, thứ tự validation/lookup và quy tắc cập nhật giữ nguyên.
+- feature-architecture.md có mẫu sáu vai trò và quy trình thêm nghiệp vụ mới; support chỉ tạo khi cần, Q&A không có phiếu không cần form/state rỗng. Cập nhật tài liệu cấu trúc, typed flow và tên class nội bộ ở tài liệu AI/BankInfo. Không commit/restart hoặc clean target IDE. Log .local/uniform-features-work/layout-red.log, layout-green.log và verify.log.
+
+## 2026-12-05: tách cập nhật phiếu AI và soạn câu trả lời
+
+- Di chuyển nguyên thân applyAi sang TransferDraftUpdater; hai question sang TransferReplyComposer/TopupReplyComposer. Ba bean dùng Component/RequiredArgsConstructor. Processor giữ tra cứu, kiểm form, policy, status và progress; không thêm lời gọi AI, interface, DTO hoặc registry.
+- Baseline các test processor đạt trước khi sửa. 17 chỗ khởi tạo processor trong test chuyển qua factory TestServices dùng component thật, giữ nguyên BankingData của từng ca. Không thêm constructor tương thích chỉ phục vụ test vào runtime.
+- Full fmt/verify BUILD SUCCESS, Maven exit 0: 287 tests, 0 failures/errors/skips; JAR trong .local/feature-components-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt. Review độc lập xác nhận ba thân hàm giữ nguyên và không có finding.
+- Cập nhật feature-architecture.md, project-structure.md và typed-chat-flow.md. Không commit/restart hoặc thay target của IDE. Log .local/feature-components-work/baseline.log và verify.log.
+
+## 2026-12-05: chuẩn hóa SĐT và đầu số của 5 nhà mạng
+
+- Giữ Viettel, VinaPhone, MobiFone, Vietnamobile và Gmobile. Fixture test có 35 đầu số tham chiếu, bổ sung 052 và 095. Tài liệu mobile-topup.md ghi rõ 095 mới xác nhận quyền trúng đấu giá của Viettel; bảng test không xác minh thuê bao hoạt động hay khả năng nạp thực tế.
+- PhoneNumbers dùng pattern biên dịch sẵn, nhận số nội địa/+84/84/0084 và dấu cách Unicode; giữ strip() cho ký tự ngắt dòng ở hai đầu. Từ chối số sai độ dài, số cố định, mã quốc gia khác, chữ/phần mở rộng và số 11 chữ số cũ. Fixture kiểm toàn bộ số trước khi đối chiếu đầu số.
+- Không gọi tra nhà mạng khi thiếu SĐT hợp lệ. Processor dùng kết quả BankingData, không ghi đè nhà mạng sau chuyển mạng giữ số bằng bảng đầu số; null xóa provider cũ và giữ phiếu thiếu thông tin. API tra nhà mạng thực tế vẫn cần adapter nghiệp vụ, chưa gọi live trong lần kiểm tra này.
+- Các test mới đã RED trước sửa. Review độc lập phát hiện thiếu 095 và mất tương thích strip(); đều có test tái hiện rồi sửa. Ca unsupported cũ đổi từ 095 sang 055 ngoài phạm vi năm mạng, giữ nguyên kiểm tra thiếu provider.
+- Maven verify cuối BUILD SUCCESS, exit 0: 287 tests, 0 failures/errors/skips, gồm 61 tests quy tắc/processor topup. Format check đạt; JAR trong .local/mobile-prefix-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt. Log .local/mobile-prefix-work/verify-release.log, prefix-095-red.log và unicode-red.log. Không commit, restart hoặc tác động target/IntelliJ.
+
+## 2026-12-05: lập bảng tra strategy theo intent
+
+- ConversationHandlerRegistry vẫn nhận List handler từ Spring lúc khởi động, kiểm intent thiếu/trùng rồi lập bảng tra chỉ đọc Map<String, ConversationHandler> trên LinkedHashMap. find dùng get trực tiếp; danh mục enabledIntents được tính một lần, giữ thứ tự và đúng một unknown. Chi phí lookup trung bình O(1), đăng ký một lần O(n).
+- Regression với 500 handler đã RED trên implementation List: 7500 lần đọc metadata sau startup qua các lượt lookup/catalog trong test. Sau thay đổi, cùng ca kiểm thử còn 0 lần đọc metadata sau startup; kết quả routing không đổi. Kiểm null/unregistered, registered unknown, thứ tự catalog và duplicate registration đều đạt.
+- Maven fmt/verify đạt 243 tests, không failures/errors/skips, JAR trong .local/handler-index-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt. Review độc lập không có lỗi triển khai; đã sửa câu mô tả nơi bổ sung unknown trong tài liệu.
+- Không thêm abstraction, thư viện, action registry hoặc thay logic resolver/handler. Chỉ số trên là chi phí chọn handler, không phải benchmark latency toàn bộ lời gọi AI. Không commit, restart hoặc tác động target/IntelliJ. Log .local/handler-index-work/red.log và verify.log.
+
+## 2026-12-05: giảm truy vấn và mapping trong ChatRepository
+
+- Tách kiểm chủ phiên/ACTIVE khỏi đọc phiếu hiện tại. start/finish/startEdit gọi activeDraft tường minh; history/replay/close giữ kiểm quyền/trạng thái nhưng bỏ lần đọc phiếu tại bước kiểm phiên. Khóa của các mutation giữ nguyên.
+- TransactionResultService truyền snapshot đã đọc trước HTTP vào commitResult. Bên trong khóa vẫn kiểm owner, version/PENDING_CONFIRM của snapshot, ownership/loại phiếu, dữ liệu giao dịch đã xác minh, trạng thái cuối/PENDING, replay/hash/transaction liên kết và expected version khi cập nhật. Không quét lại lịch sử để tìm snapshot trong transaction ghi.
+- Chuyển fromSnapshot và receipt sang ChatResponses; giữ đủ dữ liệu chuyển tiền/nạp điện thoại và UTC. ChatRepository giảm từ 754 còn 699 dòng; không thêm class runtime, DTO, dependency hoặc bảng.
+- Hai test đếm Hibernate entity load đã thất bại trước sửa: GET history tải thêm 1 phiếu; commit kết quả mới tải lại 3 tin lịch sử trong ca kiểm thử. Sau sửa, history/replay định dạng hiện hành tải 0 phiếu tại đường đọc này, commit ca kết quả mới tải 0 tin lịch sử sau lookup. Dữ liệu cũ chỉ có tham chiếu vẫn được StoredChatJson đọc phiên bản phiếu để tái dựng; không cam kết zero-query cho đường tương thích đó.
+- Thêm case sửa phiếu trong lúc lookup: kết quả giữ amount/executedVersion đã thực thi, ghi đúng version tiếp theo. Các test kết quả đến muộn, phiên đóng, trùng/concurrent callback, lỗi xác minh, lịch sử/cursor và worker muộn vẫn đạt.
+- Maven fmt/verify đạt 241 tests, 0 failures/errors/skips; JAR ở .local/chat-repository-build. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt. Review độc lập không có material finding hoặc vấn đề tồn đọng.
+- Đây là số đo entity load trên H2 mode Oracle trong test; chưa benchmark latency/SQL execution plan trên Oracle thật. Không commit, restart, clean target IDE hoặc dừng dịch vụ/IntelliJ. Log: .local/chat-repository-work/red.log, session-tests.log, lifecycle-tests.log, verify.log.
+
+## 2026-12-05: gọi AI bằng RestClient và DTO
+
+- AiHttpClient dùng Spring RestClient, gửi UnderstandRequest trực tiếp và nhận UnderstandResponse qua bodyTo. Không thêm dependency, proxy hoặc DTO. Giữ key/header, request ID, mã lỗi, strict parsing và bỏ field ngoài intent tại converter riêng.
+- Test body chậm đã thất bại trên client cũ (quá timeout nhưng vẫn nhận thành công), đạt với timeout đọc mới. Timeout đọc tính cho mỗi lần chờ đọc, không phải tổng thời gian gọi; timeout kết nối vẫn 3 giây.
+- Review độc lập phát hiện hai lỗi tương thích; test tái hiện đều thất bại trước sửa và đạt sau sửa: URI có %20 phải giữ nguyên, HTTP 429 có Content-Type lỗi vẫn trả AI_RATE_LIMITED. Client dùng URI tuyệt đối và phân loại status trước khi đọc DTO.
+- Full Maven fmt/verify cuối đạt 238 tests, không lỗi/bỏ qua, tạo JAR trong .local/ai-restclient-build. Bộ case HTTP kiểm header/key/request ID, UTF-8, JSON lỗi/rỗng/null, intent không bật, kiểu số và field không liên quan. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt.
+- Gọi thật Azure bằng client mới: transfer.domestic/new/fill khoảng 4,5 giây; mobile.topup/new/fill khoảng 2,6 giây; prompt understand.v5. Lần đầu trong sandbox không kết nối được, hai case sau chạy với quyền mạng và đạt; credential chỉ đọc từ env/file riêng, không đưa vào source/log.
+- Cập nhật typed-chat-flow.md và service-build.md. Không đổi logic nghiệp vụ/DB, không commit/restart hoặc tác động IntelliJ. Log tại .local/ai-restclient-work: red.log, review-red.log, verify-final.log, azure-probe.log.
+
+## 2026-12-05: giảm package nhỏ và placeholder
+
+- Gom 11 class processor/form/draft/DTO/catalog vào feature/transfer và feature/topup, bỏ sáu package con service/model/dto. Test feature được gom theo cùng package, cập nhật import; không đổi logic, class name hoặc JSON annotation.
+- Bỏ consumer/specification chỉ có package-info placeholder. Gộp hai constant AiJsonField vào AiContract.JSON_INTENT/JSON_FIELDS, giữ nguyên giá trị protocol và bỏ class cũ. Luồng resolver/registry/handler/switch 4 action giữ nguyên.
+- Maven fmt/verify đạt 237 tests, không lỗi/bỏ qua. Script kiểm layout cũ thất bại vì yêu cầu placeholder; đã cập nhật theo cấu trúc được chủ dự án duyệt, bộ script/mock chạy lại 27/27 đạt. 122 hash contract/FE/AI DTO/Postman/applied migration không đổi; git diff --check đạt.
+- JAR không còn package feature cũ, AiJsonField hoặc placeholder. Clean/test-compile target mặc định đạt sau khi xác nhận không có Java dùng target. Không dừng/restart IntelliJ hay dịch vụ, không commit.
+- Cập nhật docs/project-structure.md và docs/feature-architecture.md. Log `.local/flat-features-verify.log`, `.local/flat-features-script-final.log`, `.local/flat-features-default-clean.log`.
+
 ## 2026-12-04: rút gọn constructor và dependency injection
 
 - Rà constructor của bean runtime. Json, AiClient và ChatRepository dùng @RequiredArgsConstructor; AiClient đánh @Autowired trên constructor Lombok vì còn constructor hỗ trợ standalone test, theo mẫu StoredChatJson đã có.
@@ -826,3 +889,17 @@ Chỉnh sửa UX tiếp theo: nút chọn điền câu vào ô nhập và tự g
 Bản chạy local đã restart và kiểm lại bốn ca Chrome (hai nghiệp vụ × hai kích thước), đều PASS. Confluence SRS MOBILE đã đồng bộ phiên bản 21, giữ 16 hình minh họa. Kiểm cú pháp 68 request và 116 script Postman thành công; log UI local: `.local/options-live-smoke.log`.
 
 Build Java biệt lập `.local/options-build`: 168 tests, 0 lỗi; frontend: 55 tests và production build thành công. Chrome headless kiểm chuyển tiền/nạp ở 375px và 1440px: lựa chọn → EDIT_DRAFT đúng version → màn xác nhận; nút tin cũ bị khóa, không có form trong chat. E2E dùng Azure thực, BankInfo/Bene độc lập và DB in-memory riêng; không dùng DB/IntelliJ của người dùng. Log: `.local/options-verify.log`, `.local/options-fe-tests.log`, `.local/options-fe-build.log`, `.local/options-e2e.log`. Postman đã sinh lại; không tuyên bố toàn bộ collection đã chạy live.
+
+## 2026-12-05: lưu ảnh local trước khi gửi AI
+
+- Thêm ImageStorageClient/LocalImageStorageClient trong client/storage. ChatService lưu bytes đã kiểm ảnh sau khi nhận lượt, ngoài transaction DB, rồi gửi nguyên Base64/text qua AI. PNG/JPEG được atomic write tại thư mục cấu hình; DB chỉ giữ metadata.
+- Test IMAGE đã RED vì file không tồn tại trước triển khai. Sau sửa, 29 kiểm tra storage/API đạt: bytes gốc, hai chat cùng UUID, repeat write/replay, metadata-only DB, request sai chủ/ảnh lỗi, giữ ảnh khi AI lỗi và giữ phiếu khi đĩa lỗi.
+- Full clean verify đầu đạt 298 tests; review độc lập phát hiện alias thư mục chat có thể trỏ sang chat khác trong cùng root. Test tái hiện bằng Windows junction đã RED; kiểm đường dẫn thực phải đúng chính thư mục chat đã sửa lỗi này.
+- Full fmt/verify cuối BUILD SUCCESS, Maven exit 0: 299 tests, 0 failures/errors/skips; format check đạt. JAR tại .local/image-storage-build/sacompay-chat-service-0.1.0.jar; log .local/image-storage-work/verify-release.log. Layout 5/5 đạt; 121 hash OpenAPI/AI DTO/FE/Postman/migration không đổi; git diff --check đạt.
+- Không thêm endpoint tải ảnh hoặc thay UI/lịch sử, không migration và không gọi Azure live trong lần này; API test dùng HTTP server kiểm bytes/Base64 thật. Không commit/restart hay tác động target/IntelliJ. Hướng dẫn cấu hình tại local-image-storage.md.
+## 2026-12-05: IMAGE song song upload và AI
+
+- Chỉ IMAGE submit lưu ảnh vào virtual-thread executor, AI giữ request thread để không mất customerId/ngôn ngữ. TEXT không submit lưu ảnh. Join trước transaction cuối; USER attachment.url/history/replay được ghi atomically sau fencing, không đổi bảng/migration.
+- Thêm GET ảnh private no-store qua generated OpenAPI delegate, kiểm phiên/chủ/message và path containment. Giữ nguyên request gửi AI, bổ sung optional url và snapshot OpenAPI; Postman ChatPay có 4 bước GET ảnh, Mobile Topup có 1 bước.
+- URL test đã RED trước sửa. 31 focused storage/API test đạt. Review phát hiện timeout upload dùng cả turn deadline sẽ không còn thời gian finish; test treo upload đã RED, sửa thành budget riêng mặc định 5s/tối đa nửa turn. Test upload muộn giữ nguyên DB/replay và một lần AI đạt.
+- Full fmt/verify cuối BUILD SUCCESS, exit 0: 301 tests, 0 failures/errors/skips, format đạt; .local/image-storage-work/parallel-release.log. Layout 5/5 và frontend TypeScript/Vite build đạt. Không gọi Azure/Oracle live, không commit/restart hoặc tác động IntelliJ/MCP.

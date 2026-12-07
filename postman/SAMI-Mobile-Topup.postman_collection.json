@@ -1629,9 +1629,85 @@
                   "})();"
                 ]
               }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uploaded = pm.response.json().messages?.find(m => m.role === \"USER\")?.attachment?.url;",
+                  "if (uploaded) pm.environment.set(\"samiImageUrl\", uploaded); else pm.environment.unset(\"samiImageUrl\");"
+                ]
+              }
             }
           ],
           "response": []
+        },
+        {
+          "name": "02b - Read stored original image",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{AccessToken}}"
+              },
+              {
+                "key": "Signature",
+                "value": "{{Signature}}"
+              },
+              {
+                "key": "X-RequestTime",
+                "value": "{{X-RequestTime}}"
+              },
+              {
+                "key": "X-DeviceId",
+                "value": "{{X-DeviceId}}"
+              },
+              {
+                "key": "X-TraceId",
+                "value": "{{X-TraceId}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{X-Nonce}}"
+              },
+              {
+                "key": "X-AppVersion",
+                "value": "{{X-AppVersion}}"
+              },
+              {
+                "key": "X-Device-Platform",
+                "value": "{{X-Device-Platform}}"
+              },
+              {
+                "key": "X-LanguageCode",
+                "value": "{{X-LanguageCode}}"
+              },
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{X-Forwarded-For}}"
+              },
+              {
+                "key": "User-Agent",
+                "value": "{{User-Agent}}"
+              }
+            ],
+            "url": "{{samiBaseUrl}}{{samiImageUrl}}",
+            "description": "Run immediately after IMAGE. Uses attachment.url saved from response; send the same authorization and standard headers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Original image is accessible\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Image content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(png|jpeg)/));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "03 - Close session",

@@ -42,6 +42,9 @@ chat:
       key: ${AI_INTERNAL_KEY:}
   turn-timeout-ms: ${TURN_TIMEOUT_MS:25000}
   image-limit: ${IMAGE_LIMIT_BYTES:2097152}
+  image-storage-timeout-ms: ${IMAGE_STORAGE_TIMEOUT_MS:5000}
+  storage:
+    directory: ${IMAGE_STORAGE_DIRECTORY:.local/uploads}
   security:
     mode: ${CHAT_SECURITY_MODE:jwt}
     customer-id-claim: ${JWT_CUSTOMER_ID_CLAIM:customerId}
