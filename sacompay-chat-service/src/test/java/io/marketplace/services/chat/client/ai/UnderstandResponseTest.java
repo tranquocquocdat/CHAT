@@ -81,8 +81,18 @@ class UnderstandResponseTest {
         assertTrue(fields.bank().isEmpty());
         assertTrue(fields.phoneNumber().isEmpty());
         var output =
-                new UnderstandResponse(
-                        1, "r", "unknown", "other", "none", "vi", null, null, null, null);
+                UnderstandResponse.builder()
+                        .schema_version(1)
+                        .request_id("r")
+                        .intent("unknown")
+                        .relation("other")
+                        .change_type("none")
+                        .language("vi")
+                        .fields(null)
+                        .safety(null)
+                        .image(null)
+                        .meta(null)
+                        .build();
         assertTrue(output.fields().amount().isEmpty());
         assertFalse(output.promptAttack());
         assertEquals("", output.imageStatus());

@@ -18,8 +18,10 @@ public class DraftLifecycleHandler {
         var decision = context.decision();
         String text = messages.getMessage(decision.replyKey());
         return switch (decision.action()) {
-            case KEEP_DRAFT -> new ProcessedTurn(context.previousDraft(), text);
-            case CANCEL_DRAFT -> new ProcessedTurn(null, text, true);
+            case KEEP_DRAFT ->
+                    ProcessedTurn.builder().draft(context.previousDraft()).text(text).build();
+            case CANCEL_DRAFT ->
+                    ProcessedTurn.builder().draft(null).text(text).closeDraft(true).build();
             default -> throw new IllegalArgumentException("Not a draft lifecycle action");
         };
     }

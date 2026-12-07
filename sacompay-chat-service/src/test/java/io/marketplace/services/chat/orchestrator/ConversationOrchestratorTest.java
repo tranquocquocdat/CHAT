@@ -41,23 +41,26 @@ class ConversationOrchestratorTest {
 
                     public io.marketplace.services.chat.model.ProcessedTurn handle(
                             IntentContext context) {
-                        return new io.marketplace.services.chat.model.ProcessedTurn(
-                                context.previousDraft(), "grounded answer");
+                        return io.marketplace.services.chat.model.ProcessedTurn.builder()
+                                .draft(context.previousDraft())
+                                .text("grounded answer")
+                                .build();
                     }
                 };
         response.set(
                 new AiClient.Answer(
-                        new UnderstandResponse(
-                                1,
-                                "r",
-                                "faq.answer",
-                                "other",
-                                "none",
-                                "vi",
-                                null,
-                                null,
-                                null,
-                                null),
+                        UnderstandResponse.builder()
+                                .schema_version(1)
+                                .request_id("r")
+                                .intent("faq.answer")
+                                .relation("other")
+                                .change_type("none")
+                                .language("vi")
+                                .fields(null)
+                                .safety(null)
+                                .image(null)
+                                .meta(null)
+                                .build(),
                         null));
         var orchestrator =
                 new ConversationOrchestrator(

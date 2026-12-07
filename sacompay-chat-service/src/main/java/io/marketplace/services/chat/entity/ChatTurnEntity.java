@@ -71,27 +71,6 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Column(name = "replay_json")
     private String replayJson;
 
-    public ChatTurnEntity(
-            String turnId,
-            String chatId,
-            String clientMessageId,
-            String payloadHash,
-            String attemptToken,
-            long deadline,
-            int baseVersion,
-            String userMessageId) {
-        this(
-                turnId,
-                chatId,
-                clientMessageId,
-                payloadHash,
-                attemptToken,
-                deadline,
-                null,
-                baseVersion,
-                userMessageId);
-    }
-
     @Builder
     public ChatTurnEntity(
             String turnId,

@@ -77,7 +77,11 @@ public class ChatService {
             storedImage = upload.join();
         } catch (CompletionException error) {
             log.warn("Chat image upload failed: turn_id={}", started.turn());
-            result = new ProcessedTurn(started.draft(), messages.getMessage("ai.request_failed"));
+            result =
+                    ProcessedTurn.builder()
+                            .draft(started.draft())
+                            .text(messages.getMessage("ai.request_failed"))
+                            .build();
         }
         return repository.finish(chat, customerId, started, result, storedImage);
     }
@@ -106,7 +110,10 @@ public class ChatService {
                     "Chat turn failed: turn_id={}, error_type={}",
                     started.turn(),
                     error.getClass().getSimpleName());
-            return new ProcessedTurn(started.draft(), messages.getMessage("ai.request_failed"));
+            return ProcessedTurn.builder()
+                    .draft(started.draft())
+                    .text(messages.getMessage("ai.request_failed"))
+                    .build();
         }
     }
 

@@ -38,31 +38,6 @@ public record UnderstandResponse(
         bank_resolutions = bank_resolutions == null ? List.of() : List.copyOf(bank_resolutions);
     }
 
-    public UnderstandResponse(
-            Integer schema_version,
-            String request_id,
-            String intent,
-            String relation,
-            String change_type,
-            String language,
-            AiResponseCandidateFields fields,
-            AiResponseSafety safety,
-            AiResponseImage image,
-            AiResponseMeta meta) {
-        this(
-                schema_version,
-                request_id,
-                intent,
-                relation,
-                change_type,
-                language,
-                fields,
-                safety,
-                image,
-                meta,
-                List.of());
-    }
-
     public boolean promptAttack() {
         return safety != null && safety.prompt_attack();
     }

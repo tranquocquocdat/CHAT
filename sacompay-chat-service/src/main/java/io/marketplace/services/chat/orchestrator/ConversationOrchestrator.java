@@ -30,17 +30,29 @@ public class ConversationOrchestrator {
         var active = ConversationDecisionResolver.isOpen(previous) ? previous : null;
         var answer = ai.understand(turn, input, active);
         if (answer.failed())
-            return new ProcessedTurn(previous, messages.getMessage("ai.analysis_failed"));
+            return ProcessedTurn.builder()
+                    .draft(previous)
+                    .text(messages.getMessage("ai.analysis_failed"))
+                    .build();
         var output = AiResponseMapper.control(answer.body());
         if (output.promptAttack())
-            return new ProcessedTurn(previous, messages.getMessage("ai.prompt_attack"));
+            return ProcessedTurn.builder()
+                    .draft(previous)
+                    .text(messages.getMessage("ai.prompt_attack"))
+                    .build();
         if (input.getImage() != null && output.imageStatus() != AiImageStatus.OK)
-            return new ProcessedTurn(previous, messages.getMessage("service.image_after_failures"));
+            return ProcessedTurn.builder()
+                    .draft(previous)
+                    .text(messages.getMessage("service.image_after_failures"))
+                    .build();
 
         // 2. Find the business handler for the intent returned by AI.
         var handler = handlers.find(output.intent()).orElse(null);
         if (handler == null)
-            return new ProcessedTurn(previous, messages.getMessage("greeting.welcome"));
+            return ProcessedTurn.builder()
+                    .draft(previous)
+                    .text(messages.getMessage("greeting.welcome"))
+                    .build();
         var context =
                 IntentContext.builder()
                         .customerId(customerId)

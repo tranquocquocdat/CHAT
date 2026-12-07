@@ -99,6 +99,6 @@ public class TopupProcessor {
                         ? DraftStatus.PENDING_CONFIRM.name()
                         : DraftStatus.PENDING_INPUT.name());
         draft.progress().missingFields(missing).lastQuestion(reply);
-        return new ProcessedTurn(draft, reply);
+        return ProcessedTurn.builder().draft(draft).text(reply).build();
     }
 }

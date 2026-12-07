@@ -22,7 +22,10 @@ class ConversationHandlerRegistryTest {
             }
 
             public ProcessedTurn handle(IntentContext context) {
-                return new ProcessedTurn(context.previousDraft(), "answer");
+                return ProcessedTurn.builder()
+                        .draft(context.previousDraft())
+                        .text("answer")
+                        .build();
             }
         };
     }
@@ -60,7 +63,10 @@ class ConversationHandlerRegistryTest {
                         }
 
                         public ProcessedTurn handle(IntentContext context) {
-                            return new ProcessedTurn(context.previousDraft(), "answer");
+                            return ProcessedTurn.builder()
+                                    .draft(context.previousDraft())
+                                    .text("answer")
+                                    .build();
                         }
                     });
         }

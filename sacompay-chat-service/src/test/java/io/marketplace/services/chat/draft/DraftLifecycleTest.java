@@ -174,7 +174,8 @@ class DraftLifecycleTest {
                         .totalAmount(100000L)
                         .status("PENDING_CONFIRM")
                         .build();
-        repository.finish(chat, "owner", start, new ProcessedTurn(draft, "Review"));
+        repository.finish(
+                chat, "owner", start, ProcessedTurn.builder().draft(draft).text("Review").build());
         var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
         verifiedResult(chat, id, "owner", request.getTransactionId());
         var response = results.sync(chat, id, "owner", request);
@@ -359,10 +360,11 @@ class DraftLifecycleTest {
                 chat,
                 "owner",
                 start,
-                new ProcessedTurn(
-                        TransferDraftState.builder().draftId(next).amount(900000L).build(),
-                        "Next",
-                        true));
+                ProcessedTurn.builder()
+                        .draft(TransferDraftState.builder().draftId(next).amount(900000L).build())
+                        .text("Next")
+                        .closeDraft(true)
+                        .build());
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -578,7 +580,8 @@ class DraftLifecycleTest {
                         .amount(500000L)
                         .status("PENDING_CONFIRM")
                         .build();
-        repository.finish(chat, owner, start, new ProcessedTurn(draft, "Review"));
+        repository.finish(
+                chat, owner, start, ProcessedTurn.builder().draft(draft).text("Review").build());
         return chat;
     }
 
