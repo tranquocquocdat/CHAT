@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.api.delegate;
 
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.model.api.DemoCatalog;
-import io.marketplace.services.chat.service.mock.Fixtures;
 import io.marketplace.services.chat.utils.ContextUtils;
 
 import lombok.RequiredArgsConstructor;

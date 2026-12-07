@@ -2,8 +2,8 @@ package io.marketplace.services.chat.client.ai;
 
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
-import io.marketplace.services.chat.common.constant.ErrorCode;
-import io.marketplace.services.chat.model.TaskDraft;
+import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 

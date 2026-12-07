@@ -3,7 +3,7 @@ package io.marketplace.services.chat.orchestrator;
 import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.orchestrator.handler.ConversationHandler;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;

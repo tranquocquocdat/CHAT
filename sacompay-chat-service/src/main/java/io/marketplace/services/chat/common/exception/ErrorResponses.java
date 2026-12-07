@@ -1,0 +1,31 @@
+package io.marketplace.services.chat.common.exception;
+
+import io.marketplace.services.chat.model.api.ApiErrorItem;
+import io.marketplace.services.chat.model.api.ErrorResponse;
+
+import java.util.List;
+
+/** One error contract for controllers and servlet filters. */
+public final class ErrorResponses {
+    private ErrorResponses() {}
+
+    public static ErrorResponse internal() {
+        return of(500, ErrorCode.INTERNAL_SERVER_ERROR, null);
+    }
+
+    public static ErrorResponse of(BusinessException error) {
+        if (error instanceof ApiException && error.status == 500)
+            return of(500, error.code, error.getMessage());
+        return new ErrorResponse(
+                List.of(new ApiErrorItem(error.code, error.getMessage(), error.isShowMessage())));
+    }
+
+    public static ErrorResponse of(int status, String code, String message) {
+        if (status == 500) {
+            code = ErrorCode.INTERNAL_SERVER_ERROR;
+            message = "Internal Server Error.";
+        }
+        boolean showMessage = status >= 400 && status < 500 && status != 401 && status != 403;
+        return new ErrorResponse(List.of(new ApiErrorItem(code, message, showMessage)));
+    }
+}

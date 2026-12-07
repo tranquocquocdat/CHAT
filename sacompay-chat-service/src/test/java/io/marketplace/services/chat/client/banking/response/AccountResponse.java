@@ -1,7 +1,5 @@
 package io.marketplace.services.chat.client.banking.response;
 
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
-
 import tools.jackson.databind.JsonNode;
 
 /** Wire contract of the standalone banking test server. */

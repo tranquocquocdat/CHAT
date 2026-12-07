@@ -12,11 +12,10 @@ import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.DraftStatus;
+import io.marketplace.services.chat.feature.shared.DraftProgress;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.feature.transfer.TransferForm;
-import io.marketplace.services.chat.model.DraftProgress;
-import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 
@@ -88,7 +87,9 @@ public final class UnderstandRequestMapper {
                 .missing(missing)
                 .lastQuestion(
                         new AiRequestLastQuestion(
-                                transfer != null && TransferForm.missingAllTransferDetails(missing)
+                                transfer != null
+                                                && TransferDraftState.missingAllTransferDetails(
+                                                        missing)
                                         ? List.of(
                                                 DraftField.AMOUNT,
                                                 DraftField.ACCOUNT_NO,

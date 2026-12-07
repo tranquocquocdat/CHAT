@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
+import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.common.exception.BankingFailure;
-import io.marketplace.services.chat.model.banking.Recipient;
-import io.marketplace.services.chat.service.mock.Fixtures;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -64,7 +64,7 @@ class BankingClientTest {
                                                                     + server.getAddress().getPort(),
                                                             "test-key",
                                                             1000))
-                                            .sources("demo-alice"))
+                                            .accounts("demo-alice"))
                     .isInstanceOf(RuntimeException.class);
         } finally {
             server.stop(0);
@@ -166,7 +166,7 @@ class BankingClientTest {
                                     1000));
             assertThat(fixtures.bankName("VCB")).isEqualTo("HTTP BANK");
             assertThat(fixtures.bankCode("vcb")).isEqualTo("970436");
-            assertThat(fixtures.sources("demo-alice").getFirst().balance()).isEqualTo(123456L);
+            assertThat(fixtures.accounts("demo-alice").getFirst().balance()).isEqualTo(123456L);
             assertThat(fixtures.matchingRecipients("demo-alice", "chuyển mẹ"))
                     .extracting(Recipient::account)
                     .containsExactly("001234");
@@ -176,7 +176,7 @@ class BankingClientTest {
             fail.set(true);
             assertThatThrownBy(() -> fixtures.lookup("970436", "001234"))
                     .isInstanceOf(BankingClient.Failure.class);
-            assertThatThrownBy(() -> fixtures.sources("demo-alice"))
+            assertThatThrownBy(() -> fixtures.accounts("demo-alice"))
                     .isInstanceOf(BankingFailure.class);
             assertThat(calls)
                     .anyMatch(path -> path.endsWith("/accounts"))

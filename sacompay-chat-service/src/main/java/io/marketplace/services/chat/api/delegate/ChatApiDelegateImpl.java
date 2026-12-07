@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.api.delegate;
 
 import io.marketplace.services.chat.api.ChatApiDelegate;
-import io.marketplace.services.chat.controller.advice.StrictMessageBodyAdvice;
+import io.marketplace.services.chat.common.request.InboundMessageContext;
 import io.marketplace.services.chat.model.api.HistoryPage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
@@ -9,8 +9,6 @@ import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.service.ChatService;
 import io.marketplace.services.chat.utils.ContextUtils;
-
-import jakarta.servlet.http.HttpServletRequest;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,7 +26,7 @@ import org.springframework.stereotype.Service;
 public class ChatApiDelegateImpl implements ChatApiDelegate {
     private final ChatRepository repository;
     private final ChatService service;
-    private final HttpServletRequest request;
+    private final InboundMessageContext inboundContext;
 
     @Override
     public ResponseEntity<Resource> chatMessageImage(String chat, String messageId) {
@@ -48,8 +46,7 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
     @Override
     public ResponseEntity<SendResponse> sendMessage(String chat, MessageRequest body) {
         // Keep the raw-decoded payload: generated binding alone loses omitted-vs-null presence.
-        var input = StrictMessageBodyAdvice.inbound(request);
-        return ResponseEntity.ok(service.send(chat, input));
+        return ResponseEntity.ok(service.send(chat, inboundContext.get()));
     }
 
     @Override

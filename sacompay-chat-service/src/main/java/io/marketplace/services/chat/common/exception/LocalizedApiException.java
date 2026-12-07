@@ -1,13 +1,15 @@
 package io.marketplace.services.chat.common.exception;
 
-import io.marketplace.services.chat.common.constant.ErrorCode;
-
 /** The HTTP error handler resolves this key using the request locale. */
 public final class LocalizedApiException extends ApiException {
     private final String messageKey;
 
     public LocalizedApiException(int status, String code, String messageKey) {
-        super(status, code, messageKey, false);
+        this(status, code, messageKey, false);
+    }
+
+    public LocalizedApiException(int status, String code, String messageKey, boolean retryable) {
+        super(status, code, messageKey, retryable);
         this.messageKey = messageKey;
     }
 

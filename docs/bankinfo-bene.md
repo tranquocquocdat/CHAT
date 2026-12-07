@@ -1,89 +1,53 @@
-# Kết nối BankInfo và Bene
+# Tích hợp account và bene qua client
 
-Chat có hai HTTP client riêng cho tài khoản nguồn và người thụ hưởng. Bản này
-chạy bằng **contract banking mock hiện có**, chưa phải contract API thật.
+Cập nhật 07/12/2026: processor nhận DTO trực tiếp từ các client; không đi qua facade BankingData cho account/bene.
 
 ```text
-ConversationOrchestrator → TransferProcessor / TopupProcessor
-                              ↓ BankingData
-                         Fixtures (local/demo)
-                          ├─ BankInfoClient → tài khoản nguồn, số dư
-                          ├─ BeneClient     → người thụ hưởng đã lưu
-                          └─ BankingClient → directory, tra tên, cấu hình nạp
+TransferProcessor → BankInfoClient.accounts(customerId)
+                  → BeneClient.beneficiaries(customerId)
+                  → BankingData (directory, name inquiry, policy)
+TopupProcessor    → BankInfoClient.accounts(customerId)
+                  → BankingData (provider, catalog, limits)
 ```
 
-`BankingData` là interface dữ liệu nghiệp vụ mà processor cần. `Fixtures` là
-adapter local/demo, không còn xuất hiện trong processor hoặc bước kiểm dữ liệu
-AI. Khi tích hợp hệ thống thật, có thể thay adapter mà không đổi API FE, form
-hoặc schema DB. Không cần thêm bảng chỉ để gọi hai service ngoài.
+## Cấu trúc
 
-## Contract đang chạy
+- `src/main/.../client/banking/BankInfoClient`: truy cập danh sách nguồn tiền và số dư.
+- `src/main/.../client/banking/BeneClient`: truy cập người thụ hưởng đã lưu.
+- `src/main/.../client/banking/BankingData`: các khả năng banking còn lại; đã bỏ các hàm account/bene trùng.
+- `src/main/.../client/banking/response/`: BankInfo, FundingAccount, FundingAccountOption, Beneficiary, Recipient, MobileProvider, TopupCatalog, TopupLimits.
+- `src/test/.../client/banking/mock/`: Fixtures, SacompayCatalog, FixturePhoneProviders, TestTopupCatalog.
+- HTTP mock và DTO wire riêng của HTTP mock cũng chỉ nằm trong `src/test/.../client/banking/`.
 
-| Client | Request mock | DTO ngoài → dữ liệu Chat |
-| --- | --- | --- |
-| `BankInfoClient` | `GET /mock/banking/v1/accounts?customer_id=...` | `AccountResponse(ref,display,availableBalance)` → `SourceAccountOption(ref,display,balance)` |
-| `BeneClient` | `GET /mock/banking/v1/beneficiaries?customer_id=...` | `BeneficiaryResponse(displayName,bankCode,accountNo,name)` → `Beneficiary(alias,Recipient)` |
+Mock không nằm trong JAR bàn giao. Các DTO hiện có là contract typed tối thiểu của project để chạy mock; chưa phải import từ lib nội bộ SacomPay.
 
-Response ngoài có envelope `{ "data": [...] }`. Các record response và bước
-đọc/kiểm kiểu/mapping nằm trong từng client. `BankingHttp` chỉ phụ trách HTTP,
-timeout, kiểm status/envelope; không chứa quy tắc chuyển tiền hoặc nạp điện thoại.
-STK là chuỗi để giữ số 0 đầu. Số dư phải là số nguyên không âm trong miền long;
-không chuyển chuỗi tiền, số thập phân hoặc dữ liệu thiếu thành 0.
+## Trách nhiệm
 
-`displayName` được dùng làm biệt danh để khớp câu chat; Chat cũng nhận diện
-chính xác tên chính thức đầy đủ trong c âu, không dò gần đúng theo một phần tên.
-Biệt danh trùng không được tự chọn người nhận. Tên lưu trong Bene chỉ là thông
-tin danh bạ; khi dựng phiếu, Chat vẫn tra tên chính thức bằng Name Inquiry theo
-cặp ngân hàng + STK. API này và Bank Directory giữ ở adapter mock cũ cho tới
-khi có contract xác nhận chúng thuộc service nào.
+Client trả DTO. Processor kiểm nguồn tiền, số dư/hạn mức và hoàn thiện phiếu.
+BeneficiaryOptions đối sánh biệt danh/tên trong danh bạ do BeneClient trả về; không đặt logic này trong fixture.
+Tên lưu trong danh bạ không thay thế tên chính thức từ Name Inquiry.
+customerId lấy từ ngữ cảnh xác thực, không lấy từ text hoặc field Mobile tự gửi.
+Không gửi toàn bộ danh bạ hoặc số dư sang AI. Lời gọi ngoài vẫn nằm ngoài transaction DB.
 
-## Cấu hình YAML
+## Thay mock bằng core lib
 
-Trong `sacompay-chat-service/src/main/resources/application.yml`:
+Đăng ký implementation/bean của BankInfoClient và BeneClient gọi service trong core.
+Nếu DTO lib tương thích thì dùng trực tiếp khi wiring; nếu khác, map một lần tại client.
+Không thêm facade chuyển tiếp account/bene hoặc viết lại HTTP/auth/timeout mà core đã xử lý.
+BankingData chỉ là điểm nối cho directory/name inquiry/provider/policy còn chưa có lib thật.
+Không sửa contract Mobile/AI hoặc schema DB để thay implementation.
 
-| Thuộc tính | Biến môi trường | Mặc định demo |
-| --- | --- | --- |
-| `chat.bank-info.base-url` | `BANK_INFO_BASE_URL` | `BANKING_BASE_URL`, hoặc rỗng |
-| `chat.bank-info.key` | `BANK_INFO_KEY` | `BANKING_MOCK_KEY`, hoặc key giả demo |
-| `chat.bank-info.timeout-ms` | `BANK_INFO_TIMEOUT_MS` | `BANKING_TIMEOUT_MS`, hoặc 2000 |
-| `chat.bene.base-url` | `BENE_BASE_URL` | `BANKING_BASE_URL`, hoặc rỗng |
-| `chat.bene.key` | `BENE_KEY` | `BANKING_MOCK_KEY`, hoặc key giả demo |
-| `chat.bene.timeout-ms` | `BENE_TIMEOUT_MS` | `BANKING_TIMEOUT_MS`, hoặc 2000 |
+## Chuẩn bị gọi song song
 
-Hai URL/key/timeout có thể đặt độc lập. Header đang dùng là `X-Internal-Key`
-theo contract mock. Client không gửi key AI hay tự forward JWT của FE.
-`BANKING_BASE_URL` vẫn điều khiển directory, name inquiry và cấu hình nạp.
+Giữ port đồng bộ, orchestration ở processor. Danh bạ được lấy tối đa một lần mỗi
+lượt và truyền vào helper dưới dạng DTO. Xem [quy hoạch concurrency](client-concurrency.md)
+cho nhóm lời gọi độc lập, context, timeout và điểm join. Chưa bật parallel banking.
 
-Chạy bằng `scripts/start-banking-demo.ps1` như trước: cả hai client tự dùng
-`BANKING_BASE_URL=http://127.0.0.1:8092`. Nếu chạy main bằng IntelliJ và muốn
-gọi HTTP mock, khởi động `node banking-mock/server.mjs`, đặt `BANKING_BASE_URL`
-trong Run Configuration. Nếu không cấu hình URL, adapter local/demo vẫn dùng
-snapshot fixture để giữ đường chạy local cũ.
+## Chạy kiểm thử
 
-Không fallback khi URL đã được cấu hình nhưng upstream lỗi. Danh sách rỗng
-hợp lệ khác timeout/401/5xx hoặc JSON sai. Lỗi xử lý lượt giữ nguyên phiếu trước
-đó và trả tin nhắn lỗi; cùng client ID replay phản hồi đã lưu theo flow hiện tại.
-
-## Quyền sở hữu và số dư
-
-- Owner lấy từ ngữ cảnh xác thực của Chat; FE không được chọn customer ID của
-  request banking. Mock dùng owner demo trực tiếp làm `customer_id`.
-- Mỗi lượt xử lý phiếu tải lại tài khoản nguồn. Chỉ dùng ref có trong danh sách
-  của khách; số dư/display lấy từ response mới, không lấy từ FE/phiếu cũ.
-- Nếu nguồn bị xóa hoặc không còn được trả về sau bước kiểm form, phiếu thiếu
-  nguồn tiền và chưa được xác nhận; không dereference null.
-- HTTP nằm ngoài transaction DB. Không cache số dư hoặc danh bạ theo biến toàn
-  cục; không gửi tài khoản nguồn, số dư hay toàn bộ danh bạ sang AI.
-- Bản demo không thực thi tiền. Khi nối nghiệp vụ thật, phải xác thực lại và
-  kiểm số dư/hạn mức tại thời điểm xác nhận giao dịch.
-
-## Khi có API thật
-
-Cần curl/OpenAPI cho method/path, envelope, phân trang, mã lỗi, xác thực và
-mapping khách đã đăng nhập sang customer ID. Cần biết tiền tệ, trạng thái được
-phép ghi nợ, ý nghĩa số dư và service cung cấp tra tên/directory. Sau đó cập nhật
-DTO/mapper/auth của từng client và adapter `BankingData`; không chỉ đổi URL
-nếu response thực tế khác mock. Không dùng token demo cho production.
-
-Postman mock hiện có tiếp tục dùng được vì endpoint không đổi; xem
-[collection và cách chạy](banking-mock.md).
+Dùng LocalChatApplication trong test source với profile local/debug.
+Fixtures cung cấp trực tiếp cả ba port để chạy local và unit test.
+HTTP mock tùy chọn vẫn giữ URL/key/timeout riêng của account và bene trong test YAML:
+`chat.bank-info.*`, `chat.bene.*`; banking directory dùng `chat.banking.*`.
+Không fallback sang fixture sau lỗi HTTP khi endpoint đã được bật.
+Xem [HTTP banking mock](banking-mock.md) cho endpoint và bộ Postman kiểm thử.

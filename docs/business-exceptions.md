@@ -1,6 +1,8 @@
 # Exception nghiệp vụ
 
-Service ném exception; `ApiErrors` tự chuyển thành response OpenAPI `ErrorResponse`.
+Service ném exception; `ApiExceptionHandler` tự chuyển thành response OpenAPI `ErrorResponse`.
+Mã lỗi, exception, handler và factory `ErrorResponses` nằm chung trong `common/exception`.
+Factory dùng chung cho servlet filter và handler; không có controller lỗi riêng.
 
 ```java
 import io.marketplace.services.chat.common.exception.ForbiddenException;

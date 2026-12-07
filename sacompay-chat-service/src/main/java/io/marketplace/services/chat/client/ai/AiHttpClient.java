@@ -4,12 +4,14 @@ import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.common.constant.DraftField;
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.constant.IntegrationContract;
+import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.utils.Json;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -37,6 +39,7 @@ import java.time.Duration;
 import java.util.*;
 
 /** Typed HTTP client for the Azure business API; no model framework or chat memory. */
+@Slf4j
 public final class AiHttpClient {
     private static final Validator PAYLOAD_VALIDATOR =
             Validation.buildDefaultValidatorFactory().getValidator();
@@ -102,6 +105,10 @@ public final class AiHttpClient {
                                                     });
                                         return response.bodyTo(UnderstandResponse.class);
                                     });
+            log.debug(
+                    "AI understand response: requestId={}, response={}",
+                    payload.requestId(),
+                    output);
             if (output == null
                     || !PAYLOAD_VALIDATOR.validate(output).isEmpty()
                     || !payload.requestId().equals(output.request_id())

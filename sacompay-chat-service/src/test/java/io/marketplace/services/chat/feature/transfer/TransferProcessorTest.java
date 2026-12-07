@@ -5,15 +5,15 @@ import static org.assertj.core.api.Assertions.*;
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
+import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.common.exception.ApiException;
-import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
-import io.marketplace.services.chat.model.banking.Recipient;
-import io.marketplace.services.chat.service.mock.Fixtures;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,10 +95,10 @@ class TransferProcessorTest {
         var data =
                 new Fixtures("legacy") {
                     @Override
-                    public io.marketplace.services.chat.model.banking.BankInfo bankByNapasCode(
-                            String code) {
+                    public io.marketplace.services.chat.client.banking.response.BankInfo
+                            bankByNapasCode(String code) {
                         return "970436".equals(code)
-                                ? new io.marketplace.services.chat.model.banking.BankInfo(
+                                ? new io.marketplace.services.chat.client.banking.response.BankInfo(
                                         "PROVIDER-VCB", "Vietcombank")
                                 : null;
                     }
@@ -286,7 +286,7 @@ class TransferProcessorTest {
         var unavailable =
                 new Fixtures("legacy") {
                     @Override
-                    public List<FundingAccountOption> sources(String owner) {
+                    public List<FundingAccountOption> accounts(String owner) {
                         return List.of();
                     }
                 };
@@ -773,7 +773,7 @@ class TransferProcessorTest {
         var reserveFirst =
                 new Fixtures("legacy") {
                     @Override
-                    public List<FundingAccountOption> sources(String owner) {
+                    public List<FundingAccountOption> accounts(String owner) {
                         return List.of(
                                 new FundingAccountOption("source-reserve", "Reserve", 200000000));
                     }
@@ -805,7 +805,7 @@ class TransferProcessorTest {
                         text("Chuyen me 500k"),
                         null,
                         ai("new", Map.of("amount", List.of(candidate(500000, "500k")))));
-        var wire = json.valueToTree(ChatResponses.draft(result.draft()));
+        var wire = json.valueToTree(ChatMapper.draft(result.draft()));
         assertThat(wire.path("beneficiaryOptions").size()).isEqualTo(2);
         assertThat(wire.path("beneficiaryName").isNull()).isTrue();
         assertThat(wire.path("amount").asLong()).isEqualTo(500000);
@@ -841,8 +841,8 @@ class TransferProcessorTest {
                                 "demo-alice",
                                 pending,
                                 new DraftChanges()
-                                        .bankCode(selected.bankCode())
-                                        .accountNo(selected.accountNo())
+                                        .bankCode(selected.getBankCode())
+                                        .accountNo(selected.getAccountNo())
                                         .amount(null)
                                         .reference(null)
                                         .sourceAccountRef(null)

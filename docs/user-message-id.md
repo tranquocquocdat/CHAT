@@ -35,16 +35,11 @@ Chống trùng lượt vẫn là unique `(chat_id,client_message_id)` cộng pay
 Một UUID có thể xuất hiện ở hai phiên độc lập; cùng UUID và payload khác trong
 một phiên trả 409. Trùng ID với tin có sẵn trong phiên cũng bị từ chối.
 
-`chat_turn.user_message_id` là liên kết vật lý đến dòng tin USER, vẫn cần để tiếp
-quản lượt cũ. Với tin mới, giá trị này bằng client_message_id. Với dữ liệu cũ, hai
-giá trị có thể khác nhau; không xóa hoặc ghi lại lịch sử/replay JSON để đổi ID.
+`chat_turn.user_message_id` trỏ tới dòng USER của cùng phiên và bằng UUID client.
+Cursor dùng khóa vật lý `(created_at,message_id)`; client không tự dựng cursor.
 
-StoredChatJson đọc tin USER cũ có clientMessageId/client_msg_id thành messageId
-thống nhất; tin cũ không có ID client giữ messageId đã lưu. Cursor opaque dựa trên
-dòng DB thực nên vẫn đọc được trang tiếp theo. Client không tự dựng cursor.
-Tin cũ có client ID không phải UUID vẫn đọc được, nhưng gửi lại request không đạt
-quy tắc UUID mới sẽ bị HTTP 400; dùng phiên bản API cũ nếu cần replay loại request đó.
-
-Không sửa changeset đã áp dụng. Giữ bốn bảng, các transaction ngắn, attempt/version
-và chính sách idempotency hiện có. Trước khi nâng DB đang chạy cần sao lưu, dừng
-instance cũ và chạy cùng một phiên bản ứng dụng sau migration.
+Theo xác nhận ngày 07/12/2026: chưa go-live, chưa có dữ liệu cần hỗ trợ định dạng
+cũ. `ChatMapper` đọc trực tiếp response hiện hành và lấy ID/thời gian từ entity;
+không còn đổi clientMessageId/client_msg_id trong JSON cũ thành messageId.
+Giữ nguyên changeset Liquibase và cơ chế chống trùng/attempt/version. Không tự
+xóa dữ liệu hoặc reset DB local khi refactor.

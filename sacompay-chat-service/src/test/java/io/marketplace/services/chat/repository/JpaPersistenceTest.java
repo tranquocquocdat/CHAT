@@ -8,9 +8,9 @@ import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
@@ -29,7 +29,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.concurrent.*;
 
 @SpringBootTest(
@@ -113,7 +112,7 @@ class JpaPersistenceTest {
                         first,
                         ProcessedTurn.builder().draft(draft).text("Review").build());
         var snapshot = response.getMessages().getLast().getDraft();
-        assertThat(ChatResponses.version(snapshot)).isEqualTo(1);
+        assertThat(ChatMapper.version(snapshot)).isEqualTo(1);
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
                 .isEqualTo(draft.draftId());
 
@@ -249,74 +248,39 @@ class JpaPersistenceTest {
     }
 
     @Test
-    void legacyHistoryAndReplayOmitEmbeddedBankCatalogWithoutRewritingStoredMessages() {
-        String chat = Json.id(), message = Json.id(), turn = Json.id();
-        String legacy =
-                """
-                {"blocks":[{"type":"transfer_draft","draft":{
-                  "draft_id":"legacy-draft","version":1,
-                  "target_bank":{"code":"970436","name":"Vietcombank"},
-                  "bank_options":[{"code":"970436","name":"Vietcombank"}]
-                }}]}
-                """;
-        String legacyReplay =
-                json.write(
-                        Map.of(
-                                "blocks", json.node(legacy).get("blocks"),
-                                "assistant_message", json.node(legacy),
-                                "active_draft", Map.of("draft_id", "legacy-draft", "version", 1),
-                                "draft_status", "PENDING_INPUT"));
-        new TransactionTemplate(manager)
-                .executeWithoutResult(
-                        status -> {
-                            sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
-                            messages.saveAndFlush(
-                                    new ChatMessageEntity(message, chat, 123, legacy));
-                            turns.saveAndFlush(
-                                    ChatTurnEntity.builder()
-                                            .turnId(turn)
-                                            .chatId(chat)
-                                            .clientMessageId("legacy-client")
-                                            .payloadHash("hash")
-                                            .attemptToken("attempt")
-                                            .deadline(Long.MAX_VALUE)
-                                            .baseVersion(0)
-                                            .userMessageId(message)
-                                            .build());
-                            turns.complete(turn, "attempt", legacyReplay);
-                        });
-        assertThat(json.write(repository.history(chat, "owner", 20, null)))
-                .doesNotContain("\"bank_options\"")
-                .contains("Vietcombank");
-        var projected = repository.replay(chat, "owner", "legacy-client", "hash");
-        assertThat(json.node(json.write(projected)).has("blocks")).isFalse();
-        assertThat(projected.getMessages()).hasSize(1);
-        assertThat(ChatResponses.draftId(projected.getMessages().getFirst().getDraft()))
-                .isEqualTo("legacy-draft");
-        assertThat(ChatResponses.version(projected.getMessages().getFirst().getDraft()))
-                .isEqualTo(1);
-        assertThat(json.write(projected))
-                .doesNotContain("\"bank_options\"")
-                .contains("Vietcombank");
-        var replay =
-                repository.start(
+    void historyAndReplayReadTheSameTypedSnapshotWithoutRewritingStoredJson() {
+        String chat = repository.open("owner").getChatId();
+        String client = Json.id();
+        var start = repository.start(chat, "owner", text(client, "transfer"), "hash");
+        var draft = TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
+        var response =
+                repository.finish(
                         chat,
                         "owner",
-                        new MessageRequest("legacy-client", null)
-                                .text(null)
-                                .language(null)
-                                .image(null),
-                        "hash");
-        assertThat(json.write(replay.replay())).doesNotContain("\"bank_options\"");
-        assertThat(messages.findByMessageIdAndChatId(message, chat).orElseThrow().getBodyJson())
-                .isEqualTo(legacy);
-        assertThat(turns.findById(turn).orElseThrow().getReplayJson()).isEqualTo(legacyReplay);
+                        start,
+                        ProcessedTurn.builder().draft(draft).text("Review").build());
+        var row =
+                messages.findByMessageIdAndChatId(
+                                response.getMessages().getLast().getMessageId(), chat)
+                        .orElseThrow();
+        String saved = row.getBodyJson();
+        var history = repository.history(chat, "owner", 2, null);
+        assertThat(history.getItems()).containsExactlyElementsOf(response.getMessages());
+        assertThat(history.getHasMore()).isTrue();
+        assertThat(repository.history(chat, "owner", 2, history.getNextCursor()).getItems())
+                .hasSize(1);
+        assertThat(repository.replay(chat, "owner", client, "hash")).isEqualTo(response);
+        assertThat(
+                        messages.findByMessageIdAndChatId(row.getMessageId(), chat)
+                                .orElseThrow()
+                                .getBodyJson())
+                .isEqualTo(saved);
     }
 
     @Test
     void aNewEntityWithAnExistingIdCannotOverwriteMessagesOrTheCurrentDraft() {
         String chat = Json.id(), message = Json.id(), draft = Json.id();
-        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        sessions.saveAndFlush(ChatSessionEntity.builder().chatId(chat).customerId("owner").build());
         messages.saveAndFlush(new ChatMessageEntity(message, chat, 123, "original"));
         drafts.saveAndFlush(new TaskDraftEntity(draft, chat, 1, "original", "transfer.domestic"));
         assertThatThrownBy(
@@ -338,8 +302,9 @@ class JpaPersistenceTest {
     @Test
     void draftUpdatesRequireTheOwningChatAndExpectedVersion() {
         String chat = Json.id(), otherChat = Json.id(), draft = Json.id();
-        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
-        sessions.saveAndFlush(new ChatSessionEntity(otherChat, "other-owner"));
+        sessions.saveAndFlush(ChatSessionEntity.builder().chatId(chat).customerId("owner").build());
+        sessions.saveAndFlush(
+                ChatSessionEntity.builder().chatId(otherChat).customerId("other-owner").build());
         drafts.saveAndFlush(new TaskDraftEntity(draft, chat, 1, "original", "transfer.domestic"));
         assertThat(drafts.updateDraft(draft, otherChat, 1, 2, "foreign")).isZero();
         assertThat(drafts.updateDraft(draft, chat, 2, 3, "stale")).isZero();
@@ -358,7 +323,8 @@ class JpaPersistenceTest {
         var tx = new TransactionTemplate(manager);
         tx.executeWithoutResult(
                 status -> {
-                    sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+                    sessions.saveAndFlush(
+                            ChatSessionEntity.builder().chatId(chat).customerId("owner").build());
                     messages.saveAndFlush(new ChatMessageEntity("m-" + chat, chat, 123, body));
                 });
         assertThat(messages.findByMessageIdAndChatId("m-" + chat, chat).orElseThrow().getBodyJson())
@@ -378,34 +344,6 @@ class JpaPersistenceTest {
     }
 
     @Test
-    void oldUserIdsNormalizeWithoutRewritingRowsAndCursorKeepsThePhysicalKey() {
-        String chat = repository.open("owner").getChatId();
-        String client = Json.id();
-        String physical = Json.id();
-        long time = System.currentTimeMillis() + 10000;
-        String legacy =
-                "{\"messageId\":\""
-                        + physical
-                        + "\",\"role\":\"USER\",\"clientMessageId\":\""
-                        + client
-                        + "\",\"text\":\"hello\",\"draft\":null}";
-        messages.saveAndFlush(new ChatMessageEntity(physical, chat, time, legacy));
-        messages.saveAndFlush(
-                new ChatMessageEntity(
-                        Json.id(),
-                        chat,
-                        time + 1,
-                        "{\"role\":\"SAMI\",\"text\":\"reply\",\"draft\":null}"));
-        var page = repository.history(chat, "owner", 2, null);
-        assertThat(page.getItems().getFirst().getMessageId()).isEqualTo(client);
-        assertThat(page.getHasMore()).isTrue();
-        assertThat(repository.history(chat, "owner", 2, page.getNextCursor()).getItems())
-                .hasSize(1);
-        assertThat(messages.findByMessageIdAndChatId(physical, chat).orElseThrow().getBodyJson())
-                .isEqualTo(legacy);
-    }
-
-    @Test
     void userIdIsClientUuidAndIsScopedToTheChat() {
         String client = Json.id();
         String first = repository.open("owner").getChatId();
@@ -422,7 +360,7 @@ class JpaPersistenceTest {
     @Test
     void databaseSessionLockSerializesSeparateTransactions() throws Exception {
         String chat = Json.id();
-        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        sessions.saveAndFlush(ChatSessionEntity.builder().chatId(chat).customerId("owner").build());
         var locked = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var waiting = new CountDownLatch(1);
@@ -474,7 +412,7 @@ class JpaPersistenceTest {
     @Test
     void takeoverAndCompletionAreFencedByAttemptOwnership() {
         String chat = Json.id(), turn = Json.id(), user = Json.id();
-        sessions.saveAndFlush(new ChatSessionEntity(chat, "owner"));
+        sessions.saveAndFlush(ChatSessionEntity.builder().chatId(chat).customerId("owner").build());
         messages.saveAndFlush(new ChatMessageEntity(user, chat, 123, "{}"));
         turns.saveAndFlush(
                 ChatTurnEntity.builder()

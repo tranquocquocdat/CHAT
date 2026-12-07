@@ -2,19 +2,22 @@ package io.marketplace.services.chat.feature.transfer;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.BankInfoClient;
 import io.marketplace.services.chat.client.banking.BankingData;
+import io.marketplace.services.chat.client.banking.BeneClient;
+import io.marketplace.services.chat.client.banking.response.BankInfo;
+import io.marketplace.services.chat.client.banking.response.Beneficiary;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
+import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.transfer.support.BeneficiaryOptions;
-import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.BankInfo;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
-import io.marketplace.services.chat.model.banking.Recipient;
 import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
 
@@ -31,6 +34,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TransferProcessor {
     private final BankingData banking;
+    private final BankInfoClient accountClient;
+    private final BeneClient beneClient;
     private final MessageService messages;
     private final DraftActions draftActions;
     private final TransferDraftUpdater draftUpdater;
@@ -41,8 +46,7 @@ public class TransferProcessor {
             MessageRequest input,
             TransferDraftState previous,
             UnderstandResponse ai) {
-        List<Recipient> recipients = List.of();
-        var accounts = banking.sources(customerId);
+        var accounts = accountClient.accounts(customerId);
         var draft =
                 previous == null
                         ? TransferDraftState.builder()
@@ -52,38 +56,46 @@ public class TransferProcessor {
                                 .build()
                         : previous.copy();
         draftUpdater.applyAi(draft, input, ai);
-        if (draft.bank() == null
-                && draft.account() == null
-                && AiResponseMapper.recipientUnspecified(ai)) {
-            recipients =
-                    banking.matchingRecipients(customerId, Objects.toString(input.getText(), ""));
-            if (recipients.size() == 1) {
-                var recipient = recipients.getFirst();
-                draft.bank(bank(recipient.bank())).account(recipient.account());
-            }
-        }
-        return resolve(customerId, draft, accounts, recipients);
+        String recipientText =
+                draft.bank() == null
+                                && draft.account() == null
+                                && AiResponseMapper.recipientUnspecified(ai)
+                        ? Objects.toString(input.getText(), "")
+                        : null;
+        return resolve(customerId, draft, accounts, recipientText);
     }
 
     public ProcessedTurn edit(
             String customerId, TransferDraftState previous, DraftChanges changes) {
         if (previous == null) throw ApiException.stale(messages);
         draftActions.validateChanges(changes, TaskType.TRANSFER);
-        var accounts = banking.sources(customerId);
+        var accounts = accountClient.accounts(customerId);
         var draft = previous.copy();
         draftUpdater.applyChanges(draft, changes, accounts);
 
-        return resolve(customerId, draft, accounts, List.of());
+        return resolve(customerId, draft, accounts, null);
     }
 
     private ProcessedTurn resolve(
             String customerId,
             TransferDraftState draft,
             List<FundingAccountOption> accounts,
-            List<Recipient> recipients) {
+            String recipientText) {
         draft.reference(content(draft.reference()));
-        draft.beneficiaryOptions(
-                BeneficiaryOptions.forDraft(banking, customerId, draft, recipients));
+        // Read Bene once here; matching and option helpers receive the same snapshot.
+        List<Beneficiary> saved =
+                recipientText != null || BeneficiaryOptions.needsOptions(draft)
+                        ? List.copyOf(beneClient.beneficiaries(customerId))
+                        : List.of();
+        List<Recipient> recipients =
+                recipientText == null
+                        ? List.of()
+                        : BeneficiaryOptions.matchingRecipients(saved, recipientText);
+        if (recipients.size() == 1) {
+            var recipient = recipients.getFirst();
+            draft.bank(bank(recipient.bank())).account(recipient.account());
+        }
+        draft.beneficiaryOptions(BeneficiaryOptions.forDraft(banking, saved, draft, recipients));
         draft.beneficiaryName(null);
         if (draft.bank() != null && draft.account() != null) {
             var official = banking.lookup(draft.bankCode(), draft.account());
@@ -97,8 +109,7 @@ public class TransferProcessor {
                                 .findFirst()
                                 .orElse(null);
         draft.sourceAccount(source == null ? null : source.summary());
-        var form = TransferForm.from(draft);
-        var missing = form.missingFields();
+        var missing = draft.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
             if (source == null) policy = messages.getMessage("transfer.source_unavailable");

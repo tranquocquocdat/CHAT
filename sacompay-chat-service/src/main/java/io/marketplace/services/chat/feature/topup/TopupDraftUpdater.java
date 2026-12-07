@@ -2,9 +2,9 @@ package io.marketplace.services.chat.feature.topup;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import org.springframework.stereotype.Component;

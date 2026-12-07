@@ -5,18 +5,18 @@ import crypto from 'node:crypto';
 const root='sacompay-chat-service';
 test('shared workflow models and business-specific models have clear ownership',()=>{
  const base=root+'/src/main/java/io/marketplace/services/chat/';
- const direct=fs.readdirSync(base+'model',{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.java')).map(e=>e.name).sort();
+ const direct=fs.readdirSync(base+'feature/shared',{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.java')).map(e=>e.name).sort();
  assert.deepEqual(direct,['DraftProgress.java','ProcessedTurn.java','TaskDraft.java']);
- for(const name of ['BankInfo','FundingAccount','FundingAccountOption','Beneficiary','Recipient','MobileProvider'])assert.ok(fs.existsSync(base+'model/banking/'+name+'.java'),name);
- assert.ok(fs.existsSync(base+'feature/transfer/support/BeneficiaryChoice.java'));
+ for(const name of ['BankInfo','FundingAccount','FundingAccountOption','Beneficiary','Recipient','MobileProvider'])assert.ok(fs.existsSync(base+'client/banking/response/'+name+'.java'),name);
+ assert.ok(!fs.existsSync(base+'feature/transfer/support/BeneficiaryChoice.java'));
 });
-test('transfer and topup share the same six core feature roles',()=>{
- const roles=['AiFields','DraftState','DraftUpdater','Form','Processor','ReplyComposer'];
+test('transfer and topup share the same five core feature roles',()=>{
+ const roles=['AiFields','DraftState','DraftUpdater','Processor','ReplyComposer'];
  for(const [feature,prefix] of [['transfer','Transfer'],['topup','Topup']]){
    const dir=root+'/src/main/java/io/marketplace/services/chat/feature/'+feature;
    const actual=fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.java')).map(e=>e.name).sort();
    assert.deepEqual(actual,roles.map(role=>prefix+role+'.java').sort(),feature);
-   assert.ok(fs.statSync(dir+'/support').isDirectory(),feature+' support');
+   if(feature==='transfer') assert.ok(fs.statSync(dir+'/support').isDirectory(),feature+' support');
  }
 });
 test('handwritten Java uses imports rather than inline application class paths',()=>{
@@ -28,7 +28,7 @@ test('handwritten Java uses imports rather than inline application class paths',
 });
 test('BE follows the SacomPay package layout and generated model configuration',()=>{
  const base=root+'/src/main/java/io/marketplace/services/chat/';
- for(const folder of ['api/delegate','controller','service','orchestrator/handler','feature/transfer','feature/topup','client/ai','repository','entity','mapper','model','config','common','utils'])assert.ok(fs.statSync(base+folder).isDirectory(),folder);
+ for(const folder of ['api/delegate','common/exception','common/request','service','orchestrator/handler','feature/transfer','feature/topup','client/ai','repository','entity','mapper','feature/shared','config','common','utils'])assert.ok(fs.statSync(base+folder).isDirectory(),folder);
  for(const folder of ['consumer','specification','feature/transfer/service','feature/transfer/model','feature/transfer/dto','feature/topup/service','feature/topup/model','feature/topup/dto'])assert.ok(!fs.existsSync(base+folder),folder);
  assert.ok(fs.existsSync(base+'ChatApplication.java'));
  assert.match(fs.readFileSync(root+'/pom.xml','utf8'),/<modelPackage>io.marketplace.services.chat.model.api<\/modelPackage>/);
@@ -38,4 +38,17 @@ test('historical Liquibase changesets keep their exact content and identity',()=
  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(old)).digest('hex'),'ff5b4b3d397047275d6950712987f998d7cef9d66d711918ed13e6c0a6b1d5e6');
  assert.match(fs.readFileSync(old,'utf8'),/logicalFilePath="db\/changelog\/db.changelog-master.xml"/);
  assert.match(fs.readFileSync(root+'/src/main/resources/application.yml','utf8'),/db\/liquibase\/changelog\/liquibase-changelog.xml/);
+});
+
+test('banking fixture implementation stays on the test client side',()=>{
+ const path=root+'/src/test/java/io/marketplace/services/chat/';
+ assert.ok(fs.existsSync(path+'client/banking/mock/Fixtures.java'));
+ assert.ok(!fs.existsSync(path+'service/mock'));
+});
+
+test('error handling is centralized and no handwritten controller package remains',()=>{
+ const base=root+'/src/main/java/io/marketplace/services/chat/';
+ assert.ok(!fs.existsSync(base+'controller'));
+ for(const name of ['ErrorCode','ErrorResponses','ApiExceptionHandler'])assert.ok(fs.existsSync(base+'common/exception/'+name+'.java'),name);
+ for(const name of ['StrictMessageBodyAdvice','StrictLifecycleBodyAdvice'])assert.ok(fs.existsSync(base+'common/request/'+name+'.java'),name);
 });

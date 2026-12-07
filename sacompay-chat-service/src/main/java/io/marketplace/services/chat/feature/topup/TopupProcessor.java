@@ -1,15 +1,16 @@
 package io.marketplace.services.chat.feature.topup;
 
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.BankInfoClient;
 import io.marketplace.services.chat.client.banking.BankingData;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
 import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
 
@@ -24,6 +25,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class TopupProcessor {
     private final BankingData banking;
+    private final BankInfoClient accountClient;
     private final MessageService messages;
     private final DraftActions draftActions;
     private final TopupDraftUpdater draftUpdater;
@@ -34,7 +36,7 @@ public class TopupProcessor {
             MessageRequest input,
             TopupDraftState previous,
             UnderstandResponse ai) {
-        var accounts = banking.sources(customerId);
+        var accounts = accountClient.accounts(customerId);
         var draft =
                 previous == null
                         ? TopupDraftState.builder()
@@ -50,7 +52,7 @@ public class TopupProcessor {
     public ProcessedTurn edit(String customerId, TopupDraftState previous, DraftChanges changes) {
         if (previous == null) throw ApiException.stale(messages);
         draftActions.validateChanges(changes, TaskType.TOPUP);
-        var accounts = banking.sources(customerId);
+        var accounts = accountClient.accounts(customerId);
         var draft = previous.copy();
         draftUpdater.applyChanges(draft, changes, accounts);
 
@@ -59,7 +61,10 @@ public class TopupProcessor {
 
     private ProcessedTurn resolve(
             String customerId, TopupDraftState draft, List<FundingAccountOption> accounts) {
+        // Independent reads once the phone is known; mutate the draft after both return.
         var catalog = banking.topupCatalog();
+        var provider =
+                draft.phoneNumber() == null ? null : banking.mobileProvider(draft.phoneNumber());
         draft.amountOptions(catalog.amounts())
                 .defaultAmount(
                         catalog.defaultAmount() != null
@@ -68,8 +73,6 @@ public class TopupProcessor {
                                 : null);
         if (draft.amount() != null && !catalog.amounts().contains(draft.amount()))
             draft.amount(null);
-        var provider =
-                draft.phoneNumber() == null ? null : banking.mobileProvider(draft.phoneNumber());
         var source =
                 draft.sourceAccount() == null
                         ? null
@@ -83,8 +86,7 @@ public class TopupProcessor {
                 .fee(catalog.fee())
                 .totalAmount(total)
                 .sourceAccount(source == null ? null : source.summary());
-        var form = TopupForm.from(draft);
-        var missing = form.missingFields();
+        var missing = draft.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
             var limits = banking.topupLimits(customerId);

@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.common.exception.BankingFailure;
-import io.marketplace.services.chat.service.mock.Fixtures;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -60,7 +60,7 @@ class ExternalBankingClientsTest {
                             new BankingClient(json, "", "unused", 1000),
                             new FixtureBankInfoClient(json, url(bank), "account-key", 1000),
                             new FixtureBeneClient(json, url(bene), "bene-key", 1000));
-            assertThat(data.sources("alice").getFirst().ref()).isEqualTo("src");
+            assertThat(data.accounts("alice").getFirst().ref()).isEqualTo("src");
             assertThat(data.matchingRecipients("bob", "Me").getFirst().account())
                     .isEqualTo("001234");
             assertThat(accountQuery.get()).isEqualTo("customer_id=alice");

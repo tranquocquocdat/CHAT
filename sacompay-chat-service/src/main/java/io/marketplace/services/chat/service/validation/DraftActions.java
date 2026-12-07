@@ -28,13 +28,14 @@ public final class DraftActions {
                                 changes.getReference(),
                                 changes.getSourceAccountRef(),
                                 changes.getPhoneNumber())
-                        .allMatch(Objects::isNull)) bad("draft.invalid_changes");
+                        .allMatch(Objects::isNull))
+            throw ApiException.bad(messages.getMessage("draft.invalid_changes"));
         if (Stream.of(changes.getBankCode(), changes.getSourceAccountRef())
                 .anyMatch(value -> value != null && value.isBlank()))
-            bad("draft.invalid_edit_data");
+            throw ApiException.bad(messages.getMessage("draft.invalid_edit_data"));
         if (changes.getPhoneNumber() != null
                 && PhoneNumbers.normalize(changes.getPhoneNumber()) == null)
-            bad("draft.invalid_phone");
+            throw ApiException.bad(messages.getMessage("draft.invalid_phone"));
     }
 
     public void validateChanges(DraftChanges changes, TaskType task) {
@@ -43,10 +44,7 @@ public final class DraftActions {
                 ? changes.getBankCode() != null
                         || changes.getAccountNo() != null
                         || changes.getReference() != null
-                : changes.getPhoneNumber() != null) bad("draft.field_mismatch");
-    }
-
-    private void bad(String key) {
-        throw ApiException.bad(messages.getMessage(key));
+                : changes.getPhoneNumber() != null)
+            throw ApiException.bad(messages.getMessage("draft.field_mismatch"));
     }
 }

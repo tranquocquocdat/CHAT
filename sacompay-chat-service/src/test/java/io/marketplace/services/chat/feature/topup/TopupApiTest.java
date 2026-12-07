@@ -6,8 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.client.transaction.TransactionResultClient;
-import io.marketplace.services.chat.service.mock.Fixtures;
 
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -278,7 +278,7 @@ class TopupApiTest {
                         "SELECT version FROM transfer_draft WHERE draft_id=?", Integer.class, id);
         org.mockito.Mockito.doThrow(new IllegalStateException("Banking unavailable"))
                 .when(banking)
-                .sources("demo-alice");
+                .accounts("demo-alice");
         var request = text("Nạp cho số 0981234567");
         var response = send(chat, request, 200);
         assertThat(draft(response)).isEqualTo(transfer);

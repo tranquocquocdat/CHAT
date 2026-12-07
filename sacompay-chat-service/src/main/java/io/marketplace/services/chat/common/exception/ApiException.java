@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.exception;
 
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.i18n.MessageService;
 
 /**

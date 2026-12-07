@@ -2,7 +2,7 @@ package io.marketplace.services.chat.orchestrator;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.common.constant.*;
-import io.marketplace.services.chat.model.TaskDraft;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
 import org.springframework.stereotype.Component;

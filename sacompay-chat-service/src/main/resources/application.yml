@@ -52,3 +52,7 @@ chat:
       issuer-uri: ${JWT_ISSUER_URI:}
       jwk-set-uri: ${JWT_JWK_SET_URI:}
       audience: ${JWT_AUDIENCE:}
+
+logging:
+  level:
+    io.marketplace.services.chat.client.ai.AiHttpClient: ${AI_LOG_LEVEL:INFO}

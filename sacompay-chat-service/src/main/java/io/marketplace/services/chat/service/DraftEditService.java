@@ -1,10 +1,11 @@
 package io.marketplace.services.chat.service;
 
+import io.marketplace.services.chat.common.constant.ChatProtocol;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.topup.TopupProcessor;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferProcessor;
-import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.repository.ChatRepository;
@@ -25,7 +26,9 @@ public class DraftEditService {
     public SendResponse edit(
             String chat, String draft, String customerId, EditDraftRequest request) {
         LifecycleRequests.validate(request.getRequestId(), request.getVersion());
-        String hash = LifecycleRequests.hash(json, "EDIT_DRAFT", chat, draft, request);
+        String hash =
+                LifecycleRequests.hash(
+                        json, ChatProtocol.OPERATION_EDIT_DRAFT, chat, draft, request);
         var start =
                 repository.startEdit(
                         chat,

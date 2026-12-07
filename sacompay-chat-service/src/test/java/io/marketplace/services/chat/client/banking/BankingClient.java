@@ -1,13 +1,14 @@
 package io.marketplace.services.chat.client.banking;
 
+import io.marketplace.services.chat.client.banking.mock.SacompayCatalog;
+import io.marketplace.services.chat.client.banking.mock.TestTopupCatalog;
 import io.marketplace.services.chat.client.banking.request.NameInquiryRequest;
+import io.marketplace.services.chat.client.banking.response.Recipient;
+import io.marketplace.services.chat.client.banking.response.TopupCatalog;
+import io.marketplace.services.chat.client.banking.response.TopupLimits;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.IntegrationContract;
 import io.marketplace.services.chat.common.constant.MockBankingContract;
-import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
-import io.marketplace.services.chat.feature.topup.support.TopupLimits;
-import io.marketplace.services.chat.model.banking.Recipient;
-import io.marketplace.services.chat.service.mock.SacompayCatalog;
 import io.marketplace.services.chat.utils.Json;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -97,7 +98,8 @@ public class BankingClient {
     }
 
     public TopupCatalog topupCatalog() {
-        return requestAt(IntegrationContract.TOPUP_SETTINGS_PATH, null, false, TopupCatalog::parse);
+        return requestAt(
+                IntegrationContract.TOPUP_SETTINGS_PATH, null, false, TestTopupCatalog::parse);
     }
 
     public TopupLimits topupLimits(String customerId) {

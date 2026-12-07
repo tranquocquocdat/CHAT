@@ -6,6 +6,8 @@ import lombok.*;
 
 /** One mutable current row per draft; historical snapshots belong to messages. */
 @Getter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "transfer_draft")
@@ -30,15 +32,5 @@ public class TaskDraftEntity extends AssignedIdEntity<String> {
     @Override
     public String getId() {
         return draftId;
-    }
-
-    @Builder
-    public TaskDraftEntity(
-            String draftId, String chatId, int version, String bodyJson, String taskType) {
-        this.draftId = draftId;
-        this.chatId = chatId;
-        this.version = version;
-        this.bodyJson = bodyJson;
-        this.taskType = taskType;
     }
 }

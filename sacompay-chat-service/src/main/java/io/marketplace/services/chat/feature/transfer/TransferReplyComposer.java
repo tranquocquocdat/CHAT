@@ -16,7 +16,7 @@ public class TransferReplyComposer {
     private final MessageService messages;
 
     public String question(List<String> missing, TransferDraftState draft) {
-        if (TransferForm.missingAllTransferDetails(missing))
+        if (TransferDraftState.missingAllTransferDetails(missing))
             return messages.getMessage("transfer.missing_all");
         if (missing.contains(DraftField.BANK)) return messages.getMessage("transfer.ask_bank");
         if (missing.contains(DraftField.ACCOUNT_NO))

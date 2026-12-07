@@ -3,11 +3,11 @@ package io.marketplace.services.chat.feature.transfer;
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.banking.BankingData;
+import io.marketplace.services.chat.client.banking.response.BankInfo;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.BankInfo;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
 
 import lombok.RequiredArgsConstructor;
 

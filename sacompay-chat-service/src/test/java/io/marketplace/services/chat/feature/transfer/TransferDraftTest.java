@@ -2,7 +2,7 @@ package io.marketplace.services.chat.feature.transfer;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.model.banking.BankInfo;
+import io.marketplace.services.chat.client.banking.response.BankInfo;
 
 import org.junit.jupiter.api.Test;
 

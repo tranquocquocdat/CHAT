@@ -27,7 +27,7 @@ public record ChatConfiguration(
         if (turnTimeoutMs == null) turnTimeoutMs = ChatProtocol.DEFAULT_TURN_TIMEOUT_MS;
         if (imageStorageTimeoutMs == null)
             imageStorageTimeoutMs = ChatProtocol.DEFAULT_IMAGE_STORAGE_TIMEOUT_MS;
-        imageStorageTimeoutMs = Math.min(imageStorageTimeoutMs, Math.max(1L, turnTimeoutMs / 2));
+        imageStorageTimeoutMs = Math.clamp(turnTimeoutMs / 2, 1L, imageStorageTimeoutMs);
     }
 
     public boolean isEnabled() {

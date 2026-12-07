@@ -2,9 +2,11 @@ package io.marketplace.services.chat.service;
 
 import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
-import io.marketplace.services.chat.common.constant.ErrorCode;
+import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
@@ -29,9 +31,11 @@ public class TransactionResultService {
         LifecycleRequests.validate(request.getRequestId(), request.getExecutedVersion());
         if (request.getTransactionId() == null
                 || request.getTransactionId().isBlank()
-                || request.getTransactionId().length() > 128)
-            throw ApiException.bad("transactionId is required (max 128 characters).");
-        String hash = LifecycleRequests.hash(json, "UPDATE_RESULT", chat, draft, request);
+                || request.getTransactionId().length() > ChatProtocol.TRANSACTION_ID_LIMIT)
+            throw LocalizedApiException.badRequest("wire.transaction_id_required");
+        String hash =
+                LifecycleRequests.hash(
+                        json, ChatProtocol.OPERATION_UPDATE_RESULT, chat, draft, request);
         var replay = repository.resultReplay(chat, customerId, request.getRequestId(), hash);
         if (replay != null) return replay;
         var approved =
@@ -54,10 +58,10 @@ public class TransactionResultService {
         } catch (ApiException error) {
             throw error;
         } catch (RuntimeException error) {
-            throw new ApiException(
+            throw new LocalizedApiException(
                     503,
                     ErrorCode.RESULT_LOOKUP_UNAVAILABLE,
-                    "Unable to verify the transaction result.",
+                    "transaction.lookup_unavailable",
                     true);
         }
         try {

@@ -1,10 +1,10 @@
 package io.marketplace.services.chat.client.banking;
 
-import io.marketplace.services.chat.model.banking.Beneficiary;
+import io.marketplace.services.chat.client.banking.response.Beneficiary;
 
 import java.util.List;
 
-/** SacomPay adapter supplies the authenticated customer's saved beneficiaries. */
+/** Direct access to saved beneficiaries for the authenticated customer. */
 public interface BeneClient {
     List<Beneficiary> beneficiaries(String customerId);
 }

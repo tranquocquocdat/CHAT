@@ -1,8 +1,8 @@
 package io.marketplace.services.chat.client.banking;
 
+import io.marketplace.services.chat.client.banking.response.Beneficiary;
 import io.marketplace.services.chat.client.banking.response.BeneficiaryResponse;
 import io.marketplace.services.chat.common.constant.MockBankingContract;
-import io.marketplace.services.chat.model.banking.Beneficiary;
 import io.marketplace.services.chat.utils.Json;
 
 import org.springframework.beans.factory.annotation.Value;

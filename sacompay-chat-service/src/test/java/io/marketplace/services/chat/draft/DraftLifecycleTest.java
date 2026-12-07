@@ -10,10 +10,10 @@ import io.marketplace.services.chat.client.transaction.response.component.Transa
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
@@ -377,7 +377,7 @@ class DraftLifecycleTest {
                 results.sync(
                         chat, id, "owner", new UpdateDraftResultRequest(Json.id(), 1, "tx-late"));
         assertThat(response.getMessages().getFirst().getTransaction().getDraftId()).isEqualTo(id);
-        assertThat(ChatResponses.draftId(response.getMessages().getFirst().getDraft()))
+        assertThat(ChatMapper.draftId(response.getMessages().getFirst().getDraft()))
                 .isEqualTo(next);
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId()).isEqualTo(next);
         assertThat(
@@ -602,8 +602,7 @@ class DraftLifecycleTest {
         var response = edits.edit(chat, id, "demo-alice", request);
         assertThat(response.getMessages()).hasSize(1);
         assertThat(response.getMessages().getFirst().getRole()).isEqualTo(RoleEnum.SAMI);
-        assertThat(ChatResponses.version(response.getMessages().getFirst().getDraft()))
-                .isEqualTo(2);
+        assertThat(ChatMapper.version(response.getMessages().getFirst().getDraft())).isEqualTo(2);
         assertThat(edits.edit(chat, id, "demo-alice", request)).isEqualTo(response);
         assertThatThrownBy(() -> edits.edit(chat, id, "other", request))
                 .isInstanceOf(ApiException.class);

@@ -3,8 +3,6 @@ package io.marketplace.services.chat.utils;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.*;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.*;
 
 /** Hash the original JSON shape, before defaults or DTO null omission can change it. */
@@ -13,12 +11,7 @@ public final class CanonicalPayload {
 
     public static String hash(JsonNode value, ObjectMapper mapper) {
         try {
-            return HexFormat.of()
-                    .formatHex(
-                            MessageDigest.getInstance("SHA-256")
-                                    .digest(
-                                            mapper.writeValueAsString(canonical(value))
-                                                    .getBytes(StandardCharsets.UTF_8)));
+            return Hashing.sha256(mapper.writeValueAsString(canonical(value)));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

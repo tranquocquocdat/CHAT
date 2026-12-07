@@ -2,16 +2,17 @@ package io.marketplace.services.chat.feature.topup;
 
 import com.fasterxml.jackson.annotation.*;
 
+import io.marketplace.services.chat.client.banking.response.FundingAccount;
 import io.marketplace.services.chat.common.constant.DraftField;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.TaskType;
-import io.marketplace.services.chat.model.DraftProgress;
-import io.marketplace.services.chat.model.TaskDraft;
-import io.marketplace.services.chat.model.banking.FundingAccount;
+import io.marketplace.services.chat.feature.shared.DraftProgress;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 
 import lombok.*;
 import lombok.experimental.Accessors;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Verified topup inputs; eligibility and presentation are recalculated each turn. */
@@ -56,7 +57,6 @@ public final class TopupDraftState implements TaskDraft {
 
     @JsonUnwrapped @Builder.Default private DraftProgress progress = new DraftProgress();
 
-    @JsonProperty("_task_type")
     @Override
     public TaskType taskType() {
         return TaskType.TOPUP;
@@ -77,5 +77,14 @@ public final class TopupDraftState implements TaskDraft {
     @Override
     public TopupDraftState withStatus(String value) {
         return copy().status(value);
+    }
+
+    public List<String> missingFields() {
+        List<String> missing = new ArrayList<>();
+        if (phoneNumber == null) missing.add(DraftField.PHONE_NUMBER);
+        else if (providerCode == null) missing.add(DraftField.PROVIDER_CODE);
+        if (amount == null) missing.add(DraftField.AMOUNT);
+        if (sourceAccount == null) missing.add(DraftField.SOURCE_ACCOUNT);
+        return List.copyOf(missing);
     }
 }

@@ -2,7 +2,7 @@ package io.marketplace.services.chat.common.constant;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 
-import io.marketplace.services.chat.model.TaskDraft;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 
 public enum TaskType {
     TRANSFER(AiContract.INTENT_TRANSFER),

@@ -5,11 +5,12 @@ import io.marketplace.services.chat.client.transaction.response.VerifiedTransact
 import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftStatus;
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.constant.SessionState;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.constant.TurnState;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
@@ -17,10 +18,9 @@ import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
 import io.marketplace.services.chat.entity.MessageKey;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
-import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.mapper.StoredChatJson;
-import io.marketplace.services.chat.model.ProcessedTurn;
-import io.marketplace.services.chat.model.TaskDraft;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.Attachment;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
@@ -34,6 +34,7 @@ import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.service.validation.DraftActions;
+import io.marketplace.services.chat.utils.HistoryCursor;
 import io.marketplace.services.chat.utils.Json;
 
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
@@ -68,7 +68,7 @@ public class ChatRepository {
     private final ChatTurnJpaRepository turns;
     private final TaskDraftJpaRepository drafts;
     private final Json json;
-    private final StoredChatJson stored;
+    private final ChatMapper mapper;
     private final TransactionTemplate tx;
     private final ChatConfiguration config;
     private final MessageService messageService;
@@ -89,7 +89,7 @@ public class ChatRepository {
                                         () ->
                                                 new IllegalStateException(
                                                         "Invalid current draft ownership"));
-        TaskDraft draft = current == null ? null : stored.draft(current.getBodyJson());
+        TaskDraft draft = current == null ? null : mapper.readDraft(current);
         if (current != null && !current.getTaskType().equals(draft.taskType().code()))
             throw new IllegalStateException("Draft task type does not match stored document");
         return new Chat(current == null ? 0 : current.getVersion(), row.getCurrentDraftId(), draft);
@@ -98,7 +98,12 @@ public class ChatRepository {
     public OpenChatResponse open(String customerId) {
         return tx.execute(
                 status -> {
-                    if (!config.isEnabled()) throw unavailable();
+                    if (!config.isEnabled())
+                        throw new ApiException(
+                                ErrorCode.SERVICE_UNAVAILABLE,
+                                ErrorCode.SAMI_UNAVAILABLE,
+                                messageService.getBilingual("service.unavailable"),
+                                true);
                     String chat = Json.id();
                     sessions.saveAndFlush(
                             ChatSessionEntity.builder()
@@ -137,9 +142,11 @@ public class ChatRepository {
         ChatTurnEntity old = turns.findByChatIdAndClientMessageId(chat, client).orElse(null);
         if (old == null) return null;
         checkHash(hash, old);
-        if (TurnState.FAILED.name().equals(old.getState())) throw failedTurn();
+        if (TurnState.FAILED.name().equals(old.getState()))
+            throw new LocalizedApiException(
+                    ErrorCode.CONFLICT, ErrorCode.TURN_FAILED, "exception.turn_failed");
         return TurnState.COMPLETE.name().equals(old.getState())
-                ? stored.replay(old.getReplayJson())
+                ? mapper.replay(old.getReplayJson())
                 : null;
     }
 
@@ -161,8 +168,12 @@ public class ChatRepository {
                                     row.draftId,
                                     null,
                                     row.draft,
-                                    stored.replay(old.getReplayJson()));
-                        if (TurnState.FAILED.name().equals(old.getState())) throw failedTurn();
+                                    mapper.replay(old.getReplayJson()));
+                        if (TurnState.FAILED.name().equals(old.getState()))
+                            throw new LocalizedApiException(
+                                    ErrorCode.CONFLICT,
+                                    ErrorCode.TURN_FAILED,
+                                    "exception.turn_failed");
                         if (old.getDeadline() >= now) throw ApiException.pending(messageService);
                         if (!Objects.equals(old.getBaseDraftId(), row.draftId)
                                 || old.getBaseVersion() != row.version)
@@ -180,7 +191,7 @@ public class ChatRepository {
                                         row.version)
                                 != 1) throw ApiException.pending(messageService);
                         ChatMessage user =
-                                stored.message(
+                                mapper.message(
                                         messages.findByMessageIdAndChatId(
                                                         old.getUserMessageId(), chat)
                                                 .orElseThrow());
@@ -239,7 +250,7 @@ public class ChatRepository {
     public Attachment imageAttachment(String chat, String customerId, String messageId) {
         sessionForCustomer(chat, customerId, false);
         var message =
-                stored.message(
+                mapper.message(
                         messages.findByMessageIdAndChatId(messageId, chat)
                                 .orElseThrow(() -> ApiException.missing(messageService)));
         var attachment = message.getAttachment();
@@ -304,13 +315,7 @@ public class ChatRepository {
                                             id, chat, row.version, version, json.write(draft))
                                     != 1) throw ApiException.pending(messageService);
                         } else {
-                            drafts.saveAndFlush(
-                                    new TaskDraftEntity(
-                                            id,
-                                            chat,
-                                            version,
-                                            json.write(draft),
-                                            draft.taskType().code()));
+                            drafts.saveAndFlush(mapper.draftEntity(chat, draft));
                             sessions.pointToDraft(chat, id);
                         }
                     }
@@ -321,7 +326,7 @@ public class ChatRepository {
                                     null,
                                     processed.text(),
                                     null,
-                                    draft == null ? null : ChatResponses.draft(draft));
+                                    draft == null ? null : ChatMapper.draft(draft));
                     SendResponse response =
                             new SendResponse(
                                     chat,
@@ -335,8 +340,7 @@ public class ChatRepository {
     }
 
     private boolean sameDraft(TaskDraft previous, TaskDraft current) {
-        return previous != null
-                && json.mapper.valueToTree(previous).equals(json.mapper.valueToTree(current));
+        return previous != null && previous.equals(current);
     }
 
     /**
@@ -367,8 +371,12 @@ public class ChatRepository {
                                     row.draftId,
                                     null,
                                     row.draft,
-                                    stored.replay(old.getReplayJson()));
-                        if (TurnState.FAILED.name().equals(old.getState())) throw failedTurn();
+                                    mapper.replay(old.getReplayJson()));
+                        if (TurnState.FAILED.name().equals(old.getState()))
+                            throw new LocalizedApiException(
+                                    ErrorCode.CONFLICT,
+                                    ErrorCode.TURN_FAILED,
+                                    "exception.turn_failed");
                         if (old.getDeadline() >= now) throw ApiException.pending(messageService);
                         if (!Objects.equals(old.getBaseDraftId(), row.draftId)
                                 || old.getBaseVersion() != row.version)
@@ -403,7 +411,7 @@ public class ChatRepository {
                                         .baseDraftId(draft)
                                         .baseVersion(version)
                                         .build();
-                        turn.lifecycle("EDIT_DRAFT", null);
+                        turn.lifecycle(ChatProtocol.OPERATION_EDIT_DRAFT, null);
                         turns.saveAndFlush(turn);
                     }
                     return new Started(id, attempt, version, draft, null, row.draft, null);
@@ -433,7 +441,7 @@ public class ChatRepository {
         checkHash(hash, old);
         if (!TurnState.COMPLETE.name().equals(old.getState()))
             throw ApiException.pending(messageService);
-        return stored.replay(old.getReplayJson());
+        return mapper.replay(old.getReplayJson());
     }
 
     public SendResponse linkedResult(
@@ -443,12 +451,9 @@ public class ChatRepository {
         if (!linked.getChatId().equals(chat)
                 || !Objects.equals(linked.getBaseDraftId(), draft)
                 || linked.getBaseVersion() != version)
-            throw new ApiException(
-                    409,
-                    ErrorCode.TRANSACTION_ALREADY_LINKED,
-                    "Transaction already belongs to another draft.",
-                    false);
-        return stored.replay(linked.getReplayJson());
+            throw new LocalizedApiException(
+                    409, ErrorCode.TRANSACTION_ALREADY_LINKED, "transaction.already_linked", false);
+        return mapper.replay(linked.getReplayJson());
     }
 
     public DraftView executedSnapshot(String chat, String customerId, String draft, int version) {
@@ -461,16 +466,19 @@ public class ChatRepository {
         while (true) {
             var page = messages.before(chat, time, id, PageRequest.of(0, 100));
             for (var message : page) {
-                var snapshot = stored.message(message).getDraft();
+                var snapshot = mapper.message(message).getDraft();
                 if (snapshot != null
-                        && ChatResponses.draftId(snapshot).equals(draft)
-                        && ChatResponses.version(snapshot) == version) {
-                    if (!DraftStatus.PENDING_CONFIRM.name().equals(ChatResponses.status(snapshot)))
-                        throw resultMismatch();
+                        && ChatMapper.draftId(snapshot).equals(draft)
+                        && ChatMapper.version(snapshot) == version) {
+                    if (!DraftStatus.PENDING_CONFIRM.name().equals(ChatMapper.status(snapshot)))
+                        throw new LocalizedApiException(
+                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
                     return snapshot;
                 }
             }
-            if (page.size() < 100) throw resultMismatch();
+            if (page.size() < 100)
+                throw new LocalizedApiException(
+                        409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
             var last = page.getLast();
             time = last.getCreatedAt();
             id = last.getMessageId();
@@ -492,23 +500,26 @@ public class ChatRepository {
                     var session = resultSessionForCustomer(chat, customerId, true);
                     var replay = resultReplay(chat, customerId, request.getRequestId(), hash);
                     if (replay != null) return replay;
-                    String draft = ChatResponses.draftId(approved);
-                    if (ChatResponses.version(approved) != request.getExecutedVersion()
+                    String draft = ChatMapper.draftId(approved);
+                    if (ChatMapper.version(approved) != request.getExecutedVersion()
                             || !DraftStatus.PENDING_CONFIRM
                                     .name()
-                                    .equals(ChatResponses.status(approved))) throw resultMismatch();
+                                    .equals(ChatMapper.status(approved)))
+                        throw new LocalizedApiException(
+                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
                     if (verified == null
                             || !Objects.equals(customerId, verified.customerId())
                             || !Objects.equals(request.getTransactionId(), verified.transactionId())
                             || !Objects.equals(
                                     TransactionDetails.from(approved), verified.executed()))
-                        throw resultMismatch();
+                        throw new LocalizedApiException(
+                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
                     if (!Set.of("SUCCEEDED", "FAILED")
                             .contains(Objects.toString(verified.status(), "")))
-                        throw new ApiException(
+                        throw new LocalizedApiException(
                                 409,
                                 ErrorCode.TRANSACTION_NOT_FINAL,
-                                "Transaction has no final result yet.",
+                                "transaction.not_final",
                                 true);
                     String key = approved.getTaskType() + ":" + verified.transactionId();
                     var linked = turns.findByTransactionKey(key).orElse(null);
@@ -516,26 +527,28 @@ public class ChatRepository {
                         if (!linked.getChatId().equals(chat)
                                 || !Objects.equals(linked.getBaseDraftId(), draft)
                                 || linked.getBaseVersion() != request.getExecutedVersion())
-                            throw new ApiException(
+                            throw new LocalizedApiException(
                                     409,
                                     ErrorCode.TRANSACTION_ALREADY_LINKED,
-                                    "Transaction already belongs to another draft.",
+                                    "transaction.already_linked",
                                     false);
-                        return stored.replay(linked.getReplayJson());
+                        return mapper.replay(linked.getReplayJson());
                     }
                     var entity =
                             drafts.findByDraftIdAndChatId(draft, chat)
                                     .orElseThrow(() -> ApiException.missing(messageService));
                     if (!entity.getTaskType().equals(approved.getTaskType()))
-                        throw resultMismatch();
-                    var current = stored.draft(entity.getBodyJson());
+                        throw new LocalizedApiException(
+                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                    var current = mapper.readDraft(entity);
                     if (Set.of("SUCCEEDED", "FAILED").contains(current.status()))
-                        throw resultMismatch();
+                        throw new LocalizedApiException(
+                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
                     if (turns.existsByChatIdAndBaseDraftIdAndState(
                             chat, draft, TurnState.PENDING.name()))
                         throw ApiException.pending(messageService);
                     TaskDraft terminal =
-                            ChatResponses.fromSnapshot(approved)
+                            ChatMapper.fromSnapshot(approved)
                                     .withStatus(verified.status())
                                     .withVersion(entity.getVersion() + 1);
                     if (drafts.updateDraft(
@@ -551,12 +564,11 @@ public class ChatRepository {
                     else if (SessionState.isActive(session.getState())
                             && session.getCurrentDraftId() != null)
                         active =
-                                ChatResponses.draft(
-                                        stored.draft(
+                                ChatMapper.draft(
+                                        mapper.readDraft(
                                                 drafts.findByDraftIdAndChatId(
                                                                 session.getCurrentDraftId(), chat)
-                                                        .orElseThrow()
-                                                        .getBodyJson()));
+                                                        .orElseThrow()));
                     var assistant =
                             message(
                                     chat,
@@ -579,7 +591,7 @@ public class ChatRepository {
                                                             : "transaction.failed"),
                                     null,
                                     active,
-                                    ChatResponses.transaction(approved, verified));
+                                    ChatMapper.transaction(approved, verified));
                     var response = new SendResponse(chat, List.of(assistant));
                     var turn =
                             ChatTurnEntity.builder()
@@ -592,21 +604,13 @@ public class ChatRepository {
                                     .baseDraftId(draft)
                                     .baseVersion(request.getExecutedVersion())
                                     .build();
-                    turn.lifecycle("UPDATE_RESULT", key);
+                    turn.lifecycle(ChatProtocol.OPERATION_UPDATE_RESULT, key);
                     turns.saveAndFlush(turn);
                     if (turns.complete(
                                     turn.getTurnId(), turn.getAttemptToken(), json.write(response))
                             != 1) throw ApiException.pending(messageService);
                     return response;
                 });
-    }
-
-    private static ApiException resultMismatch() {
-        return new ApiException(
-                409,
-                ErrorCode.TRANSACTION_MISMATCH,
-                "Verified result does not match the approved draft.",
-                false);
     }
 
     private ChatMessage message(
@@ -633,7 +637,7 @@ public class ChatRepository {
                         ? System.currentTimeMillis()
                         : Math.max(System.currentTimeMillis(), Math.addExact(latest, 1));
         ChatMessage value =
-                ChatResponses.message(
+                ChatMapper.message(
                         role == RoleEnum.USER ? client : Json.id(),
                         role,
                         Instant.ofEpochMilli(now).toString(),
@@ -641,13 +645,7 @@ public class ChatRepository {
                         attachment,
                         draft,
                         receipt);
-        messages.saveAndFlush(
-                ChatMessageEntity.builder()
-                        .messageId(value.getMessageId())
-                        .chatId(chat)
-                        .createdAt(now)
-                        .bodyJson(json.write(value))
-                        .build());
+        messages.saveAndFlush(mapper.messageEntity(chat, value));
         return value;
     }
 
@@ -659,15 +657,10 @@ public class ChatRepository {
         String beforeId = "";
         if (cursor != null) {
             try {
-                String decoded =
-                        new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-                String[] parts = decoded.split(":", -1);
-                if (parts.length != 4 || !parts[0].equals("v2") || !parts[1].equals(chat))
-                    throw new IllegalArgumentException();
-                before = Long.parseLong(parts[2]);
-                beforeId = parts[3];
-                if (before < 0
-                        || !messages.existsByMessageIdAndChatIdAndCreatedAt(beforeId, chat, before))
+                var position = HistoryCursor.decode(cursor, chat);
+                before = position.createdAt();
+                beforeId = position.messageId();
+                if (!messages.existsByMessageIdAndChatIdAndCreatedAt(beforeId, chat, before))
                     throw new IllegalArgumentException();
             } catch (IllegalArgumentException e) {
                 throw new ApiException(
@@ -683,19 +676,13 @@ public class ChatRepository {
         boolean more = rows.size() > limit;
         if (more) rows.removeLast();
         Collections.reverse(rows);
-        List<ChatMessage> items = rows.stream().map(stored::message).toList();
+        List<ChatMessage> items = rows.stream().map(mapper::message).toList();
         String next =
                 more
-                        ? Base64.getUrlEncoder()
-                                .withoutPadding()
-                                .encodeToString(
-                                        ("v2:"
-                                                        + chat
-                                                        + ":"
-                                                        + rows.getFirst().getCreatedAt()
-                                                        + ":"
-                                                        + rows.getFirst().getMessageId())
-                                                .getBytes(StandardCharsets.UTF_8))
+                        ? HistoryCursor.encode(
+                                chat,
+                                rows.getFirst().getCreatedAt(),
+                                rows.getFirst().getMessageId())
                         : null;
         return new HistoryPage(items, next, more);
     }
@@ -707,21 +694,5 @@ public class ChatRepository {
                     ErrorCode.IDEMPOTENCY_CONFLICT,
                     messageService.getMessage("idempotency.conflict"),
                     false);
-    }
-
-    private ApiException unavailable() {
-        return new ApiException(
-                ErrorCode.SERVICE_UNAVAILABLE,
-                ErrorCode.SAMI_UNAVAILABLE,
-                messageService.getBilingual("service.unavailable"),
-                true);
-    }
-
-    private static ApiException failedTurn() {
-        return new ApiException(
-                ErrorCode.CONFLICT,
-                ErrorCode.TURN_FAILED,
-                "Lượt đã kết thúc lỗi. Hãy gửi yêu cầu mới với ID mới.",
-                false);
     }
 }

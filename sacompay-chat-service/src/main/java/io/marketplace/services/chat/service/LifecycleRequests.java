@@ -1,11 +1,9 @@
 package io.marketplace.services.chat.service;
 
-import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.LocalizedApiException;
+import io.marketplace.services.chat.utils.Hashing;
 import io.marketplace.services.chat.utils.Json;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 public final class LifecycleRequests {
@@ -18,26 +16,11 @@ public final class LifecycleRequests {
                     || version == null
                     || version < 1) throw new IllegalArgumentException();
         } catch (IllegalArgumentException error) {
-            throw ApiException.bad("A canonical UUID and positive version are required.");
+            throw LocalizedApiException.badRequest("wire.uuid_version_required");
         }
     }
 
     public static String hash(Json json, String operation, String chat, String draft, Object body) {
-        try {
-            return HexFormat.of()
-                    .formatHex(
-                            MessageDigest.getInstance("SHA-256")
-                                    .digest(
-                                            (operation
-                                                            + "/"
-                                                            + chat
-                                                            + "/"
-                                                            + draft
-                                                            + "\n"
-                                                            + json.write(body))
-                                                    .getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return Hashing.sha256(operation + "/" + chat + "/" + draft + "\n" + json.write(body));
     }
 }

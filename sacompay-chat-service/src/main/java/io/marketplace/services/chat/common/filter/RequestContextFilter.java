@@ -1,14 +1,14 @@
 package io.marketplace.services.chat.common.filter;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.constant.RequestHeader;
 import io.marketplace.services.chat.common.context.RequestContext;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.common.exception.ErrorResponses;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.common.security.CurrentCustomer;
 import io.marketplace.services.chat.common.security.CustomerAuthenticator;
-import io.marketplace.services.chat.mapper.ErrorResponses;
 import io.marketplace.services.chat.utils.ContextUtils;
 import io.marketplace.services.chat.utils.Json;
 

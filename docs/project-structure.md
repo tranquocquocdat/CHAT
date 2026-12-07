@@ -7,25 +7,26 @@ sacompay-chat-service/
     ├── java/io/marketplace/services/chat/
     │   ├── ChatApplication.java
     │   ├── api/delegate/       # Implement interface do OpenAPI sinh
-    │   ├── controller/         # Xử lý lỗi và advice HTTP
     │   ├── service/            # Chat, sửa phiếu, đồng bộ kết quả
     │   ├── orchestrator/       # Gọi AI, resolver, registry và switch 4 action
     │   │   ├── handler/        # Handler chuyển tiền, nạp và giữ/hủy phiếu
     │   │   └── intent/         # Context của một lượt
     │   ├── feature/
-    │   │   ├── transfer/       # 6 vai trò: Processor/Updater/Reply/Form/DraftState/AiFields
-    │   │   │   └── support/    # BeneficiaryOptions, BeneficiaryChoice
-    │   │   └── topup/          # Cùng 6 vai trò với tiền tố Topup
-    │   │       └── support/    # TopupCatalog, TopupLimits
+    │   │   ├── transfer/       # Processor, Updater, ReplyComposer, State, AiFields
+    │   │   │   └── support/    # BeneficiaryOptions
+    │   │   └── topup/          # Processor, Updater, ReplyComposer, State, AiFields
     │   ├── client/             # AI, banking, kết quả giao dịch và lưu file
+    │   │   ├── banking/        # BankInfoClient, BeneClient, BankingData
+    │   │   │   └── response/   # DTO banking, TopupCatalog, TopupLimits
     │   │   └── storage/        # ImageStorageClient, LocalImageStorageClient
     │   ├── repository/        # JPA repository và transaction DB
     │   ├── entity/            # Entity, khóa chính, assigned ID
     │   ├── mapper/            # Response và đọc JSON lịch sử
-    │   ├── model/             # TaskDraft, DraftProgress, ProcessedTurn
-    │   │   └── banking/       # BankInfo, FundingAccount/Option, Beneficiary/Recipient, MobileProvider
+    │   ├── feature/shared/    # TaskDraft, DraftProgress, ProcessedTurn
     │   ├── config/            # Spring, AI, JWT, JPA/OpenAPI
     │   ├── common/            # Constant, exception, context, filter, i18n
+    │   │   ├── exception/     # ErrorCode, ApiExceptionHandler, ErrorResponses và exception
+    │   │   └── request/       # StrictMessageBodyAdvice, StrictLifecycleBodyAdvice và inbound context
     │   └── utils/             # JSON, hash, chuẩn hóa dữ liệu
     └── resources/db/liquibase/changelog/
         ├── liquibase-changelog.xml
@@ -38,13 +39,13 @@ sinh controller/interface vào `io.marketplace.services.chat.api`, model vào
 Không viết controller trùng endpoint; nghiệp vụ nằm trong delegate/service.
 
 Để tránh trùng tên với model OpenAPI, model nội bộ dùng `BankInfo`,
-`FundingAccount`, `FundingAccountOption`, `BeneficiaryChoice` và `TransferDraftState`.
+`FundingAccount`, `FundingAccountOption`, `TransferDraftState`.
 Model API vẫn giữ `Bank`, `SourceAccount`, `BeneficiaryOption`, `TransferDraft`,
 `TopupDraft`. Mapper AI nằm ở `client/ai/mapper`, DTO AI có request/response và
 component riêng. Mapper dùng import ngắn; tên field JSON và schema API không đổi.
 
-BankInfo, FundingAccount và FundingAccountOption được gom vào model/banking.
-BeneficiaryChoice nằm trong feature/transfer/support; model gốc chỉ giữ ba kiểu
+BankInfo, FundingAccount và FundingAccountOption được gom vào client/banking/response.
+BeneficiaryOption dùng trực tiếp model OpenAPI; model gốc chỉ giữ ba kiểu
 workflow dùng chung. Việc chuyển package không đổi dữ liệu snapshot đang lưu.
 
 Không tạo package placeholder consumer/specification khi chưa có chức năng.

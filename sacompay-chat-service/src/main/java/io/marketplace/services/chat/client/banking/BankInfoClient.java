@@ -1,10 +1,13 @@
 package io.marketplace.services.chat.client.banking;
 
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 
 import java.util.List;
 
-/** SacomPay adapter supplies source accounts; no mock transport is packaged here. */
+/**
+ * Direct account access. Core integration supplies typed results; mock implementations live in
+ * tests.
+ */
 public interface BankInfoClient {
     List<FundingAccountOption> accounts(String customerId);
 }

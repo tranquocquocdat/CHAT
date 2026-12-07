@@ -4,17 +4,17 @@ import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
+import io.marketplace.services.chat.client.banking.response.MobileProvider;
+import io.marketplace.services.chat.client.banking.response.TopupCatalog;
+import io.marketplace.services.chat.client.banking.response.TopupLimits;
 import io.marketplace.services.chat.common.exception.ApiException;
-import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
-import io.marketplace.services.chat.feature.topup.support.TopupLimits;
-import io.marketplace.services.chat.mapper.ChatResponses;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
-import io.marketplace.services.chat.model.banking.MobileProvider;
-import io.marketplace.services.chat.service.mock.Fixtures;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -189,7 +189,7 @@ class TopupProcessorTest {
         var unavailable =
                 new Fixtures("sacompay") {
                     @Override
-                    public List<FundingAccountOption> sources(String owner) {
+                    public List<FundingAccountOption> accounts(String owner) {
                         return List.of();
                     }
                 };
@@ -505,7 +505,7 @@ class TopupProcessorTest {
         var lowBalance =
                 new Fixtures("sacompay") {
                     @Override
-                    public List<FundingAccountOption> sources(String owner) {
+                    public List<FundingAccountOption> accounts(String owner) {
                         return List.of(
                                 new FundingAccountOption("source-demo", "Low balance", 20000));
                     }
@@ -578,7 +578,7 @@ class TopupProcessorTest {
                         text("Nap cho 0981234567"),
                         null,
                         ai(Map.of("phone_number", List.of(candidate("0981234567", "0981234567")))));
-        var wire = json.valueToTree(ChatResponses.draft(result.draft()));
+        var wire = json.valueToTree(ChatMapper.draft(result.draft()));
         assertThat(wire.path("amount").isNull()).isTrue();
         assertThat(wire.path("amountOptions").size()).isEqualTo(8);
         assertThat(wire.path("defaultAmount").asLong()).isEqualTo(100000);

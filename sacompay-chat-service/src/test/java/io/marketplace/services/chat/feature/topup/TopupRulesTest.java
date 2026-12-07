@@ -2,11 +2,10 @@ package io.marketplace.services.chat.feature.topup;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.TestTopupCatalog;
+import io.marketplace.services.chat.client.banking.mock.FixturePhoneProviders;
+import io.marketplace.services.chat.client.banking.mock.TestTopupCatalog;
+import io.marketplace.services.chat.client.banking.response.MobileProvider;
 import io.marketplace.services.chat.common.exception.BankingFailure;
-import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
-import io.marketplace.services.chat.model.banking.MobileProvider;
-import io.marketplace.services.chat.service.mock.FixturePhoneProviders;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import org.junit.jupiter.api.Test;
@@ -101,11 +100,11 @@ class TopupRulesTest {
               "additionalData":{"TOPUP_PHONE_PACKAGE":"10000|50000|10000|20000",
                                 "TOPUP_PHONE_PACKAGE_DEFAULT":"100000","TOPUP_PHONE_FEE":"0"}}]
             """);
-        var catalog = TopupCatalog.parse(data);
+        var catalog = TestTopupCatalog.parse(data);
         assertThat(catalog.amounts()).containsExactly(10000L, 20000L, 50000L);
         assertThat(catalog.defaultAmount()).isNull();
         ((ObjectNode) data.get(0)).put("status", "INACTIVE");
-        assertThatThrownBy(() -> TopupCatalog.parse(data)).isInstanceOf(BankingFailure.class);
+        assertThatThrownBy(() -> TestTopupCatalog.parse(data)).isInstanceOf(BankingFailure.class);
         assertThat(TestTopupCatalog.create().amounts()).contains(100000L);
         assertThat(TestTopupCatalog.create().defaultAmount()).isEqualTo(100000L);
     }
@@ -113,8 +112,8 @@ class TopupRulesTest {
     @Test
     void missingOrInvalidSettingsNeverInventAmountsOrFee() throws Exception {
         var mapper = new ObjectMapper();
-        assertThatThrownBy(() -> TopupCatalog.parse(null)).isInstanceOf(BankingFailure.class);
-        assertThatThrownBy(() -> TopupCatalog.parse(mapper.createArrayNode()))
+        assertThatThrownBy(() -> TestTopupCatalog.parse(null)).isInstanceOf(BankingFailure.class);
+        assertThatThrownBy(() -> TestTopupCatalog.parse(mapper.createArrayNode()))
                 .isInstanceOf(BankingFailure.class);
         for (String settings :
                 new String[] {
@@ -129,7 +128,8 @@ class TopupRulesTest {
                                     + "\"isDeleted\":false,\"additionalData\":{"
                                     + settings
                                     + "}}]");
-            assertThatThrownBy(() -> TopupCatalog.parse(data)).isInstanceOf(BankingFailure.class);
+            assertThatThrownBy(() -> TestTopupCatalog.parse(data))
+                    .isInstanceOf(BankingFailure.class);
         }
     }
 }

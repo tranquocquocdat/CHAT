@@ -1,9 +1,9 @@
 package io.marketplace.services.chat.orchestrator.handler;
 
 import io.marketplace.services.chat.common.constant.TaskType;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferProcessor;
-import io.marketplace.services.chat.model.ProcessedTurn;
 import io.marketplace.services.chat.orchestrator.ConversationAction;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 

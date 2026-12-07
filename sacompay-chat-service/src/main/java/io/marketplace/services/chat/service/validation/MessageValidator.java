@@ -1,8 +1,8 @@
 package io.marketplace.services.chat.service.validation;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.model.api.ImageInput;
@@ -29,9 +29,12 @@ public class MessageValidator {
 
     /** Field checks run at the HTTP boundary; binary image inspection runs once in the service. */
     public byte[] validateImage(MessageRequest payload) {
-        return payload.getType() == MessageRequest.TypeEnum.IMAGE
-                ? inspectImage(payload.getImage())
-                : null;
+        if (payload.getType() == MessageRequest.TypeEnum.IMAGE) {
+            assert payload.getImage() != null;
+            return inspectImage(payload.getImage());
+        } else {
+            return null;
+        }
     }
 
     /** Cross-field rules only; generated model annotations enforce scalar constraints. */
@@ -40,10 +43,12 @@ public class MessageValidator {
             case TEXT -> {
                 if (payload.getText() == null
                         || payload.getText().isBlank()
-                        || payload.getImage() != null) bad("error.text_required");
+                        || payload.getImage() != null)
+                    throw ApiException.bad(messageService.getMessage("error.text_required"));
             }
             case IMAGE -> {
-                if (payload.getImage() == null) bad("error.image_required");
+                if (payload.getImage() == null)
+                    throw ApiException.bad(messageService.getMessage("error.image_required"));
                 validateImageFields(payload.getImage());
             }
         }
@@ -51,16 +56,18 @@ public class MessageValidator {
 
     private void validateImageFields(ImageInput image) {
         if (!config.isImageEnabled())
-            throw error(
+            throw new ApiException(
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.IMAGE_DISABLED,
-                    "error.image_disabled");
+                    messageService.getMessage("error.image_disabled"),
+                    false);
         String encoded = image.getDataBase64();
         if (encoded.length() > ((long) config.imageLimit() + 2) / 3 * 4)
-            throw error(
+            throw new ApiException(
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
-                    "error.image_too_large");
+                    messageService.getMessage("error.image_too_large"),
+                    false);
     }
 
     private byte[] inspectImage(ImageInput image) {
@@ -72,14 +79,16 @@ public class MessageValidator {
             throw ApiException.bad(messageService.getMessage("error.image_base64_invalid"));
         }
         if (bytes.length == 0 || bytes.length > config.imageLimit())
-            throw error(
+            throw new ApiException(
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
-                    "error.image_empty_or_large");
+                    messageService.getMessage("error.image_empty_or_large"),
+                    false);
         try (ImageInputStream stream =
                 new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) bad("error.image_unreadable");
+            if (!readers.hasNext())
+                throw ApiException.bad(messageService.getMessage("error.image_unreadable"));
             ImageReader reader = readers.next();
             try {
                 reader.setInput(stream, true, true);
@@ -93,21 +102,14 @@ public class MessageValidator {
                         || width > ChatProtocol.IMAGE_MAX_DIMENSION
                         || height > ChatProtocol.IMAGE_MAX_DIMENSION
                         || (long) width * height > ChatProtocol.IMAGE_MAX_PIXELS)
-                    bad("error.image_dimension_invalid");
+                    throw ApiException.bad(
+                            messageService.getMessage("error.image_dimension_invalid"));
             } finally {
                 reader.dispose();
             }
         } catch (IOException e) {
-            bad("error.image_unreadable");
+            throw ApiException.bad(messageService.getMessage("error.image_unreadable"));
         }
         return bytes;
-    }
-
-    private void bad(String key) {
-        throw ApiException.bad(messageService.getMessage(key));
-    }
-
-    private ApiException error(int status, String code, String key) {
-        return new ApiException(status, code, messageService.getMessage(key), false);
     }
 }

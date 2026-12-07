@@ -6,6 +6,11 @@ import java.util.Set;
 public final class ChatProtocol {
     private ChatProtocol() {}
 
+    public static final String OPERATION_MESSAGE = "MESSAGE";
+    public static final String OPERATION_EDIT_DRAFT = "EDIT_DRAFT";
+    public static final String OPERATION_UPDATE_RESULT = "UPDATE_RESULT";
+    public static final int TRANSACTION_ID_LIMIT = 128;
+
     public static final String LANGUAGE_VI = "vi";
     public static final String LANGUAGE_EN = "en";
     public static final String STATE_MISSING = "missing";

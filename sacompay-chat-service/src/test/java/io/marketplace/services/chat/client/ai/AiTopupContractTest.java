@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.marketplace.services.chat.client.banking.response.FundingAccount;
+import io.marketplace.services.chat.feature.shared.DraftProgress;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
-import io.marketplace.services.chat.model.DraftProgress;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.model.banking.FundingAccount;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;

@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.model.api.DemoBank;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
-import io.marketplace.services.chat.service.mock.Fixtures;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -143,7 +143,7 @@ class SacompayFixturesTest {
             assertThat(draft.beneficiaryName()).isNull();
             assertThat(draft.beneficiaryOptions()).hasSize(2);
             assertThat(draft.beneficiaryOptions())
-                    .extracting(option -> option.accountNo())
+                    .extracting(option -> option.getAccountNo())
                     .containsExactlyInAnyOrder("0123456789", "19030000998866");
         }
         var duplicate =

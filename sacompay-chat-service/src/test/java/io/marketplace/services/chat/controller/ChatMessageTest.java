@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import io.marketplace.services.chat.mapper.ChatResponses;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.DraftView;
@@ -29,8 +29,8 @@ class ChatMessageTest {
 
     @Test
     void sendContainsOnlyChatIdAndOrderedMessagesAndAnExplicitEmptyDraft() throws Exception {
-        var user = ChatResponses.message("client", RoleEnum.USER, "now", "hello", null, null, null);
-        var sami = ChatResponses.message("sami", RoleEnum.SAMI, "now", "Hello", null, null, null);
+        var user = ChatMapper.message("client", RoleEnum.USER, "now", "hello", null, null, null);
+        var sami = ChatMapper.message("sami", RoleEnum.SAMI, "now", "Hello", null, null, null);
         var output =
                 json.readTree(
                         json.writeValueAsString(new SendResponse("chat", List.of(user, sami))));
@@ -48,8 +48,8 @@ class ChatMessageTest {
             throws Exception {
         DraftView transfer =
                 new TransferDraft("d1", 2, "PENDING_INPUT", "transfer.domestic", List.of("amount"))
-                        .sourceAccount(ChatResponses.source(null))
-                        .targetBank(ChatResponses.bank(null))
+                        .sourceAccount(ChatMapper.source(null))
+                        .targetBank(ChatMapper.bank(null))
                         .targetAccount("0012345")
                         .beneficiaryName(null)
                         .amount(null)
@@ -61,14 +61,13 @@ class ChatMessageTest {
                         .providerCode("VIETTEL")
                         .providerName("Viettel")
                         .amount(50000L)
-                        .sourceAccount(ChatResponses.source(null))
+                        .sourceAccount(ChatMapper.source(null))
                         .totalAmount(50000L)
                         .amountOptions(List.of())
                         .defaultAmount(null);
         for (DraftView draft : List.of(transfer, topup)) {
             var original =
-                    ChatResponses.message(
-                            "sami", RoleEnum.SAMI, "now", "Review", null, draft, null);
+                    ChatMapper.message("sami", RoleEnum.SAMI, "now", "Review", null, draft, null);
             String encoded = json.writeValueAsString(original);
             var decoded = json.readValue(encoded, ChatMessage.class);
             assertThat(decoded).isEqualTo(original);

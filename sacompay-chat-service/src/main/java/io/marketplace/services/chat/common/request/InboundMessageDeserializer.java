@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.common.request;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
-import io.marketplace.services.chat.common.constant.ErrorCode;
+import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;

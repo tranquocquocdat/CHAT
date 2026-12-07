@@ -1,15 +1,19 @@
 package io.marketplace.services.chat.entity;
 
+import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.TurnState;
 
 import jakarta.persistence.*;
 
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(
@@ -39,7 +43,8 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     private String payloadHash;
 
     @Column(name = "state", length = 16, nullable = false)
-    private String state;
+    @Builder.Default
+    private String state = TurnState.PENDING.name();
 
     @Column(name = "attempt_token", length = 64, nullable = false)
     private String attemptToken;
@@ -57,7 +62,8 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     private String userMessageId;
 
     @Column(name = "operation", length = 24, nullable = false)
-    private String operation = "MESSAGE";
+    @Builder.Default
+    private String operation = ChatProtocol.OPERATION_MESSAGE;
 
     @Column(name = "transaction_key", length = 200, unique = true)
     private String transactionKey;
@@ -70,27 +76,4 @@ public class ChatTurnEntity extends AssignedIdEntity<String> {
     @Lob
     @Column(name = "replay_json")
     private String replayJson;
-
-    @Builder
-    public ChatTurnEntity(
-            String turnId,
-            String chatId,
-            String clientMessageId,
-            String payloadHash,
-            String attemptToken,
-            long deadline,
-            String baseDraftId,
-            int baseVersion,
-            String userMessageId) {
-        this.turnId = turnId;
-        this.chatId = chatId;
-        this.clientMessageId = clientMessageId;
-        this.payloadHash = payloadHash;
-        this.state = TurnState.PENDING.name();
-        this.attemptToken = attemptToken;
-        this.deadline = deadline;
-        this.baseDraftId = baseDraftId;
-        this.baseVersion = baseVersion;
-        this.userMessageId = userMessageId;
-    }
 }

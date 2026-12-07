@@ -1,8 +1,8 @@
 package io.marketplace.services.chat.utils;
 
-import io.marketplace.services.chat.common.constant.ErrorCode;
 import io.marketplace.services.chat.common.context.RequestContext;
 import io.marketplace.services.chat.common.exception.ApiException;
+import io.marketplace.services.chat.common.exception.ErrorCode;
 
 import org.springframework.context.i18n.LocaleContextHolder;
 

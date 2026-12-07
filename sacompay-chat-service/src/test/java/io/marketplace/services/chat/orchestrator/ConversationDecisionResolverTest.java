@@ -9,9 +9,9 @@ import io.marketplace.services.chat.client.ai.response.component.AiResponseCandi
 import io.marketplace.services.chat.client.ai.response.component.AiResponseImage;
 import io.marketplace.services.chat.client.ai.response.component.AiResponseQrTransfer;
 import io.marketplace.services.chat.common.constant.*;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;

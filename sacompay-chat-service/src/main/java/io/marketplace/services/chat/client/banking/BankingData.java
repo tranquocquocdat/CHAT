@@ -1,16 +1,14 @@
 package io.marketplace.services.chat.client.banking;
 
-import io.marketplace.services.chat.feature.topup.support.TopupCatalog;
-import io.marketplace.services.chat.feature.topup.support.TopupLimits;
-import io.marketplace.services.chat.model.banking.BankInfo;
-import io.marketplace.services.chat.model.banking.Beneficiary;
-import io.marketplace.services.chat.model.banking.FundingAccountOption;
-import io.marketplace.services.chat.model.banking.MobileProvider;
-import io.marketplace.services.chat.model.banking.Recipient;
+import io.marketplace.services.chat.client.banking.response.BankInfo;
+import io.marketplace.services.chat.client.banking.response.MobileProvider;
+import io.marketplace.services.chat.client.banking.response.Recipient;
+import io.marketplace.services.chat.client.banking.response.TopupCatalog;
+import io.marketplace.services.chat.client.banking.response.TopupLimits;
 
-import java.util.List;
-
-/** Business data required by Chat, independent of demo fixtures and upstream JSON. */
+/**
+ * Directory, name inquiry and policy data; account and bene access use their own clients directly.
+ */
 public interface BankingData {
     /**
      * Receive a normalized, non-null Vietnamese mobile number. Resolve the supported billing
@@ -20,19 +18,6 @@ public interface BankingData {
     default MobileProvider mobileProvider(String phoneNumber) {
         return null;
     }
-
-    List<FundingAccountOption> sources(String customerId);
-
-    default FundingAccountOption source(String customerId, String ref) {
-        return sources(customerId).stream()
-                .filter(s -> s.ref().equals(ref))
-                .findFirst()
-                .orElse(null);
-    }
-
-    List<Recipient> matchingRecipients(String customerId, String text);
-
-    List<Beneficiary> beneficiaries(String customerId);
 
     String bankCode(String value);
 

@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.orchestrator.handler;
 
 import io.marketplace.services.chat.common.i18n.MessageService;
-import io.marketplace.services.chat.model.ProcessedTurn;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
 import lombok.RequiredArgsConstructor;

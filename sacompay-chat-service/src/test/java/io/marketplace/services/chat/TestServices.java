@@ -1,6 +1,6 @@
 package io.marketplace.services.chat;
 
-import io.marketplace.services.chat.client.banking.BankingData;
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.feature.topup.TopupDraftUpdater;
 import io.marketplace.services.chat.feature.topup.TopupProcessor;
@@ -32,9 +32,11 @@ public final class TestServices {
         return new DraftActions(messages());
     }
 
-    public static TransferProcessor transferProcessor(BankingData banking) {
+    public static TransferProcessor transferProcessor(Fixtures banking) {
         var messages = messages();
         return new TransferProcessor(
+                banking,
+                banking,
                 banking,
                 messages,
                 new DraftActions(messages),
@@ -42,9 +44,10 @@ public final class TestServices {
                 new TransferReplyComposer(messages));
     }
 
-    public static TopupProcessor topupProcessor(BankingData banking) {
+    public static TopupProcessor topupProcessor(Fixtures banking) {
         var messages = messages();
         return new TopupProcessor(
+                banking,
                 banking,
                 messages,
                 new DraftActions(messages),

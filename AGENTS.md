@@ -1,5 +1,46 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Lưu trữ typed, không hỗ trợ dữ liệu legacy — 07/12/2026
+
+Chủ dự án đã rollback việc nhóm apply/reply theo chức năng. Mỗi nghiệp vụ giữ
+Processor, DraftUpdater, ReplyComposer, DraftState, AiFields trong cùng thư mục
+feature/transfer hoặc feature/topup. MessageService vẫn chung ở common/i18n;
+feature/shared chứa model workflow. Không tạo registry hoặc abstraction chỉ để gom file.
+
+Phong cách lỗi đã chốt: throw trực tiếp tại nhánh kiểm tra; không tạo private
+bad(key), error(status,code,key) hoặc helper chỉ trả về một exception. Giữ các
+hàm kiểm tra có quy tắc thực sự và API exception chuẩn dùng chung. Không đổi mã
+lỗi, message, showMessage/retryable chỉ để làm gọn code.
+
+Quy hoạch lỗi: ErrorCode, ApiExceptionHandler (thay ApiErrors), ErrorResponses và
+các exception nằm trong common/exception. Body advice nằm trong common/request.
+Không có controller viết tay trong main; API controller do OpenAPI sinh giữ nguyên.
+
+Theo yêu cầu tiếp theo, ba model workflow dùng chung TaskDraft, DraftProgress,
+ProcessedTurn nằm trong feature/shared, không còn model ở source main. Model API
+do OpenAPI sinh vẫn ở model/api trong generated-sources; không di chuyển chúng.
+
+Cập nhật tích hợp client: processor gọi BankInfoClient.accounts và BeneClient.beneficiaries
+trực tiếp. BankingData chỉ giữ directory/name inquiry/provider/policy, không chuyển
+tiếp account/bene. DTO ngoài ở client/banking/response, bao gồm catalog/hạn mức nạp;
+mock/data nằm trong src/test/.../client/banking/mock, không đưa vào JAR chính.
+Chưa có thư viện core riêng trong workspace: các DTO/client là điểm nối để thay
+bằng lib thật, không thêm wrapper hoặc mô tả rằng đã tích hợp core thật.
+
+Cập nhật tiếp theo: bỏ TransferForm/TopupForm trung gian; missingFields và quy tắc
+đủ dữ liệu nằm trực tiếp ở DraftState từng feature. Bỏ BeneficiaryChoice trùng
+BeneficiaryOption; dùng model OpenAPI và deep copy khi tạo snapshot vì object có
+setter. Hai feature giữ cùng 5 vai trò: Processor, DraftUpdater, ReplyComposer,
+DraftState, AiFields. Các mô tả sáu vai trò/Form phía dưới là lịch sử.
+
+Chủ dự án xác nhận chưa go-live, chưa có dữ liệu cần giữ tương thích và yêu cầu
+bỏ parser lịch sử cũ. Phần này ưu tiên hơn các mô tả tương thích ở dưới.
+`ChatMapper` đọc thẳng ChatMessage/SendResponse từ CLOB, loại phiếu lấy từ cột
+`transfer_draft.task_type` rồi bind vào state tương ứng. Không dò key snake/camel,
+blocks, active_draft hoặc khôi phục snapshot/ID cũ. Metadata ID/thời gian lấy từ
+entity; chuẩn hóa snapshot qua getter/setter typed. Không thay contract Mobile/AI,
+hash retry, schema hoặc changeset đã áp dụng. Không tự xóa/reset DB local.
+
 ## Lưu ảnh local — 05/12/2026
 
 Cập nhật tiếp theo đã duyệt: chỉ IMAGE chạy upload nền song song với AI trên

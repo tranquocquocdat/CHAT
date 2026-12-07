@@ -48,8 +48,8 @@ Chat không thực thi giao dịch hoặc MFA.
 
 - `ChatRepository` kiểm chủ phiên/trạng thái phiên trước; chỉ gọi `activeDraft`
   cho `start`, `finish`, `startEdit`. Bước kiểm phiên của lịch sử/replay không
-  tải phiếu hiện tại. Định dạng mới đọc snapshot đã lưu; `StoredChatJson` vẫn
-  có thể đọc đúng phiên bản phiếu để dựng lại dữ liệu cũ chỉ có tham chiếu.
+  tải phiếu hiện tại. `ChatMapper` đọc trực tiếp snapshot đã lưu thành response
+  OpenAPI; không hỗ trợ JSON cũ chỉ có tham chiếu hoặc cấu trúc blocks.
 - `TransactionResultService` đọc snapshot đúng `draftId`/`executedVersion` từ lịch
   sử trước khi gọi dịch vụ giao dịch. Snapshot lưu trong lịch sử không bị sửa;
   DTO này chỉ dùng nội bộ trong cùng lời gọi, không lấy từ Mobile hoặc sửa nội dung.
@@ -57,8 +57,8 @@ Chat không thực thi giao dịch hoặc MFA.
   version/trạng thái snapshot, quyền sở hữu/loại phiếu, dữ liệu giao dịch đã xác minh,
   trạng thái cuối, lượt đang xử lý và điều kiện cập nhật version. Không quét lại
   lịch sử trong transaction. Replay và chống gắn trùng transaction giữ nguyên.
-- `ChatResponses.fromSnapshot` chuyển snapshot về dữ liệu phiếu;
-  `ChatResponses.transaction` dựng receipt và chuẩn hóa thời gian về UTC.
+- `ChatMapper.fromSnapshot` chuyển snapshot về dữ liệu phiếu;
+  `ChatMapper.transaction` dựng receipt và chuẩn hóa thời gian về UTC.
   Kết quả đến muộn vẫn dùng phiên bản đã thực thi và giữ phiếu mới đang mở.
 
 ```mermaid
@@ -69,7 +69,7 @@ flowchart LR
   D --> E[AiResponseMapper]
   E --> F[TransferProcessor / TopupProcessor]
   G[PATCH: DraftEditService] --> F
-  F --> H[Form: ô thiếu + kiểm dữ liệu]
+  F --> H[DraftState: ô thiếu + kiểm dữ liệu]
   H --> I[DraftView + text]
   I --> J[JPA: lưu tin / phiếu / replay]
   J --> K[FE append messages]
@@ -93,8 +93,8 @@ tiếp tục đi qua processor hiện có. Không thêm nhánh suy luận riêng
 
 | Intent | DTO AI | Form và dữ liệu chính |
 | --- | --- | --- |
-| transfer.domestic | TransferAiFields: bank, accountNo, amount, reference | TransferForm: nguồn, ngân hàng, STK, tên chính thức, tiền, nội dung |
-| mobile.topup | TopupAiFields: phoneNumber, amount | TopupForm: nguồn, SĐT, nhà mạng, mệnh giá, phí, tổng tiền |
+| transfer.domestic | TransferAiFields: bank, accountNo, amount, reference | TransferDraftState: nguồn, ngân hàng, STK, tên chính thức, tiền, nội dung |
+| mobile.topup | TopupAiFields: phoneNumber, amount | TopupDraftState: nguồn, SĐT, nhà mạng, mệnh giá, phí, tổng tiền |
 
 AI cung cấp intent, relation/change_type và ứng viên có value/evidence/from.
 Với ảnh QR, Azure còn trả `image.qr_transfer` gồm bank_bin, account_no, amount,
@@ -103,8 +103,8 @@ từ Name Inquiry; nguồn/số dư, ngân hàng hỗ trợ, danh bạ và catal
 nghiệp vụ qua `BankingData`. Adapter fixture chỉ ở test. Nhà mạng/phí/tổng tiền
 do quy tắc catalog tính.
 
-`TransferForm.missingFields()` kiểm ngân hàng, STK, tiền, tên lookup
-và nguồn. Nội dung trống được điền mặc định theo ngôn ngữ. `TopupForm.missingFields()`
+`TransferDraftState.missingFields()` kiểm ngân hàng, STK, tiền, tên lookup
+và nguồn. Nội dung trống được điền mặc định theo ngôn ngữ. `TopupDraftState.missingFields()`
 kiểm nguồn, SĐT, nhà mạng và mệnh giá hợp lệ. Phí/tổng tiền là dữ liệu tính toán.
 Sau kiểm ô thiếu, processor vẫn kiểm hạn mức/số dư trước PENDING_CONFIRM.
 Nếu nhiều ứng viên khác nhau, giữ ô chưa xác định và yêu cầu nhập rõ hơn.
@@ -143,8 +143,8 @@ quả. Unique chat/client ID + hash ngăn cùng ID khác payload. COMPLETE repla
 quả cũ; PENDING còn hạn trả 409, retry cùng payload sau deadline được tiếp quản khi
 base còn khớp. FAILED cần tin mới. Không distributed lock hoặc Redis.
 
-`StoredChatJson` là boundary tương thích JSON cũ: đọc snapshot/replay dạng blocks
-và chuyển về model mới; không ghi lại lịch sử. Changelog đã áp dụng không sửa.
+`ChatMapper` là boundary typed: đọc CLOB trực tiếp thành model/response hiện hành,
+không dò alias hoặc dựng lại snapshot cũ. Changelog đã áp dụng không sửa.
 Cột image_failures cũ không còn mapped hoặc dùng trong runtime, giữ vật lý để
 không yêu cầu migration phá dữ liệu.
 
@@ -163,7 +163,7 @@ không yêu cầu migration phá dữ liệu.
 | common, config, utils | Auth, lỗi, ngôn ngữ, cấu hình và tiện ích chung |
 | src/test | Fixture, adapter banking-mock và launcher local |
 
-JSON tree chỉ ở boundary kiểm kiểu request/AI và tương thích CLOB cũ. Không có
+JSON tree chỉ ở boundary kiểm kiểu request/AI và canonical hash. Không có
 bước chuyển DTO → Map → DTO trong nghiệp vụ. Không thêm engine form động hay
 strategy factory. Thêm nghiệp vụ sau này bằng DTO ứng viên, form, processor và
 đăng ký intent. Lựa chọn người thụ hưởng/mệnh giá giữ theo contract hiện có;
@@ -183,3 +183,25 @@ blocks/phase/active_draft hoặc bộ đếm ảnh lỗi.
 
 Giá trị và tên property YAML giữ nguyên. Nền tảng phải đăng ký bean
 `TransactionResultClient`; thiếu adapter này thì BE báo lỗi lúc khởi động.
+
+### JSON boundary — 07/12/2026
+
+Chủ dự án xác nhận chưa go-live và chưa có dữ liệu cần hỗ trợ định dạng cũ.
+`ChatMapper` chỉ nhận định dạng lưu trữ hiện hành:
+
+- `chat_message.body_json` → `ChatMessage` sinh từ OpenAPI.
+- `chat_turn.replay_json` → `SendResponse` sinh từ OpenAPI.
+- `transfer_draft.task_type` → chọn `TransferDraftState` hoặc `TopupDraftState`
+  để đọc `body_json`; không cần discriminator trong JSON.
+- ID và thời gian công khai lấy từ entity khi đọc lịch sử.
+- Danh sách mặc định và mệnh giá gợi ý được chuẩn hóa qua getter/setter của response.
+
+Không còn `currentMessage`, `currentKeys`, alias snake/camel, blocks, active_draft,
+truy tìm phiếu cũ hoặc dependency từ mapper xuống repository. JSON trong CLOB
+vẫn cần serialize/deserialize, nhưng mapper không dùng JsonNode/ObjectNode.
+Tên field JSON nội bộ của state hiện có được giữ, độc lập với camelCase Mobile.
+AI giữ contract riêng; hash giữ JSON gốc để bảo toàn retry. Không thay migration,
+không reset DB local và không sửa nội dung JSON khi đọc.
+
+`Hashing.sha256` dùng chung cho lifecycle/canonical payload, không đổi chuỗi đầu
+vào. Validation và điều phối vẫn thuộc service; converter AI riêng cho client.

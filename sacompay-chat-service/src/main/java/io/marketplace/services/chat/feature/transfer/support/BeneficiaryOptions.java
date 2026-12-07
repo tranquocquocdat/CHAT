@@ -1,14 +1,19 @@
 package io.marketplace.services.chat.feature.transfer.support;
 
 import io.marketplace.services.chat.client.banking.BankingData;
+import io.marketplace.services.chat.client.banking.response.Beneficiary;
+import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.model.banking.Beneficiary;
-import io.marketplace.services.chat.model.banking.Recipient;
+import io.marketplace.services.chat.model.api.BeneficiaryOption;
 import io.marketplace.services.chat.utils.AccountIdentifier;
+import io.marketplace.services.chat.utils.TextValues;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /** Small contextual choices; selecting one still goes through ordinary draft validation. */
 public final class BeneficiaryOptions {
@@ -16,25 +21,27 @@ public final class BeneficiaryOptions {
 
     private BeneficiaryOptions() {}
 
-    public static List<BeneficiaryChoice> forDraft(
+    public static boolean needsOptions(TransferDraftState draft) {
+        return (draft.bank() == null || draft.account() == null)
+                && (draft.bank() != null || draft.account() != null || draft.amount() != null);
+    }
+
+    public static List<BeneficiaryOption> forDraft(
             BankingData banking,
-            String customerId,
+            List<Beneficiary> saved,
             TransferDraftState draft,
             List<Recipient> matching) {
         if (draft.bank() != null && draft.account() != null) return List.of();
-        if (matching.isEmpty()
-                && draft.bank() == null
-                && draft.account() == null
-                && draft.amount() == null) return List.of();
+        if (matching.isEmpty() && !needsOptions(draft)) return List.of();
         List<Beneficiary> candidates =
                 matching.isEmpty()
-                        ? banking.beneficiaries(customerId)
+                        ? saved
                         : matching.stream()
                                 .map(recipient -> new Beneficiary(recipient.name(), recipient))
                                 .toList();
-        var options = new ArrayList<BeneficiaryChoice>();
-        for (var saved : candidates) {
-            var recipient = saved.recipient();
+        var options = new ArrayList<BeneficiaryOption>();
+        for (var candidate : candidates) {
+            var recipient = candidate.recipient();
             String code = banking.bankCode(recipient.bank());
             if (code == null || !AccountIdentifier.valid(recipient.account())) continue;
             if (draft.bank() != null && !code.equals(draft.bankCode())) continue;
@@ -42,20 +49,65 @@ public final class BeneficiaryOptions {
             if (options.stream()
                     .anyMatch(
                             option ->
-                                    option.bankCode().equals(code)
-                                            && option.accountNo().equals(recipient.account())))
+                                    option.getBankCode().equals(code)
+                                            && option.getAccountNo().equals(recipient.account())))
                 continue;
-            String label = Objects.toString(saved.alias(), "").strip();
+            String label = Objects.toString(candidate.alias(), "").strip();
             if (label.isEmpty()) label = Objects.toString(recipient.name(), recipient.account());
             options.add(
-                    BeneficiaryChoice.builder()
-                            .displayName(label)
-                            .bankCode(code)
-                            .bankName(Objects.toString(banking.bankName(code), code))
-                            .accountNo(recipient.account())
-                            .build());
+                    new BeneficiaryOption(
+                            label,
+                            code,
+                            Objects.toString(banking.bankName(code), code),
+                            recipient.account()));
             if (options.size() == MAX_OPTIONS) break;
         }
         return List.copyOf(options);
+    }
+
+    /** Generated options are mutable; snapshots must not share their elements. */
+    public static List<BeneficiaryOption> copy(List<BeneficiaryOption> options) {
+        return options == null
+                ? List.of()
+                : options.stream()
+                        .map(
+                                option ->
+                                        new BeneficiaryOption(
+                                                option.getDisplayName(),
+                                                option.getBankCode(),
+                                                option.getBankName(),
+                                                option.getAccountNo()))
+                        .toList();
+    }
+
+    public static List<Recipient> matchingRecipients(List<Beneficiary> saved, String text) {
+        return saved.stream()
+                .filter(
+                        s ->
+                                aliasMatches(text, s.alias())
+                                        || officialNameMatches(text, s.recipient().name()))
+                .map(Beneficiary::recipient)
+                .distinct()
+                .toList();
+    }
+
+    public static boolean aliasMatches(String text, String alias) {
+        // Accentless input is allowed; accented words such as “lần” must not match “Lan”.
+        String input = Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+        for (String spelling : List.of(alias.toLowerCase(Locale.ROOT), TextValues.normalize(alias)))
+            if (Pattern.compile(
+                            "(?<![\\p{L}\\p{N}])" + Pattern.quote(spelling) + "(?![\\p{L}\\p{N}])")
+                    .matcher(input)
+                    .find()) return true;
+        return false;
+    }
+
+    private static boolean officialNameMatches(String text, String name) {
+        String normalized = TextValues.normalize(name);
+        if (normalized.isBlank()) return false;
+        return Pattern.compile(
+                        "(?<![\\p{L}\\p{N}])" + Pattern.quote(normalized) + "(?![\\p{L}\\p{N}])")
+                .matcher(TextValues.normalize(text))
+                .find();
     }
 }

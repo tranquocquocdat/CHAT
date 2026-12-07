@@ -17,22 +17,20 @@ client/ai/
     component/                Object con của response
   mapper/                     Mapping request và projection theo intent
 feature/
-  transfer/                  TransferProcessor, TransferDraftUpdater,
-                             TransferReplyComposer, TransferForm,
+  transfer/                  TransferProcessor, TransferDraftUpdater, TransferReplyComposer,
                              TransferDraftState, TransferAiFields
-    support/                 BeneficiaryOptions, BeneficiaryChoice
-  topup/                     TopupProcessor, TopupDraftUpdater,
-                             TopupReplyComposer, TopupForm,
+    support/                 BeneficiaryOptions
+  topup/                     TopupProcessor, TopupDraftUpdater, TopupReplyComposer,
                              TopupDraftState, TopupAiFields
-    support/                 TopupCatalog, TopupLimits
 client/banking/               Port BankInfoClient, BeneClient và BankingData
+  response/                  DTO tài khoản, người nhận, ngân hàng, nhà mạng, catalog/hạn mức
 client/transaction/           Port tra cứu; response/ và response/component chứa DTO kết quả
 service/validation/           Validation dùng chung, kể cả sửa form
+common/exception/             ErrorCode, ApiExceptionHandler, ErrorResponses và exception
+common/request/               Body advice, decoder, hash và inbound context
 entity/, repository/          Persistence, retry, fencing và khóa DB
 mapper/                      JSON lưu trữ và response
-model/                       TaskDraft, DraftProgress, ProcessedTurn
-  banking/                   BankInfo, FundingAccount, FundingAccountOption,
-                             Beneficiary, Recipient, MobileProvider
+feature/shared/              TaskDraft, DraftProgress, ProcessedTurn
 common/, config/, utils/      Cấu hình và hạ tầng chung
 ```
 
@@ -47,38 +45,39 @@ ghép dữ liệu AI/QR và đối chiếu ngân hàng qua BankingData; updater 
 `TopupReplyComposer` dựng câu hỏi theo trường thiếu bằng MessageService.
 Thông báo vi phạm nghiệp vụ do processor chọn vẫn được ưu tiên trước câu hỏi.
 Đây là text do Chat soạn, không gọi API answer của AI. Mapper AI chỉ chuyển đổi
-dữ liệu, form chỉ xác định ô thiếu.
+dữ liệu; DraftState xác định ô thiếu trực tiếp, không tạo object Form trung gian.
 
 ## Mẫu cho feature có phiếu
 
-`model` gốc chỉ giữ hợp đồng/kết quả workflow dùng chung cho các feature.
-`model/banking` là kiểu dữ liệu nghiệp vụ ngân hàng dùng chung; FundingAccountOption
+`feature/shared` gốc chỉ giữ hợp đồng/kết quả workflow dùng chung cho các feature.
+`client/banking/response` là DTO đầu vào từ dịch vụ ngoài; FundingAccountOption
 có số dư để kiểm tra, FundingAccount chỉ giữ ref/display cho snapshot phiếu.
-BeneficiaryChoice chỉ phục vụ chuyển tiền nên nằm trong feature/transfer/support.
+Danh sách lựa chọn dùng trực tiếp BeneficiaryOption sinh từ OpenAPI. Khi copy phiếu
+hoặc tạo response, BeneficiaryOptions.copy sao chép các phần tử mutable để snapshot độc lập.
 Request/response Mobile do OpenAPI sinh vẫn ở model/api trong generated-sources;
 entity ánh xạ DB, còn DTO wire của dịch vụ ngoài nằm trong client tương ứng.
 
-Mỗi feature có đúng **6 file cốt lõi** ở thư mục gốc, cùng tiền tố tên nghiệp vụ:
+Mỗi nghiệp vụ giữ 5 vai trò trong cùng thư mục: Processor, DraftUpdater,
+ReplyComposer, DraftState và AiFields. Chỉ phần dùng chung thật sự nằm ở shared.
 
 | File | Trách nhiệm |
 |---|---|
 | `<Feature>Processor` | `process` và `edit` cùng đi đến `resolve`: tra cứu, kiểm nghiệp vụ, chọn trạng thái và tạo ProcessedTurn |
 | `<Feature>DraftUpdater` | `applyAi(draft, input, ai)` và `applyChanges(draft, changes, accounts)` cập nhật phiếu đã được tạo/copy |
 | `<Feature>ReplyComposer` | Soạn text theo ô thiếu bằng MessageService; không gọi AI/banking |
-| `<Feature>Form` | Xác định dữ liệu bắt buộc và missingFields |
 | `<Feature>DraftState` | Trạng thái hiện tại, copy/version và snapshot lưu trữ |
 | `<Feature>AiFields` | Projection typed từ response AI cho nghiệp vụ |
 
 Thứ tự ở processor giữ giống nhau: `process` → `edit` → `resolve` → helper đặc thù.
 `process`: lấy nguồn → tạo/copy phiếu → applyAi → tra cứu theo nghiệp vụ → resolve.
 `edit`: kiểm phiếu/changes → lấy nguồn → copy phiếu → applyChanges → resolve.
-`resolve`: bổ sung dữ liệu nghiệp vụ → form xác định ô thiếu → kiểm policy → soạn
+`resolve`: bổ sung dữ liệu nghiệp vụ → draft.missingFields() → kiểm policy → soạn
 text → cập nhật status/progress → trả ProcessedTurn. Lời gọi HTTP tiếp tục qua client.
 
 `support/` chỉ chứa thành phần có thật của từng nghiệp vụ. Số file hỗ trợ có thể
 khác nhau: chuyển tiền có danh sách người nhận, nạp có catalog/hạn mức; không tạo
 file rỗng để cân số lượng. Tên DraftState tách biệt model TransferDraft/TopupDraft
-do OpenAPI sinh. Khi thêm nghiệp vụ có phiếu, dùng cùng sáu vai trò, đăng ký handler
+do OpenAPI sinh. Khi thêm nghiệp vụ có phiếu, dùng cùng năm vai trò, đăng ký handler
 theo intent và bổ sung projection vào AiResponseMapper; không thêm base processor
 hay registry cho từng bước. Q&A không có phiếu vẫn dùng handler riêng, không cần
 tạo form/state/updater rỗng.
@@ -102,7 +101,7 @@ Hash được tính khi đọc JSON gốc. ChatService gọi repository.replay r
 
 Runtime không chứa fixture hoặc adapter của banking-mock. SacomPay cung cấp implementation cho BankingData: tài khoản nguồn, người thụ hưởng, directory NAPAS, Name Inquiry và cấu hình nhà mạng/mệnh giá/phí. Adapter test nằm trong src/test. Xem [hướng dẫn bàn giao](sacompay-source-handoff.md).
 
-Mọi lời gọi HTTP nghiệp vụ ra ngoài nằm dưới client theo dịch vụ. Request/response và mapper nằm trong client của dịch vụ tương ứng, không giữ bản sao ở ai/dto hoặc model/transaction. Các HTTP adapter banking-mock cũng nằm trong src/test/.../client/banking; service/mock chỉ giữ dữ liệu giả và facade fixture. Cấu hình bean/JWT vẫn ở config.
+Mọi lời gọi HTTP nghiệp vụ ra ngoài nằm dưới client theo dịch vụ. Request/response và mapper nằm trong client của dịch vụ tương ứng, không giữ bản sao ở ai/dto hoặc model/transaction. Các HTTP adapter banking-mock cũng nằm trong src/test/.../client/banking; client/banking/mock chỉ giữ dữ liệu giả và facade fixture. Cấu hình bean/JWT vẫn ở config.
 
 Delegate gọi ChatService. ChatService kiểm đầu vào và quyền, đọc replay hoặc ghi nhận lượt trong transaction ngắn. ConversationOrchestrator gọi AI một lần, giữ các nhánh lỗi/ảnh/an toàn, tìm handler theo intent. Handler chuyển tiền/nạp gọi processor hiện có. ChatService lưu kết quả trong transaction ngắn thứ hai; không giữ transaction qua HTTP.
 

@@ -5,11 +5,12 @@ import static org.assertj.core.api.Assertions.*;
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.client.ai.AiClient;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.common.constant.DraftStatus;
-import io.marketplace.services.chat.common.constant.ErrorCode;
+import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
-import io.marketplace.services.chat.model.TaskDraft;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -17,7 +18,6 @@ import io.marketplace.services.chat.orchestrator.handler.ConversationHandler;
 import io.marketplace.services.chat.orchestrator.handler.DomesticTransferHandler;
 import io.marketplace.services.chat.orchestrator.handler.MobileTopupHandler;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
-import io.marketplace.services.chat.service.mock.Fixtures;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -39,9 +39,9 @@ class ConversationOrchestratorTest {
                         return "faq.answer";
                     }
 
-                    public io.marketplace.services.chat.model.ProcessedTurn handle(
+                    public io.marketplace.services.chat.feature.shared.ProcessedTurn handle(
                             IntentContext context) {
-                        return io.marketplace.services.chat.model.ProcessedTurn.builder()
+                        return io.marketplace.services.chat.feature.shared.ProcessedTurn.builder()
                                 .draft(context.previousDraft())
                                 .text("grounded answer")
                                 .build();

@@ -2,7 +2,9 @@ package io.marketplace.services.chat.controller;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.mapper.ChatResponses;
+import io.marketplace.services.chat.client.banking.response.BankInfo;
+import io.marketplace.services.chat.client.banking.response.FundingAccount;
+import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.Config;
 import io.marketplace.services.chat.model.api.DraftView;
@@ -11,8 +13,6 @@ import io.marketplace.services.chat.model.api.OpenChatResponse;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransferDraft;
-import io.marketplace.services.chat.model.banking.BankInfo;
-import io.marketplace.services.chat.model.banking.FundingAccount;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -38,8 +38,8 @@ class GeneratedResponseContractTest {
                                         "PENDING_INPUT",
                                         "transfer.domestic",
                                         List.of("amount"))
-                                .sourceAccount(ChatResponses.source(null))
-                                .targetBank(ChatResponses.bank(null))
+                                .sourceAccount(ChatMapper.source(null))
+                                .targetBank(ChatMapper.bank(null))
                                 .targetAccount(null)
                                 .beneficiaryName(null)
                                 .amount(null)
@@ -51,8 +51,8 @@ class GeneratedResponseContractTest {
                                         "PENDING_CONFIRM",
                                         "transfer.domestic",
                                         List.of())
-                                .sourceAccount(ChatResponses.source(source))
-                                .targetBank(ChatResponses.bank(bank))
+                                .sourceAccount(ChatMapper.source(source))
+                                .targetBank(ChatMapper.bank(bank))
                                 .targetAccount("001234")
                                 .beneficiaryName("DEMO NAME")
                                 .amount(500000L)
@@ -69,7 +69,7 @@ class GeneratedResponseContractTest {
                                 .providerCode(null)
                                 .providerName(null)
                                 .amount(null)
-                                .sourceAccount(ChatResponses.source(null))
+                                .sourceAccount(ChatMapper.source(null))
                                 .totalAmount(null)
                                 .amountOptions(List.of())
                                 .defaultAmount(null),
@@ -84,13 +84,13 @@ class GeneratedResponseContractTest {
                                 .providerCode("VTT")
                                 .providerName("Viettel")
                                 .amount(50000L)
-                                .sourceAccount(ChatResponses.source(source))
+                                .sourceAccount(ChatMapper.source(source))
                                 .totalAmount(50000L)
                                 .amountOptions(List.of())
                                 .defaultAmount(null));
         for (var draft : drafts) {
             var message =
-                    ChatResponses.message(
+                    ChatMapper.message(
                             "message",
                             RoleEnum.SAMI,
                             "2026-11-30T00:00:00Z",
@@ -118,7 +118,7 @@ class GeneratedResponseContractTest {
     @Test
     void generatedOpeningPreservesConfigAndGreetingWithoutAddingOptionalNullKeys() {
         var greeting =
-                ChatResponses.message(
+                ChatMapper.message(
                         "greeting",
                         RoleEnum.SAMI,
                         "2026-11-30T00:00:00Z",
