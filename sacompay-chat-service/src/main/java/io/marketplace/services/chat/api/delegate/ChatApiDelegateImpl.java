@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.api.delegate;
 
 import io.marketplace.services.chat.api.ChatApiDelegate;
-import io.marketplace.services.chat.common.request.InboundMessageContext;
+import io.marketplace.services.chat.api.request.InboundMessageContext;
 import io.marketplace.services.chat.model.api.HistoryPage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
@@ -39,7 +39,7 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
     @Override
     public ResponseEntity<OpenChatResponse> openChat() {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(chatRepository.open(ContextUtils.customerId()));
+                .body(chatRepository.open(ContextUtils.customerId(), ContextUtils.userName()));
     }
 
     @Override

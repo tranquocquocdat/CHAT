@@ -31,7 +31,7 @@ import java.util.function.Function;
  * HTTP boundary for demo directory, name inquiry and topup settings. It never sends AI credentials.
  */
 @Component
-@Profile({"local", "demo"})
+@Profile({"local", "demo", "debug"})
 public class BankingClient {
     public static final class Failure extends RuntimeException {
         Failure(String message) {

@@ -1,8 +1,7 @@
 package io.marketplace.services.chat.utils;
 
+import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.context.RequestContext;
-import io.marketplace.services.chat.common.exception.ApiException;
-import io.marketplace.services.chat.common.exception.ErrorCode;
 
 import org.springframework.context.i18n.LocaleContextHolder;
 
@@ -27,14 +26,14 @@ public final class ContextUtils {
 
     public static String customerId() {
         var context = current();
-        if (context == null || context.customerId() == null) {
-            throw new ApiException(
-                    ErrorCode.UNAUTHORIZED,
-                    ErrorCode.AUTHENTICATION_REQUIRED,
-                    "Authenticated customerId is required.",
-                    false);
-        }
-        return context.customerId();
+        return context == null || context.customerId() == null
+                ? ChatProtocol.MOCK_CUSTOMER_ID
+                : context.customerId();
+    }
+
+    public static String userName() {
+        var context = current();
+        return context == null ? ChatProtocol.MOCK_USER_NAME : context.userName();
     }
 
     public static String language() {
@@ -43,7 +42,7 @@ public final class ContextUtils {
 
     public static Locale locale() {
         var context = current();
-        return context == null
+        return context == null || context.languageCode() == null
                 ? LocaleContextHolder.getLocale()
                 : Locale.forLanguageTag(context.languageCode());
     }

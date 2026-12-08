@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
             "chat.ai.provider=azure"
         })
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class TopupApiTest {
     @MockitoBean TransactionResultClient transactionResultClient;
     @MockitoSpyBean Fixtures banking;
@@ -133,7 +133,7 @@ class TopupApiTest {
         return JSON.readTree(
                         mvc.perform(
                                         post("/sami/v1/chats")
-                                                .header("Authorization", "Bearer demo-alice"))
+                                                .header("X-Test-CustomerId", "demo-alice"))
                                 .andExpect(status().isCreated())
                                 .andReturn()
                                 .getResponse()
@@ -164,7 +164,7 @@ class TopupApiTest {
                                                                 + "/drafts/"
                                                                 + editDraftId)
                                                 : post("/sami/v1/chats/" + chat + "/messages"))
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(JSON.writeValueAsString(body)))
                         .andExpect(status().is(expected))
@@ -261,7 +261,7 @@ class TopupApiTest {
         String history =
                 mvc.perform(
                                 get("/sami/v1/chats/" + chat + "/messages?limit=100")
-                                        .header("Authorization", "Bearer demo-alice"))
+                                        .header("X-Test-CustomerId", "demo-alice"))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
@@ -346,7 +346,7 @@ class TopupApiTest {
         String history =
                 mvc.perform(
                                 get("/sami/v1/chats/" + chat + "/messages?limit=2")
-                                        .header("Authorization", "Bearer demo-alice"))
+                                        .header("X-Test-CustomerId", "demo-alice"))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
@@ -356,7 +356,7 @@ class TopupApiTest {
                 .doesNotContain("_task_type", "blocks", "active_draft");
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-bob"))
+                                .header("X-Test-CustomerId", "demo-bob"))
                 .andExpect(status().isNotFound());
     }
 

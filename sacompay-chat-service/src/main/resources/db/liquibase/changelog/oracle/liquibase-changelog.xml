@@ -7,4 +7,5 @@
     </preConditions>
     <include file="0001-initialize-schema.xml" relativeToChangelogFile="true"/>
     <include file="0002-constraints.xml" relativeToChangelogFile="true"/>
+    <include file="../0002-session-customer.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

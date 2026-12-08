@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+                  logicalFilePath="db/liquibase/changelog/0002-session-customer.xml">
+    <changeSet id="008-session-customer" author="sacompay" dbms="oracle,h2">
+        <renameColumn tableName="chat_session" oldColumnName="owner_id" newColumnName="customer_id" columnDataType="VARCHAR(64)"/>
+        <addColumn tableName="chat_session">
+            <column name="user_name" type="VARCHAR(64)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="chat_session" columnName="user_name"/>
+            <renameColumn tableName="chat_session" oldColumnName="customer_id" newColumnName="owner_id" columnDataType="VARCHAR(64)"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

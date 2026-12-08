@@ -9,6 +9,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.marketplace.services.chat.client.storage.ImageStorageClient;
 import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.config.ChatConfiguration;
+import io.marketplace.services.chat.config.ImageStorageProperties;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,14 +45,16 @@ import javax.imageio.ImageIO;
         properties = {
             "spring.datasource.url=jdbc:h2:mem:chat-api;MODE=Oracle;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
             "chat.fixture-dataset=legacy",
-            "chat.ai.provider=azure"
+            "chat.ai.provider=azure",
+            "chat.storage.enabled=true"
         })
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class ChatApiTest {
     @MockitoBean TransactionResultClient transactionResultClient;
     @MockitoSpyBean ImageStorageClient imageStorage;
     @MockitoSpyBean ChatConfiguration settings;
+    @MockitoSpyBean ImageStorageProperties imageStorageProperties;
     static final CountDownLatch parallelAiEntered = new CountDownLatch(1);
     static final CountDownLatch parallelStoreEntered = new CountDownLatch(1);
 
@@ -89,7 +92,7 @@ class ChatApiTest {
             for (var entry : cases) {
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .header("X-LanguageCode", header)
                                         .contentType("application/json")
                                         .content(entry[0]))
@@ -111,7 +114,7 @@ class ChatApiTest {
                             patch("/sami/v1/chats/" + chat + "/drafts/" + draft),
                             post("/sami/v1/chats/" + chat + "/drafts/" + draft + "/result"))) {
                 mvc.perform(
-                                request.header("Authorization", "Bearer demo-alice")
+                                request.header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(body))
                         .andExpect(status().isBadRequest())
@@ -259,7 +262,7 @@ class ChatApiTest {
 
     JsonNode openResponse() throws Exception {
         return json.readTree(
-                mvc.perform(post("/sami/v1/chats").header("Authorization", "Bearer demo-alice"))
+                mvc.perform(post("/sami/v1/chats").header("X-Test-CustomerId", "demo-alice"))
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse()
@@ -277,7 +280,7 @@ class ChatApiTest {
             var result =
                     mvc.perform(
                                     post("/sami/v1/chats")
-                                            .header("Authorization", "Bearer demo-alice")
+                                            .header("X-Test-CustomerId", "demo-alice")
                                             .header("X-LanguageCode", language)
                                             .header(
                                                     "Accept-Language",
@@ -295,7 +298,7 @@ class ChatApiTest {
                                     get("/sami/v1/chats/"
                                                     + body.path("chatId").asText()
                                                     + "/messages")
-                                            .header("Authorization", "Bearer demo-alice")
+                                            .header("X-Test-CustomerId", "demo-alice")
                                             .header("X-LanguageCode", vietnamese ? "en" : "vi"))
                             .andExpect(status().isOk())
                             .andReturn()
@@ -315,7 +318,7 @@ class ChatApiTest {
         var response =
                 mvc.perform(
                                 post("/sami/v1/chats")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .header("Accept-Language", "en-US"))
                         .andExpect(status().isCreated())
                         .andReturn()
@@ -341,7 +344,7 @@ class ChatApiTest {
         for (String id : List.of("abc", "65edf0d200a0460687f9b2bbe8b8edcf", "1-1-1-1-1")) {
             mvc.perform(
                             post("/sami/v1/chats/" + chat + "/messages")
-                                    .header("Authorization", "Bearer demo-alice")
+                                    .header("X-Test-CustomerId", "demo-alice")
                                     .contentType("application/json")
                                     .content(
                                             json.writeValueAsString(
@@ -371,7 +374,7 @@ class ChatApiTest {
                                                                 + "/drafts/"
                                                                 + editDraftId)
                                                 : post("/sami/v1/chats/" + chat + "/messages"))
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(json.writeValueAsString(payload)))
                         .andExpect(status().isOk())
@@ -384,7 +387,7 @@ class ChatApiTest {
         var request =
                 get("/sami/v1/chats/" + chat + "/messages")
                         .param("limit", "2")
-                        .header("Authorization", "Bearer demo-alice");
+                        .header("X-Test-CustomerId", "demo-alice");
         if (cursor != null) {
             request.param("before", cursor);
         }
@@ -468,7 +471,7 @@ class ChatApiTest {
                 .isEqualTo(5);
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(text("second", "different"))))
                 .andExpect(status().isConflict())
@@ -484,7 +487,7 @@ class ChatApiTest {
         changed.put("language", null);
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(changed)))
                 .andExpect(status().isConflict())
@@ -497,7 +500,7 @@ class ChatApiTest {
         String chat = open();
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         json.writeValueAsString(text("too-long", "a".repeat(501)))))
@@ -517,7 +520,7 @@ class ChatApiTest {
         String chat = open();
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         "{\"clientMessageId\":\"c8939110-ee3d-4e03-a970-e40495ec8259\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/gif\",\"dataBase64\":\"AA==\"}}"))
@@ -525,7 +528,7 @@ class ChatApiTest {
                 .andExpect(jsonPath("$.errors[0].code").value("013.S01.415.02"));
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         "{\"clientMessageId\":\"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/png\",\"dataBase64\":\"\"}}"))
@@ -557,7 +560,7 @@ class ChatApiTest {
                                                 + chat
                                                 + "/drafts/"
                                                 + original.path("draftId").asText())
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         json.writeValueAsString(
@@ -570,7 +573,7 @@ class ChatApiTest {
                                                 + chat
                                                 + "/drafts/"
                                                 + original.path("draftId").asText())
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         json.writeValueAsString(
@@ -631,13 +634,13 @@ class ChatApiTest {
         String other = open();
         mvc.perform(
                         get("/sami/v1/chats/" + other + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .param("before", newest.path("nextCursor").asText()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.08"));
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .param("before", "!invalid"))
                 .andExpect(status().isBadRequest());
     }
@@ -645,29 +648,28 @@ class ChatApiTest {
     @Test
     void everyEndpointChecksOwnershipAndClosurePreventsLaterReadsAndWrites() throws Exception {
         String chat = open();
-        mvc.perform(get("/sami/v1/chats/" + chat + "/messages"))
-                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/sami/v1/chats/" + chat + "/messages")).andExpect(status().isOk());
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-bob"))
+                                .header("X-Test-CustomerId", "demo-bob"))
                 .andExpect(status().isNotFound());
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-bob")
+                                .header("X-Test-CustomerId", "demo-bob")
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(text("foreign", "hello"))))
                 .andExpect(status().isNotFound());
-        mvc.perform(delete("/sami/v1/chats/" + chat).header("Authorization", "Bearer demo-bob"))
+        mvc.perform(delete("/sami/v1/chats/" + chat).header("X-Test-CustomerId", "demo-bob"))
                 .andExpect(status().isNotFound());
-        mvc.perform(delete("/sami/v1/chats/" + chat).header("Authorization", "Bearer demo-alice"))
+        mvc.perform(delete("/sami/v1/chats/" + chat).header("X-Test-CustomerId", "demo-alice"))
                 .andExpect(status().isNoContent());
         mvc.perform(
                         get("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice"))
+                                .header("X-Test-CustomerId", "demo-alice"))
                 .andExpect(status().isNotFound());
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(text("closed", "hello"))))
                 .andExpect(status().isNotFound());
@@ -696,14 +698,14 @@ class ChatApiTest {
                 assertThat(slowEntered.await(3, TimeUnit.SECONDS)).isTrue();
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(json.writeValueAsString(text("next", "500k"))))
                         .andExpect(status().isConflict())
                         .andExpect(jsonPath("$.errors[0].code").value("013.S01.409.02"));
                 mvc.perform(
                                 delete("/sami/v1/chats/" + chat)
-                                        .header("Authorization", "Bearer demo-alice"))
+                                        .header("X-Test-CustomerId", "demo-alice"))
                         .andExpect(status().isNoContent());
                 slowRelease.countDown();
                 assertThat(pending.get(5, TimeUnit.SECONDS)).isEqualTo(404);
@@ -723,6 +725,35 @@ class ChatApiTest {
                 slowRelease.countDown();
             }
         }
+    }
+
+    @Test
+    void disabledStorageStillSendsOriginalImageToAiAndReplaysWithoutUploading() throws Exception {
+        Mockito.doReturn(false).when(imageStorageProperties).enabled();
+        String chatId = open();
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        String base64 = Base64.getEncoder().encodeToString(bytes.toByteArray());
+        var payload =
+                Map.of(
+                        "clientMessageId",
+                        clientId("no-storage"),
+                        "type",
+                        "IMAGE",
+                        "text",
+                        "500k",
+                        "image",
+                        Map.of("mediaType", "image/png", "dataBase64", base64));
+        int before = calls.get();
+        var response = send(chatId, payload);
+        assertThat(response.path("messages").get(0).path("attachment").has("url")).isFalse();
+        assertThat(sent.get().path("message").path("image").path("data_base64").asText())
+                .isEqualTo(base64);
+        assertThat(draft(response).path("amount").asLong()).isEqualTo(500000);
+        assertThat(send(chatId, payload)).isEqualTo(response);
+        assertThat(calls.get() - before).isEqualTo(1);
+        assertThat(history(chatId, null).toString()).doesNotContain(base64, "dataBase64");
+        Mockito.verifyNoInteractions(imageStorage);
     }
 
     @Test
@@ -746,12 +777,12 @@ class ChatApiTest {
         String imageUrl = response.path("messages").get(0).path("attachment").path("url").asText();
         assertThat(imageUrl)
                 .isEqualTo("/sami/v1/chats/" + chat + "/messages/" + clientId("image") + "/image");
-        mvc.perform(get(imageUrl).header("Authorization", "Bearer demo-alice"))
+        mvc.perform(get(imageUrl).header("X-Test-CustomerId", "demo-alice"))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(bytes.toByteArray()));
-        mvc.perform(get(imageUrl).header("Authorization", "Bearer demo-bob"))
+        mvc.perform(get(imageUrl).header("X-Test-CustomerId", "demo-bob"))
                 .andExpect(status().isNotFound());
-        mvc.perform(get(imageUrl)).andExpect(status().isUnauthorized());
+        mvc.perform(get(imageUrl)).andExpect(status().isOk());
         assertThat(calls.get() - before).isEqualTo(1);
         assertThat(sent.get().path("message").path("image").path("data_base64").asText())
                 .isEqualTo(base64);
@@ -821,7 +852,7 @@ class ChatApiTest {
         var result =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .header("X-LanguageCode", "en")
                                         .contentType("application/json")
                                         .content(json.writeValueAsString(payload)))
@@ -912,13 +943,13 @@ class ChatApiTest {
         int before = calls.get();
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-bob")
+                                .header("X-Test-CustomerId", "demo-bob")
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(payload)))
                 .andExpect(status().isNotFound());
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
                                         json.writeValueAsString(
@@ -1011,7 +1042,7 @@ class ChatApiTest {
                         "{\"clientMessageId\":\"bad\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}}")) {
             mvc.perform(
                             post("/sami/v1/chats/" + chat + "/messages")
-                                    .header("Authorization", "Bearer demo-alice")
+                                    .header("X-Test-CustomerId", "demo-alice")
                                     .contentType("application/json")
                                     .content(body))
                     .andExpect(status().isBadRequest());
@@ -1030,7 +1061,7 @@ class ChatApiTest {
         var first =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .header("X-LanguageCode", "en-US")
                                         .header("X-DeviceId", "private-device")
                                         .header("X-TraceId", "private-trace")
@@ -1050,7 +1081,7 @@ class ChatApiTest {
         var retry =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .header("X-LanguageCode", "vi")
                                         .header("X-TraceId", "retry-trace")
                                         .header("X-Nonce", "retry-nonce")
@@ -1071,7 +1102,7 @@ class ChatApiTest {
     void unsupportedLanguageHeaderReturnsAChatError() throws Exception {
         mvc.perform(
                         post("/sami/v1/chats")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .header("X-LanguageCode", "xx"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.07"));

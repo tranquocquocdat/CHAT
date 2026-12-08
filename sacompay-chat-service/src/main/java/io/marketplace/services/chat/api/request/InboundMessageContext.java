@@ -1,4 +1,4 @@
-package io.marketplace.services.chat.common.request;
+package io.marketplace.services.chat.api.request;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;

@@ -13,7 +13,7 @@ import java.util.*;
 
 /** BankInfo adapter using the existing mock contract until the real contract is supplied. */
 @Component
-@Profile({"local", "demo"})
+@Profile({"local", "demo", "debug"})
 public class FixtureBankInfoClient {
     private final BankingHttp http;
 

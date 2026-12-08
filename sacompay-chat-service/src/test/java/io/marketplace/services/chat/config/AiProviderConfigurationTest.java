@@ -8,6 +8,7 @@ import io.marketplace.services.chat.client.ai.AiHttpClient;
 import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.request.component.AiRequestHistory;
 import io.marketplace.services.chat.client.ai.request.component.AiRequestMessage;
+import io.marketplace.services.chat.client.storage.ImageStorageClient;
 import io.marketplace.services.chat.orchestrator.ConversationHandlerRegistry;
 import io.marketplace.services.chat.utils.Json;
 
@@ -23,6 +24,24 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 class AiProviderConfigurationTest {
+    @Test
+    void storageIsDisabledByDefaultAndAcceptsExternalClientBean() {
+        var externalStorage = org.mockito.Mockito.mock(ImageStorageClient.class);
+        context()
+                .withPropertyValues(
+                        "chat.ai.azure.key=test",
+                        "chat.ai.azure.base-url=https://ai.example.internal")
+                .withBean(ImageStorageClient.class, () -> externalStorage)
+                .run(
+                        ctx -> {
+                            assertThat(ctx).hasNotFailed().hasSingleBean(ImageStorageClient.class);
+                            assertThat(ctx.getBean(ImageStorageClient.class))
+                                    .isSameAs(externalStorage);
+                            assertThat(ctx.getBean(ImageStorageProperties.class).enabled())
+                                    .isFalse();
+                        });
+    }
+
     @Test
     void yamlHasNoContextModeSwitch() {
         context()

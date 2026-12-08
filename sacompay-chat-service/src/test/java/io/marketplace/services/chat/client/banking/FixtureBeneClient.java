@@ -13,7 +13,7 @@ import java.util.*;
 
 /** Bene adapter: saved recipients only, never a substitute for official name inquiry. */
 @Component
-@Profile({"local", "demo"})
+@Profile({"local", "demo", "debug"})
 public class FixtureBeneClient {
     private final BankingHttp http;
 

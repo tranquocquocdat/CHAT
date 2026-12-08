@@ -2,7 +2,7 @@ package io.marketplace.services.chat.controller;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.common.request.InboundMessage;
+import io.marketplace.services.chat.api.request.InboundMessage;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.repository.ChatRepository;

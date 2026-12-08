@@ -38,6 +38,8 @@ class OracleBaselineSqlTest {
                 String sql = out.toString();
                 assertThat(sql)
                         .containsIgnoringCase("CREATE TABLE chat_session")
+                        .containsIgnoringCase("RENAME COLUMN owner_id TO customer_id")
+                        .containsIgnoringCase("user_name")
                         .containsIgnoringCase("CREATE TABLE chat_message")
                         .containsIgnoringCase("CREATE TABLE chat_turn")
                         .containsIgnoringCase("CREATE TABLE transfer_draft")

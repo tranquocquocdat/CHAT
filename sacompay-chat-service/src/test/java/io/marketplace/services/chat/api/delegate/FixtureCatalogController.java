@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile({"local", "demo"})
+@Profile({"local", "demo", "debug"})
 @RequiredArgsConstructor
 public class FixtureCatalogController {
     private final Fixtures fixtures;

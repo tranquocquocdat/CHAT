@@ -3,4 +3,5 @@
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
     <include file="0001-initialize-schema.xml" relativeToChangelogFile="true"/>
+    <include file="0002-session-customer.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

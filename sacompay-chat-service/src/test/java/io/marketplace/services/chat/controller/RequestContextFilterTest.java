@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.common.constant.RequestHeader;
+import io.marketplace.services.chat.common.context.RequestContext;
 import io.marketplace.services.chat.common.filter.RequestContextFilter;
 import io.marketplace.services.chat.utils.ContextUtils;
 import io.marketplace.services.chat.utils.Json;
@@ -20,15 +21,15 @@ class RequestContextFilterTest {
     @Test
     void requiredMetadataRejectsMissingHeadersWithoutCallingBusinessCode() throws Exception {
         var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        request.setAttribute(
+                RequestContext.ATTRIBUTE,
+                RequestContext.builder()
+                        .customerId("customer-test")
+                        .userName("0901234567")
+                        .build());
         var response = new MockHttpServletResponse();
         var calls = new AtomicInteger();
-        new RequestContextFilter(
-                        new Json(new ObjectMapper()),
-                        true,
-                        TestServices.messages(),
-                        req ->
-                                new io.marketplace.services.chat.common.security.CurrentCustomer(
-                                        "customer-test"))
+        new RequestContextFilter(new Json(new ObjectMapper()), true, TestServices.messages())
                 .doFilter(request, response, (req, res) -> calls.incrementAndGet());
         assertThat(response.getStatus()).isEqualTo(400);
         assertThat(response.getContentAsString()).contains("013.S01.400.07");
@@ -38,6 +39,12 @@ class RequestContextFilterTest {
     @Test
     void acceptsStandardMetadataButDoesNotClaimToVerifySignatureOrIp() throws Exception {
         var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        request.setAttribute(
+                RequestContext.ATTRIBUTE,
+                RequestContext.builder()
+                        .customerId("customer-test")
+                        .userName("0901234567")
+                        .build());
         for (String header :
                 new String[] {
                     RequestHeader.REQUEST_TIME,
@@ -53,13 +60,7 @@ class RequestContextFilterTest {
         request.addHeader(RequestHeader.LANGUAGE, "en-US");
         request.addHeader(RequestHeader.FORWARDED_FOR, "untrusted-client-ip");
         var response = new MockHttpServletResponse();
-        new RequestContextFilter(
-                        new Json(new ObjectMapper()),
-                        true,
-                        TestServices.messages(),
-                        req ->
-                                new io.marketplace.services.chat.common.security.CurrentCustomer(
-                                        "customer-test"))
+        new RequestContextFilter(new Json(new ObjectMapper()), true, TestServices.messages())
                 .doFilter(
                         request,
                         response,
@@ -68,6 +69,7 @@ class RequestContextFilterTest {
                             assertThat(context.languageCode()).isEqualTo("en");
                             assertThat(context.customerId()).isEqualTo("customer-test");
                             assertThat(ContextUtils.customerId()).isEqualTo("customer-test");
+                            assertThat(ContextUtils.userName()).isEqualTo("0901234567");
                             assertThat(ContextUtils.language()).isEqualTo("en");
                             assertThat(context.signaturePresent()).isTrue();
                             assertThat(context.forwardedFor()).isEqualTo("untrusted-client-ip");
@@ -80,16 +82,17 @@ class RequestContextFilterTest {
     @Test
     void clearsContextAndRestoresLocaleWhenBusinessCodeThrows() {
         var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        request.setAttribute(
+                RequestContext.ATTRIBUTE,
+                RequestContext.builder()
+                        .customerId("customer-test")
+                        .userName("0901234567")
+                        .build());
         request.addHeader(RequestHeader.LANGUAGE, "en");
         var previousLocale = org.springframework.context.i18n.LocaleContextHolder.getLocale();
         var filter =
                 new RequestContextFilter(
-                        new Json(new ObjectMapper()),
-                        false,
-                        TestServices.messages(),
-                        req ->
-                                new io.marketplace.services.chat.common.security.CurrentCustomer(
-                                        "customer-test"));
+                        new Json(new ObjectMapper()), false, TestServices.messages());
         assertThatThrownBy(
                         () ->
                                 filter.doFilter(
@@ -104,27 +107,22 @@ class RequestContextFilterTest {
         assertThat(ContextUtils.current()).isNull();
         assertThat(org.springframework.context.i18n.LocaleContextHolder.getLocale())
                 .isEqualTo(previousLocale);
-        assertThatThrownBy(ContextUtils::customerId)
-                .isInstanceOf(io.marketplace.services.chat.common.exception.ApiException.class);
+        assertThat(ContextUtils.customerId()).isEqualTo("demo-alice");
     }
 
     @Test
-    void authenticationFailureDoesNotLeaveContextForTheNextRequest() throws Exception {
+    void callerIdentityHeadersDoNotReplaceMockContext() throws Exception {
         var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
-        request.addHeader(RequestHeader.LANGUAGE, "en");
-        var response = new MockHttpServletResponse();
-        new RequestContextFilter(
-                        new Json(new ObjectMapper()),
-                        false,
-                        TestServices.messages(),
-                        req -> {
-                            throw new IllegalArgumentException("invalid token");
-                        })
+        request.addHeader("X-CustomerId", "forged");
+        request.addHeader("Authorization", "invalid-token");
+        new RequestContextFilter(new Json(new ObjectMapper()), false, TestServices.messages())
                 .doFilter(
                         request,
-                        response,
-                        (req, res) -> fail("Unauthenticated request reached business code"));
-        assertThat(response.getStatus()).isEqualTo(401);
+                        new MockHttpServletResponse(),
+                        (req, res) -> {
+                            assertThat(ContextUtils.customerId()).isEqualTo("demo-alice");
+                            assertThat(ContextUtils.userName()).isEqualTo("0901234567");
+                        });
         assertThat(ContextUtils.current()).isNull();
     }
 }

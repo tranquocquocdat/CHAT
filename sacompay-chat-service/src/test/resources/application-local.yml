@@ -1,3 +1,6 @@
+server:
+  address: 127.0.0.1
+  port: 8080
 logging:
   level:
     root: WARN
@@ -5,11 +8,17 @@ logging:
 spring:
   main:
     banner-mode: off
+  config:
+    import:
+      - "optional:file:../.local/application-local-private.yml"
+      - "optional:file:.local/application-local-private.yml"
   datasource:
-    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:sami-local;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
+    driver-class-name: org.h2.Driver
   liquibase:
+    change-log: classpath:db/liquibase/changelog/liquibase-changelog.xml
     default-schema: public
     liquibase-schema: public
     database-change-log-table: databasechangelog
@@ -18,13 +27,11 @@ spring:
       allowLegacySchema: true
 chat:
   storage:
-    directory: ${java.io.tmpdir}/sami-images-${random.uuid}
+    directory: .local/uploads
   fixture-dataset: ${DEMO_FIXTURE_DATASET:sacompay}
   banking-url: ""
   ai:
     provider: azure
     azure:
-      base-url: ${AI_BASE_URL:http://127.0.0.1:1}
-      key: ${AI_INTERNAL_KEY:test-only-key}
-  security:
-    mode: demo
+      base-url: http://127.0.0.1:1
+      key: test-only-key

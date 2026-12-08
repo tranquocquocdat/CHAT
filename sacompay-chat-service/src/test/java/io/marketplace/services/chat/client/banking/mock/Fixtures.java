@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 
 @Component
-@Profile({"demo", "local"})
+@Profile({"demo", "local", "debug"})
 public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     @Override
     public io.marketplace.services.chat.client.banking.response.MobileProvider mobileProvider(

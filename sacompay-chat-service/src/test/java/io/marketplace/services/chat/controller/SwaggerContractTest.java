@@ -25,7 +25,7 @@ import java.util.Map;
         properties =
                 "spring.datasource.url=jdbc:h2:mem:swagger;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class SwaggerContractTest {
     @MockitoBean TransactionResultClient transactionResultClient;
 
@@ -103,7 +103,7 @@ class SwaggerContractTest {
             assertThat(Class.forName("io.marketplace.services.chat.model.api." + schema))
                     .isNotNull();
         }
-        mvc.perform(get("/sami/v1/demo/catalog")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/sami/v1/demo/catalog")).andExpect(status().isOk());
     }
 
     private static Map<?, ?> map(Object value) {

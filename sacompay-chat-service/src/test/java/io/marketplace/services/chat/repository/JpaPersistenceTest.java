@@ -35,11 +35,11 @@ import java.util.concurrent.*;
 @SpringBootTest(
         properties =
                 "spring.datasource.url=jdbc:h2:mem:jpa-persistence;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class JpaPersistenceTest {
     @Test
     void aiHistoryContainsTwoPreviousTurnsInOrderAndExcludesCurrentAndOtherOwners() {
-        String chat = repository.open("history-owner").getChatId();
+        String chat = repository.open("history-owner", "0901234567").getChatId();
         for (int i = 0; i < 3; i++) {
             var start =
                     chatTurnRepository.start(
@@ -84,7 +84,7 @@ class JpaPersistenceTest {
 
     @Test
     void historyAndReplayDoNotLoadTheCurrentDraft() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         var started =
                 chatTurnRepository.start(chat, "owner", text("read-only", "transfer"), "read-hash");
         var response =
@@ -130,7 +130,7 @@ class JpaPersistenceTest {
 
     @Test
     void everySamiSnapshotReflectsThePersistedCurrentDraftIncludingFailureAndClosure() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         var first =
                 chatTurnRepository.start(chat, "owner", text("first", "transfer"), "first-hash");
         var draft = TransferDraftState.builder().draftId(Json.id()).amount(500000L).build();
@@ -182,7 +182,7 @@ class JpaPersistenceTest {
 
     @Test
     void expiredAttemptIsReclaimedOnceAndALateWorkerCannotWriteOrDuplicateHistory() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         var payload = text("retry", "transfer");
         var old = chatTurnRepository.start(chat, "owner", payload, "hash");
         jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turnId());
@@ -214,7 +214,7 @@ class JpaPersistenceTest {
 
     @Test
     void replacementDraftWithSameVersionFencesBothCompletionAndTakeover() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         var first =
                 chatTurnRepository.start(chat, "owner", text("first", "transfer"), "first-hash");
         chatTurnRepository.finish(
@@ -258,7 +258,7 @@ class JpaPersistenceTest {
 
     @Test
     void failedTurnCannotBeReclaimedAndPayloadReuseCannotChangeACompletedTurn() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         var payload = text("failed", "transfer");
         var started = chatTurnRepository.start(chat, "owner", payload, "hash");
         jdbc.update(
@@ -286,7 +286,7 @@ class JpaPersistenceTest {
 
     @Test
     void historyAndReplayReadTheSameTypedSnapshotWithoutRewritingStoredJson() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         String client = Json.id();
         var start = chatTurnRepository.start(chat, "owner", text(client, "transfer"), "hash");
         var draft = TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
@@ -383,8 +383,8 @@ class JpaPersistenceTest {
     @Test
     void userIdIsClientUuidAndIsScopedToTheChat() {
         String client = Json.id();
-        String first = repository.open("owner").getChatId();
-        String second = repository.open("other-owner").getChatId();
+        String first = repository.open("owner", "0901234567").getChatId();
+        String second = repository.open("other-owner", "0901234567").getChatId();
         var a = chatTurnRepository.start(first, "owner", text(client, "hello"), "hash");
         var b = chatTurnRepository.start(second, "other-owner", text(client, "hello"), "hash");
         assertThat(a.user().getMessageId()).isEqualTo(client);
@@ -474,7 +474,7 @@ class JpaPersistenceTest {
 
     @Test
     void timestampsStayCausalIfTheWallClockIsBehindPersistedMessages() {
-        String chat = repository.open("owner").getChatId();
+        String chat = repository.open("owner", "0901234567").getChatId();
         long future = System.currentTimeMillis() + 60_000;
         jdbc.update("UPDATE chat_message SET created_at=? WHERE chat_id=?", future, chat);
         var started = chatTurnRepository.start(chat, "owner", text("time", "hello"), "time-hash");

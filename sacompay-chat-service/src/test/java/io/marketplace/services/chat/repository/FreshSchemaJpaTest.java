@@ -15,14 +15,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             "spring.datasource.url=jdbc:h2:mem:fresh-jpa;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
             "spring.liquibase.change-log=classpath:db/liquibase/changelog/oracle/liquibase-changelog.xml"
         })
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class FreshSchemaJpaTest {
     @MockitoBean TransactionResultClient transactions;
     @Autowired ChatRepository repository;
 
     @Test
     void currentJpaAndRepositoryWorkWithoutLegacyColumns() {
-        var chat = repository.open("fresh-owner");
+        var chat = repository.open("fresh-owner", "0901234567");
         assertThat(repository.history(chat.getChatId(), "fresh-owner", 20, null).getItems())
                 .hasSize(1);
     }

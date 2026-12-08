@@ -1,12 +1,11 @@
 package io.marketplace.services.chat.service;
 
+import io.marketplace.services.chat.api.request.InboundMessage;
 import io.marketplace.services.chat.client.storage.ImageContent;
-import io.marketplace.services.chat.client.storage.ImageStorageClient;
 import io.marketplace.services.chat.client.storage.StoredImage;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.i18n.MessageService;
-import io.marketplace.services.chat.common.request.InboundMessage;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -38,8 +37,7 @@ public class ChatService {
     private final ChatConfiguration chatConfiguration;
     private final MessageService messageService;
     private final MessageValidator messageValidator;
-    private final ImageStorageClient imageStorageClient;
-    private final ExecutorService imageStorageExecutor;
+    private final ImageStorageService imageStorageService;
 
     public SendResponse send(String chatId, InboundMessage incoming) {
         var customerId = ContextUtils.customerId();
@@ -80,7 +78,12 @@ public class ChatService {
             MessageRequest request,
             StartedTurn started,
             byte[] image) {
-        var upload = uploadImageAsync(chatId, request, image);
+        var upload =
+                imageStorageService.storeAsync(
+                        chatId,
+                        request.getClientMessageId(),
+                        request.getImage().getMediaType().getValue(),
+                        image);
         var result = processMessage(chatId, customerId, request, started);
 
         StoredImage storedImage = null;
@@ -95,21 +98,6 @@ public class ChatService {
                             .build();
         }
         return chatTurnRepository.finish(chatId, customerId, started, result, storedImage);
-    }
-
-    private CompletableFuture<StoredImage> uploadImageAsync(
-            String chatId, MessageRequest request, byte[] imageBytes) {
-        var image = request.getImage();
-
-        return CompletableFuture.supplyAsync(
-                        () ->
-                                imageStorageClient.store(
-                                        chatId,
-                                        request.getClientMessageId(),
-                                        image.getMediaType().getValue(),
-                                        imageBytes),
-                        imageStorageExecutor)
-                .orTimeout(chatConfiguration.imageStorageTimeoutMs(), TimeUnit.MILLISECONDS);
     }
 
     private ProcessedTurn processMessage(
@@ -134,7 +122,7 @@ public class ChatService {
         var attachment =
                 chatRepository.imageAttachment(chatId, ContextUtils.customerId(), messageId);
         try {
-            return imageStorageClient.read(chatId, messageId, attachment.getMediaType());
+            return imageStorageService.read(chatId, messageId, attachment.getMediaType());
         } catch (UncheckedIOException error) {
             if (error.getCause() instanceof NoSuchFileException) {
                 throw ApiException.missing(messageService);

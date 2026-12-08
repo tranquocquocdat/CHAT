@@ -5,6 +5,9 @@ import java.util.Set;
 public final class ChatProtocol {
     private ChatProtocol() {}
 
+    public static final String MOCK_CUSTOMER_ID = "demo-alice";
+    public static final String MOCK_USER_NAME = "0901234567";
+
     public static final String OPERATION_MESSAGE = "MESSAGE";
     public static final String OPERATION_EDIT_DRAFT = "EDIT_DRAFT";
     public static final String OPERATION_UPDATE_RESULT = "UPDATE_RESULT";

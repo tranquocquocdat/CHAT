@@ -12,6 +12,7 @@ public record RequestContext(
         String devicePlatform,
         String languageCode,
         String customerId,
+        String userName,
         String forwardedFor,
         String userAgent,
         boolean signaturePresent) {

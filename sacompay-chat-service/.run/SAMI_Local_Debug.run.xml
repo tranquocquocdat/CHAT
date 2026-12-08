@@ -1,6 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="SAMI Local Debug" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="io.marketplace.services.chat.LocalChatApplication" />
+    <option name="PROGRAM_PARAMETERS" value="--spring.profiles.active=local --server.port=18080" />
     <module name="sacompay-chat-service" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">

@@ -1,4 +1,4 @@
-package io.marketplace.services.chat.common.request;
+package io.marketplace.services.chat.api.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

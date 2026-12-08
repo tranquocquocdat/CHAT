@@ -81,7 +81,7 @@ public class ChatRepository {
                 current == null ? 0 : current.getVersion(), session.getCurrentDraftId(), draft);
     }
 
-    public OpenChatResponse open(String customerId) {
+    public OpenChatResponse open(String customerId, String userName) {
         return transactionTemplate.execute(
                 status -> {
                     if (!chatConfiguration.isEnabled()) {
@@ -96,6 +96,7 @@ public class ChatRepository {
                             ChatSessionEntity.builder()
                                     .chatId(chatId)
                                     .customerId(customerId)
+                                    .userName(userName)
                                     .build());
                     ChatMessage greeting =
                             message(

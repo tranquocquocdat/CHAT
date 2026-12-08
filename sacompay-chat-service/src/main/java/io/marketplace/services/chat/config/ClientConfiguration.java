@@ -7,18 +7,17 @@ import io.marketplace.services.chat.client.storage.LocalImageStorageClient;
 import io.marketplace.services.chat.orchestrator.ConversationHandlerRegistry;
 import io.marketplace.services.chat.utils.Json;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @Configuration
-@EnableConfigurationProperties(AiProperties.class)
+@EnableConfigurationProperties({AiProperties.class, ImageStorageProperties.class})
 public class ClientConfiguration {
     @Bean(destroyMethod = "close")
     ExecutorService imageStorageExecutor() {
@@ -26,8 +25,9 @@ public class ClientConfiguration {
     }
 
     @Bean
-    ImageStorageClient imageStorageClient(@Value("${chat.storage.directory}") String directory) {
-        return new LocalImageStorageClient(Path.of(directory));
+    @ConditionalOnMissingBean(ImageStorageClient.class)
+    ImageStorageClient imageStorageClient(ImageStorageProperties imageStorageProperties) {
+        return new LocalImageStorageClient(imageStorageProperties.directory());
     }
 
     @Bean

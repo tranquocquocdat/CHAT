@@ -28,7 +28,7 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('tasks','owner','ACTIVE')");
+                "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('tasks','owner','ACTIVE')");
         String original = "{\"draft_id\":\"legacy-task\",\"version\":1,\"amount\":500000}";
         jdbc.update(
                 "INSERT INTO transfer_draft(draft_id,chat_id,version,body_json) VALUES('legacy-task','tasks',1,?)",
@@ -66,7 +66,7 @@ class LiquibaseMigrationTest {
                         new JdbcTemplate(db)
                                 .queryForObject(
                                         "SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(7);
+                .isEqualTo(8);
     }
 
     DataSource database() {
@@ -113,10 +113,10 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('new','owner','ACTIVE')");
+                "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('new','owner','ACTIVE')");
         apply(db, false);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class))
-                .isEqualTo(7);
+                .isEqualTo(8);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT image_failures FROM chat_session WHERE chat_id='new'",
@@ -298,7 +298,7 @@ class LiquibaseMigrationTest {
         apply(db, false);
         var jdbc = new JdbcTemplate(db);
         jdbc.update(
-                "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('c','owner','ACTIVE')");
+                "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('c','owner','ACTIVE')");
         jdbc.update("INSERT INTO chat_message VALUES('m','c',1,'{}')");
         for (String sql :
                 new String[] {
@@ -330,7 +330,7 @@ class LiquibaseMigrationTest {
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED'",
                                 Integer.class))
-                .isEqualTo(6);
+                .isEqualTo(7);
     }
 
     @Test

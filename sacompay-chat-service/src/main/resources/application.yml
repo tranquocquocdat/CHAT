@@ -30,6 +30,12 @@ springdoc:
     disable-swagger-default-url: true
     validator-url: none
 chat:
+  cache:
+    enabled: ${CHAT_CACHE_ENABLED:false}
+    key-prefix: ${CHAT_CACHE_PREFIX:sami:chat:local:v1}
+    l1-ttl: ${CHAT_CACHE_L1_TTL:15s}
+    l2-ttl: ${CHAT_CACHE_L2_TTL:60s}
+    max-entries: ${CHAT_CACHE_MAX_ENTRIES:1000}
   headers:
     require-metadata: ${CHAT_REQUIRE_METADATA_HEADERS:false}
   enabled: ${SAMI_ENABLED:true}
@@ -44,15 +50,5 @@ chat:
   image-limit: ${IMAGE_LIMIT_BYTES:2097152}
   image-storage-timeout-ms: ${IMAGE_STORAGE_TIMEOUT_MS:5000}
   storage:
+    enabled: ${IMAGE_STORAGE_ENABLED:false}
     directory: ${IMAGE_STORAGE_DIRECTORY:.local/uploads}
-  security:
-    mode: ${CHAT_SECURITY_MODE:jwt}
-    customer-id-claim: ${JWT_CUSTOMER_ID_CLAIM:customerId}
-    jwt:
-      issuer-uri: ${JWT_ISSUER_URI:}
-      jwk-set-uri: ${JWT_JWK_SET_URI:}
-      audience: ${JWT_AUDIENCE:}
-
-logging:
-  level:
-    io.marketplace.services.chat.client.ai.AiHttpClient: ${AI_LOG_LEVEL:INFO}

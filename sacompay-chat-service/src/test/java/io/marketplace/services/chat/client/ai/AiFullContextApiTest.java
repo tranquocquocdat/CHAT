@@ -32,7 +32,7 @@ import java.util.List;
             "spring.datasource.url=jdbc:h2:mem:ai-full-context;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
         })
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 class AiFullContextApiTest {
     @MockitoBean AiHttpClient ai;
     @MockitoBean TransactionResultClient transactions;
@@ -55,7 +55,7 @@ class AiFullContextApiTest {
                                     .language("vi")
                                     .build();
                         });
-        String chat = repository.open("demo-alice").getChatId();
+        String chat = repository.open("demo-alice", "0901234567").getChatId();
         var start =
                 chatTurnRepository.start(
                         chat,
@@ -78,7 +78,7 @@ class AiFullContextApiTest {
         String first =
                 mvc.perform(
                                 post(path)
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(body))
                         .andExpect(status().isOk())
@@ -88,7 +88,7 @@ class AiFullContextApiTest {
         String retry =
                 mvc.perform(
                                 post(path)
-                                        .header("Authorization", "Bearer demo-alice")
+                                        .header("X-Test-CustomerId", "demo-alice")
                                         .contentType("application/json")
                                         .content(body))
                         .andExpect(status().isOk())

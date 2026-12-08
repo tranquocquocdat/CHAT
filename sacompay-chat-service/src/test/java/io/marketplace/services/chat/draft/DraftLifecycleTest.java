@@ -51,7 +51,7 @@ import java.util.concurrent.Executors;
             "spring.datasource.url=jdbc:h2:mem:lifecycle;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
             "chat.fixture-dataset=legacy"
         })
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "h2"})
 @AutoConfigureMockMvc
 class DraftLifecycleTest {
     @Test
@@ -157,7 +157,7 @@ class DraftLifecycleTest {
 
     @Test
     void topupResultHasItsOwnSystemRoleAndSurvivesHistoryAndRetry() {
-        String id = Json.id(), chat = repository.open("owner").getChatId();
+        String id = Json.id(), chat = repository.open("owner", "0901234567").getChatId();
         var start =
                 chatTurnRepository.start(
                         chat,
@@ -201,7 +201,7 @@ class DraftLifecycleTest {
         mvc.perform(
                         MockMvcRequestBuilders.post(
                                         "/sami/v1/chats/" + chat + "/drafts/" + id + "/result")
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(json.write(request)))
                 .andExpect(MockMvcResultMatchers.status().isOk())
@@ -212,7 +212,7 @@ class DraftLifecycleTest {
                                 .doesNotExist());
         mvc.perform(
                         MockMvcRequestBuilders.get("/sami/v1/chats/" + chat + "/messages?limit=1")
-                                .header("Authorization", "Bearer demo-alice"))
+                                .header("X-Test-CustomerId", "demo-alice"))
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(
                         MockMvcResultMatchers.jsonPath("items[0].role").value("TRANSFER_SYSTEM"));
@@ -288,7 +288,7 @@ class DraftLifecycleTest {
                         new DraftChanges().phoneNumber("1".repeat(129)))) {
             mvc.perform(
                             MockMvcRequestBuilders.patch("/sami/v1/chats/" + chat + "/drafts/" + id)
-                                    .header("Authorization", "Bearer demo-alice")
+                                    .header("X-Test-CustomerId", "demo-alice")
                                     .contentType("application/json")
                                     .content(
                                             json.write(
@@ -319,7 +319,7 @@ class DraftLifecycleTest {
         String url = "/sami/v1/chats/" + chat + "/drafts/" + id;
         mvc.perform(
                         MockMvcRequestBuilders.patch(url)
-                                .header("Authorization", "Bearer demo-alice")
+                                .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(json.write(request)))
                 .andExpect(MockMvcResultMatchers.status().isOk())
@@ -338,7 +338,7 @@ class DraftLifecycleTest {
                                 + "\",\"version\":2,\"changes\":{\"providerCode\":\"OTHER\"}}")) {
             mvc.perform(
                             MockMvcRequestBuilders.patch(url)
-                                    .header("Authorization", "Bearer demo-alice")
+                                    .header("X-Test-CustomerId", "demo-alice")
                                     .contentType("application/json")
                                     .content(invalid))
                     .andExpect(MockMvcResultMatchers.status().isBadRequest());
@@ -516,7 +516,7 @@ class DraftLifecycleTest {
                                             Map.of("amount", 600000))));
             mvc.perform(
                             MockMvcRequestBuilders.post("/sami/v1/chats/" + chat + "/messages")
-                                    .header("Authorization", "Bearer demo-alice")
+                                    .header("X-Test-CustomerId", "demo-alice")
                                     .contentType("application/json")
                                     .content(body))
                     .andExpect(MockMvcResultMatchers.status().isBadRequest());
@@ -568,7 +568,7 @@ class DraftLifecycleTest {
     }
 
     private String seed(String owner, String id) {
-        String chat = repository.open(owner).getChatId();
+        String chat = repository.open(owner, "0901234567").getChatId();
         var start =
                 chatTurnRepository.start(
                         chat,

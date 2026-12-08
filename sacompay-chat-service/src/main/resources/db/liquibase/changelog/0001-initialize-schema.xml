@@ -135,7 +135,10 @@
                     <changeSetExecuted changeLogFile="db/changelog/db.changelog-master.xml" author="sami" id="005-message-timeline" />
                     <tableExists tableName="chat_session" />
                     <columnExists tableName="chat_session" columnName="chat_id" />
-                    <columnExists tableName="chat_session" columnName="owner_id" />
+                    <or>
+                        <columnExists tableName="chat_session" columnName="owner_id" />
+                        <columnExists tableName="chat_session" columnName="customer_id" />
+                    </or>
                     <columnExists tableName="chat_session" columnName="state" />
                     <columnExists tableName="chat_session" columnName="current_draft_id" />
                     <not><columnExists tableName="chat_session" columnName="next_seq" /></not>

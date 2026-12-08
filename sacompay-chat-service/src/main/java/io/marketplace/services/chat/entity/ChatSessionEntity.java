@@ -26,8 +26,11 @@ public class ChatSessionEntity extends AssignedIdEntity<String> {
     @Column(name = "chat_id", length = 64, nullable = false)
     private String chatId;
 
-    @Column(name = "owner_id", length = 64, nullable = false)
+    @Column(name = "customer_id", length = 64, nullable = false)
     private String customerId;
+
+    @Column(name = "user_name", length = 64)
+    private String userName;
 
     @Column(name = "state", length = 16, nullable = false)
     @Builder.Default
