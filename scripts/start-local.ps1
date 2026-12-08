@@ -6,15 +6,6 @@ New-Item -ItemType Directory -Force -Path $stateDirectory | Out-Null
 $javaExecutable = (Get-Command java.exe -ErrorAction Stop).Source
 $nodeExecutable = (Get-Command node.exe -ErrorAction Stop).Source
 $env:JAVA_HOME = Split-Path -Parent (Split-Path -Parent $javaExecutable)
-$aiSettings = @{}
-$remoteConfig = Join-Path $stateDirectory 'ai-remote.env'
-if (Test-Path -LiteralPath $remoteConfig) {
-    foreach ($line in (Get-Content -LiteralPath $remoteConfig -Encoding UTF8)) {
-        if ($line -match '^\s*(AI_BASE_URL|AI_INTERNAL_KEY)=(.*)$') { $aiSettings[$Matches[1]] = $Matches[2].Trim() }
-    }
-}
-if (-not $env:AI_BASE_URL -and $aiSettings['AI_BASE_URL']) { $env:AI_BASE_URL = $aiSettings['AI_BASE_URL'] }
-if (-not $env:AI_INTERNAL_KEY) { $env:AI_INTERNAL_KEY = $aiSettings['AI_INTERNAL_KEY'] }
 # Provider selection, endpoints and validation belong to chat.ai in application.yml.
 $env:VITE_CHAT_MODE = 'local'
 $demoPorts = @(8080, 5173)
@@ -50,7 +41,7 @@ $env:LOCAL_DB_URL = "jdbc:h2:file:$dbFile;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_
 $env:SPRING_DATASOURCE_URL = $env:LOCAL_DB_URL
 $startedProcesses = @()
 try {
-    $chat = Start-Process -FilePath $javaExecutable -ArgumentList @('-cp', ('"' + $testClasspath + '"'), 'io.marketplace.services.chat.ChatApplication', '--spring.profiles.active=local', '--server.address=127.0.0.1', '--debug=false') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/chat.log" -RedirectStandardError "$stateDirectory/chat.err.log"
+    $chat = Start-Process -FilePath $javaExecutable -ArgumentList @('-cp', ('"' + $testClasspath + '"'), 'io.marketplace.services.chat.LocalChatApplication', '--spring.profiles.active=local', '--server.port=8080', '--server.address=127.0.0.1', '--debug=false') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/chat.log" -RedirectStandardError "$stateDirectory/chat.err.log"
     $startedProcesses += @{ id = $chat.Id; name = 'chat'; executable = $javaExecutable }
     $web = Start-Process -FilePath $nodeExecutable -ArgumentList @(('"' + "$projectRoot/frontend/node_modules/vite/bin/vite.js" + '"'), '--host', '127.0.0.1', '--port', '5173', '--strictPort') -WorkingDirectory "$projectRoot/frontend" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$stateDirectory/web.log" -RedirectStandardError "$stateDirectory/web.err.log"
     $startedProcesses += @{ id = $web.Id; name = 'web'; executable = $nodeExecutable }

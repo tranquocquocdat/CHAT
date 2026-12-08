@@ -1,68 +1,50 @@
-# Lưu ảnh gửi trong chat
+# Chế độ lưu ảnh chat
 
-Chat lưu file gốc trên đĩa và gửi cùng ảnh đó sang AI bằng API IMAGE đang có.
-Không cần gọi upload riêng; request, response và Postman giữ nguyên.
-
-## Thư mục lưu
+`POST messages` giữ nguyên request ảnh: `mediaType`, `dataBase64` và text tùy chọn.
+Ảnh gốc luôn được gửi cho AI ở cả hai chế độ.
 
 ```yaml
 chat:
   storage:
+    enabled: ${IMAGE_STORAGE_ENABLED:false}
     directory: ${IMAGE_STORAGE_DIRECTORY:.local/uploads}
+  image-storage-timeout-ms: ${IMAGE_STORAGE_TIMEOUT_MS:5000}
 ```
 
-`.local/uploads` được tính từ working directory của Java, ví dụ chạy ở gốc repo:
+| Cấu hình | Xử lý IMAGE | Metadata tin USER |
+|---|---|---|
+| `enabled: false` (mặc định) | Chỉ gọi AI, không submit upload hay ghi file | Có mediaType, không có URL |
+| `enabled: true` | Upload trên executor riêng đồng thời gọi AI; join trước khi ghi kết quả | Có mediaType và URL khi lưu thành công |
 
-```text
-E:/IT-project/sami/.local/uploads/
-└── <chatId>/
-    └── <clientMessageId>.png   # JPEG dùng .jpg
-```
+TEXT không gọi storage. Retry lượt hoàn tất trả kết quả đã lưu, không gọi lại AI/upload.
+Đổi cấu hình áp dụng cho lượt mới sau khi restart; không tạo URL ngược cho ảnh cũ.
+Tắt lưu ảnh không chặn đọc ảnh đã lưu trước đó bằng client hiện hành.
 
-Trong IntelliJ, có thể đặt environment variable để luôn lưu đúng một nơi:
+## Phân chia trách nhiệm
 
-```text
-IMAGE_STORAGE_DIRECTORY=E:/IT-project/sami/.local/uploads
-```
+- `ChatService`: bắt đầu lượt, gọi AI, chờ upload và hoàn tất lượt.
+- `ImageStorageService`: kiểm tra mode, submit upload, áp dụng timeout, chuyển lệnh đọc ảnh tới client.
+- `ImageStorageClient`: contract gọi storage; `store` trả `StoredImage(url)`, `read` trả bytes/mediaType.
+- `LocalImageStorageClient`: implementation hiện tại, lưu dưới `directory/<chatId>/<messageId>.png` hoặc `.jpg`.
+- `ClientConfiguration`: tạo client local mặc định bằng `@ConditionalOnMissingBean`.
 
-Không dùng tên file khách gửi lên. `chatId` và `messageId` là UUID chuẩn; đối với
-USER, `messageId` chính là `clientMessageId`. Thư mục `.local/` đã bị Git ignore.
-Profile debug dùng thư mục trên; các test dùng thư mục tạm riêng.
+Khi có API storage thật, cung cấp một bean implement `ImageStorageClient` trong thư mục
+`client/storage`. Bean đó thay local client tự động; bật `IMAGE_STORAGE_ENABLED=true`
+để dùng. Cần cấu hình URL/xác thực theo contract storage thật khi có; bật mode hiện tại
+vẫn dùng local client nếu chưa đăng ký client thay thế. Không cần đổi logic AI/chat/repository.
 
-## Luồng xử lý
+## Transaction, lỗi và lịch sử
 
-1. HTTP boundary kiểm request; MessageValidator giải mã/kiểm ảnh một lần và trả bytes.
-2. ChatRepository kiểm chủ phiên, hash/replay và nhận lượt trong transaction ngắn.
-3. Chỉ IMAGE: submit lưu ảnh vào executor riêng, đồng thời xử lý AI trên request thread để giữ customerId/ngôn ngữ. TEXT không tạo tác vụ nền.
-4. AI nhận nguyên mediaType, Base64 và text. Service join upload trước finish; timeout upload mặc định 5 giây, giới hạn tối đa nửa turn budget để còn thời gian ghi kết quả.
-5. Transaction cuối kiểm fencing, cập nhật USER attachment.url, lưu SAMI/phiếu và replay cùng nhau.
+Hai transaction ngắn và fencing giữ nguyên. Upload và HTTP AI chạy ngoài transaction.
+Timeout upload mặc định 5 giây, giới hạn tối đa nửa turn budget. Context customer/ngôn ngữ
+vẫn ở request thread khi gọi AI; upload nhận tham số riêng, không dùng ThreadLocal.
 
-LocalImageStorageClient ghi file tạm trong thư mục đích rồi atomic move thành
-file PNG/JPEG; từ chối thư mục chat là alias/junction sang vị trí khác. Không
-resize, nén lại hoặc giải mã QR. Retry COMPLETE trả response
-cũ trước bước ghi file/gọi AI. Takeover cùng payload dùng lại đường dẫn ảnh cũ;
-cùng UUID tin nhắn ở hai chat được lưu ở hai thư mục khác nhau.
+Khi bật storage, lỗi/timeout upload giữ phiếu cũ và trả thông báo lỗi hiện có, không trả URL.
+AI lỗi nhưng upload thành công vẫn giữ URL ảnh và phiếu cũ. Tác vụ upload kết thúc muộn
+không ghi lại DB/replay; có thể còn file cần dọn ở storage.
 
-Nếu upload lỗi/timeout, không trả URL và không áp dụng thay đổi phiếu từ AI; AI
-có thể đã chạy vì hai việc song song. Lượt trả thông báo lỗi hiện có, retry giữ
-kết quả cũ. Nếu AI lỗi, upload thành công vẫn giữ ảnh/URL và phiếu trước đó.
-Upload kết thúc muộn không được cập nhật DB sau finish; có thể còn file local.
-Đặt IMAGE_STORAGE_TIMEOUT_MS nếu cần thay timeout upload.
-
-## DB, lịch sử và thay adapter
-
-DB giữ attachment.mediaType và attachment.url; không lưu Base64, bytes hoặc đường dẫn máy
-trong body_json/replay_json. Không đổi bảng hay Liquibase migration.
-
-Ảnh giữ trên đĩa sau chat; chưa có retention. URL tương đối:
-`/sami/v1/chats/{chatId}/messages/{messageId}/image`. GET với Authorization và
-header chuẩn; API kiểm chủ phiên đang mở và metadata ảnh đã lưu. Trả PNG/JPEG,
-Cache-Control: no-store; thiếu xác thực trả 401, sai chủ/ảnh thiếu/phiên đóng
-trả 404. Ảnh cũ không có URL được giữ nguyên, không backfill.
-POST/history/retry cùng trả URL đã lưu. FE bổ sung optional url trong type;
-không thay UI hiện tại. Postman có bước đọc ảnh sau IMAGE.
-
-Các kiểu nằm trong client/storage: ImageStorageClient, LocalImageStorageClient,
-StoredImage và ImageContent.
-Bean được tạo ở ClientConfiguration. Khi có object storage, thay implementation
-của ImageStorageClient và cấu hình bean; ChatService vẫn gọi cùng interface.
+DB chỉ lưu metadata attachment, không lưu Base64/bytes hoặc đường dẫn máy.
+Không đổi request/response schema hay migration. Local URL:
+`/sami/v1/chats/{chatId}/messages/{messageId}/image`; GET kiểm tra chủ phiên đang mở,
+trả PNG/JPEG và `Cache-Control: no-store`. POST, history và replay dùng cùng URL đã lưu.
+Local storage ghi file tạm rồi atomic move, chưa có retention tự động.

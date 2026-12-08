@@ -22,3 +22,10 @@ it('uses the camelCase Mobile contract at the HTTP boundary', async () => {
  expect(headers['X-DeviceId']).toBeTruthy();
  expect(headers.Signature).toBe('demo-not-signed');
 });
+
+it('opens a session without userName in the request body', async () => {
+ const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({chatId:'c1',messages:[]}), {status:201}));
+ vi.stubGlobal('fetch', fetcher);
+ await createApi('alice').create();
+ expect(JSON.parse(fetcher.mock.calls[0][1]?.body as string)).toEqual({});
+});

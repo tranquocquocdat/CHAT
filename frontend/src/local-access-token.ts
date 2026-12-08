@@ -1,2 +1,0 @@
-// Public fixed local/demo credential; customerId = demo-alice.
-export const LOCAL_ACCESS_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vLWFsaWNlIiwiY3VzdG9tZXJJZCI6ImRlbW8tYWxpY2UiLCJpc3MiOiJzYW1pLWxvY2FsIiwiaWF0IjoxNzk2MTY5NjAwLCJleHAiOjQxMDI0NDQ4MDB9.DnhE_Gl1wfJIEAoC2LNFK1Uu8d6FfaPTeGAXeU9UEwA';

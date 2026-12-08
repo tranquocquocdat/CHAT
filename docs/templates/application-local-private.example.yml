@@ -1,0 +1,6 @@
+chat:
+  ai:
+    provider: azure
+    azure:
+      base-url: https://your-ai-service.example
+      key: REPLACE_WITH_YOUR_PRIVATE_KEY

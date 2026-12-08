@@ -13,7 +13,7 @@ Profile sacompay chọn `classpath:db/liquibase/changelog/oracle/liquibase-chang
 
 | Bảng | Vai trò |
 |---|---|
-| chat_session | owner/customerId, state, current_draft_id |
+| chat_session | customer_id, user_name, state, current_draft_id |
 | chat_message | PK (chat_id,message_id), created_at epoch milliseconds, body_json CLOB |
 | chat_turn | Idempotency, attempt/deadline/base version, operation, transaction_key, replay_json |
 | transfer_draft | Phiếu hiện tại cho chuyển tiền/nạp điện thoại, version/task_type/body_json |
@@ -54,3 +54,12 @@ Preview chỉ để review, XML là nguồn chuẩn. Preview không phải scrip
 Các changelog/SQL/Java migration cũ giữ nguyên checksum và tiếp tục phục vụ DB local cũ/test nâng cấp. Không chuyển DB đã chạy baseline mới sang chuỗi cũ hoặc ngược lại. Mở rộng schema phải quản lý rõ cho các nhánh còn sử dụng, không include baseline mới lên DB cũ.
 
 Tham khảo: [Liquibase sql](https://docs.liquibase.com/change-types/sql.html), [Oracle constraints](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/constraint.html).
+
+## Định danh session
+
+Root include thêm `../0002-session-customer.xml`: changeset `008-session-customer`
+rename `owner_id` thành `customer_id` và thêm `user_name VARCHAR(64)`.
+CustomerId cũ giữ nguyên; user_name của session cũ là null. UserName của session mới
+là SĐT đăng nhập lấy qua ContextUtils từ SacomPay common, cùng với customerId.
+Các changeset baseline đã phát hành không bị sửa; root legacy chỉ mở rộng preflight
+cho tên cột mới để restart, không đổi checksum changeset cũ.

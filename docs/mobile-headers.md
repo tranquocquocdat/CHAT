@@ -66,27 +66,20 @@ sang AI. Authorization do lớp xác thực xử lý, không dùng thiết bị/
   Postman có hai biến này với giá trị minh họa.
 - `Content-Type: application/json` cho JSON body; GET/DELETE không cần body.
 
-## Yêu cầu kiểm tra header và hiện trạng triển khai
+## Context và trách nhiệm của SacomPay common
 
-`chat.headers.require-metadata` / `CHAT_REQUIRE_METADATA_HEADERS` mặc định `false`
-trong cấu hình hiện tại. Bật `true` yêu cầu Signature, X-RequestTime, X-DeviceId,
-X-TraceId, X-Nonce, X-AppVersion, X-Device-Platform và X-LanguageCode; thiếu trả 400.
-Authorization vẫn luôn bắt buộc. User-Agent/X-Forwarded-For do tầng transport cung
-cấp, không bắt client tự khai. Các header được giới hạn độ dài theo OpenAPI.
+SacomPay common/gateway xử lý AccessToken, chữ ký và các kiểm tra nền tảng.
+Chat không có JWT decoder, issuer/JWK/audience hay cấu hình chat.security riêng.
+Service lấy customerId, userName và ngôn ngữ qua ContextUtils; không dùng danh tính
+trong body/header tự khai để xác định chủ phiên.
 
-Mobile dùng AccessToken do hệ thống xác thực cấp. Chat lấy customerId từ claim của
-JWT đã xác thực; không nhận customerId/owner từ body hoặc header tự khai.
-Token được refresh nhưng customerId không đổi thì vẫn dùng được cùng phiên chat.
-
-Trong `chat.security`, mode=`jwt` bật kiểm chữ ký, issuer và thời hạn token.
-`customer-id-claim` mặc định `customerId`; đổi thành `sub` hoặc tên claim chuẩn của
-hệ thống nếu cần. Cấu hình qua CHAT_SECURITY_MODE, JWT_CUSTOMER_ID_CLAIM,
-JWT_ISSUER_URI, JWT_JWK_SET_URI và JWT_AUDIENCE. JwtDecoder của platform có thể
-được cung cấp thay adapter mặc định. Local/demo vẫn có mode=`demo` để chạy Postman/UI.
-
-Chữ ký request, cửa sổ thời gian, nonce và danh sách proxy tin cậy vẫn cần tích hợp
-với platform; kiểm đủ header không thay thế các kiểm tra này. Không gửi token,
-customerId hoặc metadata thiết bị/IP sang AI.
+Bản độc lập dùng MOCK_CUSTOMER_ID và MOCK_USER_NAME tại ChatProtocol khi chưa có
+context. Khi tích hợp, nối hai hàm ContextUtils.customerId()/userName() với common
+hoặc truyền RequestContext nội bộ từ middleware đã xác thực. Không cần sửa nghiệp vụ.
+RequestContextFilter chỉ lấy metadata/ngôn ngữ, quản lý context trong vòng đời request
+và khôi phục context có sẵn khi kết thúc. Metadata bắt buộc điều khiển bằng
+chat.headers.require-metadata; việc kiểm đủ header không thay thế xác thực của common.
+Chạy bản độc lập không cần Authorization; header Authorization chuẩn giữ cho tích hợp.
 
 ## Body và retry
 
@@ -107,12 +100,3 @@ Sử dụng collection ChatPay/Nạp điện thoại với environment của mô
 Điền base URL, AccessToken và metadata được cấp. Timestamp/trace/nonce tự tạo ở
 pre-request; Signature phải do signer chuẩn tính lại. Key/token thật chỉ để trong
 environment private bị ignore. Contract AI và các dịch vụ nghiệp vụ giữ riêng.
-# Token cố định để chạy local
-
-FE (hồ sơ Alice) và environment Postman `SAMI Local` đã điền sẵn JWT mẫu có
-`customerId: "demo-alice"`. Import lại `postman/SAMI-Local.postman_environment.json`
-và chọn environment này; header dùng `Authorization: Bearer {{AccessToken}}`.
-Token mẫu được khai báo tại `security/LocalAccessToken.java`, chỉ được chấp nhận
-nguyên giá trị trong chế độ `demo` của profile `local`/`demo`. Sửa claim hoặc chữ ký
-sẽ bị từ chối. Chế độ `jwt` tiếp tục xác thực token bằng decoder đã cấu hình.
-

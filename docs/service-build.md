@@ -66,7 +66,7 @@ quyền truy cập phiên và retry không thay đổi.
   `SendResponse`, `HistoryPage`, `ChatMessage` và các model phiếu/kết quả từ OpenAPI.
 - `api/ChatResponses`: gán dữ liệu nghiệp vụ đã kiểm chứng vào model generated
   một lần. Không có DTO response trung gian hoặc `ApiResponseMapper`.
-- `api/StrictMessageBodyAdvice`: đọc JSON gốc, kiểm kiểu/field và giữ payload hash
+- `api/advice/ChatRequestBodyAdvice`: đọc JSON gốc, kiểm kiểu/field và giữ payload hash
   theo request. Sau đó Spring bind vào request model sinh tự động. JSON gốc không
   bị ghi vào schema/response và không được lưu thêm vào DB.
 
@@ -126,7 +126,7 @@ YAML là contract công khai. Không có starter bảo mật/đăng ký gateway 
 không thêm Kafka/Netty/ModelMapper khi source chưa dùng.
 
 Reload Maven trong IntelliJ sau khi đổi POM, chọn JDK 21. `ChatApplication` là
-entry point production, cần Oracle, JWT và adapter nghiệp vụ. Debug local bằng
+entry point tích hợp, cần Oracle và adapter nghiệp vụ; xác thực dùng SacomPay common, danh tính truy cập qua ContextUtils. Debug local bằng
 **SAMI Local Debug** hoặc main `LocalChatApplication` trong `src/test`; launcher
 dùng profile `local,debug`, cổng 18080 và H2 memory riêng. Nếu IDE chưa nhận
 generated source, chạy `mvn clean test-compile` rồi Reload Maven. Không tạo Java
@@ -149,3 +149,22 @@ Khi IDE đang compile `target`, có thể kiểm tra bằng output riêng:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/mvn.ps1 clean verify '-Dservice.build.directory=E:/IT-project/sami/.local/openapi-first-target'
 ```
+
+## IntelliJ: lỗi `${ORACLE_URL}` khi debug local
+
+Nếu log ghi profile mặc định sacompay và OracleDriver không nhận `${ORACLE_URL}`,
+bạn đang chạy ChatApplication mà chưa cấu hình Oracle. Chọn cấu hình SAMI Local Debug,
+hoặc Debug main LocalChatApplication ở src/test; dùng JDK 21 và test classpath.
+Launcher này bật local,debug, dùng H2 memory và cổng 18080 mặc định. AI key đọc từ
+.local/ai-remote.env bị ignore. Reload Maven và chạy test-compile nếu IDE chưa nhận test/generated classes.
+
+DebugTransactionConfiguration chỉ nằm trong src/test và profile debug; nó cho phép
+khởi động khi chưa có TransactionResultClient thật. API đồng bộ kết quả sẽ trả
+RESULT_LOOKUP_UNAVAILABLE, không tạo kết quả thành công giả. JAR tích hợp vẫn yêu cầu
+Oracle và các client nghiệp vụ thật. scripts/start-local.ps1 dùng cùng launcher,
+nhưng đặt cổng 8080 và DB local riêng theo cấu hình script.
+
+Chọn DB rõ ràng bằng profile h2 hoặc oracle: xem [hai mode DB](database-modes.md).
+SAMI H2/SAMI Oracle dùng cổng 8080; SAMI Local Debug cũ vẫn mặc định cổng 18080.
+
+Cấu hình khuyến nghị mới: [local / sacompay](database-modes.md). Chọn SAMI Local để chạy H2 + Azure từ private YAML, không phải set env. SAMI SacomPay dùng Oracle.

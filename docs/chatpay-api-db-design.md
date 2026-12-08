@@ -41,7 +41,7 @@ PENDING_CONFIRM cùng dữ liệu hợp lệ cho phép Mobile bàn giao, không 
 
 | Bảng | Cột/vai trò chính |
 | --- | --- |
-| chat_session | chat_id, owner_id, state, current_draft_id; khóa dòng điều phối phiên |
+| chat_session | chat_id, customer_id, user_name, state, current_draft_id; khóa dòng điều phối phiên |
 | chat_message | PK (chat_id,message_id), created_at, body_json CLOB; lưu tin/snapshot |
 | chat_turn | turn_id, chat_id, client_message_id, payload_hash, state, attempt_token, deadline, base_draft_id, base_version, user_message_id, replay_json |
 | transfer_draft | draft_id, chat_id, version, task_type, body_json; trạng thái phiếu hiện tại |

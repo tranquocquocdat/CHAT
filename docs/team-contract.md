@@ -103,3 +103,12 @@ stateless: phiên/phiếu/lịch sử/replay vẫn ở DB, chỉ bỏ bộ đế
 ## Lựa chọn theo ngữ cảnh — 01/12/2026
 
 Phiếu chuyển tiền thêm `beneficiaryOptions`; phiếu nạp thêm `amountOptions/defaultAmount`. Mặc định chỉ là gợi ý, không tự điền tiền. Mobile gửi PATCH typed cho lựa chọn và form; không điền composer, không tạo USER, không gọi AI. [Contract và ví dụ](draft-options.md).
+
+## Mở phiên từ Mobile
+
+`POST /sami/v1/chats` không cần body. Mobile gửi header chuẩn của SacomPay.
+SacomPay common phụ trách xác thực; Chat đọc customerId và userName qua ContextUtils,
+không tự decode/verify token và không nhận danh tính từ body/header tự khai.
+Chat lưu customer_id và user_name trên chat_session; quyền phiên dựa vào customerId.
+Bản độc lập dùng danh tính giả tập trung trong ContextUtils/ChatProtocol.
+Response giữ nguyên `{chatId,messages,config}`; không đưa danh tính đăng nhập vào AI.

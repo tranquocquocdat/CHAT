@@ -6,7 +6,7 @@ Chat không thực thi giao dịch hoặc MFA.
 
 ## Đọc source theo thứ tự
 
-1. `common/request/InboundMessageDeserializer` kiểm kiểu request và tính hash payload
+1. `api/advice/ChatRequestBodyAdvice` kiểm kiểu request và tính hash payload
    gốc. Model OpenAPI sinh annotation để kiểm UUID, độ dài, định dạng STK và khoảng
    số tiền tại HTTP boundary. `MessageValidator` chỉ kiểm quan hệ TEXT/IMAGE,
    tính năng ảnh và file ảnh thực tế. `DraftActions` kiểm phiếu sửa không rỗng,
@@ -153,7 +153,7 @@ không yêu cầu migration phá dữ liệu.
 | Package | Trách nhiệm |
 | --- | --- |
 | api/delegate, model/api | Delegate và request/response do OpenAPI sinh |
-| common/request, common/filter | Đọc request, hash và context customerId/ngôn ngữ |
+| api/request, api/advice, common/filter | Đọc request, hash và context customerId/ngôn ngữ |
 | service, orchestrator | Nhận lượt, replay và điều phối nghiệp vụ; các kiểu Intent nằm cùng orchestrator |
 | client/ai | HTTP AI, request/response/component và mapper typed |
 | feature/transfer, feature/topup | Form, draft, quy tắc và processor từng nghiệp vụ |

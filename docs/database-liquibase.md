@@ -124,7 +124,10 @@ Không giữ transaction DB khi gọi banking hoặc tra cứu kết quả upstr
 
 ## Định danh khách hàng
 
-`ChatSessionEntity.customerId` là mã khách hàng lấy từ token đã xác thực, dùng để
-kiểm quyền phiên và gọi BankInfo/Bene. Property này vẫn map vào cột `owner_id` hiện
-có để giữ nguyên dữ liệu và migration đã áp dụng; không lưu access token vào DB.
+`ChatSessionEntity.customerId` lấy từ ContextUtils do SacomPay common cung cấp, map vào `chat_session.customer_id`.
+Migration `008-session-customer` đổi tên cột `owner_id` thành `customer_id`, giữ nguyên dữ liệu,
+và thêm `user_name VARCHAR(64)` cho SĐT đăng nhập lấy qua ContextUtils.userName(). Session cũ hoặc common chưa có userName
+để null; request mở phiên không cần body. Không lưu access token.
 
+Changeset cũ giữ nguyên checksum; preflight của root legacy chấp nhận tên cột mới để restart.
+Cả root Oracle mới và root nâng cấp đều include `0002-session-customer.xml`.

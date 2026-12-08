@@ -26,7 +26,7 @@ sacompay-chat-service/
     │   ├── config/            # Spring, AI, JWT, JPA/OpenAPI
     │   ├── common/            # Constant, exception, context, filter, i18n
     │   │   ├── exception/     # ErrorCode, ApiExceptionHandler, ErrorResponses và exception
-    │   │   └── request/       # StrictMessageBodyAdvice, StrictLifecycleBodyAdvice và inbound context
+    │   │   └── request/       # ChatRequestBodyAdvice, ChatRequestBodyAdvice và inbound context
     │   └── utils/             # JSON, hash, chuẩn hóa dữ liệu
     └── resources/db/liquibase/changelog/
         ├── liquibase-changelog.xml

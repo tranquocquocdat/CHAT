@@ -1,13 +1,17 @@
 # SAMI ChatPay
 
+Hai profile và cấu hình IntelliJ: [local / sacompay](docs/database-modes.md).
+
 Migration schema Oracle mới: [hướng dẫn bàn giao SacomPay](docs/oracle-migration-handoff.md).
+
+Cache service chuẩn bị sẵn, chưa áp dụng nghiệp vụ: [cách dùng](docs/cache-service.md).
 
 Ranh giới kiểm tra dữ liệu khi tích hợp: [tin tưởng upstream typed](docs/trusted-upstream-cleanup.md).
 
 Ngữ cảnh gọi AI: [luôn gửi đầy đủ có giới hạn](docs/ai-context-modes.md).
 
 **Bản BE bàn giao:** xem [hướng dẫn tích hợp SacomPay](docs/sacompay-source-handoff.md).
-Runtime mặc định dùng profile `sacompay`, Oracle và JWT; fixture/H2/token giả chỉ ở `src/test`.
+Runtime mặc định dùng profile `sacompay` và Oracle. Danh tính lấy qua `ContextUtils`; SacomPay common xử lý xác thực. Bản độc lập dùng context giả tập trung, fixture/H2 nằm trong `src/test`.
 React và banking-mock bên dưới là công cụ kiểm thử riêng, không thuộc JAR BE.
 
 BE nằm trong **`sacompay-chat-service`**, package **`io.marketplace.services.chat`**.
@@ -64,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File scripts/stop-local.ps1
 Nếu debug bằng IntelliJ, Reload Maven và chọn **SAMI Local Debug**, hoặc chạy
 main `LocalChatApplication` trong `src/test`. Launcher dùng profile `local,debug`,
 cổng 18080 và H2 memory riêng. `ChatApplication` mặc định là production và cần
-Oracle/JWT/adapter nghiệp vụ. Key local được đọc từ file riêng ở root repo.
+Oracle và adapter nghiệp vụ; xác thực do SacomPay common cung cấp. Key local được đọc từ file riêng ở root repo.
 Chạy React riêng:
 
 ```powershell

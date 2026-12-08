@@ -164,3 +164,7 @@ sau khi cấu hình adapter, không thực thi lại chuyển tiền/nạp tiề
 Sau IMAGE, script lưu attachment.url vào samiImageUrl. Gọi bước
 `02b - Read stored original image` trước Close session, dùng cùng Authorization
 và header chuẩn. URL: `{{samiBaseUrl}}{{samiImageUrl}}`. TEXT không có bước upload.
+
+Mở session: POST `/sami/v1/chats` không cần body. Chat đọc customerId/userName qua
+ContextUtils do SacomPay common cung cấp. Bản độc lập dùng context giả và không cần
+AccessToken; header Authorization giữ làm template cho môi trường tích hợp.
