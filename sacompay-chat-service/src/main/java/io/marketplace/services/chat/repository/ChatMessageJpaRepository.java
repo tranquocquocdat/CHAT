@@ -16,7 +16,7 @@ public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntit
     @Query(
             "update ChatMessageEntity m set m.bodyJson=:body where m.chatId=:chat and m.messageId=:message")
     int updateBody(
-            @Param("chat") String chat,
+            @Param("chat") String chatId,
             @Param("message") String message,
             @Param("body") String body);
 
@@ -25,13 +25,13 @@ public interface ChatMessageJpaRepository extends JpaRepository<ChatMessageEntit
     boolean existsByMessageIdAndChatIdAndCreatedAt(String messageId, String chatId, long createdAt);
 
     @Query("select max(m.createdAt) from ChatMessageEntity m where m.chatId=:chat")
-    Long latestTimestamp(@Param("chat") String chat);
+    Long latestTimestamp(@Param("chat") String chatId);
 
     @Query(
             "select m from ChatMessageEntity m where m.chatId=:chat and (m.createdAt < :time or (m.createdAt = :time and m.messageId < :id)) order by m.createdAt desc,m.messageId desc")
     List<ChatMessageEntity> before(
-            @Param("chat") String chat,
-            @Param("time") long time,
-            @Param("id") String id,
+            @Param("chat") String chatId,
+            @Param("time") long beforeCreatedAt,
+            @Param("id") String beforeMessageId,
             Pageable pageable);
 }

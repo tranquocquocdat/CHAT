@@ -6,6 +6,8 @@ import io.marketplace.services.chat.common.request.InboundMessage;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository;
+import io.marketplace.services.chat.repository.TransactionResultRepository;
 import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.LifecycleRequests;
 import io.marketplace.services.chat.service.TransactionResultService;
@@ -52,18 +54,24 @@ class GeneratedRequestUsageTest {
         for (var type :
                 List.of(
                         ChatRepository.class,
+                        ChatTurnRepository.class,
+                        TransactionResultRepository.class,
                         DraftEditService.class,
                         TransactionResultService.class,
-                        MessageValidator.class))
-            for (var method : type.getDeclaredMethods())
-                for (var parameter : method.getParameterTypes())
+                        MessageValidator.class)) {
+            for (var method : type.getDeclaredMethods()) {
+                for (var parameter : method.getParameterTypes()) {
                     if (Set.of(
                                     "MessageRequest",
                                     "EditDraftRequest",
                                     "UpdateDraftResultRequest",
                                     "DraftChanges")
-                            .contains(parameter.getSimpleName()))
+                            .contains(parameter.getSimpleName())) {
                         assertThat(parameter.getPackageName())
                                 .isEqualTo("io.marketplace.services.chat.model.api");
+                    }
+                }
+            }
+        }
     }
 }

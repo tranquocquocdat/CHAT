@@ -23,13 +23,13 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ChatApiDelegateImpl implements ChatApiDelegate {
-    private final ChatRepository repository;
-    private final ChatService service;
+    private final ChatRepository chatRepository;
+    private final ChatService chatService;
     private final InboundMessageContext inboundContext;
 
     @Override
-    public ResponseEntity<Resource> chatMessageImage(String chat, String messageId) {
-        var image = service.image(chat, messageId);
+    public ResponseEntity<Resource> chatMessageImage(String chatId, String messageId) {
+        var image = chatService.image(chatId, messageId);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(image.mediaType()))
@@ -39,24 +39,24 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
     @Override
     public ResponseEntity<OpenChatResponse> openChat() {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(repository.open(ContextUtils.customerId()));
+                .body(chatRepository.open(ContextUtils.customerId()));
     }
 
     @Override
-    public ResponseEntity<SendResponse> sendMessage(String chat, MessageRequest body) {
+    public ResponseEntity<SendResponse> sendMessage(String chatId, MessageRequest body) {
 
-        return ResponseEntity.ok(service.send(chat, inboundContext.get()));
+        return ResponseEntity.ok(chatService.send(chatId, inboundContext.get()));
     }
 
     @Override
-    public ResponseEntity<HistoryPage> chatHistory(String chat, Integer limit, String before) {
+    public ResponseEntity<HistoryPage> chatHistory(String chatId, Integer limit, String before) {
         return ResponseEntity.ok(
-                repository.history(chat, ContextUtils.customerId(), limit, before));
+                chatRepository.history(chatId, ContextUtils.customerId(), limit, before));
     }
 
     @Override
-    public ResponseEntity<Void> closeChat(String chat) {
-        repository.close(chat, ContextUtils.customerId());
+    public ResponseEntity<Void> closeChat(String chatId) {
+        chatRepository.close(chatId, ContextUtils.customerId());
         return ResponseEntity.noContent().build();
     }
 }

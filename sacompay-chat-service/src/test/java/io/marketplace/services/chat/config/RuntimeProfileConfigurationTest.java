@@ -36,6 +36,11 @@ class RuntimeProfileConfigurationTest {
                                     .hasSingleBean(JwtCustomerAuthenticator.class);
                             assertThat(ctx.getEnvironment().getDefaultProfiles())
                                     .containsExactly("sacompay");
+                            assertThat(
+                                            ctx.getEnvironment()
+                                                    .getProperty("spring.liquibase.change-log"))
+                                    .isEqualTo(
+                                            "classpath:db/liquibase/changelog/oracle/liquibase-changelog.xml");
                             assertThat(ctx.getEnvironment().getProperty("chat.security.mode"))
                                     .isEqualTo("jwt");
                             assertThat(

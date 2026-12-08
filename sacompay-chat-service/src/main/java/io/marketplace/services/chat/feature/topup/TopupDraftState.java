@@ -80,10 +80,17 @@ public final class TopupDraftState implements TaskDraft {
 
     public List<String> missingFields() {
         List<String> missing = new ArrayList<>();
-        if (phoneNumber == null) missing.add(DraftField.PHONE_NUMBER);
-        else if (providerCode == null) missing.add(DraftField.PROVIDER_CODE);
-        if (amount == null) missing.add(DraftField.AMOUNT);
-        if (sourceAccount == null) missing.add(DraftField.SOURCE_ACCOUNT);
+        if (phoneNumber == null) {
+            missing.add(DraftField.PHONE_NUMBER);
+        } else if (providerCode == null) {
+            missing.add(DraftField.PROVIDER_CODE);
+        }
+        if (amount == null) {
+            missing.add(DraftField.AMOUNT);
+        }
+        if (sourceAccount == null) {
+            missing.add(DraftField.SOURCE_ACCOUNT);
+        }
         return List.copyOf(missing);
     }
 }

@@ -37,7 +37,9 @@ public final class TestTopupCatalog {
             @JsonProperty("TOPUP_PHONE_FEE") String fee) {}
 
     public static TopupCatalog parse(tools.jackson.databind.JsonNode records) {
-        if (records == null || !records.isArray()) throw unavailable();
+        if (records == null || !records.isArray()) {
+            throw unavailable();
+        }
         try {
             Setting[] settings = new ObjectMapper().treeToValue(records, Setting[].class);
             return parse(List.of(settings));
@@ -48,29 +50,43 @@ public final class TestTopupCatalog {
 
     private static TopupCatalog parse(List<Setting> records) {
         try {
-            if (records == null) throw unavailable();
+            if (records == null) {
+                throw unavailable();
+            }
             for (Setting record : records) {
                 if (!IntegrationContract.TOPUP_SETTING.equals(record.dataKey())
                         || !IntegrationContract.SETTING_ACTIVE.equals(record.status())
                         || record.isDeleted() == null
-                        || record.isDeleted()) continue;
+                        || record.isDeleted()) {
+                    continue;
+                }
                 Additional additional = record.additionalData();
                 var values = new TreeSet<Long>();
                 for (String token : additional.packages().split("\\|", -1)) {
-                    if (!token.strip().matches("[0-9]{1,12}")) throw unavailable();
+                    if (!token.strip().matches("[0-9]{1,12}")) {
+                        throw unavailable();
+                    }
                     long amount = Long.parseLong(token.strip());
-                    if (amount <= 0) throw unavailable();
+                    if (amount <= 0) {
+                        throw unavailable();
+                    }
                     values.add(amount);
                 }
-                if (values.isEmpty()) throw unavailable();
+                if (values.isEmpty()) {
+                    throw unavailable();
+                }
                 String configuredDefault = Objects.toString(additional.defaultPackage(), "");
                 Long selected =
                         configuredDefault.matches("[0-9]{1,12}")
                                 ? Long.valueOf(configuredDefault)
                                 : null;
-                if (selected != null && !values.contains(selected)) selected = null;
+                if (selected != null && !values.contains(selected)) {
+                    selected = null;
+                }
                 String configuredFee = Objects.toString(additional.fee(), "");
-                if (!configuredFee.matches("[0-9]{1,12}")) throw unavailable();
+                if (!configuredFee.matches("[0-9]{1,12}")) {
+                    throw unavailable();
+                }
                 return TopupCatalog.builder()
                         .amounts(List.copyOf(values))
                         .defaultAmount(selected)

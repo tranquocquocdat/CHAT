@@ -31,8 +31,9 @@ public class FixtureBeneClient {
 
     public List<Beneficiary> beneficiaries(String customerId) {
         var result = new ArrayList<Beneficiary>();
-        for (var node : http.list(MockBankingContract.BENEFICIARIES_QUERY, customerId))
+        for (var node : http.list(MockBankingContract.BENEFICIARIES_QUERY, customerId)) {
             result.add(BeneficiaryResponse.read(node).toBeneficiary());
+        }
         return List.copyOf(result);
     }
 }

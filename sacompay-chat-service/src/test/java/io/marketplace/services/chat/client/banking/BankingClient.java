@@ -63,16 +63,22 @@ public class BankingClient {
     }
 
     public synchronized List<SacompayCatalog.Bank> banks() {
-        if (directory != null) return directory;
+        if (directory != null) {
+            return directory;
+        }
         List<SacompayCatalog.Bank> banks =
                 request(MockBankingContract.BANKS_PATH, null, false, BankingClient::readBanks);
-        if (banks.isEmpty()) throw new Failure("Empty banking directory");
+        if (banks.isEmpty()) {
+            throw new Failure("Empty banking directory");
+        }
         directory = List.copyOf(banks);
         return directory;
     }
 
     public SacompayCatalog.Bank bank(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         String alias = SacompayCatalog.bankAlias(value);
         return banks().stream()
                 .filter(bank -> bank.aliases().contains(alias))
@@ -91,9 +97,12 @@ public class BankingClient {
                                         text(node, DraftField.BANK_CODE),
                                         text(node, DraftField.ACCOUNT_NO),
                                         text(node, "name")));
-        if (result == null) return null;
-        if (!bank.equals(result.bank()) || !account.equals(result.account()))
+        if (result == null) {
+            return null;
+        }
+        if (!bank.equals(result.bank()) || !account.equals(result.account())) {
             throw new Failure("Banking inquiry returned another account");
+        }
         return result;
     }
 
@@ -136,16 +145,23 @@ public class BankingClient {
                             .timeout(timeout)
                             .header(IntegrationContract.INTERNAL_KEY_HEADER, key)
                             .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-            if (body == null) builder.GET();
-            else
+            if (body == null) {
+                builder.GET();
+            } else {
                 builder.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                         .POST(HttpRequest.BodyPublishers.ofString(json.write(body)));
+            }
             var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() == 404 && notFoundAllowed) return null;
-            if (response.statusCode() != 200)
+            if (response.statusCode() == 404 && notFoundAllowed) {
+                return null;
+            }
+            if (response.statusCode() != 200) {
                 throw new Failure("Banking HTTP " + response.statusCode());
+            }
             JsonNode data = json.node(response.body()).get("data");
-            if (data == null || data.isNull()) throw new Failure("Missing banking data");
+            if (data == null || data.isNull()) {
+                throw new Failure("Missing banking data");
+            }
             return decode.apply(data);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -158,7 +174,9 @@ public class BankingClient {
     }
 
     private static JsonNode array(JsonNode node) {
-        if (!node.isArray()) throw new Failure("Invalid banking list");
+        if (!node.isArray()) {
+            throw new Failure("Invalid banking list");
+        }
         return node;
     }
 

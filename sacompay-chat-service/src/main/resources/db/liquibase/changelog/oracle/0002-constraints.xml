@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+                  logicalFilePath="db/liquibase/changelog/oracle/0002-constraints.xml">
+    <changeSet id="chat-002-constraints" author="sacompay" dbms="oracle,h2">
+        <addForeignKeyConstraint baseTableName="chat_message" baseColumnNames="chat_id" referencedTableName="chat_session" referencedColumnNames="chat_id" constraintName="fk_message_session"/>
+        <addForeignKeyConstraint baseTableName="transfer_draft" baseColumnNames="chat_id" referencedTableName="chat_session" referencedColumnNames="chat_id" constraintName="fk_draft_session"/>
+        <addForeignKeyConstraint baseTableName="chat_turn" baseColumnNames="chat_id" referencedTableName="chat_session" referencedColumnNames="chat_id" constraintName="fk_turn_session"/>
+        <addForeignKeyConstraint baseTableName="chat_session" baseColumnNames="current_draft_id" referencedTableName="transfer_draft" referencedColumnNames="draft_id" constraintName="fk_session_draft"/>
+        <addForeignKeyConstraint baseTableName="chat_turn" baseColumnNames="chat_id,user_message_id" referencedTableName="chat_message" referencedColumnNames="chat_id,message_id" constraintName="fk_turn_user_message"/>
+        <addUniqueConstraint tableName="chat_turn" columnNames="chat_id,client_message_id" constraintName="uq_turn_client"/>
+        <addUniqueConstraint tableName="chat_turn" columnNames="transaction_key" constraintName="uq_turn_transaction"/>
+        <createIndex tableName="chat_message" indexName="ix_chat_message_timeline"><column name="chat_id"/><column name="created_at"/><column name="message_id"/></createIndex>
+        <createIndex tableName="chat_turn" indexName="ix_turn_pending"><column name="chat_id"/><column name="state"/><column name="deadline"/></createIndex>
+        <createIndex tableName="transfer_draft" indexName="ix_draft_chat"><column name="chat_id"/></createIndex>
+        <sql>ALTER TABLE chat_session ADD CONSTRAINT ck_session_state CHECK (state IN ('ACTIVE','CLOSED'))</sql>
+        <sql>ALTER TABLE transfer_draft ADD CONSTRAINT ck_draft_version CHECK (version &gt;= 1)</sql>
+        <sql>ALTER TABLE transfer_draft ADD CONSTRAINT ck_draft_task CHECK (task_type IN ('transfer.domestic','mobile.topup'))</sql>
+        <sql>ALTER TABLE chat_turn ADD CONSTRAINT ck_turn_state CHECK (state IN ('PENDING','COMPLETE','FAILED'))</sql>
+        <sql>ALTER TABLE chat_turn ADD CONSTRAINT ck_turn_base CHECK ((base_draft_id IS NULL AND base_version=0) OR (base_draft_id IS NOT NULL AND base_version &gt;= 1))</sql>
+        <sql>ALTER TABLE chat_turn ADD CONSTRAINT ck_turn_operation CHECK ((operation='MESSAGE' AND user_message_id IS NOT NULL) OR (operation IN ('EDIT_DRAFT','UPDATE_RESULT') AND user_message_id IS NULL))</sql>
+    </changeSet>
+    <changeSet id="chat-003-replay-integrity-oracle" author="sacompay" dbms="oracle">
+        <sql splitStatements="false">CREATE OR REPLACE TRIGGER tr_turn_replay
+BEFORE INSERT OR UPDATE ON chat_turn
+FOR EACH ROW
+BEGIN
+    IF :NEW.state = 'COMPLETE' AND :NEW.replay_json IS NULL THEN
+        raise_application_error(-20001, 'COMPLETE turn requires replay_json');
+    END IF;
+END;</sql>
+    </changeSet>
+    <changeSet id="chat-003-replay-integrity-h2" author="sacompay" dbms="h2">
+        <sql>ALTER TABLE chat_turn ADD CONSTRAINT ck_turn_replay CHECK (state &lt;&gt; 'COMPLETE' OR replay_json IS NOT NULL)</sql>
+    </changeSet>
+</databaseChangeLog>

@@ -11,11 +11,11 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class DraftLifecycleHandler {
-    private final MessageService messages;
+    private final MessageService messageService;
 
     public ProcessedTurn handle(IntentContext context) {
         var decision = context.decision();
-        String text = messages.getMessage(decision.replyKey());
+        String text = messageService.getMessage(decision.replyKey());
         return switch (decision.action()) {
             case KEEP_DRAFT ->
                     ProcessedTurn.builder().draft(context.previousDraft()).text(text).build();

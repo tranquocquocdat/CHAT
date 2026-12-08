@@ -16,18 +16,20 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class DraftLifecycleApiDelegateImpl implements DraftLifecycleApiDelegate {
-    private final DraftEditService edits;
-    private final TransactionResultService results;
+    private final DraftEditService draftEditService;
+    private final TransactionResultService transactionResultService;
 
     @Override
     public ResponseEntity<SendResponse> editDraft(
             String chatId, String draftId, EditDraftRequest body) {
-        return ResponseEntity.ok(edits.edit(chatId, draftId, ContextUtils.customerId(), body));
+        return ResponseEntity.ok(
+                draftEditService.edit(chatId, draftId, ContextUtils.customerId(), body));
     }
 
     @Override
     public ResponseEntity<SendResponse> updateDraftResult(
             String chatId, String draftId, UpdateDraftResultRequest body) {
-        return ResponseEntity.ok(results.sync(chatId, draftId, ContextUtils.customerId(), body));
+        return ResponseEntity.ok(
+                transactionResultService.sync(chatId, draftId, ContextUtils.customerId(), body));
     }
 }

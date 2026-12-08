@@ -22,10 +22,10 @@ public interface ChatTurnJpaRepository extends JpaRepository<ChatTurnEntity, Str
     @Query(
             "select count(t) from ChatTurnEntity t where t.turnId=:id and t.attemptToken=:attempt and t.state='PENDING' and t.deadline>=:now and t.baseVersion=:version and ((:draft is null and t.baseDraftId is null) or t.baseDraftId=:draft)")
     long countValidCompletion(
-            @Param("id") String id,
-            @Param("attempt") String attempt,
+            @Param("id") String turnId,
+            @Param("attempt") String attemptToken,
             @Param("now") long now,
-            @Param("version") int version,
+            @Param("version") int baseVersion,
             @Param("draft") String draftId);
 
     @Modifying(flushAutomatically = true)
@@ -33,23 +33,25 @@ public interface ChatTurnJpaRepository extends JpaRepository<ChatTurnEntity, Str
     @Query(
             "update ChatTurnEntity t set t.attemptToken=:attempt,t.deadline=:deadline where t.turnId=:id and t.state='PENDING' and t.deadline<:now and t.baseVersion=:version and ((:draft is null and t.baseDraftId is null) or t.baseDraftId=:draft)")
     int takeOver(
-            @Param("id") String id,
-            @Param("attempt") String attempt,
+            @Param("id") String turnId,
+            @Param("attempt") String attemptToken,
             @Param("deadline") long deadline,
             @Param("now") long now,
             @Param("draft") String draftId,
-            @Param("version") int version);
+            @Param("version") int baseVersion);
 
     @Modifying(flushAutomatically = true)
     @Transactional
     @Query(
             "update ChatTurnEntity t set t.state='COMPLETE',t.replayJson=:body where t.turnId=:id and t.attemptToken=:attempt and t.state='PENDING'")
     int complete(
-            @Param("id") String id, @Param("attempt") String attempt, @Param("body") String body);
+            @Param("id") String turnId,
+            @Param("attempt") String attemptToken,
+            @Param("body") String replayJson);
 
     @Modifying(flushAutomatically = true)
     @Transactional
     @Query(
             "update ChatTurnEntity t set t.state='FAILED' where t.chatId=:chat and t.state='PENDING'")
-    int failPending(@Param("chat") String chat);
+    int failPending(@Param("chat") String chatId);
 }

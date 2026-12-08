@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @Order(1)
 @RequiredArgsConstructor
 public final class MobileTopupHandler implements ConversationHandler {
-    private final TopupProcessor processor;
+    private final TopupProcessor topupProcessor;
 
     public String intent() {
         return TaskType.TOPUP.code();
@@ -27,7 +27,7 @@ public final class MobileTopupHandler implements ConversationHandler {
     }
 
     public ProcessedTurn handle(IntentContext context) {
-        return processor.process(
+        return topupProcessor.process(
                 context.customerId(),
                 context.message(),
                 context.decision().action() == ConversationAction.UPDATE_DRAFT

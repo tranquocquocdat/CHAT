@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 @Component
 @RequiredArgsConstructor
 public final class DraftActions {
-    private final MessageService messages;
+    private final MessageService messageService;
 
     public void validateChanges(DraftChanges changes) {
         if (changes == null
@@ -27,14 +27,17 @@ public final class DraftActions {
                                 changes.getReference(),
                                 changes.getSourceAccountRef(),
                                 changes.getPhoneNumber())
-                        .allMatch(Objects::isNull))
-            throw ApiException.bad(messages.getMessage("draft.invalid_changes"));
+                        .allMatch(Objects::isNull)) {
+            throw ApiException.bad(messageService.getMessage("draft.invalid_changes"));
+        }
         if (Stream.of(changes.getBankCode(), changes.getSourceAccountRef())
-                .anyMatch(value -> value != null && value.isBlank()))
-            throw ApiException.bad(messages.getMessage("draft.invalid_edit_data"));
+                .anyMatch(value -> value != null && value.isBlank())) {
+            throw ApiException.bad(messageService.getMessage("draft.invalid_edit_data"));
+        }
         if (changes.getPhoneNumber() != null
-                && PhoneNumbers.normalize(changes.getPhoneNumber()) == null)
-            throw ApiException.bad(messages.getMessage("draft.invalid_phone"));
+                && PhoneNumbers.normalize(changes.getPhoneNumber()) == null) {
+            throw ApiException.bad(messageService.getMessage("draft.invalid_phone"));
+        }
     }
 
     public void validateChanges(DraftChanges changes, TaskType task) {
@@ -43,7 +46,8 @@ public final class DraftActions {
                 ? changes.getBankCode() != null
                         || changes.getAccountNo() != null
                         || changes.getReference() != null
-                : changes.getPhoneNumber() != null)
-            throw ApiException.bad(messages.getMessage("draft.field_mismatch"));
+                : changes.getPhoneNumber() != null) {
+            throw ApiException.bad(messageService.getMessage("draft.field_mismatch"));
+        }
     }
 }

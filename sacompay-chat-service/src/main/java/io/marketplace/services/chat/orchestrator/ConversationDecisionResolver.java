@@ -17,29 +17,37 @@ public class ConversationDecisionResolver {
         boolean differentTask = previous != null && previous.taskType() != target;
 
         if (change == AiChangeType.CANCEL) {
-            if (previous == null)
+            if (previous == null) {
                 return new ConversationDecision(
                         ConversationAction.KEEP_DRAFT, "draft.no_active_draft");
-            if (differentTask)
+            }
+            if (differentTask) {
                 return new ConversationDecision(ConversationAction.KEEP_DRAFT, "transfer.cancel");
+            }
             return new ConversationDecision(ConversationAction.CANCEL_DRAFT, "transfer.cancelled");
         }
-        if (change == AiChangeType.NONE || (relation == AiRelation.OTHER && !differentTask))
+        if (change == AiChangeType.NONE || (relation == AiRelation.OTHER && !differentTask)) {
             return new ConversationDecision(
                     ConversationAction.KEEP_DRAFT, "validation.missing_info");
+        }
 
-        if (differentTask) return new ConversationDecision(ConversationAction.CREATE_DRAFT, null);
+        if (differentTask) {
+            return new ConversationDecision(ConversationAction.CREATE_DRAFT, null);
+        }
 
         if (previous == null) {
             if (relation == AiRelation.CONTINUE
-                    && !AiResponseMapper.hasNewData(target, context.analysis(), context.message()))
+                    && !AiResponseMapper.hasNewData(
+                            target, context.analysis(), context.message())) {
                 return new ConversationDecision(
                         ConversationAction.KEEP_DRAFT, "validation.missing_info");
+            }
             return new ConversationDecision(ConversationAction.CREATE_DRAFT, null);
         }
         if (change == AiChangeType.NEW_RECIPIENT
-                || (relation == AiRelation.NEW && change != AiChangeType.CORRECTION))
+                || (relation == AiRelation.NEW && change != AiChangeType.CORRECTION)) {
             return new ConversationDecision(ConversationAction.CREATE_DRAFT, null);
+        }
         return new ConversationDecision(ConversationAction.UPDATE_DRAFT, null);
     }
 

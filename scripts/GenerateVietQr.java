@@ -18,8 +18,9 @@ public class GenerateVietQr {
         int value = 0xffff;
         for (byte b : data.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
             value ^= (b & 0xff) << 8;
-            for (int bit = 0; bit < 8; bit++)
+            for (int bit = 0; bit < 8; bit++) {
                 value = ((value << 1) ^ ((value & 0x8000) != 0 ? 0x1021 : 0)) & 0xffff;
+            }
         }
         return "%04X".formatted(value);
     }
@@ -50,9 +51,11 @@ public class GenerateVietQr {
                                 520,
                                 Map.of(EncodeHintType.MARGIN, 4));
         var image = new BufferedImage(520, 520, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < 520; y++)
-            for (int x = 0; x < 520; x++)
+        for (int y = 0; y < 520; y++) {
+            for (int x = 0; x < 520; x++) {
                 image.setRGB(x, y, matrix.get(x, y) ? 0x122b3e : 0xffffff);
+            }
+        }
         ImageIO.write(image, "PNG", dir.resolve(name + ".png").toFile());
         Files.writeString(dir.resolve(name + ".txt"), content + "\n");
     }

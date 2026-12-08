@@ -57,9 +57,9 @@ class TopupApiTest {
                         boolean transfer = Fixtures.normalize(text).startsWith("chuyen");
                         String intent = transfer ? "transfer.domestic" : "mobile.topup";
                         var fields = new LinkedHashMap<String, Object>();
-                        if (!transfer)
-                            for (String phone : List.of("0981234567", "0912345678"))
-                                if (text.contains(phone))
+                        if (!transfer) {
+                            for (String phone : List.of("0981234567", "0912345678")) {
+                                if (text.contains(phone)) {
                                     fields.put(
                                             "phone_number",
                                             List.of(
@@ -70,9 +70,12 @@ class TopupApiTest {
                                                             text,
                                                             "from",
                                                             "text")));
+                                }
+                            }
+                        }
                         for (var entry :
-                                Map.of("50k", 50000, "100k", 100000, "70k", 70000).entrySet())
-                            if (text.contains(entry.getKey()))
+                                Map.of("50k", 50000, "100k", 100000, "70k", 70000).entrySet()) {
+                            if (text.contains(entry.getKey())) {
                                 fields.put(
                                         "amount",
                                         List.of(
@@ -83,6 +86,8 @@ class TopupApiTest {
                                                         text,
                                                         "from",
                                                         "text")));
+                            }
+                        }
                         var response = new LinkedHashMap<String, Object>();
                         response.put("schema_version", 1);
                         response.put("request_id", request.path("request_id").asText());

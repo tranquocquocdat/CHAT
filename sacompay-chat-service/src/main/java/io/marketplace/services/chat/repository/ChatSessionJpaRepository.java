@@ -15,15 +15,15 @@ public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntit
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from ChatSessionEntity s where s.chatId=:id")
-    Optional<ChatSessionEntity> findByIdForUpdate(@Param("id") String id);
+    Optional<ChatSessionEntity> findByIdForUpdate(@Param("id") String chatId);
 
     @Modifying(flushAutomatically = true)
     @Transactional
     @Query("update ChatSessionEntity s set s.state='CLOSED' where s.chatId=:id")
-    int closeSession(@Param("id") String id);
+    int closeSession(@Param("id") String chatId);
 
     @Modifying(flushAutomatically = true)
     @Transactional
     @Query("update ChatSessionEntity s set s.currentDraftId=:draft where s.chatId=:id")
-    int pointToDraft(@Param("id") String id, @Param("draft") String draftId);
+    int pointToDraft(@Param("id") String chatId, @Param("draft") String draftId);
 }

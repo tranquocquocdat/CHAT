@@ -7,8 +7,9 @@ public record CurrentCustomer(String customerId) implements Principal {
         if (customerId == null
                 || customerId.isBlank()
                 || customerId.length() > 64
-                || !customerId.equals(customerId.strip()))
+                || !customerId.equals(customerId.strip())) {
             throw new IllegalArgumentException("Invalid customerId claim");
+        }
     }
 
     @Override

@@ -7,7 +7,9 @@ public enum AiImageStatus {
     NOT_A_DOCUMENT;
 
     public static AiImageStatus fromValue(String value) {
-        if (value == null || value.isEmpty()) return null;
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
         return switch (value) {
             case "OK" -> OK;
             case "TIMEOUT" -> TIMEOUT;

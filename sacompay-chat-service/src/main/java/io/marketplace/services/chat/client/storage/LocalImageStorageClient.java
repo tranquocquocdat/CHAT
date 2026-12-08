@@ -18,15 +18,17 @@ public final class LocalImageStorageClient implements ImageStorageClient {
 
     @Override
     public StoredImage store(String chatId, String messageId, String mediaType, byte[] contents) {
-        String chat = uuid(chatId);
-        String message = uuid(messageId);
+        String canonicalChatId = uuid(chatId);
+        String canonicalMessageId = uuid(messageId);
         String extension = extension(mediaType);
         try {
             Path storageRoot = Files.createDirectories(root).toRealPath();
-            Path directory = Files.createDirectories(storageRoot.resolve(chat)).toRealPath();
-            if (!directory.equals(storageRoot.resolve(chat)))
+            Path directory =
+                    Files.createDirectories(storageRoot.resolve(canonicalChatId)).toRealPath();
+            if (!directory.equals(storageRoot.resolve(canonicalChatId))) {
                 throw new IOException("Image directory must not alias another location.");
-            Path target = directory.resolve(message + extension);
+            }
+            Path target = directory.resolve(canonicalMessageId + extension);
             Path temporary = Files.createTempFile(directory, "upload-", ".tmp");
             try {
                 Files.write(temporary, contents);
@@ -38,7 +40,12 @@ public final class LocalImageStorageClient implements ImageStorageClient {
             } finally {
                 Files.deleteIfExists(temporary);
             }
-            return new StoredImage("/sami/v1/chats/" + chat + "/messages/" + message + "/image");
+            return new StoredImage(
+                    "/sami/v1/chats/"
+                            + canonicalChatId
+                            + "/messages/"
+                            + canonicalMessageId
+                            + "/image");
         } catch (IOException error) {
             throw new UncheckedIOException("Could not store chat image.", error);
         }
@@ -46,14 +53,17 @@ public final class LocalImageStorageClient implements ImageStorageClient {
 
     @Override
     public ImageContent read(String chatId, String messageId, String mediaType) {
-        String chat = uuid(chatId), message = uuid(messageId);
+        String canonicalChatId = uuid(chatId);
+        String canonicalMessageId = uuid(messageId);
         try {
             Path storageRoot = root.toRealPath();
-            Path directory = storageRoot.resolve(chat).toRealPath();
-            Path target = directory.resolve(message + extension(mediaType)).toRealPath();
-            if (!directory.equals(storageRoot.resolve(chat))
-                    || !target.equals(directory.resolve(message + extension(mediaType))))
+            Path directory = storageRoot.resolve(canonicalChatId).toRealPath();
+            Path target = directory.resolve(canonicalMessageId + extension(mediaType)).toRealPath();
+            if (!directory.equals(storageRoot.resolve(canonicalChatId))
+                    || !target.equals(
+                            directory.resolve(canonicalMessageId + extension(mediaType)))) {
                 throw new IOException("Image path must not alias another location.");
+            }
             return new ImageContent(Files.readAllBytes(target), mediaType);
         } catch (IOException error) {
             throw new UncheckedIOException("Could not read chat image.", error);
@@ -70,8 +80,9 @@ public final class LocalImageStorageClient implements ImageStorageClient {
 
     private static String uuid(String value) {
         String canonical = UUID.fromString(value).toString();
-        if (!canonical.equals(value))
+        if (!canonical.equals(value)) {
             throw new IllegalArgumentException("Image path IDs must be canonical UUIDs.");
+        }
         return canonical;
     }
 }

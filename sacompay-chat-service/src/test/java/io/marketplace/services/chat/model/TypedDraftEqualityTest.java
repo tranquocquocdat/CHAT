@@ -41,7 +41,7 @@ class TypedDraftEqualityTest {
                         topup.copy().totalAmount(101000L),
                         topup.copy().amountOptions(List.of(10000L, 20000L)),
                         topup.withVersion(2));
-        for (var left : drafts)
+        for (var left : drafts) {
             for (var right : drafts) {
                 assertThat(Objects.equals(left, right))
                         .isEqualTo(
@@ -49,6 +49,7 @@ class TypedDraftEqualityTest {
                                         .valueToTree(left)
                                         .equals(json.mapper.valueToTree(right)));
             }
+        }
     }
 
     @Test

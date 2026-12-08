@@ -62,11 +62,16 @@ public final class AiResponseMapper {
     public static boolean recipientUnspecified(UnderstandResponse response) {
         if (!response.fields().bank().isEmpty()
                 || !response.fields().accountNo().isEmpty()
-                || (response.image() != null && response.image().qrTransfer() != null))
+                || (response.image() != null && response.image().qrTransfer() != null)) {
             return false;
+        }
         var banks = bankResolutions(response);
-        if (banks.isEmpty()) return true;
-        if (banks.size() != 1) return false;
+        if (banks.isEmpty()) {
+            return true;
+        }
+        if (banks.size() != 1) {
+            return false;
+        }
         var bank = banks.getFirst();
         return AiContract.BANK_NO_MATCH.equals(bank.status())
                 && bank.bankCode() == null
@@ -77,8 +82,12 @@ public final class AiResponseMapper {
     public static boolean hasNewData(
             TaskType target, UnderstandResponse response, MessageRequest input) {
         var fields = response.fields();
-        if (!fields.amount().isEmpty()) return true;
-        if (target == TaskType.TOPUP) return !fields.phoneNumber().isEmpty();
+        if (!fields.amount().isEmpty()) {
+            return true;
+        }
+        if (target == TaskType.TOPUP) {
+            return !fields.phoneNumber().isEmpty();
+        }
         return !fields.bank().isEmpty()
                 || !fields.accountNo().isEmpty()
                 || !fields.reference().isEmpty()

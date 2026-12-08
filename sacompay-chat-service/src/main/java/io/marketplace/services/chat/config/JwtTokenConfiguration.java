@@ -18,8 +18,9 @@ public class JwtTokenConfiguration {
             @Value("${chat.security.jwt.issuer-uri:}") String issuer,
             @Value("${chat.security.jwt.jwk-set-uri:}") String jwkSetUri,
             @Value("${chat.security.jwt.audience:}") String audience) {
-        if (issuer.isBlank())
+        if (issuer.isBlank()) {
             throw new IllegalStateException("JWT issuer-uri is required in jwt mode");
+        }
         var decoder =
                 jwkSetUri.isBlank()
                         ? NimbusJwtDecoder.withIssuerLocation(issuer).build()
@@ -27,10 +28,11 @@ public class JwtTokenConfiguration {
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         validators.add(JwtValidators.createDefaultWithIssuer(issuer));
         validators.add(new JwtClaimValidator<Instant>("exp", obj -> true));
-        if (!audience.isBlank())
+        if (!audience.isBlank()) {
             validators.add(
                     new JwtClaimValidator<List<String>>(
                             "aud", values -> values.contains(audience)));
+        }
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
         return decoder;
     }

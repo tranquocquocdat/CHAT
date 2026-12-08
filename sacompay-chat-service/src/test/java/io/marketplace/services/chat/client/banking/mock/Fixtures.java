@@ -68,8 +68,9 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     }
 
     public Fixtures(@Value("${chat.fixture-dataset:sacompay}") String dataset) {
-        if (!Set.of("legacy", "sacompay").contains(dataset))
+        if (!Set.of("legacy", "sacompay").contains(dataset)) {
             throw new IllegalArgumentException("Unknown demo fixture dataset");
+        }
         this.dataset = dataset;
         catalog = dataset.equals("sacompay") ? new SacompayCatalog() : null;
         mother =
@@ -97,8 +98,9 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
         this.bankInfo = bankInfo;
         this.bene = bene;
         if ((banking.enabled() || bankInfo.enabled() || bene.enabled())
-                && !dataset.equals("sacompay"))
+                && !dataset.equals("sacompay")) {
             throw new IllegalArgumentException("Banking HTTP mock requires sacompay dataset");
+        }
     }
 
     private boolean usesHttp() {
@@ -115,13 +117,20 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
 
     @Override
     public List<Beneficiary> beneficiaries(String customerId) {
-        if (bene != null && bene.enabled()) return bene.beneficiaries(customerId);
-        if ("demo-empty".equals(customerId)) return List.of();
-        if (catalog == null)
+        if (bene != null && bene.enabled()) {
+            return bene.beneficiaries(customerId);
+        }
+        if ("demo-empty".equals(customerId)) {
+            return List.of();
+        }
+        if (catalog == null) {
             return "demo-duplicate".equals(customerId)
                     ? List.of(new Beneficiary("Mẹ", mother), new Beneficiary("Mẹ", second))
                     : List.of(new Beneficiary("Mẹ", mother));
-        if (!"demo-duplicate".equals(customerId)) return catalog.saved;
+        }
+        if (!"demo-duplicate".equals(customerId)) {
+            return catalog.saved;
+        }
         var result = new ArrayList<>(catalog.saved);
         result.add(new Beneficiary("Mẹ", second));
         return result;
@@ -188,7 +197,9 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     }
 
     public Recipient lookup(String bank, String account) {
-        if (usesHttp()) return banking.lookup(bank, account);
+        if (usesHttp()) {
+            return banking.lookup(bank, account);
+        }
         return catalog == null
                 ? List.of(
                                 mother,
@@ -210,7 +221,9 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     }
 
     public List<FundingAccountOption> accounts(String customerId) {
-        if (bankInfo != null && bankInfo.enabled()) return bankInfo.accounts(customerId);
+        if (bankInfo != null && bankInfo.enabled()) {
+            return bankInfo.accounts(customerId);
+        }
         return List.of(
                 new FundingAccountOption("source-demo", "SacomPay •• 6789", 20000000L),
                 new FundingAccountOption("source-reserve", "SacomPay •• 4321", 200000000L));
@@ -238,14 +251,17 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     }
 
     public String bankName(String code) {
-        if (catalog == null)
+        if (catalog == null) {
             return "970436".equals(code) ? "Vietcombank" : "970422".equals(code) ? "MB" : null;
+        }
         var bank = bankDetails(code);
         return bank != null && bank.supported() ? bank.name() : null;
     }
 
     public String bankCode(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         if (catalog != null) {
             var bank = bankDetails(value);
             return bank != null && bank.supported() ? bank.bin() : null;

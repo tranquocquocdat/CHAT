@@ -1,5 +1,7 @@
 # SAMI ChatPay
 
+Migration schema Oracle mới: [hướng dẫn bàn giao SacomPay](docs/oracle-migration-handoff.md).
+
 Ranh giới kiểm tra dữ liệu khi tích hợp: [tin tưởng upstream typed](docs/trusted-upstream-cleanup.md).
 
 Ngữ cảnh gọi AI: [luôn gửi đầy đủ có giới hạn](docs/ai-context-modes.md).

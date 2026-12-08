@@ -13,6 +13,7 @@ import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,7 @@ class AiFullContextApiTest {
     @MockitoBean AiHttpClient ai;
     @MockitoBean TransactionResultClient transactions;
     @Autowired ChatRepository repository;
+    @Autowired ChatTurnRepository chatTurnRepository;
     @Autowired MockMvc mvc;
 
     @Test
@@ -55,7 +57,7 @@ class AiFullContextApiTest {
                         });
         String chat = repository.open("demo-alice").getChatId();
         var start =
-                repository.start(
+                chatTurnRepository.start(
                         chat,
                         "demo-alice",
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
@@ -63,7 +65,7 @@ class AiFullContextApiTest {
                         "old-hash");
         var draft = TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
         draft.progress().missingFields(List.of("bank", "account_no"));
-        repository.finish(
+        chatTurnRepository.finish(
                 chat,
                 "demo-alice",
                 start,

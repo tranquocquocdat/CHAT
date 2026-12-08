@@ -9,7 +9,7 @@ import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
-import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.repository.TransactionResultRepository;
 import io.marketplace.services.chat.utils.Json;
 
 import lombok.RequiredArgsConstructor;
@@ -22,39 +22,47 @@ import java.util.Arrays;
 @Service
 @RequiredArgsConstructor
 public class TransactionResultService {
-    private final ChatRepository repository;
-    private final TransactionResultClient client;
+    private final TransactionResultRepository transactionResultRepository;
+    private final TransactionResultClient transactionResultClient;
     private final Json json;
 
     public SendResponse sync(
-            String chat, String draft, String customerId, UpdateDraftResultRequest request) {
+            String chatId, String draft, String customerId, UpdateDraftResultRequest request) {
         LifecycleRequests.validate(request.getRequestId(), request.getExecutedVersion());
         if (request.getTransactionId() == null
                 || request.getTransactionId().isBlank()
-                || request.getTransactionId().length() > ChatProtocol.TRANSACTION_ID_LIMIT)
+                || request.getTransactionId().length() > ChatProtocol.TRANSACTION_ID_LIMIT) {
             throw LocalizedApiException.badRequest("wire.transaction_id_required");
+        }
         String hash =
                 LifecycleRequests.hash(
-                        json, ChatProtocol.OPERATION_UPDATE_RESULT, chat, draft, request);
-        var replay = repository.resultReplay(chat, customerId, request.getRequestId(), hash);
-        if (replay != null) return replay;
+                        json, ChatProtocol.OPERATION_UPDATE_RESULT, chatId, draft, request);
+        var replay =
+                transactionResultRepository.resultReplay(
+                        chatId, customerId, request.getRequestId(), hash);
+        if (replay != null) {
+            return replay;
+        }
         var approved =
-                repository.executedSnapshot(chat, customerId, draft, request.getExecutedVersion());
+                transactionResultRepository.executedSnapshot(
+                        chatId, customerId, draft, request.getExecutedVersion());
         var type =
                 Arrays.stream(TaskType.values())
                         .filter(t -> t.code().equals(approved.getTaskType()))
                         .findFirst()
                         .orElseThrow();
         var linked =
-                repository.linkedResult(
-                        chat,
+                transactionResultRepository.linkedResult(
+                        chatId,
                         draft,
                         request.getExecutedVersion(),
                         type.code() + ":" + request.getTransactionId());
-        if (linked != null) return linked;
+        if (linked != null) {
+            return linked;
+        }
         VerifiedTransactionResult verified;
         try {
-            verified = client.lookup(type, request.getTransactionId());
+            verified = transactionResultClient.lookup(type, request.getTransactionId());
         } catch (ApiException error) {
             throw error;
         } catch (RuntimeException error) {
@@ -65,15 +73,18 @@ public class TransactionResultService {
                     true);
         }
         try {
-            return repository.commitResult(chat, customerId, approved, request, hash, verified);
+            return transactionResultRepository.commitResult(
+                    chatId, customerId, approved, request, hash, verified);
         } catch (DataIntegrityViolationException conflict) {
             linked =
-                    repository.linkedResult(
-                            chat,
+                    transactionResultRepository.linkedResult(
+                            chatId,
                             draft,
                             request.getExecutedVersion(),
                             type.code() + ":" + request.getTransactionId());
-            if (linked != null) return linked;
+            if (linked != null) {
+                return linked;
+            }
             throw conflict;
         }
     }

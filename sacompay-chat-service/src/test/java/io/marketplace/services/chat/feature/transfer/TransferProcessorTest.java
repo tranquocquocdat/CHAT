@@ -153,7 +153,9 @@ class TransferProcessorTest {
             var result = draft(processor.process("demo-empty", text("VCB"), null, response));
             assertThat(result.bank()).as(resolutions).isNull();
             assertThat(result.status()).isEqualTo("PENDING_INPUT");
-            if (resolutions.contains("0000123456")) assertThat(result.account()).isNull();
+            if (resolutions.contains("0000123456")) {
+                assertThat(result.account()).isNull();
+            }
         }
     }
 
@@ -388,12 +390,15 @@ class TransferProcessorTest {
                         : accountCandidates == null
                                 ? null
                                 : (String) accountCandidates.getFirst().get("value");
-        if (code != null && account != null)
+        if (code != null && account != null) {
             response.put(
                     "bank_resolutions",
                     List.of(Map.of("bankCode", code, "status", "resolved", "account_no", account)));
+        }
         response.put("meta", Map.of("prompt_version", "test.compact"));
-        if (image != null) response.put("image", image);
+        if (image != null) {
+            response.put("image", image);
+        }
         return json.readValue(json.writeValueAsString(response), UnderstandResponse.class);
     }
 

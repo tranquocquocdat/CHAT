@@ -121,9 +121,15 @@ class AiClientTest {
                     output.put("language", "vi");
                     output.putObject("meta").put("prompt_version", "fixture");
                     output.putObject("fields");
-                    if (mode.get().equals("version")) output.put("schema_version", "1");
-                    if (mode.get().equals("language")) output.remove("language");
-                    if (mode.get().equals("fields")) output.putArray("fields");
+                    if (mode.get().equals("version")) {
+                        output.put("schema_version", "1");
+                    }
+                    if (mode.get().equals("language")) {
+                        output.remove("language");
+                    }
+                    if (mode.get().equals("fields")) {
+                        output.putArray("fields");
+                    }
                     if (mode.get().startsWith("amount-")) {
                         var candidate =
                                 output.withObject("fields")
@@ -139,14 +145,17 @@ class AiClientTest {
                         }
                     }
                     if (mode.get().equals("account-number")
-                            || mode.get().equals("topup-irrelevant"))
+                            || mode.get().equals("topup-irrelevant")) {
                         output.withObject("fields")
                                 .putArray("account_no")
                                 .addObject()
                                 .put("value", 123456)
                                 .put("evidence", "123456")
                                 .put("from", "text");
-                    if (mode.get().equals("topup-irrelevant")) output.put("intent", "mobile.topup");
+                    }
+                    if (mode.get().equals("topup-irrelevant")) {
+                        output.put("intent", "mobile.topup");
+                    }
                     if (mode.get().equals("extension")) {
                         output.put("future_field", true);
                         output.withObject("meta").put("latency_ms", 5);
@@ -155,8 +164,9 @@ class AiClientTest {
                         output.put("needs", false);
                         output.withObject("fields").put("recipient_name_on_image", 13);
                     }
-                    if (mode.get().equals("disabled-intent"))
+                    if (mode.get().equals("disabled-intent")) {
                         output.put("intent", "account.inquiry");
+                    }
                     int status =
                             mode.get().equals("http-invalid-content-type")
                                     ? 429

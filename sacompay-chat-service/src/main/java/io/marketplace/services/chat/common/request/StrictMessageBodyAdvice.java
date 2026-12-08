@@ -26,7 +26,7 @@ import java.lang.reflect.Type;
 public class StrictMessageBodyAdvice extends RequestBodyAdviceAdapter {
     private final Json json;
     private final InboundMessageContext inboundContext;
-    private final MessageValidator validator;
+    private final MessageValidator messageValidator;
 
     @Override
     public boolean supports(
@@ -46,10 +46,12 @@ public class StrictMessageBodyAdvice extends RequestBodyAdviceAdapter {
         byte[] body = input.getBody().readAllBytes();
         try {
             var inbound = json.mapper.readValue(body, InboundMessage.class);
-            if (inbound == null) throw LocalizedApiException.badRequest("wire.invalid_object");
+            if (inbound == null) {
+                throw LocalizedApiException.badRequest("wire.invalid_object");
+            }
             var message = inbound.message();
             message.setLanguage(ContextUtils.language());
-            validator.validateFields(message);
+            messageValidator.validateFields(message);
             inboundContext.set(inbound);
         } catch (JacksonException e) {
             throw new HttpMessageNotReadableException("Invalid chat request", e, input);

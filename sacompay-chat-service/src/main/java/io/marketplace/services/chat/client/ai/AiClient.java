@@ -26,7 +26,7 @@ public class AiClient {
         }
     }
 
-    private final AiHttpClient httpClient;
+    private final AiHttpClient aiHttpClient;
     private final UnderstandRequestMapper requestMapper;
 
     public AiClient(Json json, String url, String key, long timeout) {
@@ -41,7 +41,7 @@ public class AiClient {
             String turn, MessageRequest input, TaskDraft draft, List<ChatMessage> history) {
         var request = requestMapper.map(turn, input, draft, history);
         try {
-            return new Answer(httpClient.understand(request), null);
+            return new Answer(aiHttpClient.understand(request), null);
         } catch (AiHttpClient.Failure e) {
             log.warn("AI understand failed: request_id={}, code={}", request.requestId(), e.code);
             return new Answer(null, e.code);

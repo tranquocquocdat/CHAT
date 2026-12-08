@@ -19,28 +19,33 @@ public class JwtCustomerAuthenticator implements CustomerAuthenticator {
             @Value("${chat.security.customer-id-claim:customerId}") String customerIdClaim,
             ObjectProvider<JwtDecoder> decoders) {
 
-        if (!"jwt".equals(mode))
+        if (!"jwt".equals(mode)) {
             throw new IllegalStateException("Only verified JWT authentication is supported");
+        }
         this.customerIdClaim = customerIdClaim;
-        if (customerIdClaim.isBlank())
+        if (customerIdClaim.isBlank()) {
             throw new IllegalStateException("customer-id-claim must not be blank");
+        }
         decoder = decoders.getIfAvailable();
-        if (decoder == null)
+        if (decoder == null) {
             throw new IllegalStateException(
                     "Configure a trusted JwtDecoder for customer authentication");
+        }
     }
 
     @Override
     public CurrentCustomer authenticate(HttpServletRequest request) {
         CurrentCustomer customer;
         String authorization = request.getHeader("Authorization");
-        if (authorization == null || !authorization.startsWith("Bearer "))
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new IllegalArgumentException();
+        }
         String token = authorization.substring(7);
         Jwt jwt = decoder.decode(token);
         Object value = jwt.getClaims().get(customerIdClaim);
-        if (!(value instanceof String id) || jwt.getExpiresAt() == null)
+        if (!(value instanceof String id) || jwt.getExpiresAt() == null) {
             throw new IllegalArgumentException();
+        }
         customer = new CurrentCustomer(id);
         return customer;
     }

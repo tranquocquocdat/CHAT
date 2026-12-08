@@ -47,7 +47,9 @@ class RequestContextFilterTest {
                     RequestHeader.APP_VERSION,
                     RequestHeader.PLATFORM,
                     RequestHeader.SIGNATURE
-                }) request.addHeader(header, "test-value");
+                }) {
+            request.addHeader(header, "test-value");
+        }
         request.addHeader(RequestHeader.LANGUAGE, "en-US");
         request.addHeader(RequestHeader.FORWARDED_FOR, "untrusted-client-ip");
         var response = new MockHttpServletResponse();

@@ -6,7 +6,9 @@ public enum AiRelation {
     OTHER;
 
     public static AiRelation fromValue(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         return switch (value) {
             case "new" -> NEW;
             case "continue" -> CONTINUE;

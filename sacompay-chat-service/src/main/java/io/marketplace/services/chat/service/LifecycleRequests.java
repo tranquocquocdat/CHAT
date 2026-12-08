@@ -14,13 +14,16 @@ public final class LifecycleRequests {
             if (id == null
                     || !UUID.fromString(id).toString().equals(id)
                     || version == null
-                    || version < 1) throw new IllegalArgumentException();
+                    || version < 1) {
+                throw new IllegalArgumentException();
+            }
         } catch (IllegalArgumentException error) {
             throw LocalizedApiException.badRequest("wire.uuid_version_required");
         }
     }
 
-    public static String hash(Json json, String operation, String chat, String draft, Object body) {
-        return Hashing.sha256(operation + "/" + chat + "/" + draft + "\n" + json.write(body));
+    public static String hash(
+            Json json, String operation, String chatId, String draft, Object body) {
+        return Hashing.sha256(operation + "/" + chatId + "/" + draft + "\n" + json.write(body));
     }
 }

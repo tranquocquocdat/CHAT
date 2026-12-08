@@ -13,8 +13,9 @@ public final class ErrorResponses {
     }
 
     public static ErrorResponse of(BusinessException error) {
-        if (error instanceof ApiException && error.status == ErrorCode.INTERNAL_SERVER_STATUS)
+        if (error instanceof ApiException && error.status == ErrorCode.INTERNAL_SERVER_STATUS) {
             return of(ErrorCode.INTERNAL_SERVER_STATUS, error.code, error.getMessage());
+        }
         return new ErrorResponse(
                 List.of(new ApiErrorItem(error.code, error.getMessage(), error.isShowMessage())));
     }

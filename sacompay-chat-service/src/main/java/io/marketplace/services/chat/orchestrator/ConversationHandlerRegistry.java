@@ -21,12 +21,15 @@ public final class ConversationHandlerRegistry {
         var index = new LinkedHashMap<String, ConversationHandler>();
         for (var handler : handlers) {
             String intent = handler.intent();
-            if (intent == null || intent.isBlank() || index.putIfAbsent(intent, handler) != null)
+            if (intent == null || intent.isBlank() || index.putIfAbsent(intent, handler) != null) {
                 throw new IllegalArgumentException("Each intent must have exactly one handler");
+            }
         }
         this.handlersByIntent = Collections.unmodifiableMap(index);
         var intents = new ArrayList<>(index.keySet());
-        if (!index.containsKey(AiContract.INTENT_UNKNOWN)) intents.add(AiContract.INTENT_UNKNOWN);
+        if (!index.containsKey(AiContract.INTENT_UNKNOWN)) {
+            intents.add(AiContract.INTENT_UNKNOWN);
+        }
         this.enabledIntents = List.copyOf(intents);
     }
 

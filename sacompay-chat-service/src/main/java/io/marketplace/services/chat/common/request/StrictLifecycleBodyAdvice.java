@@ -54,8 +54,9 @@ public class StrictLifecycleBodyAdvice extends RequestBodyAdviceAdapter {
         String version = edit ? "version" : "executedVersion";
         if (!body.path("requestId").isString()
                 || !body.path(version).isIntegralNumber()
-                || !body.path(version).canConvertToInt())
+                || !body.path(version).canConvertToInt()) {
             throw LocalizedApiException.badRequest("wire.invalid_request_version");
+        }
         if (edit) {
             var changes = body.path("changes");
             fields(
@@ -71,19 +72,24 @@ public class StrictLifecycleBodyAdvice extends RequestBodyAdviceAdapter {
                 if (property.getKey().equals("amount")
                         ? (!property.getValue().isIntegralNumber()
                                 || !property.getValue().canConvertToLong())
-                        : !property.getValue().isString())
+                        : !property.getValue().isString()) {
                     throw LocalizedApiException.badRequest("wire.invalid_change");
+                }
             }
-        } else if (!body.path("transactionId").isString())
+        } else if (!body.path("transactionId").isString()) {
             throw LocalizedApiException.badRequest("wire.transaction_id_missing");
+        }
         return new BufferedRequestBody(bytes, input.getHeaders());
     }
 
     private static void fields(JsonNode node, Set<String> allowed) {
-        if (node == null || !node.isObject())
+        if (node == null || !node.isObject()) {
             throw LocalizedApiException.badRequest("wire.expected_object");
-        for (String name : node.propertyNames())
-            if (!allowed.contains(name))
+        }
+        for (String name : node.propertyNames()) {
+            if (!allowed.contains(name)) {
                 throw LocalizedApiException.badRequest("error.unsupported_field");
+            }
+        }
     }
 }

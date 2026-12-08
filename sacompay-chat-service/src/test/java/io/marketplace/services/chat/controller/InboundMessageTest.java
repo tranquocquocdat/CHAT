@@ -105,8 +105,9 @@ class InboundMessageTest {
             map.forEach((key, item) -> result.put(key.toString(), canonical(item)));
             return result;
         }
-        if (value instanceof List<?> list)
+        if (value instanceof List<?> list) {
             return list.stream().map(InboundMessageTest::canonical).toList();
+        }
         return value;
     }
 }

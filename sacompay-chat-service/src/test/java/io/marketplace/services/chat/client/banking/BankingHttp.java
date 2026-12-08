@@ -34,9 +34,12 @@ final class BankingHttp {
     }
 
     JsonNode list(String query, String customerId) {
-        if (!enabled()) throw new BankingFailure("Banking endpoint is not configured");
-        if (customerId == null || customerId.isBlank())
+        if (!enabled()) {
+            throw new BankingFailure("Banking endpoint is not configured");
+        }
+        if (customerId == null || customerId.isBlank()) {
             throw new BankingFailure("Missing banking customerId");
+        }
         try {
             var request =
                     HttpRequest.newBuilder(
@@ -52,10 +55,13 @@ final class BankingHttp {
                             .GET()
                             .build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200)
+            if (response.statusCode() != 200) {
                 throw new BankingFailure("Banking HTTP " + response.statusCode());
+            }
             var data = json.node(response.body()).path("data");
-            if (!data.isArray()) throw new BankingFailure("Invalid banking list");
+            if (!data.isArray()) {
+                throw new BankingFailure("Invalid banking list");
+            }
             return data;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

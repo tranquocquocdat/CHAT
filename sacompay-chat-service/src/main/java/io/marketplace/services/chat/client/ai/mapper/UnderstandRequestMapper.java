@@ -71,7 +71,9 @@ public final class UnderstandRequestMapper {
     }
 
     private AiRequestTaskState taskState(TaskDraft draft) {
-        if (draft == null) return null;
+        if (draft == null) {
+            return null;
+        }
         var progress = draft.progress() == null ? new DraftProgress() : draft.progress();
         var missing =
                 progress.missingFields() == null ? List.<String>of() : progress.missingFields();
@@ -125,8 +127,9 @@ public final class UnderstandRequestMapper {
     }
 
     private List<AiRequestQuestionOption> questionOptions(TopupDraftState topup) {
-        if (topup == null || topup.amount() != null || topup.amountOptions() == null)
+        if (topup == null || topup.amount() != null || topup.amountOptions() == null) {
             return List.of();
+        }
         List<AiRequestQuestionOption> options = new ArrayList<>();
         for (Long amount : topup.amountOptions()) {
             options.add(
@@ -146,8 +149,9 @@ public final class UnderstandRequestMapper {
                             d.account(),
                             d.beneficiaryName(),
                             d.bank() == null ? null : d.bank().name())) {
-                if (privateValue != null && !privateValue.isBlank())
+                if (privateValue != null && !privateValue.isBlank()) {
                     text = text.replace(privateValue, AiContract.REDACTED_RECIPIENT);
+                }
             }
         }
         return text;

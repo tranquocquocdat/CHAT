@@ -24,18 +24,18 @@ import java.util.*;
 @RequiredArgsConstructor
 public class TopupProcessor {
     private final BankingData banking;
-    private final BankInfoClient accountClient;
-    private final MessageService messages;
+    private final BankInfoClient bankInfoClient;
+    private final MessageService messageService;
     private final DraftActions draftActions;
-    private final TopupDraftUpdater draftUpdater;
-    private final TopupReplyComposer replies;
+    private final TopupDraftUpdater topupDraftUpdater;
+    private final TopupReplyComposer topupReplyComposer;
 
     public ProcessedTurn process(
             String customerId,
             MessageRequest input,
             TopupDraftState previous,
             UnderstandResponse ai) {
-        var accounts = accountClient.accounts(customerId);
+        var accounts = bankInfoClient.accounts(customerId);
         var draft =
                 previous == null
                         ? TopupDraftState.builder()
@@ -44,16 +44,18 @@ public class TopupProcessor {
                                         accounts.isEmpty() ? null : accounts.getFirst().summary())
                                 .build()
                         : previous.copy();
-        draftUpdater.applyAi(draft, input, ai);
+        topupDraftUpdater.applyAi(draft, input, ai);
         return resolve(customerId, draft, accounts);
     }
 
     public ProcessedTurn edit(String customerId, TopupDraftState previous, DraftChanges changes) {
-        if (previous == null) throw ApiException.stale(messages);
+        if (previous == null) {
+            throw ApiException.stale(messageService);
+        }
         draftActions.validateChanges(changes, TaskType.TOPUP);
-        var accounts = accountClient.accounts(customerId);
+        var accounts = bankInfoClient.accounts(customerId);
         var draft = previous.copy();
-        draftUpdater.applyChanges(draft, changes, accounts);
+        topupDraftUpdater.applyChanges(draft, changes, accounts);
 
         return resolve(customerId, draft, accounts);
     }
@@ -70,8 +72,9 @@ public class TopupProcessor {
                                         && catalog.amounts().contains(catalog.defaultAmount())
                                 ? catalog.defaultAmount()
                                 : null);
-        if (draft.amount() != null && !catalog.amounts().contains(draft.amount()))
+        if (draft.amount() != null && !catalog.amounts().contains(draft.amount())) {
             draft.amount(null);
+        }
         var source =
                 draft.sourceAccount() == null
                         ? null
@@ -89,12 +92,14 @@ public class TopupProcessor {
         String policy = null;
         if (missing.isEmpty()) {
             var limits = banking.topupLimits(customerId);
-            if (total > source.balance())
-                policy = messages.getMessage("topup.insufficient_balance");
-            else if (draft.amount() > limits.perTransaction() || total > limits.remainingDaily())
-                policy = messages.getMessage("topup.amount_exceeds_limit");
+            if (total > source.balance()) {
+                policy = messageService.getMessage("topup.insufficient_balance");
+            } else if (draft.amount() > limits.perTransaction()
+                    || total > limits.remainingDaily()) {
+                policy = messageService.getMessage("topup.amount_exceeds_limit");
+            }
         }
-        String reply = policy != null ? policy : replies.question(missing);
+        String reply = policy != null ? policy : topupReplyComposer.question(missing);
         draft.status(
                 missing.isEmpty() && policy == null
                         ? DraftStatus.PENDING_CONFIRM.name()

@@ -1,5 +1,7 @@
 # Migration bằng Liquibase
 
+> Handoff Oracle mới ngày 08/12/2026: dùng [baseline SacomPay](oracle-migration-handoff.md). Profile sacompay hiện tạo thẳng bốn bảng qua root oracle/liquibase-changelog.xml. Các mô tả migration chuyển đổi và phiên bản dependency bên dưới là lịch sử cho đường legacy/local, không phải hướng dẫn triển khai schema SacomPay mới.
+
 ## Cập nhật happy case 26/11/2026
 
 Runtime giữ bốn bảng JPA: chat_session (phiên/current_draft_id), chat_message

@@ -27,12 +27,13 @@ public final class ContextUtils {
 
     public static String customerId() {
         var context = current();
-        if (context == null || context.customerId() == null)
+        if (context == null || context.customerId() == null) {
             throw new ApiException(
                     ErrorCode.UNAUTHORIZED,
                     ErrorCode.AUTHENTICATION_REQUIRED,
                     "Authenticated customerId is required.",
                     false);
+        }
         return context.customerId();
     }
 

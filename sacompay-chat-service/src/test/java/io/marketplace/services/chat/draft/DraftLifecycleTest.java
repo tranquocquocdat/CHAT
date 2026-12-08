@@ -21,7 +21,9 @@ import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository;
 import io.marketplace.services.chat.repository.TaskDraftJpaRepository;
+import io.marketplace.services.chat.repository.TransactionResultRepository;
 import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.TransactionResultService;
 import io.marketplace.services.chat.utils.Json;
@@ -55,7 +57,7 @@ class DraftLifecycleTest {
     @Test
     void resultCommitDoesNotReloadHistoricalMessages() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         boolean enabled = statistics.isStatisticsEnabled();
         statistics.setStatisticsEnabled(true);
@@ -100,7 +102,7 @@ class DraftLifecycleTest {
     @Test
     void resultUsesTheExecutedVersionWhenTheDraftIsEditedDuringLookup() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(TaskType.TRANSFER, "tx-edited-during-lookup"))
                 .thenAnswer(
                         invocation -> {
@@ -136,7 +138,7 @@ class DraftLifecycleTest {
     @Test
     void generatedResultPreservesExactReplayWithAnUpstreamTimezoneOffset() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -157,7 +159,7 @@ class DraftLifecycleTest {
     void topupResultHasItsOwnSystemRoleAndSurvivesHistoryAndRetry() {
         String id = Json.id(), chat = repository.open("owner").getChatId();
         var start =
-                repository.start(
+                chatTurnRepository.start(
                         chat,
                         "owner",
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
@@ -174,7 +176,7 @@ class DraftLifecycleTest {
                         .totalAmount(100000L)
                         .status("PENDING_CONFIRM")
                         .build();
-        repository.finish(
+        chatTurnRepository.finish(
                 chat, "owner", start, ProcessedTurn.builder().draft(draft).text("Review").build());
         var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
         verifiedResult(chat, id, "owner", request.getTransactionId());
@@ -260,6 +262,8 @@ class DraftLifecycleTest {
     }
 
     @Autowired ChatRepository repository;
+    @Autowired ChatTurnRepository chatTurnRepository;
+    @Autowired TransactionResultRepository transactionResultRepository;
     @Autowired DraftEditService edits;
     @Autowired TransactionResultService results;
     @MockitoBean AiClient ai;
@@ -345,10 +349,10 @@ class DraftLifecycleTest {
     @Test
     void lateResultUsesApprovedVersionAndPreservesNewerActiveDraft() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         String next = Json.id();
         var start =
-                repository.start(
+                chatTurnRepository.start(
                         chat,
                         "owner",
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
@@ -356,7 +360,7 @@ class DraftLifecycleTest {
                                 .language(null)
                                 .image(null),
                         Json.id());
-        repository.finish(
+        chatTurnRepository.finish(
                 chat,
                 "owner",
                 start,
@@ -390,7 +394,7 @@ class DraftLifecycleTest {
     @Test
     void verifiedCallbackCanCompleteAClosedSessionWithoutReopeningIt() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         repository.close(chat, "owner");
         when(lookup.lookup(any(), any()))
                 .thenReturn(
@@ -410,7 +414,7 @@ class DraftLifecycleTest {
     @Test
     void nonfinalOrMismatchedResultsWriteNothingAndRemainRetryable() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         var request = new UpdateDraftResultRequest(Json.id(), 1, "tx-pending");
         when(lookup.lookup(any(), any()))
                 .thenReturn(
@@ -457,7 +461,7 @@ class DraftLifecycleTest {
     @Test
     void concurrentCallbacksCreateExactlyOneResultMessage() throws Exception {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -523,7 +527,7 @@ class DraftLifecycleTest {
     @Test
     void verifiedResultIsFinalReplayedAndVisibleInHistory() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = repository.executedSnapshot(chat, "owner", id, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -552,7 +556,7 @@ class DraftLifecycleTest {
     }
 
     private void verifiedResult(String chat, String draft, String owner, String transactionId) {
-        var approved = repository.executedSnapshot(chat, owner, draft, 1);
+        var approved = transactionResultRepository.executedSnapshot(chat, owner, draft, 1);
         when(lookup.lookup(any(), eq(transactionId)))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -566,7 +570,7 @@ class DraftLifecycleTest {
     private String seed(String owner, String id) {
         String chat = repository.open(owner).getChatId();
         var start =
-                repository.start(
+                chatTurnRepository.start(
                         chat,
                         owner,
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
@@ -580,7 +584,7 @@ class DraftLifecycleTest {
                         .amount(500000L)
                         .status("PENDING_CONFIRM")
                         .build();
-        repository.finish(
+        chatTurnRepository.finish(
                 chat, owner, start, ProcessedTurn.builder().draft(draft).text("Review").build());
         return chat;
     }

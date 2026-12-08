@@ -1,4 +1,6 @@
 spring:
+  liquibase:
+    change-log: ${LIQUIBASE_CHANGELOG:classpath:db/liquibase/changelog/oracle/liquibase-changelog.xml}
   datasource:
     url: ${ORACLE_URL}
     username: ${ORACLE_USER}

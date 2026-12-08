@@ -65,7 +65,9 @@ class SacompayFixturesTest {
     private List<Map<String, Object>> resolutions(Map<String, Object> fields) {
         var banks = (List<Map<String, Object>>) fields.get("bank");
         var accounts = (List<Map<String, Object>>) fields.get("account_no");
-        if (banks == null || accounts == null) return List.of();
+        if (banks == null || accounts == null) {
+            return List.of();
+        }
         var code = fixtures.bankCode((String) banks.getFirst().get("value"));
         return code == null
                 ? List.of()
@@ -110,11 +112,13 @@ class SacompayFixturesTest {
     void everySupportedBankCodeCopiedFromTheDirectoryResolvesToItsBin() {
         for (String dataset : List.of("legacy", "sacompay")) {
             var selected = new Fixtures(dataset);
-            for (var bank : selected.demoCatalog("demo-alice").getBanks())
-                if (bank.getSupported())
+            for (var bank : selected.demoCatalog("demo-alice").getBanks()) {
+                if (bank.getSupported()) {
                     assertThat(selected.bankCode(bank.getProviderCode()))
                             .as(dataset + " / " + bank.getProviderCode())
                             .isEqualTo(bank.getCode());
+                }
+            }
         }
     }
 

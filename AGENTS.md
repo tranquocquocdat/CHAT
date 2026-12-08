@@ -1,5 +1,13 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Baseline schema SacomPay mới — 08/12/2026
+
+Chủ dự án xác nhận schema đích mới, chưa dữ liệu. Profile sacompay dùng root
+db/liquibase/changelog/oracle/liquibase-changelog.xml để tạo thẳng bốn bảng hiện tại,
+không có seq/next_seq/image_failures/draft_json/bảng version legacy. Giữ nguyên
+changelog/SQL/Java migration đã áp dụng; local/tests legacy vẫn chạy root cũ.
+Không trộn hai entrypoint trên cùng DB; xem docs/oracle-migration-handoff.md.
+
 ## Tin tưởng upstream, dọn source — 08/12/2026
 
 Theo yêu cầu mới, AI HTTP bind DTO trực tiếp, không custom tree-filter/coercion hay

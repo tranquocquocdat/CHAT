@@ -29,8 +29,9 @@ public class TransferDraftUpdater {
             draft.amount(qr.amount());
             draft.reference(qr.reference());
         } else {
-            if (!fields.accountNo().isEmpty())
+            if (!fields.accountNo().isEmpty()) {
                 draft.account(AiResponseMapper.account(fields.accountNo()));
+            }
         }
         var resolutions = AiResponseMapper.bankResolutions(ai);
         if (resolutions.size() > 1) {
@@ -48,10 +49,12 @@ public class TransferDraftUpdater {
 
             draft.bank(null);
         }
-        if ((qr == null || qr.amount() == null) && !fields.amount().isEmpty())
+        if ((qr == null || qr.amount() == null) && !fields.amount().isEmpty()) {
             draft.amount(AiResponseMapper.amount(fields.amount()));
-        if ((qr == null || qr.reference() == null) && !fields.reference().isEmpty())
+        }
+        if ((qr == null || qr.reference() == null) && !fields.reference().isEmpty()) {
             draft.reference(AiResponseMapper.reference(fields.reference()));
+        }
     }
 
     public void applyChanges(
@@ -60,15 +63,22 @@ public class TransferDraftUpdater {
             String code = banking.bankCode(changes.getBankCode());
             draft.bank(code == null ? null : new BankInfo(code, banking.bankName(code)));
         }
-        if (changes.getAccountNo() != null) draft.account(changes.getAccountNo());
-        if (changes.getAmount() != null) draft.amount(changes.getAmount());
-        if (changes.getReference() != null) draft.reference(changes.getReference());
-        if (changes.getSourceAccountRef() != null)
+        if (changes.getAccountNo() != null) {
+            draft.account(changes.getAccountNo());
+        }
+        if (changes.getAmount() != null) {
+            draft.amount(changes.getAmount());
+        }
+        if (changes.getReference() != null) {
+            draft.reference(changes.getReference());
+        }
+        if (changes.getSourceAccountRef() != null) {
             draft.sourceAccount(
                     accounts.stream()
                             .filter(a -> a.ref().equals(changes.getSourceAccountRef()))
                             .findFirst()
                             .map(FundingAccountOption::summary)
                             .orElse(null));
+        }
     }
 }

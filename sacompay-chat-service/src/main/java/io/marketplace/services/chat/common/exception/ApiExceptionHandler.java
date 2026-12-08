@@ -18,16 +18,20 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RequiredArgsConstructor
 @Slf4j
 public class ApiExceptionHandler {
-    private final MessageService messages;
+    private final MessageService messageService;
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ErrorResponse> error(BusinessException e) {
         var response = ResponseEntity.status(e.status);
-        if (e.status == ErrorCode.UNAUTHORIZED)
+        if (e.status == ErrorCode.UNAUTHORIZED) {
             response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        }
         var body = ErrorResponses.of(e);
-        if (e instanceof LocalizedApiException localized)
-            body.getErrors().getFirst().setMessage(messages.getMessage(localized.messageKey()));
+        if (e instanceof LocalizedApiException localized) {
+            body.getErrors()
+                    .getFirst()
+                    .setMessage(messageService.getMessage(localized.messageKey()));
+        }
         return response.body(body);
     }
 
@@ -40,16 +44,20 @@ public class ApiExceptionHandler {
     ResponseEntity<ErrorResponse> invalid(Exception e) {
 
         if (e instanceof MethodArgumentNotValidException validation
-                && validation.getBindingResult().hasFieldErrors("image.dataBase64"))
+                && validation.getBindingResult().hasFieldErrors("image.dataBase64")) {
             return error(
                     new ApiException(
                             ErrorCode.PAYLOAD_TOO_LARGE,
                             ErrorCode.IMAGE_TOO_LARGE,
-                            messages.getMessage("error.image_empty_or_large"),
+                            messageService.getMessage("error.image_empty_or_large"),
                             false));
-        for (Throwable cause = e; cause != null; cause = cause.getCause())
-            if (cause instanceof BusinessException business) return error(business);
-        return error(ApiException.bad(messages.getMessage("api.invalid_json_or_params")));
+        }
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof BusinessException business) {
+                return error(business);
+            }
+        }
+        return error(ApiException.bad(messageService.getMessage("api.invalid_json_or_params")));
     }
 
     @ExceptionHandler(DataAccessException.class)
@@ -58,7 +66,7 @@ public class ApiExceptionHandler {
                 new ApiException(
                         ErrorCode.SERVICE_UNAVAILABLE,
                         ErrorCode.PERSISTENCE_UNAVAILABLE,
-                        messages.getMessage("api.persistence_unavailable"),
+                        messageService.getMessage("api.persistence_unavailable"),
                         true));
     }
 

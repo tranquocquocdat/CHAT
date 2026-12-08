@@ -26,40 +26,48 @@ public class FixtureCustomerAuthenticator implements CustomerAuthenticator {
             @Value("${chat.security.customer-id-claim:customerId}") String customerIdClaim,
             ObjectProvider<JwtDecoder> decoders) {
 
-        if (!Set.of("demo", "jwt").contains(mode))
+        if (!Set.of("demo", "jwt").contains(mode)) {
             throw new IllegalStateException("chat.security.mode must be demo or jwt");
+        }
         demo = mode.equals("demo");
         this.customerIdClaim = customerIdClaim;
-        if (customerIdClaim.isBlank())
+        if (customerIdClaim.isBlank()) {
             throw new IllegalStateException("customer-id-claim must not be blank");
-        if (demo && !environment.acceptsProfiles(Profiles.of("local", "demo")))
+        }
+        if (demo && !environment.acceptsProfiles(Profiles.of("local", "demo"))) {
             throw new IllegalStateException(
                     "Demo customer tokens are restricted to local/demo profiles");
+        }
         decoder = demo ? null : decoders.getIfAvailable();
-        if (!demo && decoder == null)
+        if (!demo && decoder == null) {
             throw new IllegalStateException(
                     "Configure a trusted JwtDecoder for customer authentication");
+        }
     }
 
     @Override
     public CurrentCustomer authenticate(HttpServletRequest request) {
         CurrentCustomer customer;
         String authorization = request.getHeader("Authorization");
-        if (authorization == null || !authorization.startsWith("Bearer "))
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new IllegalArgumentException();
+        }
         String token = authorization.substring(7);
         if (demo) {
             if (LocalAccessToken.TOKEN.equals(token)) {
                 customer = new CurrentCustomer(LocalAccessToken.CUSTOMER_ID);
             } else {
-                if (!DEMO_CUSTOMERS.contains(token)) throw new IllegalArgumentException();
+                if (!DEMO_CUSTOMERS.contains(token)) {
+                    throw new IllegalArgumentException();
+                }
                 customer = new CurrentCustomer(token);
             }
         } else {
             Jwt jwt = decoder.decode(token);
             Object value = jwt.getClaims().get(customerIdClaim);
-            if (!(value instanceof String id) || jwt.getExpiresAt() == null)
+            if (!(value instanceof String id) || jwt.getExpiresAt() == null) {
                 throw new IllegalArgumentException();
+            }
             customer = new CurrentCustomer(id);
         }
         return customer;

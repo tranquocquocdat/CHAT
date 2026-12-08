@@ -10,7 +10,9 @@ public final class PhoneNumbers {
     private PhoneNumbers() {}
 
     public static String normalize(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         String phone = FORMATTING.matcher(value.strip()).replaceAll("");
         phone = COUNTRY_PREFIX.matcher(phone).replaceFirst("0");
         return MOBILE.matcher(phone).matches() ? phone : null;

@@ -21,7 +21,7 @@ public record TransactionDetails(
         Long fee,
         Long totalAmount) {
     public static TransactionDetails from(DraftView snapshot) {
-        if (snapshot instanceof TransferDraft d)
+        if (snapshot instanceof TransferDraft d) {
             return TransactionDetails.builder()
                     .draftId(d.getDraftId())
                     .executedVersion(d.getVersion())
@@ -33,6 +33,7 @@ public record TransactionDetails(
                     .accountNo(d.getTargetAccount())
                     .reference(d.getTransferContent())
                     .build();
+        }
         var d = (TopupDraft) snapshot;
         return TransactionDetails.builder()
                 .draftId(d.getDraftId())

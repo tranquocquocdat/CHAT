@@ -40,7 +40,7 @@ public final class AiHttpClient {
         }
     }
 
-    private final RestClient http;
+    private final RestClient restClient;
     private final URI uri;
 
     public AiHttpClient(Json json, String baseUrl, String key, long timeoutMs) {
@@ -48,7 +48,7 @@ public final class AiHttpClient {
         var requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(Duration.ofSeconds(AiContract.CONNECT_TIMEOUT_SECONDS));
         requests.setReadTimeout(Duration.ofMillis(timeoutMs));
-        this.http =
+        this.restClient =
                 RestClient.builder()
                         .requestFactory(requests)
                         .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -63,17 +63,19 @@ public final class AiHttpClient {
 
     public UnderstandResponse understand(UnderstandRequest payload) {
         try {
-            if (!PAYLOAD_VALIDATOR.validate(payload).isEmpty())
+            if (!PAYLOAD_VALIDATOR.validate(payload).isEmpty()) {
                 throw new Failure(ErrorCode.AI_BAD_REQUEST);
+            }
             var output =
-                    http.post()
+                    restClient
+                            .post()
                             .uri(uri)
                             .header(IntegrationContract.REQUEST_ID_HEADER, payload.requestId())
                             .body(payload)
                             .exchange(
                                     (request, response) -> {
                                         int status = response.getStatusCode().value();
-                                        if (status != ErrorCode.OK)
+                                        if (status != ErrorCode.OK) {
                                             throw new Failure(
                                                     switch (status) {
                                                         case ErrorCode.BAD_REQUEST ->
@@ -90,20 +92,26 @@ public final class AiHttpClient {
                                                                 ErrorCode.AI_TIMEOUT;
                                                         default -> ErrorCode.AI_UNAVAILABLE;
                                                     });
+                                        }
                                         return response.bodyTo(UnderstandResponse.class);
                                     });
             log.debug(
                     "AI understand response: requestId={}, response={}",
                     payload.requestId(),
                     output);
-            if (output == null || !payload.requestId().equals(output.request_id()))
+            if (output == null || !payload.requestId().equals(output.request_id())) {
                 throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
+            }
             return output;
         } catch (Failure e) {
             throw e;
         } catch (RestClientException e) {
-            if (e.contains(SocketTimeoutException.class)) throw new Failure(ErrorCode.AI_TIMEOUT);
-            if (e.contains(IOException.class)) throw new Failure(ErrorCode.AI_UNAVAILABLE);
+            if (e.contains(SocketTimeoutException.class)) {
+                throw new Failure(ErrorCode.AI_TIMEOUT);
+            }
+            if (e.contains(IOException.class)) {
+                throw new Failure(ErrorCode.AI_UNAVAILABLE);
+            }
             throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
         } catch (Exception e) {
             throw new Failure(ErrorCode.AI_UNAVAILABLE);

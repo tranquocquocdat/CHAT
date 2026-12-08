@@ -148,8 +148,9 @@ class ChatApiTest {
                             String text = request.path("message").path("text").asText("");
                             if (text.equals("parallel-image")) {
                                 parallelAiEntered.countDown();
-                                if (!parallelStoreEntered.await(5, TimeUnit.SECONDS))
+                                if (!parallelStoreEntered.await(5, TimeUnit.SECONDS)) {
                                     throw new IllegalStateException("Storage not concurrent");
+                                }
                             }
                             if (text.equals("slow")) {
                                 slowEntered.countDown();
@@ -160,13 +161,18 @@ class ChatApiTest {
                                 return;
                             }
                             Map<String, Object> fields = new LinkedHashMap<>();
-                            if (text.contains("VCB")) fields.put("bank", candidate("VCB", "VCB"));
-                            if (text.contains("0123456789"))
+                            if (text.contains("VCB")) {
+                                fields.put("bank", candidate("VCB", "VCB"));
+                            }
+                            if (text.contains("0123456789")) {
                                 fields.put("account_no", candidate("0123456789", "0123456789"));
-                            if (text.contains("500k"))
+                            }
+                            if (text.contains("500k")) {
                                 fields.put("amount", candidate(500000, "500k"));
-                            if (text.contains("tien cho"))
+                            }
+                            if (text.contains("tien cho")) {
                                 fields.put("reference", candidate("tien cho", "tien cho"));
+                            }
                             Map<String, Object> response = new LinkedHashMap<>();
                             response.put("schema_version", 1);
                             response.put("request_id", request.path("request_id").asText());
@@ -179,7 +185,8 @@ class ChatApiTest {
                             response.put("change_type", text.equals("cancel") ? "cancel" : "fill");
                             response.put("language", "vi");
                             response.put("fields", fields);
-                            if (text.contains("VCB") || request.path("message").hasNonNull("image"))
+                            if (text.contains("VCB")
+                                    || request.path("message").hasNonNull("image")) {
                                 response.put(
                                         "bank_resolutions",
                                         List.of(
@@ -192,8 +199,9 @@ class ChatApiTest {
                                                         "0123456789",
                                                         "directory_version",
                                                         1)));
+                            }
                             response.put("meta", Map.of("prompt_version", "test.compact"));
-                            if (request.path("message").hasNonNull("image"))
+                            if (request.path("message").hasNonNull("image")) {
                                 response.put(
                                         "image",
                                         Map.of(
@@ -211,6 +219,7 @@ class ChatApiTest {
                                                         500000,
                                                         "reference",
                                                         "tien cho")));
+                            }
                             byte[] bytes = JSON.writeValueAsBytes(response);
                             exchange.getResponseHeaders().set("Content-Type", "application/json");
                             exchange.sendResponseHeaders(200, bytes.length);
@@ -376,7 +385,9 @@ class ChatApiTest {
                 get("/sami/v1/chats/" + chat + "/messages")
                         .param("limit", "2")
                         .header("Authorization", "Bearer demo-alice");
-        if (cursor != null) request.param("before", cursor);
+        if (cursor != null) {
+            request.param("before", cursor);
+        }
         return json.readTree(
                 mvc.perform(request)
                         .andExpect(status().isOk())
@@ -611,8 +622,9 @@ class ChatApiTest {
 
         assertThat(oldest.path("items").size()).isEqualTo(1);
         var actual = new ArrayList<String>();
-        for (var page : List.of(oldest, older, newest))
+        for (var page : List.of(oldest, older, newest)) {
             page.path("items").forEach(item -> actual.add(item.path("messageId").asText()));
+        }
         assertThat(actual).containsExactlyElementsOf(expected);
         assertThat(oldest.path("hasMore").asBoolean()).isFalse();
         assertThat(oldest.path("nextCursor").isNull()).isTrue();
@@ -775,8 +787,9 @@ class ChatApiTest {
         Mockito.doAnswer(
                         call -> {
                             parallelStoreEntered.countDown();
-                            if (!parallelAiEntered.await(5, TimeUnit.SECONDS))
+                            if (!parallelAiEntered.await(5, TimeUnit.SECONDS)) {
                                 throw new IllegalStateException("AI not concurrent");
+                            }
                             assertThat(
                                             TransactionSynchronizationManager
                                                     .isActualTransactionActive())
@@ -995,13 +1008,14 @@ class ChatApiTest {
                         "{\"clientMessageId\":\"bad\",\"type\":\"TEXT\",\"text\":500}",
                         "{\"clientMessageId\":\"bad\",\"type\":\"TEXT\",\"text\":\"hello\",\"unknown\":true}",
                         "{\"clientMessageId\":\"bad\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"option_ref\":\"r\"}}",
-                        "{\"clientMessageId\":\"bad\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}}"))
+                        "{\"clientMessageId\":\"bad\",\"type\":\"ACTION\",\"action\":{\"draftId\":\"d\",\"version\":1,\"changes\":{\"amount\":\"500\"}}}")) {
             mvc.perform(
                             post("/sami/v1/chats/" + chat + "/messages")
                                     .header("Authorization", "Bearer demo-alice")
                                     .contentType("application/json")
                                     .content(body))
                     .andExpect(status().isBadRequest());
+        }
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",

@@ -62,12 +62,13 @@ class ConversationDecisionResolverTest {
                     change,
                     different);
         }
-        for (String status : List.of("CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "RISK"))
+        for (String status : List.of("CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "RISK")) {
             assertDecision(
                     TransferDraftState.builder().draftId("a").status(status).build(),
                     relation,
                     change,
                     missing);
+        }
     }
 
     @Test

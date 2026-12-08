@@ -57,13 +57,16 @@ public class OpenApiConfiguration {
     @Bean
     GlobalOpenApiCustomizer nullableReferences() {
         return api -> {
-            if (api.getComponents() != null && api.getComponents().getSchemas() != null)
+            if (api.getComponents() != null && api.getComponents().getSchemas() != null) {
                 api.getComponents().getSchemas().values().forEach(OpenApiConfiguration::normalize);
+            }
         };
     }
 
     private static void normalize(Schema<?> schema) {
-        if (schema == null) return;
+        if (schema == null) {
+            return;
+        }
         boolean nullable =
                 Boolean.TRUE.equals(schema.getNullable())
                         || schema.getTypes() != null && schema.getTypes().contains("null");
@@ -80,11 +83,18 @@ public class OpenApiConfiguration {
             nullValue.setTypes(Set.of("null"));
             schema.setAnyOf(List.of(value, nullValue));
         }
-        if (schema.getProperties() != null)
+        if (schema.getProperties() != null) {
             schema.getProperties().values().forEach(OpenApiConfiguration::normalize);
+        }
         normalize(schema.getItems());
-        if (schema.getOneOf() != null) schema.getOneOf().forEach(OpenApiConfiguration::normalize);
-        if (schema.getAnyOf() != null) schema.getAnyOf().forEach(OpenApiConfiguration::normalize);
-        if (schema.getAllOf() != null) schema.getAllOf().forEach(OpenApiConfiguration::normalize);
+        if (schema.getOneOf() != null) {
+            schema.getOneOf().forEach(OpenApiConfiguration::normalize);
+        }
+        if (schema.getAnyOf() != null) {
+            schema.getAnyOf().forEach(OpenApiConfiguration::normalize);
+        }
+        if (schema.getAllOf() != null) {
+            schema.getAllOf().forEach(OpenApiConfiguration::normalize);
+        }
     }
 }

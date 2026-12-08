@@ -47,7 +47,9 @@ class TopupProcessorTest {
         for (String phone : List.of("", "098-not-a-number")) {
             var fields = new LinkedHashMap<String, Object>();
             fields.put("amount", List.of(candidate(50000, "50k")));
-            if (!phone.isEmpty()) fields.put("phone_number", List.of(candidate(phone, phone)));
+            if (!phone.isEmpty()) {
+                fields.put("phone_number", List.of(candidate(phone, phone)));
+            }
             var result = draft(topups.process("demo-alice", text("Nạp 50k"), null, ai(fields)));
             assertThat(result.progress().missingFields()).containsExactly("phone_number");
         }
@@ -243,7 +245,9 @@ class TopupProcessorTest {
         response.put("language", "vi");
         response.put("fields", fields);
         response.put("meta", Map.of("prompt_version", "test.compact"));
-        if (image != null) response.put("image", image);
+        if (image != null) {
+            response.put("image", image);
+        }
         return json.readValue(json.writeValueAsString(response), UnderstandResponse.class);
     }
 

@@ -99,20 +99,24 @@ class SwaggerContractTest {
         Map<?, ?> requestSchema = map(map(content.get("application/json")).get("schema"));
         assertThat(requestSchema.get("$ref").toString()).endsWith("/MessageRequest");
         assertThat(yaml).doesNotContain("payload_hash", "InboundMessage");
-        for (Object schema : map(components.get("schemas")).keySet())
+        for (Object schema : map(components.get("schemas")).keySet()) {
             assertThat(Class.forName("io.marketplace.services.chat.model.api." + schema))
                     .isNotNull();
+        }
         mvc.perform(get("/sami/v1/demo/catalog")).andExpect(status().isUnauthorized());
     }
 
     private static Map<?, ?> map(Object value) {
-        if (value instanceof Map<?, ?> result) return result;
+        if (value instanceof Map<?, ?> result) {
+            return result;
+        }
         throw new AssertionError("Expected OpenAPI object but got " + value);
     }
 
     private static void assertContainsKeys(Map<?, ?> actual, String... expected) {
-        for (String key : expected)
+        for (String key : expected) {
             assertThat(actual.containsKey(key)).as("OpenAPI key %s", key).isTrue();
+        }
     }
 
     @Test
@@ -128,8 +132,9 @@ class SwaggerContractTest {
         for (String name :
                 new String[] {
                     "MessageRequest", "SendResponse", "ChatMessage", "TransferDraft", "TopupDraft"
-                })
+                }) {
             assertThat(Class.forName("io.marketplace.services.chat.model.api." + name)).isNotNull();
+        }
         assertThat(Class.forName("io.marketplace.services.chat.api.ChatApiDelegate")).isInterface();
         assertThat(Class.forName("io.marketplace.services.chat.api.ApiUtil")).isNotNull();
     }

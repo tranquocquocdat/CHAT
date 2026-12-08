@@ -15,22 +15,29 @@ import java.util.List;
 public class TopupDraftUpdater {
     public void applyAi(TopupDraftState draft, MessageRequest input, UnderstandResponse ai) {
         var fields = AiResponseMapper.topup(ai);
-        if (!fields.phoneNumber().isEmpty())
+        if (!fields.phoneNumber().isEmpty()) {
             draft.phoneNumber(AiResponseMapper.phone(fields.phoneNumber()));
-        if (!fields.amount().isEmpty()) draft.amount(AiResponseMapper.amount(fields.amount()));
+        }
+        if (!fields.amount().isEmpty()) {
+            draft.amount(AiResponseMapper.amount(fields.amount()));
+        }
     }
 
     public void applyChanges(
             TopupDraftState draft, DraftChanges changes, List<FundingAccountOption> accounts) {
-        if (changes.getPhoneNumber() != null)
+        if (changes.getPhoneNumber() != null) {
             draft.phoneNumber(PhoneNumbers.normalize(changes.getPhoneNumber()));
-        if (changes.getAmount() != null) draft.amount(changes.getAmount());
-        if (changes.getSourceAccountRef() != null)
+        }
+        if (changes.getAmount() != null) {
+            draft.amount(changes.getAmount());
+        }
+        if (changes.getSourceAccountRef() != null) {
             draft.sourceAccount(
                     accounts.stream()
                             .filter(a -> a.ref().equals(changes.getSourceAccountRef()))
                             .findFirst()
                             .map(FundingAccountOption::summary)
                             .orElse(null));
+        }
     }
 }

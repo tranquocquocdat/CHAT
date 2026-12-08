@@ -33,10 +33,15 @@ public final class LowercaseH2Database extends H2Database {
 
     @Override
     public String correctObjectName(String name, Class<? extends DatabaseObject> type) {
-        if (!lowercaseIdentifiers) return super.correctObjectName(name, type);
-        if (name == null) return null;
-        if (name.startsWith("\"") && name.endsWith("\""))
+        if (!lowercaseIdentifiers) {
+            return super.correctObjectName(name, type);
+        }
+        if (name == null) {
+            return null;
+        }
+        if (name.startsWith("\"") && name.endsWith("\"")) {
             return name.substring(1, name.length() - 1);
+        }
         return name.toLowerCase(Locale.ROOT);
     }
 }

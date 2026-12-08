@@ -39,17 +39,17 @@ public class RequestContextFilter extends OncePerRequestFilter {
 
     private final boolean requireMetadata;
 
-    private final MessageService messages;
+    private final MessageService messageService;
 
     public RequestContextFilter(
             Json json,
             @Value("${chat.headers.require-metadata:false}") boolean requireMetadata,
-            MessageService messages,
+            MessageService messageService,
             CustomerAuthenticator authenticator) {
         this.authenticator = authenticator;
         this.json = json;
         this.requireMetadata = requireMetadata;
-        this.messages = messages;
+        this.messageService = messageService;
     }
 
     @Override
@@ -125,8 +125,9 @@ public class RequestContextFilter extends OncePerRequestFilter {
                 language == null
                         ? ChatProtocol.LANGUAGE_VI
                         : Locale.forLanguageTag(language).getLanguage();
-        if (!ChatProtocol.LANGUAGES.contains(language))
-            throw ApiException.bad(messages.getMessage("filter.language_invalid"));
+        if (!ChatProtocol.LANGUAGES.contains(language)) {
+            throw ApiException.bad(messageService.getMessage("filter.language_invalid"));
+        }
 
         LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
         String trace = metadataHeader(request, RequestHeader.TRACE_ID);
@@ -152,12 +153,14 @@ public class RequestContextFilter extends OncePerRequestFilter {
     private String header(HttpServletRequest request, String name, int limit, boolean required) {
         String value = request.getHeader(name);
         if (value == null || value.isBlank()) {
-            if (required)
-                throw ApiException.bad(messages.getMessage("filter.header_missing", name));
+            if (required) {
+                throw ApiException.bad(messageService.getMessage("filter.header_missing", name));
+            }
             return null;
         }
-        if (value.length() > limit)
-            throw ApiException.bad(messages.getMessage("filter.header_too_long", name));
+        if (value.length() > limit) {
+            throw ApiException.bad(messageService.getMessage("filter.header_too_long", name));
+        }
         return value.trim();
     }
 }

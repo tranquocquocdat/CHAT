@@ -8,7 +8,9 @@ public enum AiChangeType {
     NONE;
 
     public static AiChangeType fromValue(String value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         return switch (value) {
             case "fill" -> FILL;
             case "correction" -> CORRECTION;

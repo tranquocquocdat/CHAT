@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @Order(0)
 @RequiredArgsConstructor
 public final class DomesticTransferHandler implements ConversationHandler {
-    private final TransferProcessor processor;
+    private final TransferProcessor transferProcessor;
 
     public String intent() {
         return TaskType.TRANSFER.code();
@@ -27,7 +27,7 @@ public final class DomesticTransferHandler implements ConversationHandler {
     }
 
     public ProcessedTurn handle(IntentContext context) {
-        return processor.process(
+        return transferProcessor.process(
                 context.customerId(),
                 context.message(),
                 context.decision().action() == ConversationAction.UPDATE_DRAFT

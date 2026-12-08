@@ -86,7 +86,7 @@ class BankingClientTest {
                     String path = exchange.getRequestURI().getPath();
                     int status = fail.get() ? 503 : 200;
                     Object data = List.of();
-                    if (path.endsWith("/banks"))
+                    if (path.endsWith("/banks")) {
                         data =
                                 List.of(
                                         Map.of(
@@ -102,7 +102,8 @@ class BankingClientTest {
                                                 List.of("vcb", "970436"),
                                                 "supported",
                                                 true));
-                    if (path.endsWith("/accounts"))
+                    }
+                    if (path.endsWith("/accounts")) {
                         data =
                                 List.of(
                                         Map.of(
@@ -112,8 +113,9 @@ class BankingClientTest {
                                                 "HTTP source",
                                                 "available_balance",
                                                 123456));
+                    }
                     if (path.endsWith("/beneficiaries")
-                            && !exchange.getRequestURI().getQuery().contains("demo-empty"))
+                            && !exchange.getRequestURI().getQuery().contains("demo-empty")) {
                         data =
                                 List.of(
                                         Map.of(
@@ -125,9 +127,12 @@ class BankingClientTest {
                                                 "970436",
                                                 "account_no",
                                                 "001234"));
+                    }
                     if (path.endsWith("/name-inquiry")) {
                         var body = mapper.readTree(exchange.getRequestBody());
-                        if (!body.path("account_no").asText().equals("001234")) status = 404;
+                        if (!body.path("account_no").asText().equals("001234")) {
+                            status = 404;
+                        }
                         data =
                                 Map.of(
                                         "bank_code",

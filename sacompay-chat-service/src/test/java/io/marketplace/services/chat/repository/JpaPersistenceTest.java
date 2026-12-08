@@ -13,6 +13,7 @@ import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatMapper;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.service.ConversationHistoryService;
 import io.marketplace.services.chat.utils.Json;
 
 import jakarta.persistence.EntityManagerFactory;
@@ -41,22 +42,22 @@ class JpaPersistenceTest {
         String chat = repository.open("history-owner").getChatId();
         for (int i = 0; i < 3; i++) {
             var start =
-                    repository.start(
+                    chatTurnRepository.start(
                             chat, "history-owner", text("history-" + i, "user-" + i), "h" + i);
-            repository.finish(
+            chatTurnRepository.finish(
                     chat,
                     "history-owner",
                     start,
                     ProcessedTurn.builder().text("sami-" + i).build());
         }
         var current =
-                repository.start(
+                chatTurnRepository.start(
                         chat, "history-owner", text("current", "current-text"), "current-hash");
-        var history = repository.aiHistory(chat, "history-owner", current.user());
+        var history = historyService.load(chat, "history-owner", current.user());
         assertThat(history)
                 .extracting(ChatMessage::getText)
                 .containsExactly("user-1", "sami-1", "user-2", "sami-2");
-        assertThatThrownBy(() -> repository.aiHistory(chat, "another-owner", current.user()))
+        assertThatThrownBy(() -> historyService.load(chat, "another-owner", current.user()))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -68,6 +69,8 @@ class JpaPersistenceTest {
     @Autowired PlatformTransactionManager manager;
     @Autowired TaskDraftJpaRepository drafts;
     @Autowired ChatRepository repository;
+    @Autowired ChatTurnRepository chatTurnRepository;
+    @Autowired ConversationHistoryService historyService;
     @Autowired Json json;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory entityManagerFactory;
@@ -82,9 +85,10 @@ class JpaPersistenceTest {
     @Test
     void historyAndReplayDoNotLoadTheCurrentDraft() {
         String chat = repository.open("owner").getChatId();
-        var started = repository.start(chat, "owner", text("read-only", "transfer"), "read-hash");
+        var started =
+                chatTurnRepository.start(chat, "owner", text("read-only", "transfer"), "read-hash");
         var response =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         started,
@@ -111,7 +115,7 @@ class JpaPersistenceTest {
                     .isZero();
 
             statistics.clear();
-            assertThat(repository.replay(chat, "owner", "read-only", "read-hash"))
+            assertThat(chatTurnRepository.replay(chat, "owner", "read-only", "read-hash"))
                     .isEqualTo(response);
             assertThat(
                             statistics
@@ -127,10 +131,11 @@ class JpaPersistenceTest {
     @Test
     void everySamiSnapshotReflectsThePersistedCurrentDraftIncludingFailureAndClosure() {
         String chat = repository.open("owner").getChatId();
-        var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
+        var first =
+                chatTurnRepository.start(chat, "owner", text("first", "transfer"), "first-hash");
         var draft = TransferDraftState.builder().draftId(Json.id()).amount(500000L).build();
         var response =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         first,
@@ -140,9 +145,10 @@ class JpaPersistenceTest {
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
                 .isEqualTo(draft.draftId());
 
-        var failure = repository.start(chat, "owner", text("failure", "error"), "error-hash");
+        var failure =
+                chatTurnRepository.start(chat, "owner", text("failure", "error"), "error-hash");
         var retained =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         failure,
@@ -150,9 +156,9 @@ class JpaPersistenceTest {
         assertThat(retained.getMessages().getLast().getDraft()).isEqualTo(snapshot);
         assertThat(drafts.findById(draft.draftId()).orElseThrow().getVersion()).isEqualTo(1);
 
-        var close = repository.start(chat, "owner", text("close", "cancel"), "close-hash");
+        var close = chatTurnRepository.start(chat, "owner", text("close", "cancel"), "close-hash");
         var closed =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         close,
@@ -163,7 +169,8 @@ class JpaPersistenceTest {
                                 .build());
         assertThat(closed.getMessages().getLast().getDraft()).isNull();
         assertThat(json.node(json.write(closed)).path("messages").get(1).has("draft")).isTrue();
-        assertThat(repository.replay(chat, "owner", "close", "close-hash")).isEqualTo(closed);
+        assertThat(chatTurnRepository.replay(chat, "owner", "close", "close-hash"))
+                .isEqualTo(closed);
         assertThat(repository.history(chat, "owner", 20, null).getItems().getLast().getDraft())
                 .isNull();
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId()).isNull();
@@ -177,19 +184,20 @@ class JpaPersistenceTest {
     void expiredAttemptIsReclaimedOnceAndALateWorkerCannotWriteOrDuplicateHistory() {
         String chat = repository.open("owner").getChatId();
         var payload = text("retry", "transfer");
-        var old = repository.start(chat, "owner", payload, "hash");
-        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turn());
-        var reclaimed = repository.start(chat, "owner", payload, "hash");
+        var old = chatTurnRepository.start(chat, "owner", payload, "hash");
+        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", old.turnId());
+        var reclaimed = chatTurnRepository.start(chat, "owner", payload, "hash");
         var result =
                 ProcessedTurn.builder()
                         .draft(TransferDraftState.builder().draftId(Json.id()).build())
                         .text("Review")
                         .build();
-        assertThatThrownBy(() -> repository.finish(chat, "owner", old, result))
+        assertThatThrownBy(() -> chatTurnRepository.finish(chat, "owner", old, result))
                 .isInstanceOf(ApiException.class);
-        var response = repository.finish(chat, "owner", reclaimed, result);
-        assertThat(repository.replay(chat, "owner", "retry", "hash")).isEqualTo(response);
-        assertThat(repository.start(chat, "owner", payload, "hash").replay()).isEqualTo(response);
+        var response = chatTurnRepository.finish(chat, "owner", reclaimed, result);
+        assertThat(chatTurnRepository.replay(chat, "owner", "retry", "hash")).isEqualTo(response);
+        assertThat(chatTurnRepository.start(chat, "owner", payload, "hash").replay())
+                .isEqualTo(response);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM chat_turn WHERE chat_id=?",
@@ -207,8 +215,9 @@ class JpaPersistenceTest {
     @Test
     void replacementDraftWithSameVersionFencesBothCompletionAndTakeover() {
         String chat = repository.open("owner").getChatId();
-        var first = repository.start(chat, "owner", text("first", "transfer"), "first-hash");
-        repository.finish(
+        var first =
+                chatTurnRepository.start(chat, "owner", text("first", "transfer"), "first-hash");
+        chatTurnRepository.finish(
                 chat,
                 "owner",
                 first,
@@ -217,7 +226,7 @@ class JpaPersistenceTest {
                         .text("Review")
                         .build());
         var payload = text("stale", "500k");
-        var stale = repository.start(chat, "owner", payload, "stale-hash");
+        var stale = chatTurnRepository.start(chat, "owner", payload, "stale-hash");
         var replacement = TransferDraftState.builder().draftId(Json.id()).build();
         drafts.saveAndFlush(
                 new TaskDraftEntity(
@@ -229,7 +238,7 @@ class JpaPersistenceTest {
         sessions.pointToDraft(chat, replacement.draftId());
         assertThatThrownBy(
                         () ->
-                                repository.finish(
+                                chatTurnRepository.finish(
                                         chat,
                                         "owner",
                                         stale,
@@ -238,8 +247,8 @@ class JpaPersistenceTest {
                                                 .text("Late")
                                                 .build()))
                 .isInstanceOf(ApiException.class);
-        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", stale.turn());
-        assertThatThrownBy(() -> repository.start(chat, "owner", payload, "stale-hash"))
+        jdbc.update("UPDATE chat_turn SET deadline=0 WHERE turn_id=?", stale.turnId());
+        assertThatThrownBy(() -> chatTurnRepository.start(chat, "owner", payload, "stale-hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
                         error -> assertThat(error.code).isEqualTo("013.S01.409.05"));
@@ -251,21 +260,25 @@ class JpaPersistenceTest {
     void failedTurnCannotBeReclaimedAndPayloadReuseCannotChangeACompletedTurn() {
         String chat = repository.open("owner").getChatId();
         var payload = text("failed", "transfer");
-        var started = repository.start(chat, "owner", payload, "hash");
+        var started = chatTurnRepository.start(chat, "owner", payload, "hash");
         jdbc.update(
-                "UPDATE chat_turn SET state='FAILED',deadline=0 WHERE turn_id=?", started.turn());
-        assertThatThrownBy(() -> repository.start(chat, "owner", payload, "hash"))
+                "UPDATE chat_turn SET state='FAILED',deadline=0 WHERE turn_id=?", started.turnId());
+        assertThatThrownBy(() -> chatTurnRepository.start(chat, "owner", payload, "hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
                         error -> assertThat(error.code).isEqualTo("013.S01.409.04"));
-        assertThatThrownBy(() -> repository.replay(chat, "owner", "failed", "hash"))
+        assertThatThrownBy(() -> chatTurnRepository.replay(chat, "owner", "failed", "hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
                         error -> assertThat(error.code).isEqualTo("013.S01.409.04"));
-        var complete = repository.start(chat, "owner", text("complete", "hello"), "complete-hash");
-        repository.finish(
+        var complete =
+                chatTurnRepository.start(chat, "owner", text("complete", "hello"), "complete-hash");
+        chatTurnRepository.finish(
                 chat, "owner", complete, ProcessedTurn.builder().draft(null).text("Hello").build());
-        assertThatThrownBy(() -> repository.replay(chat, "owner", "complete", "different-hash"))
+        assertThatThrownBy(
+                        () ->
+                                chatTurnRepository.replay(
+                                        chat, "owner", "complete", "different-hash"))
                 .isInstanceOfSatisfying(
                         ApiException.class,
                         error -> assertThat(error.code).isEqualTo("013.S01.409.01"));
@@ -275,10 +288,10 @@ class JpaPersistenceTest {
     void historyAndReplayReadTheSameTypedSnapshotWithoutRewritingStoredJson() {
         String chat = repository.open("owner").getChatId();
         String client = Json.id();
-        var start = repository.start(chat, "owner", text(client, "transfer"), "hash");
+        var start = chatTurnRepository.start(chat, "owner", text(client, "transfer"), "hash");
         var draft = TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
         var response =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         start,
@@ -293,7 +306,7 @@ class JpaPersistenceTest {
         assertThat(history.getHasMore()).isTrue();
         assertThat(repository.history(chat, "owner", 2, history.getNextCursor()).getItems())
                 .hasSize(1);
-        assertThat(repository.replay(chat, "owner", client, "hash")).isEqualTo(response);
+        assertThat(chatTurnRepository.replay(chat, "owner", client, "hash")).isEqualTo(response);
         assertThat(
                         messages.findByMessageIdAndChatId(row.getMessageId(), chat)
                                 .orElseThrow()
@@ -372,13 +385,13 @@ class JpaPersistenceTest {
         String client = Json.id();
         String first = repository.open("owner").getChatId();
         String second = repository.open("other-owner").getChatId();
-        var a = repository.start(first, "owner", text(client, "hello"), "hash");
-        var b = repository.start(second, "other-owner", text(client, "hello"), "hash");
+        var a = chatTurnRepository.start(first, "owner", text(client, "hello"), "hash");
+        var b = chatTurnRepository.start(second, "other-owner", text(client, "hello"), "hash");
         assertThat(a.user().getMessageId()).isEqualTo(client);
         assertThat(b.user().getMessageId()).isEqualTo(client);
         assertThat(messages.findByMessageIdAndChatId(client, first)).isPresent();
         assertThat(messages.findByMessageIdAndChatId(client, second)).isPresent();
-        assertThat(a.turn()).isNotEqualTo(b.turn());
+        assertThat(a.turnId()).isNotEqualTo(b.turnId());
     }
 
     @Test
@@ -399,9 +412,11 @@ class JpaPersistenceTest {
                                                                 .orElseThrow();
                                                         locked.countDown();
                                                         try {
-                                                            if (!release.await(5, TimeUnit.SECONDS))
+                                                            if (!release.await(
+                                                                    5, TimeUnit.SECONDS)) {
                                                                 throw new IllegalStateException(
                                                                         "test lock expired");
+                                                            }
                                                         } catch (InterruptedException e) {
                                                             Thread.currentThread().interrupt();
                                                             throw new IllegalStateException(e);
@@ -462,9 +477,9 @@ class JpaPersistenceTest {
         String chat = repository.open("owner").getChatId();
         long future = System.currentTimeMillis() + 60_000;
         jdbc.update("UPDATE chat_message SET created_at=? WHERE chat_id=?", future, chat);
-        var started = repository.start(chat, "owner", text("time", "hello"), "time-hash");
+        var started = chatTurnRepository.start(chat, "owner", text("time", "hello"), "time-hash");
         var response =
-                repository.finish(
+                chatTurnRepository.finish(
                         chat,
                         "owner",
                         started,
@@ -473,7 +488,8 @@ class JpaPersistenceTest {
                 .isEqualTo(future + 1);
         assertThat(Instant.parse(response.getMessages().getLast().getCreatedAt()).toEpochMilli())
                 .isEqualTo(future + 2);
-        assertThat(repository.replay(chat, "owner", "time", "time-hash")).isEqualTo(response);
+        assertThat(chatTurnRepository.replay(chat, "owner", "time", "time-hash"))
+                .isEqualTo(response);
         assertThat(repository.history(chat, "owner", 20, null).getItems())
                 .endsWith(response.getMessages().toArray(ChatMessage[]::new));
     }

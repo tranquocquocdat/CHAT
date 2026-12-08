@@ -3,6 +3,8 @@ package io.marketplace.services.chat.controller;
 import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.repository.ChatRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository;
+import io.marketplace.services.chat.repository.TransactionResultRepository;
 import io.marketplace.services.chat.service.ChatService;
 import io.marketplace.services.chat.service.DraftEditService;
 import io.marketplace.services.chat.service.TransactionResultService;
@@ -18,13 +20,18 @@ class GeneratedResponseUsageTest {
         for (var type :
                 List.of(
                         ChatRepository.class,
+                        ChatTurnRepository.class,
+                        TransactionResultRepository.class,
                         ChatService.class,
                         DraftEditService.class,
-                        TransactionResultService.class))
-            for (var method : type.getDeclaredMethods())
+                        TransactionResultService.class)) {
+            for (var method : type.getDeclaredMethods()) {
                 if (Set.of("OpenChatResponse", "SendResponse", "HistoryPage")
-                        .contains(method.getReturnType().getSimpleName()))
+                        .contains(method.getReturnType().getSimpleName())) {
                     assertThat(method.getReturnType().getPackageName())
                             .isEqualTo("io.marketplace.services.chat.model.api");
+                }
+            }
+        }
     }
 }

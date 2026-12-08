@@ -1,5 +1,7 @@
 # Ngữ cảnh Chat → AI
 
+Tải lịch sử được tách thành bean [ConversationHistoryService](conversation-history-service.md), không dùng Spring AI Memory.
+
 Chat luôn gửi ngữ cảnh đầy đủ có giới hạn (trước đây gọi là FULL). Không còn BASIC, context-mode hay AI_CONTEXT_MODE; không cần cấu hình chọn mode trong YAML. Nếu môi trường cũ còn khai báo các giá trị này, có thể xóa đi.
 
 | Dữ liệu | Hành vi hiện tại |

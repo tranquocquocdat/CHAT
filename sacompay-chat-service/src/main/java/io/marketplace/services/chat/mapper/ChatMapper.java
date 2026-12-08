@@ -29,19 +29,19 @@ import java.util.List;
 public class ChatMapper {
     private final Json json;
 
-    public ChatMessageEntity messageEntity(String chat, ChatMessage message) {
+    public ChatMessageEntity messageEntity(String chatId, ChatMessage message) {
         return ChatMessageEntity.builder()
-                .chatId(chat)
+                .chatId(chatId)
                 .messageId(message.getMessageId())
                 .createdAt(Instant.parse(message.getCreatedAt()).toEpochMilli())
                 .bodyJson(json.write(message))
                 .build();
     }
 
-    public TaskDraftEntity draftEntity(String chat, TaskDraft draft) {
+    public TaskDraftEntity draftEntity(String chatId, TaskDraft draft) {
         return TaskDraftEntity.builder()
                 .draftId(draft.draftId())
-                .chatId(chat)
+                .chatId(chatId)
                 .version(draft.version())
                 .taskType(draft.taskType().code())
                 .bodyJson(json.write(draft))
@@ -49,7 +49,9 @@ public class ChatMapper {
     }
 
     public TaskDraft readDraft(TaskDraftEntity row) {
-        if (row == null) return null;
+        if (row == null) {
+            return null;
+        }
         return switch (row.getTaskType()) {
             case AiContract.INTENT_TRANSFER -> read(row.getBodyJson(), TransferDraftState.class);
             case AiContract.INTENT_TOPUP -> read(row.getBodyJson(), TopupDraftState.class);
@@ -78,12 +80,22 @@ public class ChatMapper {
         if (message.getRole() == ChatMessage.RoleEnum.USER) {
             message.setDraft(null);
         } else if (message.getDraft() instanceof TransferDraft draft) {
-            if (draft.getMissingFields() == null) draft.setMissingFields(List.of());
-            if (draft.getBeneficiaryOptions() == null) draft.setBeneficiaryOptions(List.of());
+            if (draft.getMissingFields() == null) {
+                draft.setMissingFields(List.of());
+            }
+            if (draft.getBeneficiaryOptions() == null) {
+                draft.setBeneficiaryOptions(List.of());
+            }
         } else if (message.getDraft() instanceof TopupDraft draft) {
-            if (draft.getMissingFields() == null) draft.setMissingFields(List.of());
-            if (draft.getFee() == null) draft.setFee(0L);
-            if (draft.getAmountOptions() == null) draft.setAmountOptions(List.of());
+            if (draft.getMissingFields() == null) {
+                draft.setMissingFields(List.of());
+            }
+            if (draft.getFee() == null) {
+                draft.setFee(0L);
+            }
+            if (draft.getAmountOptions() == null) {
+                draft.setAmountOptions(List.of());
+            }
             if (draft.getDefaultAmount() != null
                     && !draft.getAmountOptions().contains(draft.getDefaultAmount())) {
                 draft.setDefaultAmount(null);
@@ -157,7 +169,7 @@ public class ChatMapper {
     }
 
     public static TaskDraft fromSnapshot(DraftView view) {
-        if (view instanceof TransferDraft d)
+        if (view instanceof TransferDraft d) {
             return TransferDraftState.builder()
                     .draftId(d.getDraftId())
                     .version(d.getVersion())
@@ -174,6 +186,7 @@ public class ChatMapper {
                     .amount(d.getAmount())
                     .reference(d.getTransferContent())
                     .build();
+        }
         var d = (TopupDraft) view;
         return TopupDraftState.builder()
                 .draftId(d.getDraftId())

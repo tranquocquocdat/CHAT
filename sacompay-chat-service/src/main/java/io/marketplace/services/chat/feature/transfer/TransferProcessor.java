@@ -33,19 +33,19 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TransferProcessor {
     private final BankingData banking;
-    private final BankInfoClient accountClient;
+    private final BankInfoClient bankInfoClient;
     private final BeneClient beneClient;
-    private final MessageService messages;
+    private final MessageService messageService;
     private final DraftActions draftActions;
-    private final TransferDraftUpdater draftUpdater;
-    private final TransferReplyComposer replies;
+    private final TransferDraftUpdater transferDraftUpdater;
+    private final TransferReplyComposer transferReplyComposer;
 
     public ProcessedTurn process(
             String customerId,
             MessageRequest input,
             TransferDraftState previous,
             UnderstandResponse ai) {
-        var accounts = accountClient.accounts(customerId);
+        var accounts = bankInfoClient.accounts(customerId);
         var draft =
                 previous == null
                         ? TransferDraftState.builder()
@@ -54,7 +54,7 @@ public class TransferProcessor {
                                         accounts.isEmpty() ? null : accounts.getFirst().summary())
                                 .build()
                         : previous.copy();
-        draftUpdater.applyAi(draft, input, ai);
+        transferDraftUpdater.applyAi(draft, input, ai);
         String recipientText =
                 draft.bank() == null
                                 && draft.account() == null
@@ -66,11 +66,13 @@ public class TransferProcessor {
 
     public ProcessedTurn edit(
             String customerId, TransferDraftState previous, DraftChanges changes) {
-        if (previous == null) throw ApiException.stale(messages);
+        if (previous == null) {
+            throw ApiException.stale(messageService);
+        }
         draftActions.validateChanges(changes, TaskType.TRANSFER);
-        var accounts = accountClient.accounts(customerId);
+        var accounts = bankInfoClient.accounts(customerId);
         var draft = previous.copy();
-        draftUpdater.applyChanges(draft, changes, accounts);
+        transferDraftUpdater.applyChanges(draft, changes, accounts);
 
         return resolve(customerId, draft, accounts, null);
     }
@@ -98,7 +100,9 @@ public class TransferProcessor {
         draft.beneficiaryName(null);
         if (draft.bank() != null && draft.account() != null) {
             var official = banking.lookup(draft.bankCode(), draft.account());
-            if (official != null) draft.beneficiaryName(official.name());
+            if (official != null) {
+                draft.beneficiaryName(official.name());
+            }
         }
         var source =
                 draft.sourceAccount() == null
@@ -111,16 +115,18 @@ public class TransferProcessor {
         var missing = draft.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
-            if (source == null) policy = messages.getMessage("transfer.source_unavailable");
-            else if (draft.amount() < banking.minimumAmount())
-                policy = messages.getMessage("transfer.amount_below_minimum");
-            else if (draft.amount() > banking.perTransferLimit()
-                    || draft.amount() > banking.dailyLimit() - banking.dailyUsed(customerId))
-                policy = messages.getMessage("transfer.amount_exceeds_limit");
-            else if (draft.amount() > source.balance())
-                policy = messages.getMessage("transfer.insufficient_balance");
+            if (source == null) {
+                policy = messageService.getMessage("transfer.source_unavailable");
+            } else if (draft.amount() < banking.minimumAmount()) {
+                policy = messageService.getMessage("transfer.amount_below_minimum");
+            } else if (draft.amount() > banking.perTransferLimit()
+                    || draft.amount() > banking.dailyLimit() - banking.dailyUsed(customerId)) {
+                policy = messageService.getMessage("transfer.amount_exceeds_limit");
+            } else if (draft.amount() > source.balance()) {
+                policy = messageService.getMessage("transfer.insufficient_balance");
+            }
         }
-        String reply = policy != null ? policy : replies.question(missing, draft);
+        String reply = policy != null ? policy : transferReplyComposer.question(missing, draft);
         draft.status(
                 missing.isEmpty() && policy == null
                         ? DraftStatus.PENDING_CONFIRM.name()
@@ -142,7 +148,7 @@ public class TransferProcessor {
                         .replaceAll("[^A-Za-z0-9 .,/_-]", " ")
                         .replaceAll("\\s+", " ")
                         .strip();
-        String defaultContent = messages.getMessage("transfer.default_content");
+        String defaultContent = messageService.getMessage("transfer.default_content");
         return clean.isBlank()
                 ? defaultContent
                 : clean.substring(0, Math.min(clean.length(), ChatProtocol.REFERENCE_LIMIT));

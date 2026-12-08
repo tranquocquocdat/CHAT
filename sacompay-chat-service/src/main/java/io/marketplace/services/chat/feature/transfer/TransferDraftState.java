@@ -98,12 +98,23 @@ public final class TransferDraftState implements TaskDraft {
 
     public List<String> missingFields() {
         List<String> missing = new ArrayList<>();
-        if (bank == null) missing.add(DraftField.BANK);
-        if (account == null) missing.add(DraftField.ACCOUNT_NO);
-        if (lookupFailed()) missing.add(DraftField.BENEFICIARY_NAME);
-        if (amount == null || amount <= 0) missing.add(DraftField.AMOUNT);
-        if (sourceAccount == null || sourceAccount.ref() == null || sourceAccount.display() == null)
+        if (bank == null) {
+            missing.add(DraftField.BANK);
+        }
+        if (account == null) {
+            missing.add(DraftField.ACCOUNT_NO);
+        }
+        if (lookupFailed()) {
+            missing.add(DraftField.BENEFICIARY_NAME);
+        }
+        if (amount == null || amount <= 0) {
+            missing.add(DraftField.AMOUNT);
+        }
+        if (sourceAccount == null
+                || sourceAccount.ref() == null
+                || sourceAccount.display() == null) {
             missing.add(DraftField.SOURCE_ACCOUNT);
+        }
         return List.copyOf(missing);
     }
 }

@@ -17,8 +17,8 @@ public interface TaskDraftJpaRepository extends JpaRepository<TaskDraftEntity, S
     @Query(
             "update TaskDraftEntity d set d.version=:version,d.bodyJson=:body where d.draftId=:id and d.chatId=:chat and d.version=:expected")
     int updateDraft(
-            @Param("id") String id,
-            @Param("chat") String chat,
+            @Param("id") String draftId,
+            @Param("chat") String chatId,
             @Param("expected") int expectedVersion,
             @Param("version") int newVersion,
             @Param("body") String body);

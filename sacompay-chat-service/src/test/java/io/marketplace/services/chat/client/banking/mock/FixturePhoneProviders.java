@@ -21,8 +21,9 @@ public final class FixturePhoneProviders {
     }
 
     private static void add(String code, String name, String prefixes) {
-        for (String prefix : prefixes.split(" "))
+        for (String prefix : prefixes.split(" ")) {
             PREFIXES.put(prefix, new MobileProvider(code, name));
+        }
     }
 
     public static MobileProvider provider(String phone) {

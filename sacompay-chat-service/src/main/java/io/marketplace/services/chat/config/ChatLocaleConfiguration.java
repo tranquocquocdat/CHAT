@@ -20,8 +20,9 @@ public class ChatLocaleConfiguration {
             @Override
             public Locale resolveLocale(HttpServletRequest request) {
                 if (request.getAttribute(RequestContext.ATTRIBUTE)
-                        instanceof RequestContext context)
+                        instanceof RequestContext context) {
                     return Locale.forLanguageTag(context.languageCode());
+                }
                 return Locale.forLanguageTag(ChatProtocol.LANGUAGE_VI);
             }
         };

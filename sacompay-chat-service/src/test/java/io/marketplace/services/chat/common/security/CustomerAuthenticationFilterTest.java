@@ -46,7 +46,9 @@ class CustomerAuthenticationFilterTest {
                         .issuer("test-issuer")
                         .subject("different-subject")
                         .expirationTime(Date.from(expiry));
-        if (customerId != null) claims.claim(claim, customerId);
+        if (customerId != null) {
+            claims.claim(claim, customerId);
+        }
         var token = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
         token.sign(new RSASSASigner((RSAPrivateKey) signer.getPrivate()));
         return token.serialize();

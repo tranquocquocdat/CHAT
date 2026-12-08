@@ -61,8 +61,9 @@ public final class SacompayCatalog {
         Map<String, String> providers = new HashMap<>();
         for (BankSnapshot item : read("banks", BankSnapshot.class)) {
             String provider = item.bankCode(), bin = item.bankNapasCode();
-            if (bin == null || !bin.matches("[0-9]{6}") || provider == null || provider.isBlank())
+            if (bin == null || !bin.matches("[0-9]{6}") || provider == null || provider.isBlank()) {
                 throw new IllegalStateException("Invalid mock bank mapping");
+            }
             Set<String> aliases = new HashSet<>();
             for (String value :
                     Arrays.asList(
@@ -71,9 +72,14 @@ public final class SacompayCatalog {
                             item.name(),
                             item.bankLegalName(),
                             item.hintName(),
-                            item.hintNameEn()))
-                if (value != null && !value.isBlank()) aliases.add(bankAlias(value));
-            if ("MBB".equals(provider)) aliases.addAll(Set.of("mbbank", "mb bank"));
+                            item.hintNameEn())) {
+                if (value != null && !value.isBlank()) {
+                    aliases.add(bankAlias(value));
+                }
+            }
+            if ("MBB".equals(provider)) {
+                aliases.addAll(Set.of("mbbank", "mb bank"));
+            }
             boolean supported =
                     item.isInternalBank()
                             || item.supportedTransferTypes() != null
@@ -86,25 +92,33 @@ public final class SacompayCatalog {
                             item.hintName(),
                             Set.copyOf(aliases),
                             supported));
-            if (providers.put(provider, bin) != null)
+            if (providers.put(provider, bin) != null) {
                 throw new IllegalStateException("Duplicate mock bank provider");
+            }
         }
         for (InquirySnapshot item : read("name-inquiry", InquirySnapshot.class)) {
             String bank = providers.get(item.providerCode()), account = item.identification();
-            if (bank == null || !AccountIdentifier.valid(account))
+            if (bank == null || !AccountIdentifier.valid(account)) {
                 throw new IllegalStateException("Invalid mock inquiry account");
+            }
             AccountKey key = new AccountKey(bank, account);
-            if (accounts.put(key, new Recipient(bank, account, item.displayName())) != null)
+            if (accounts.put(key, new Recipient(bank, account, item.displayName())) != null) {
                 throw new IllegalStateException("Duplicate mock inquiry account");
-            if (Set.of("BLOCKED", "RISK_WARNING").contains(item.scenario())) unsafe.add(key);
+            }
+            if (Set.of("BLOCKED", "RISK_WARNING").contains(item.scenario())) {
+                unsafe.add(key);
+            }
         }
         for (BeneficiarySnapshot item : read("beneficiaries", BeneficiarySnapshot.class)) {
             if (!item.isSaved()
                     || !"A".equals(item.creditorDestinationType())
-                    || !"D".equals(item.destinationOrganization())) continue;
+                    || !"D".equals(item.destinationOrganization())) {
+                continue;
+            }
             String bank = providers.get(item.providerCode()), account = item.identification();
-            if (bank == null || !AccountIdentifier.valid(account))
+            if (bank == null || !AccountIdentifier.valid(account)) {
                 throw new IllegalStateException("Invalid mock saved beneficiary");
+            }
             saved.add(
                     new Beneficiary(item.displayName(), new Recipient(bank, account, item.name())));
         }
@@ -122,12 +136,15 @@ public final class SacompayCatalog {
     private static <T> List<T> read(String name, Class<T> itemType) {
         try (var stream =
                 SacompayCatalog.class.getResourceAsStream("/fixtures/sacompay/" + name + ".json")) {
-            if (stream == null) throw new IllegalStateException("Missing mock fixture " + name);
+            if (stream == null) {
+                throw new IllegalStateException("Missing mock fixture " + name);
+            }
             var mapper = new ObjectMapper();
             var type = mapper.getTypeFactory().constructParametricType(Snapshot.class, itemType);
             Snapshot<T> snapshot = mapper.readValue(stream, type);
-            if (snapshot.data() == null || snapshot.data().isEmpty())
+            if (snapshot.data() == null || snapshot.data().isEmpty()) {
                 throw new IllegalStateException("Invalid mock fixture " + name);
+            }
             return List.copyOf(snapshot.data());
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read mock fixture " + name, e);

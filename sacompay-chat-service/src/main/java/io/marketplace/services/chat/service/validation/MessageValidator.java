@@ -24,7 +24,7 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
 @RequiredArgsConstructor
 public class MessageValidator {
     private final MessageService messageService;
-    private final ChatConfiguration config;
+    private final ChatConfiguration chatConfiguration;
 
     public byte[] validateImage(MessageRequest payload) {
         if (payload.getType() == MessageRequest.TypeEnum.IMAGE) {
@@ -40,31 +40,35 @@ public class MessageValidator {
             case TEXT -> {
                 if (payload.getText() == null
                         || payload.getText().isBlank()
-                        || payload.getImage() != null)
+                        || payload.getImage() != null) {
                     throw ApiException.bad(messageService.getMessage("error.text_required"));
+                }
             }
             case IMAGE -> {
-                if (payload.getImage() == null)
+                if (payload.getImage() == null) {
                     throw ApiException.bad(messageService.getMessage("error.image_required"));
+                }
                 validateImageFields(payload.getImage());
             }
         }
     }
 
     private void validateImageFields(ImageInput image) {
-        if (!config.isImageEnabled())
+        if (!chatConfiguration.isImageEnabled()) {
             throw new ApiException(
                     ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.IMAGE_DISABLED,
                     messageService.getMessage("error.image_disabled"),
                     false);
+        }
         String encoded = image.getDataBase64();
-        if (encoded.length() > ((long) config.imageLimit() + 2) / 3 * 4)
+        if (encoded.length() > ((long) chatConfiguration.imageLimit() + 2) / 3 * 4) {
             throw new ApiException(
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
                     messageService.getMessage("error.image_too_large"),
                     false);
+        }
     }
 
     private byte[] inspectImage(ImageInput image) {
@@ -75,17 +79,19 @@ public class MessageValidator {
         } catch (IllegalArgumentException e) {
             throw ApiException.bad(messageService.getMessage("error.image_base64_invalid"));
         }
-        if (bytes.length == 0 || bytes.length > config.imageLimit())
+        if (bytes.length == 0 || bytes.length > chatConfiguration.imageLimit()) {
             throw new ApiException(
                     ErrorCode.PAYLOAD_TOO_LARGE,
                     ErrorCode.IMAGE_TOO_LARGE,
                     messageService.getMessage("error.image_empty_or_large"),
                     false);
+        }
         try (ImageInputStream stream =
                 new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext())
+            if (!readers.hasNext()) {
                 throw ApiException.bad(messageService.getMessage("error.image_unreadable"));
+            }
             ImageReader reader = readers.next();
             try {
                 reader.setInput(stream, true, true);
@@ -98,9 +104,10 @@ public class MessageValidator {
                 if (!media.equals(image.getMediaType().getValue())
                         || width > ChatProtocol.IMAGE_MAX_DIMENSION
                         || height > ChatProtocol.IMAGE_MAX_DIMENSION
-                        || (long) width * height > ChatProtocol.IMAGE_MAX_PIXELS)
+                        || (long) width * height > ChatProtocol.IMAGE_MAX_PIXELS) {
                     throw ApiException.bad(
                             messageService.getMessage("error.image_dimension_invalid"));
+                }
             } finally {
                 reader.dispose();
             }

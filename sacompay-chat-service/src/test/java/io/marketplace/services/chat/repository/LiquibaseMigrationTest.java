@@ -93,10 +93,11 @@ class LiquibaseMigrationTest {
     void legacy(DataSource db, boolean v2) {
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/h2/V1__chat.sql"))
                 .execute(db);
-        if (v2)
+        if (v2) {
             new ResourceDatabasePopulator(
                             new ClassPathResource("db/migration/h2/V2__image_attempts.sql"))
                     .execute(db);
+        }
         var jdbc = new JdbcTemplate(db);
         jdbc.execute("CREATE TABLE flyway_schema_history(installed_rank INTEGER PRIMARY KEY)");
         jdbc.update(
@@ -308,9 +309,10 @@ class LiquibaseMigrationTest {
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','COMPLETE','a',1,0,'m')",
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PENDING','a',1,1,'m')",
                     "INSERT INTO chat_turn(turn_id,chat_id,client_message_id,payload_hash,state,attempt_token,deadline,base_version,user_message_id) VALUES('t','c','client','hash','PROCESSING','a',1,0,'m')"
-                })
+                }) {
             assertThatThrownBy(() -> jdbc.execute(sql))
                     .isInstanceOf(DataIntegrityViolationException.class);
+        }
     }
 
     @Test
