@@ -5,7 +5,6 @@ import tools.jackson.databind.node.*;
 
 import java.util.*;
 
-/** Hash the original JSON shape, before defaults or DTO null omission can change it. */
 public final class CanonicalPayload {
     private CanonicalPayload() {}
 

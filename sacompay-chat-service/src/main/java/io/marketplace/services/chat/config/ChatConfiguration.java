@@ -9,7 +9,6 @@ import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-/** Chat settings bound from YAML, with defaults for direct construction in tests. */
 @ConfigurationProperties(prefix = "chat")
 @Validated
 @Builder

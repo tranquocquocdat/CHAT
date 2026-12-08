@@ -20,7 +20,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.*;
 
-/** Happy case: evidenced phone/amount -> catalog/provider/source -> form and reply. */
 @Component
 @RequiredArgsConstructor
 public class TopupProcessor {
@@ -61,7 +60,7 @@ public class TopupProcessor {
 
     private ProcessedTurn resolve(
             String customerId, TopupDraftState draft, List<FundingAccountOption> accounts) {
-        // Independent reads once the phone is known; mutate the draft after both return.
+
         var catalog = banking.topupCatalog();
         var provider =
                 draft.phoneNumber() == null ? null : banking.mobileProvider(draft.phoneNumber());

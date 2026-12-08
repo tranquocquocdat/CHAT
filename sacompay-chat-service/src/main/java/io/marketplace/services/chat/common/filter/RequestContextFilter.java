@@ -31,7 +31,6 @@ import java.security.Principal;
 import java.util.Locale;
 import java.util.UUID;
 
-/** Header presence/format checks are not signature or token verification. */
 @Component("samiRequestContextFilter")
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RequestContextFilter extends OncePerRequestFilter {
@@ -85,7 +84,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
                         .write(
                                 json.write(
                                         ErrorResponses.of(
-                                                401,
+                                                ErrorCode.UNAUTHORIZED,
                                                 ErrorCode.AUTHENTICATION_REQUIRED,
                                                 "Valid access token with customerId required.")));
                 return;

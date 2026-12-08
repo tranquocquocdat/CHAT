@@ -2,10 +2,6 @@ package io.marketplace.services.chat.common.exception;
 
 import io.marketplace.services.chat.common.i18n.MessageService;
 
-/**
- * Existing call sites retain the fourth argument's retryable meaning. New code uses typed
- * exceptions.
- */
 public class ApiException extends BusinessException {
     public final boolean retryable;
 

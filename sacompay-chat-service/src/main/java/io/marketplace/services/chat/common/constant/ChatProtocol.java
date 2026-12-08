@@ -2,7 +2,6 @@ package io.marketplace.services.chat.common.constant;
 
 import java.util.Set;
 
-/** Stable protocol values; changing them requires a contract change. */
 public final class ChatProtocol {
     private ChatProtocol() {}
 

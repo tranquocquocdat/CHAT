@@ -20,14 +20,12 @@ import javax.imageio.*;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
-/** Business validation after strict wire decoding; image bytes never enter database JSON. */
 @Component
 @RequiredArgsConstructor
 public class MessageValidator {
     private final MessageService messageService;
     private final ChatConfiguration config;
 
-    /** Field checks run at the HTTP boundary; binary image inspection runs once in the service. */
     public byte[] validateImage(MessageRequest payload) {
         if (payload.getType() == MessageRequest.TypeEnum.IMAGE) {
             assert payload.getImage() != null;
@@ -37,7 +35,6 @@ public class MessageValidator {
         }
     }
 
-    /** Cross-field rules only; generated model annotations enforce scalar constraints. */
     public void validateFields(MessageRequest payload) {
         switch (payload.getType()) {
             case TEXT -> {

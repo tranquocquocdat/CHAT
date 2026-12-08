@@ -26,7 +26,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.NoSuchFileException;
 import java.util.concurrent.*;
 
-/** Shared validation/replay, then separate TEXT and IMAGE flows. */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -89,7 +88,7 @@ public class ChatService {
     private CompletableFuture<StoredImage> uploadImageAsync(
             String chat, MessageRequest request, byte[] imageBytes) {
         var image = request.getImage();
-        // Only upload leaves the request thread; AI keeps locale/customer context.
+
         return CompletableFuture.supplyAsync(
                         () ->
                                 imageStorage.store(

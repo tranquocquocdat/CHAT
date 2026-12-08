@@ -48,7 +48,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.*;
 
-/** Every mutation locks the session row. No transaction spans remote HTTP work. */
 @Repository
 @Slf4j
 @RequiredArgsConstructor
@@ -344,10 +343,6 @@ public class ChatRepository {
         return previous != null && previous.equals(current);
     }
 
-    /**
-     * Reserve typed edits without inventing a USER message. Banking work follows outside this
-     * transaction.
-     */
     public Started startEdit(
             String chat,
             String customerId,
@@ -424,7 +419,6 @@ public class ChatRepository {
                 || DraftStatus.PENDING_CONFIRM.name().equals(status);
     }
 
-    /** Owner check shared with active-session operations; results also accept closed sessions. */
     private ChatSessionEntity resultSessionForCustomer(
             String chat, String customerId, boolean lock) {
         var session =
@@ -453,7 +447,10 @@ public class ChatRepository {
                 || !Objects.equals(linked.getBaseDraftId(), draft)
                 || linked.getBaseVersion() != version)
             throw new LocalizedApiException(
-                    409, ErrorCode.TRANSACTION_ALREADY_LINKED, "transaction.already_linked", false);
+                    ErrorCode.CONFLICT,
+                    ErrorCode.TRANSACTION_ALREADY_LINKED,
+                    "transaction.already_linked",
+                    false);
         return mapper.replay(linked.getReplayJson());
     }
 
@@ -461,7 +458,7 @@ public class ChatRepository {
         resultSessionForCustomer(chat, customerId, false);
         drafts.findByDraftIdAndChatId(draft, chat)
                 .orElseThrow(() -> ApiException.missing(messageService));
-        // Historical approved versions already live in immutable SAMI snapshots; no fifth table.
+
         long time = Long.MAX_VALUE;
         String id = "";
         while (true) {
@@ -473,22 +470,25 @@ public class ChatRepository {
                         && ChatMapper.version(snapshot) == version) {
                     if (!DraftStatus.PENDING_CONFIRM.name().equals(ChatMapper.status(snapshot)))
                         throw new LocalizedApiException(
-                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                                ErrorCode.CONFLICT,
+                                ErrorCode.TRANSACTION_MISMATCH,
+                                "transaction.mismatch",
+                                false);
                     return snapshot;
                 }
             }
             if (page.size() < 100)
                 throw new LocalizedApiException(
-                        409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                        ErrorCode.CONFLICT,
+                        ErrorCode.TRANSACTION_MISMATCH,
+                        "transaction.mismatch",
+                        false);
             var last = page.getLast();
             time = last.getCreatedAt();
             id = last.getMessageId();
         }
     }
 
-    /**
-     * Reuse the stored snapshot loaded before HTTP; recheck mutable state while holding the lock.
-     */
     public SendResponse commitResult(
             String chat,
             String customerId,
@@ -507,18 +507,24 @@ public class ChatRepository {
                                     .name()
                                     .equals(ChatMapper.status(approved)))
                         throw new LocalizedApiException(
-                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                                ErrorCode.CONFLICT,
+                                ErrorCode.TRANSACTION_MISMATCH,
+                                "transaction.mismatch",
+                                false);
                     if (verified == null
                             || !Objects.equals(customerId, verified.customerId())
                             || !Objects.equals(request.getTransactionId(), verified.transactionId())
                             || !Objects.equals(
                                     TransactionDetails.from(approved), verified.executed()))
                         throw new LocalizedApiException(
-                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                                ErrorCode.CONFLICT,
+                                ErrorCode.TRANSACTION_MISMATCH,
+                                "transaction.mismatch",
+                                false);
                     if (!Set.of("SUCCEEDED", "FAILED")
                             .contains(Objects.toString(verified.status(), "")))
                         throw new LocalizedApiException(
-                                409,
+                                ErrorCode.CONFLICT,
                                 ErrorCode.TRANSACTION_NOT_FINAL,
                                 "transaction.not_final",
                                 true);
@@ -529,7 +535,7 @@ public class ChatRepository {
                                 || !Objects.equals(linked.getBaseDraftId(), draft)
                                 || linked.getBaseVersion() != request.getExecutedVersion())
                             throw new LocalizedApiException(
-                                    409,
+                                    ErrorCode.CONFLICT,
                                     ErrorCode.TRANSACTION_ALREADY_LINKED,
                                     "transaction.already_linked",
                                     false);
@@ -540,11 +546,17 @@ public class ChatRepository {
                                     .orElseThrow(() -> ApiException.missing(messageService));
                     if (!entity.getTaskType().equals(approved.getTaskType()))
                         throw new LocalizedApiException(
-                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                                ErrorCode.CONFLICT,
+                                ErrorCode.TRANSACTION_MISMATCH,
+                                "transaction.mismatch",
+                                false);
                     var current = mapper.readDraft(entity);
                     if (Set.of("SUCCEEDED", "FAILED").contains(current.status()))
                         throw new LocalizedApiException(
-                                409, ErrorCode.TRANSACTION_MISMATCH, "transaction.mismatch", false);
+                                ErrorCode.CONFLICT,
+                                ErrorCode.TRANSACTION_MISMATCH,
+                                "transaction.mismatch",
+                                false);
                     if (turns.existsByChatIdAndBaseDraftIdAndState(
                             chat, draft, TurnState.PENDING.name()))
                         throw ApiException.pending(messageService);
@@ -650,7 +662,6 @@ public class ChatRepository {
         return value;
     }
 
-    /** Bounded previous context; the current USER is already committed but never sent twice. */
     public List<ChatMessage> aiHistory(String chat, String customerId, ChatMessage current) {
         sessionForCustomer(chat, customerId, false);
         var rows =
@@ -670,7 +681,7 @@ public class ChatRepository {
             if (message.getRole() == RoleEnum.USER && ++userTurns == AiContract.HISTORY_USER_TURNS)
                 break;
         }
-        // If the scan limit cuts a turn in half, keep only complete USER-led context.
+
         while (!history.isEmpty() && history.getLast().getRole() != RoleEnum.USER)
             history.removeLast();
         Collections.reverse(history);

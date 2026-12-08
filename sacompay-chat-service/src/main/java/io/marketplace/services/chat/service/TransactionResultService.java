@@ -59,7 +59,7 @@ public class TransactionResultService {
             throw error;
         } catch (RuntimeException error) {
             throw new LocalizedApiException(
-                    503,
+                    ErrorCode.SERVICE_UNAVAILABLE,
                     ErrorCode.RESULT_LOOKUP_UNAVAILABLE,
                     "transaction.lookup_unavailable",
                     true);

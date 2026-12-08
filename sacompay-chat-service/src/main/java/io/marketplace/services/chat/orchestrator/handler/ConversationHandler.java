@@ -11,7 +11,6 @@ public interface ConversationHandler {
 
     ProcessedTurn handle(IntentContext context);
 
-    /** Only draft-producing intents participate in fill/cancel/confirmation rules. */
     default @Nullable TaskType draftType() {
         return null;
     }

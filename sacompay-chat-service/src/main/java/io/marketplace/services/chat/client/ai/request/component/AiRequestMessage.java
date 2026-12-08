@@ -10,7 +10,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AiRequestMessage(@NotNull String text, @Nullable @Valid AiRequestImage image) {
-    /** A message needs nonblank text or one new image. */
+
     @AssertTrue(message = "AI message requires text or image")
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isContentPresent() {

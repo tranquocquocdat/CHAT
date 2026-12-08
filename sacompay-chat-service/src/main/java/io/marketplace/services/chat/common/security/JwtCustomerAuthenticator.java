@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.stereotype.Component;
 
-/** Verify the bearer token before exposing its customerId to application code. */
 @Component
 @org.springframework.context.annotation.Profile("!local & !demo")
 public class JwtCustomerAuthenticator implements CustomerAuthenticator {

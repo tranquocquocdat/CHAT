@@ -3,7 +3,6 @@ package io.marketplace.services.chat.utils;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
-/** Codec only; ownership and existence of the anchor are checked by the repository. */
 public final class HistoryCursor {
     private static final String VERSION = "v2";
     private static final String SEPARATOR = ":";

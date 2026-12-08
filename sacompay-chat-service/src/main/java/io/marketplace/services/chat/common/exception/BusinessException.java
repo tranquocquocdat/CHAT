@@ -2,7 +2,6 @@ package io.marketplace.services.chat.common.exception;
 
 import lombok.Getter;
 
-/** Explicit HTTP status and customer-facing error contract, independent of persistence/AI. */
 @Getter
 public class BusinessException extends RuntimeException {
     public final int status;

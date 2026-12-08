@@ -29,7 +29,6 @@ public class AiClient {
     private final AiHttpClient httpClient;
     private final UnderstandRequestMapper requestMapper;
 
-    /** Standalone construction for tests; Spring injects the two final dependencies. */
     public AiClient(Json json, String url, String key, long timeout) {
         this(new AiHttpClient(json, url, key, timeout), new UnderstandRequestMapper());
     }

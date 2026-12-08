@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.constant;
 
-/** Internal HTTP headers and business setting keys. */
 public final class IntegrationContract {
     private IntegrationContract() {}
 

@@ -21,7 +21,6 @@ import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.lang.reflect.Type;
 
-/** Preserve original JSON presence/types and hash before the generated model binds it. */
 @ControllerAdvice
 @RequiredArgsConstructor
 public class StrictMessageBodyAdvice extends RequestBodyAdviceAdapter {

@@ -7,7 +7,6 @@ import jakarta.persistence.Transient;
 
 import org.springframework.data.domain.Persistable;
 
-/** Distinguishes new assigned IDs from loaded rows so inserts never silently become merges. */
 @MappedSuperclass
 public abstract class AssignedIdEntity<ID> implements Persistable<ID> {
     @Transient private boolean newEntity = true;

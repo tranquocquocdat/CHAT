@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-/** Draft action validation shared by turn persistence and task processing. */
 @Component
 @RequiredArgsConstructor
 public final class DraftActions {

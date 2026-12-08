@@ -18,7 +18,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 
-/** Azure extraction result. Business decisions stay in Chat. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 public record UnderstandResponse(

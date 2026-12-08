@@ -20,7 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-/** Business implementation only; HTTP mappings and wire models are generated from api.yaml. */
 @Service
 @RequiredArgsConstructor
 public class ChatApiDelegateImpl implements ChatApiDelegate {
@@ -45,7 +44,7 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
 
     @Override
     public ResponseEntity<SendResponse> sendMessage(String chat, MessageRequest body) {
-        // Keep the raw-decoded payload: generated binding alone loses omitted-vs-null presence.
+
         return ResponseEntity.ok(service.send(chat, inboundContext.get()));
     }
 

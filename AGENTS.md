@@ -1,5 +1,14 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Tin tưởng upstream, dọn source — 08/12/2026
+
+Theo yêu cầu mới, AI HTTP bind DTO trực tiếp, không custom tree-filter/coercion hay
+Bean Validation response/kiểm lặp intent. Giữ HTTP/JSON/body rỗng/request_id,
+ownership, idempotency/version và quy tắc nghiệp vụ. Không thêm lại validation
+schema upstream chỉ vì test cũ hoặc tài liệu cũ còn mô tả. Java runtime viết tay
+không dùng comment; migration đã áp dụng/generated code giữ nguyên. Xem
+docs/trusted-upstream-cleanup.md.
+
 ## Ngữ cảnh AI đầy đủ — 08/12/2026
 
 Chủ dự án đã yêu cầu bỏ BASIC và cấu hình chọn mode. Chat luôn gửi giá trị phiếu

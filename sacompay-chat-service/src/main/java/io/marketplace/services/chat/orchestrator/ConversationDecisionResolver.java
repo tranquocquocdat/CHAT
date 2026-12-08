@@ -7,7 +7,6 @@ import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
 import org.springframework.stereotype.Component;
 
-/** Ordered business decisions. No HTTP calls, draft mutation or persistence. */
 @Component
 public class ConversationDecisionResolver {
     public ConversationDecision resolve(TaskType target, IntentContext context) {
@@ -29,7 +28,6 @@ public class ConversationDecisionResolver {
             return new ConversationDecision(
                     ConversationAction.KEEP_DRAFT, "validation.missing_info");
 
-        // Azure can label a switch to another supported business task as "other".
         if (differentTask) return new ConversationDecision(ConversationAction.CREATE_DRAFT, null);
 
         if (previous == null) {

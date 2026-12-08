@@ -7,7 +7,6 @@ import io.marketplace.services.chat.orchestrator.ConversationDecision;
 
 import lombok.Builder;
 
-/** Per-call context only; session, draft and replay remain owned by the database. */
 @Builder(toBuilder = true)
 public record IntentContext(
         String customerId,

@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** AI directory resolution; bankCode identifies the NAPAS code, not a banking provider code. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 public record AiResponseBankResolution(

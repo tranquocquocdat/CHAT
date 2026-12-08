@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Composes localized missing-field questions and the ready-for-review message. */
 @Component
 @RequiredArgsConstructor
 public class TransferReplyComposer {

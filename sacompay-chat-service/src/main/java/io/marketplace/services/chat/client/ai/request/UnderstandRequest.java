@@ -16,7 +16,6 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-/** Request sent to Azure; nested payloads have their own typed records. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 @com.fasterxml.jackson.annotation.JsonInclude(
         com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)

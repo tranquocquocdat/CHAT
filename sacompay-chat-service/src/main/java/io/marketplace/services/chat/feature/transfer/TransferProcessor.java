@@ -29,7 +29,6 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.List;
 
-/** Happy case: verified AI fields -> banking lookup -> form -> plain reply. */
 @Component
 @RequiredArgsConstructor
 public class TransferProcessor {
@@ -82,7 +81,7 @@ public class TransferProcessor {
             List<FundingAccountOption> accounts,
             String recipientText) {
         draft.reference(content(draft.reference()));
-        // Read Bene once here; matching and option helpers receive the same snapshot.
+
         List<Beneficiary> saved =
                 recipientText != null || BeneficiaryOptions.needsOptions(draft)
                         ? List.copyOf(beneClient.beneficiaries(customerId))

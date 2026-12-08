@@ -7,7 +7,6 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-/** Candidates for mobile.topup. Provider, fee and source account are not AI fields. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record TopupAiFields(
         List<AiResponseCandidate<String>> phoneNumber, List<AiResponseCandidate<Long>> amount) {}

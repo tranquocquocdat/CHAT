@@ -23,7 +23,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ErrorResponse> error(BusinessException e) {
         var response = ResponseEntity.status(e.status);
-        if (e.status == 401) response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        if (e.status == ErrorCode.UNAUTHORIZED)
+            response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         var body = ErrorResponses.of(e);
         if (e instanceof LocalizedApiException localized)
             body.getErrors().getFirst().setMessage(messages.getMessage(localized.messageKey()));
@@ -37,7 +38,7 @@ public class ApiExceptionHandler {
         MethodArgumentTypeMismatchException.class
     })
     ResponseEntity<ErrorResponse> invalid(Exception e) {
-        // Preserve the image error contract while @Size on the generated model checks emptiness.
+
         if (e instanceof MethodArgumentNotValidException validation
                 && validation.getBindingResult().hasFieldErrors("image.dataBase64"))
             return error(

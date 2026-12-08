@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.constant;
 
-/** Outcome of image analysis; missing or unrecognized results are never treated as OK. */
 public enum AiImageStatus {
     OK,
     TIMEOUT,

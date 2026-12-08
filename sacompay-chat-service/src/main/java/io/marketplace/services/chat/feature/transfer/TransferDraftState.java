@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-/** Verified transfer inputs and the workflow needed to continue the same draft. */
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

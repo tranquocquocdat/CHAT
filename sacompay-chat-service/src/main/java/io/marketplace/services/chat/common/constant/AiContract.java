@@ -1,11 +1,7 @@
 package io.marketplace.services.chat.common.constant;
 
-/** Stable protocol values; changing them requires a contract change. */
 public final class AiContract {
     private AiContract() {}
-
-    public static final String JSON_INTENT = "intent";
-    public static final String JSON_FIELDS = "fields";
 
     public static final String INTENT_TRANSFER = "transfer.domestic";
     public static final String INTENT_TOPUP = "mobile.topup";
@@ -22,6 +18,9 @@ public final class AiContract {
     public static final String SOURCE_CONTEXT = "context";
     public static final int HISTORY_USER_TURNS = 2;
     public static final int HISTORY_SCAN_LIMIT = 20;
+    public static final String REDACTED_RECIPIENT = "[recipient]";
+    public static final String HISTORY_DRAFT_SUMMARY =
+            "task=%s; version=%s; status=%s; amount=%s; missing=%s";
     public static final String ROLE_SYSTEM = "system";
     public static final String QR_DECODED = "qr_decoded";
     public static final int SCHEMA_VERSION = 1;

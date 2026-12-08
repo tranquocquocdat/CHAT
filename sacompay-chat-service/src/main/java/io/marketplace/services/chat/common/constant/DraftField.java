@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.constant;
 
-/** Stable protocol values; changing them requires a contract change. */
 public final class DraftField {
     private DraftField() {}
 

@@ -190,26 +190,30 @@ class AiClientTest {
                             1000);
             for (String invalid :
                     List.of(
-                            "version",
-                            "language",
                             "fields",
                             "amount-overflow",
-                            "amount-string",
-                            "amount-fraction",
-                            "account-number",
                             "invalid-json",
                             "empty-body",
-                            "null-body",
-                            "disabled-intent")) {
+                            "null-body")) {
                 mode.set(invalid);
                 assertThat(client.understand("t", text("500k"), null).error())
                         .as(invalid)
                         .isEqualTo("AI_OUTPUT_INVALID");
             }
-            mode.set("topup-irrelevant");
-            var pruned = client.understand("t", text("500k"), null);
-            assertThat(pruned.failed()).isFalse();
-            assertThat(pruned.body().fields().accountNo()).isEmpty();
+            for (String trusted :
+                    List.of(
+                            "version",
+                            "language",
+                            "disabled-intent",
+                            "amount-string",
+                            "amount-fraction",
+                            "account-number",
+                            "topup-irrelevant")) {
+                mode.set(trusted);
+                assertThat(client.understand("t", text("500k"), null).failed())
+                        .as(trusted)
+                        .isFalse();
+            }
             mode.set("extension");
             assertThat(client.understand("t", text("500k"), null).failed()).isFalse();
             mode.set("http-invalid-content-type");

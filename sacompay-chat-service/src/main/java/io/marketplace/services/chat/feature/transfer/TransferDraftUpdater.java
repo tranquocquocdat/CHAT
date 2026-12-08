@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Objects;
 
-/** Applies AI fields and resolved bank data to a transfer draft; no workflow decisions. */
 @Component
 @RequiredArgsConstructor
 public class TransferDraftUpdater {
@@ -35,21 +34,18 @@ public class TransferDraftUpdater {
         }
         var resolutions = AiResponseMapper.bankResolutions(ai);
         if (resolutions.size() > 1) {
-            // Multiple recipient groups cannot be combined into one transfer form.
+
             draft.bank(null).account(null);
         } else if (resolutions.size() == 1 && !AiResponseMapper.recipientUnspecified(ai)) {
             var resolution = resolutions.getFirst();
             draft.bank(
                     AiContract.BANK_RESOLVED.equals(resolution.status())
                                     && resolution.bankCode() != null
-                                    && resolution
-                                            .bankCode()
-                                            .matches(AiContract.NAPAS_BANK_CODE_PATTERN)
                                     && Objects.equals(resolution.account_no(), draft.account())
                             ? banking.bankByNapasCode(resolution.bankCode())
                             : null);
         } else if (qr != null || !fields.bank().isEmpty()) {
-            // Legacy aliases and qr_transfer.bank_bin cannot bypass AI resolution.
+
             draft.bank(null);
         }
         if ((qr == null || qr.amount() == null) && !fields.amount().isEmpty())

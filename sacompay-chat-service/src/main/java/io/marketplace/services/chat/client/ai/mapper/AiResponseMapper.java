@@ -10,9 +10,6 @@ import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import java.util.*;
 
-/**
- * Mapping of the consumed AI response fields. No banking calls, draft mutation or workflow actions.
- */
 public final class AiResponseMapper {
     private AiResponseMapper() {}
 
@@ -47,7 +44,6 @@ public final class AiResponseMapper {
         return new TopupAiFields(fields.phoneNumber(), fields.amount());
     }
 
-    /** Only the successfully decoded QR from this turn's original image can supply values. */
     public static AiResponseQrTransfer qr(UnderstandResponse response, MessageRequest input) {
         var image = response.image();
         return input != null
@@ -63,7 +59,6 @@ public final class AiResponseMapper {
         return response.bank_resolutions();
     }
 
-    /** An empty no_match contains no explicit recipient choice. */
     public static boolean recipientUnspecified(UnderstandResponse response) {
         if (!response.fields().bank().isEmpty()
                 || !response.fields().accountNo().isEmpty()
@@ -79,9 +74,6 @@ public final class AiResponseMapper {
                 && (bank.evidence() == null || bank.evidence().isEmpty());
     }
 
-    /**
-     * Data presence only; validity, recipient matching and policy remain in business processors.
-     */
     public static boolean hasNewData(
             TaskType target, UnderstandResponse response, MessageRequest input) {
         var fields = response.fields();

@@ -1,5 +1,7 @@
 # Đối chiếu contract AI Azure — 04/12/2026
 
+> Cập nhật ưu tiên 08/12/2026: đã bỏ Bean Validation response, bộ coercion riêng và tree-filter theo intent. AI client bind trực tiếp typed DTO; giữ HTTP/JSON/body rỗng/request_id. Các mô tả kiểm schema runtime bên dưới là lịch sử. Xem [ranh giới kiểm tra hiện tại](trusted-upstream-cleanup.md).
+
 ## Tín hiệu ảnh hưởng quyết định của Chat
 
 Đọc lại trang API AI 2524020838 qua MCP ngày 04/12: vẫn phiên bản 9. Contract

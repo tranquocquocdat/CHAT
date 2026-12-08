@@ -6,7 +6,6 @@ import io.marketplace.services.chat.model.api.TransferDraft;
 
 import lombok.Builder;
 
-/** Correlation and financial values supplied by the execution service, without UI fields. */
 @Builder
 public record TransactionDetails(
         String draftId,

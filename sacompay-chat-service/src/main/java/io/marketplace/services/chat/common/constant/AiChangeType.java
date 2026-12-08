@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.constant;
 
-/** Requested change to a business draft. */
 public enum AiChangeType {
     FILL,
     CORRECTION,

@@ -5,7 +5,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Stable UTF-8 SHA-256 encoding shared by request idempotency boundaries. */
 public final class Hashing {
     private Hashing() {}
 

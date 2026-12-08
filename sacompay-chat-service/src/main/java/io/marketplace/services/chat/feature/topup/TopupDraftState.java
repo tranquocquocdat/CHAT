@@ -15,7 +15,6 @@ import lombok.experimental.Accessors;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Verified topup inputs; eligibility and presentation are recalculated each turn. */
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 
 import java.util.List;
 
-/** Minimal continuation context; all other eligibility is recalculated. */
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Applies AI values or explicit form changes; eligibility remains in the processor. */
 @Component
 public class TopupDraftUpdater {
     public void applyAi(TopupDraftState draft, MessageRequest input, UnderstandResponse ai) {

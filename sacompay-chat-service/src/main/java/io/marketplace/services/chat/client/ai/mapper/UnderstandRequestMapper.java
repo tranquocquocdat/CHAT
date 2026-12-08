@@ -27,7 +27,6 @@ import io.marketplace.services.chat.utils.Json;
 
 import java.util.*;
 
-/** Available contract-permitted context, with bounded history supplied by Chat. */
 public final class UnderstandRequestMapper {
     private final List<String> enabledIntents;
 
@@ -148,7 +147,7 @@ public final class UnderstandRequestMapper {
                             d.beneficiaryName(),
                             d.bank() == null ? null : d.bank().name())) {
                 if (privateValue != null && !privateValue.isBlank())
-                    text = text.replace(privateValue, "[recipient]");
+                    text = text.replace(privateValue, AiContract.REDACTED_RECIPIENT);
             }
         }
         return text;
@@ -182,21 +181,19 @@ public final class UnderstandRequestMapper {
     private static String summary(DraftView draft) {
         return switch (draft) {
             case TransferDraft d ->
-                    "task=%s; version=%s; status=%s; amount=%s; missing=%s"
-                            .formatted(
-                                    d.getTaskType(),
-                                    d.getVersion(),
-                                    d.getStatus(),
-                                    d.getAmount(),
-                                    d.getMissingFields());
+                    AiContract.HISTORY_DRAFT_SUMMARY.formatted(
+                            d.getTaskType(),
+                            d.getVersion(),
+                            d.getStatus(),
+                            d.getAmount(),
+                            d.getMissingFields());
             case TopupDraft d ->
-                    "task=%s; version=%s; status=%s; amount=%s; missing=%s"
-                            .formatted(
-                                    d.getTaskType(),
-                                    d.getVersion(),
-                                    d.getStatus(),
-                                    d.getAmount(),
-                                    d.getMissingFields());
+                    AiContract.HISTORY_DRAFT_SUMMARY.formatted(
+                            d.getTaskType(),
+                            d.getVersion(),
+                            d.getStatus(),
+                            d.getAmount(),
+                            d.getMissingFields());
             default -> throw new IllegalArgumentException("Unsupported draft summary");
         };
     }

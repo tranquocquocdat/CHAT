@@ -18,7 +18,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
-/** Public replacement for the unavailable internal API-documentation starter. */
 @Configuration
 @PropertySource("classpath:META-INF/sami-api.properties")
 public class OpenApiConfiguration {

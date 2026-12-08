@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
-/** Shared KEEP/CANCEL actions; not an AI intent and never registered in intents_enabled. */
 @Component
 @RequiredArgsConstructor
 public class DraftLifecycleHandler {

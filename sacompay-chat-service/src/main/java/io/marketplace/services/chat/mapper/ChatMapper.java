@@ -24,7 +24,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
-/** Typed mappings for the single current storage and OpenAPI format. */
 @Component
 @RequiredArgsConstructor
 public class ChatMapper {

@@ -2,7 +2,6 @@ package io.marketplace.services.chat.utils;
 
 import java.util.regex.Pattern;
 
-/** Normalizes phone input; provider lookup belongs to the business service. */
 public final class PhoneNumbers {
     private static final Pattern FORMATTING = Pattern.compile("[\\s\\p{Zs}().-]");
     private static final Pattern COUNTRY_PREFIX = Pattern.compile("^(?:\\+84|0084|84)");

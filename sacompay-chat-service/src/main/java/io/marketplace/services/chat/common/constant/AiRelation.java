@@ -1,6 +1,5 @@
 package io.marketplace.services.chat.common.constant;
 
-/** How the message relates to the current business task. */
 public enum AiRelation {
     NEW,
     CONTINUE,

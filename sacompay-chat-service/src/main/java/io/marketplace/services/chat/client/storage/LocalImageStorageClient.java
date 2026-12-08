@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
-/** Local disk adapter. Paths use chat/message UUIDs, never a client-supplied filename. */
 public final class LocalImageStorageClient implements ImageStorageClient {
     private final Path root;
 

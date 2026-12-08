@@ -15,7 +15,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Small contextual choices; selecting one still goes through ordinary draft validation. */
 public final class BeneficiaryOptions {
     private static final int MAX_OPTIONS = 10;
 
@@ -65,7 +64,6 @@ public final class BeneficiaryOptions {
         return List.copyOf(options);
     }
 
-    /** Generated options are mutable; snapshots must not share their elements. */
     public static List<BeneficiaryOption> copy(List<BeneficiaryOption> options) {
         return options == null
                 ? List.of()
@@ -92,7 +90,7 @@ public final class BeneficiaryOptions {
     }
 
     public static boolean aliasMatches(String text, String alias) {
-        // Accentless input is allowed; accented words such as “lần” must not match “Lan”.
+
         String input = Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
         for (String spelling : List.of(alias.toLowerCase(Locale.ROOT), TextValues.normalize(alias)))
             if (Pattern.compile(

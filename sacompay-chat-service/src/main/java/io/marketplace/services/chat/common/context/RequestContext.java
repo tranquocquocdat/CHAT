@@ -2,7 +2,6 @@ package io.marketplace.services.chat.common.context;
 
 import lombok.Builder;
 
-/** Transport metadata only; never persisted as a chat payload or forwarded to AI. */
 @Builder(toBuilder = true)
 public record RequestContext(
         String requestTime,

@@ -1,5 +1,7 @@
 # SAMI ChatPay
 
+Ranh giới kiểm tra dữ liệu khi tích hợp: [tin tưởng upstream typed](docs/trusted-upstream-cleanup.md).
+
 Ngữ cảnh gọi AI: [luôn gửi đầy đủ có giới hạn](docs/ai-context-modes.md).
 
 **Bản BE bàn giao:** xem [hướng dẫn tích hợp SacomPay](docs/sacompay-source-handoff.md).

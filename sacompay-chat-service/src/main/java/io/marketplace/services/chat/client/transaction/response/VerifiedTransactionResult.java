@@ -4,7 +4,6 @@ import io.marketplace.services.chat.client.transaction.response.component.Transa
 
 import lombok.Builder;
 
-/** Supplied only by a trusted adapter, never deserialized from a Mobile request. */
 @Builder
 public record VerifiedTransactionResult(
         String customerId,

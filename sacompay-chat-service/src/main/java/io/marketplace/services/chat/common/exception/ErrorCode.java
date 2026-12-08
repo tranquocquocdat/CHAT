@@ -2,25 +2,25 @@ package io.marketplace.services.chat.common.exception;
 
 import java.util.Locale;
 
-/** HTTP statuses and numeric Mobile error codes; constant names are never wire values. */
 public final class ErrorCode {
     private ErrorCode() {}
 
-    // HTTP statuses.
     public static final int BAD_REQUEST = 400;
     public static final int CONFLICT = 409;
     public static final int PAYLOAD_TOO_LARGE = 413;
     public static final int UNSUPPORTED_MEDIA_TYPE = 415;
     public static final int SERVICE_UNAVAILABLE = 503;
     public static final int OK = 200;
+    public static final int INTERNAL_SERVER_STATUS = 500;
     public static final int CREATED = 201;
     public static final int UNAUTHORIZED = 401;
+    public static final int FORBIDDEN = 403;
+    public static final String INTERNAL_ERROR_MESSAGE = "Internal Server Error.";
     public static final int NOT_FOUND = 404;
     public static final int UNPROCESSABLE_ENTITY = 422;
     public static final int TOO_MANY_REQUESTS = 429;
     public static final int GATEWAY_TIMEOUT = 504;
 
-    // Mobile error codes. Keep aligned with contracts/chat-error-codes.json.
     public static final String INVALID_REQUEST = "013.S01.400.07";
     public static final String INVALID_CURSOR = "013.S01.400.08";
     public static final String AUTHENTICATION_REQUIRED = "013.S01.401.01";
@@ -42,7 +42,6 @@ public final class ErrorCode {
     public static final String RESULT_LOOKUP_UNAVAILABLE = "013.S01.503.03";
     public static final String INTERNAL_SERVER_ERROR = "002.S00.500.00";
 
-    // Internal AI protocol markers; not Mobile error codes.
     public static final String AI_BAD_REQUEST = "AI_BAD_REQUEST";
     public static final String AI_UNAUTHORIZED = "AI_UNAUTHORIZED";
     public static final String AI_IMAGE_TOO_LARGE = "AI_IMAGE_TOO_LARGE";

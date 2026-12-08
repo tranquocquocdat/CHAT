@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** One AI call for each accepted text/image message. */
 @Component
 @RequiredArgsConstructor
 public class ConversationOrchestrator {
@@ -38,7 +37,7 @@ public class ConversationOrchestrator {
             MessageRequest input,
             TaskDraft previous,
             List<ChatMessage> history) {
-        // 1. Analyze the message once. Keep the current draft if analysis fails.
+
         var active = ConversationDecisionResolver.isOpen(previous) ? previous : null;
         var answer = ai.understand(turn, input, active, history);
         if (answer.failed())
@@ -58,7 +57,6 @@ public class ConversationOrchestrator {
                     .text(messages.getMessage("service.image_after_failures"))
                     .build();
 
-        // 2. Find the business handler for the intent returned by AI.
         var handler = handlers.find(output.intent()).orElse(null);
         if (handler == null)
             return ProcessedTurn.builder()
@@ -73,7 +71,6 @@ public class ConversationOrchestrator {
                         .analysis(answer.body())
                         .build();
 
-        // 3. Resolve one decision, then let the corresponding handler execute it.
         ProcessedTurn result;
         if (handler.draftType() == null) {
             result = handler.handle(context);
@@ -87,7 +84,6 @@ public class ConversationOrchestrator {
                     };
         }
 
-        // 4. Close the previous open draft only after a replacement was produced.
         if (active != null
                 && result.draft() != null
                 && !active.draftId().equals(result.draft().draftId()))

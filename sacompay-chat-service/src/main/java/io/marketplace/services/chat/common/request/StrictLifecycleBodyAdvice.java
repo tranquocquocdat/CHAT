@@ -19,7 +19,6 @@ import java.io.*;
 import java.lang.reflect.Type;
 import java.util.Set;
 
-/** Enforce wire types and unknown-field rejection before generated binding can coerce values. */
 @ControllerAdvice
 @RequiredArgsConstructor
 public class StrictLifecycleBodyAdvice extends RequestBodyAdviceAdapter {

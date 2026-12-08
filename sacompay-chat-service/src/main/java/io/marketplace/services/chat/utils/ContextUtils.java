@@ -8,7 +8,6 @@ import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.Locale;
 
-/** Accessors for the current synchronous HTTP request; never accepts identity from input data. */
 public final class ContextUtils {
     private static final ThreadLocal<RequestContext> CONTEXT = new ThreadLocal<>();
 
@@ -30,7 +29,7 @@ public final class ContextUtils {
         var context = current();
         if (context == null || context.customerId() == null)
             throw new ApiException(
-                    401,
+                    ErrorCode.UNAUTHORIZED,
                     ErrorCode.AUTHENTICATION_REQUIRED,
                     "Authenticated customerId is required.",
                     false);

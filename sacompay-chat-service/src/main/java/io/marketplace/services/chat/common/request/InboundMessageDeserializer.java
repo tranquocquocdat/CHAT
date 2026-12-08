@@ -14,7 +14,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Set;
 
-/** Strict wire adapter: JSON coercion is never used for customer supplied values. */
 public final class InboundMessageDeserializer extends ValueDeserializer<InboundMessage> {
     @Override
     public InboundMessage deserialize(JsonParser parser, DeserializationContext context)

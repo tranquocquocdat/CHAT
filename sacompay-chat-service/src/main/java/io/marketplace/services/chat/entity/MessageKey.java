@@ -6,7 +6,6 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
-/** Message identity is scoped to a chat, just like the client retry key. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
