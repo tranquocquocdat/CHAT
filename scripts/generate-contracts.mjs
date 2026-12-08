@@ -34,12 +34,13 @@ const question = obj(
   ['asked_fields', 'text', 'options'],
 );
 const stateField = obj({ state: en('missing', 'filled', 'error') }, ['state']);
+const valueField = value => obj({ state: en('missing', 'filled', 'error'), value, source: en('context') }, ['state']);
 const task = obj({
   task_type: en('transfer.domestic', 'mobile.topup'),
   draft_version: { type: 'integer', minimum: 1 },
   status: en('PENDING_INPUT', 'PENDING_CONFIRM'),
   phase: en('NEED_INFORMATION', 'NEED_CONFIRMATION'),
-  fields: obj(Object.fromEntries(['bank', 'account_no', 'amount', 'reference', 'phone_number'].map(k => [k, stateField]))),
+  fields: obj({ bank: stateField, account_no: stateField, amount: valueField(integer), reference: valueField(str), phone_number: valueField(str) }),
   missing: list(str),
   last_question: nullable(question),
 }, ['task_type', 'draft_version', 'status', 'phase']);
@@ -124,9 +125,9 @@ const ai = {
   openapi: '3.1.0',
   info: {
     title: 'SAMI AI demo subset — locally authored',
-    version: '0.3.0-demo',
+    version: '1.2.0',
     description:
-      'Local integration subset, not the upstream generated schema. Original images have no locally decoded qr field. image.qr_status and image.qr_transfer are AI-owned response extensions observed on Azure on 2026-11-26. Task state contains field states only, never field values or customer context.',
+      'Local integration subset, not the upstream generated schema. Chat sends permitted amount/reference/phone values and bounded history. Original images have no locally decoded qr field. QR decoding belongs to AI.',
   },
   paths: {
     '/internal/ai/v1/understand': {

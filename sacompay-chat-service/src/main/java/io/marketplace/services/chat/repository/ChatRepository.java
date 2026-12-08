@@ -3,6 +3,7 @@ package io.marketplace.services.chat.repository;
 import io.marketplace.services.chat.client.storage.StoredImage;
 import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
 import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
+import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.SessionState;
@@ -647,6 +648,33 @@ public class ChatRepository {
                         receipt);
         messages.saveAndFlush(mapper.messageEntity(chat, value));
         return value;
+    }
+
+    /** Bounded previous context; the current USER is already committed but never sent twice. */
+    public List<ChatMessage> aiHistory(String chat, String customerId, ChatMessage current) {
+        sessionForCustomer(chat, customerId, false);
+        var rows =
+                messages.before(
+                        chat,
+                        Instant.parse(current.getCreatedAt()).toEpochMilli(),
+                        current.getMessageId(),
+                        PageRequest.of(0, AiContract.HISTORY_SCAN_LIMIT));
+        List<ChatMessage> history = new ArrayList<>();
+        int userTurns = 0;
+        for (var row : rows) {
+            var message = mapper.message(row);
+            if (message.getTransaction() != null
+                    || (message.getRole() != RoleEnum.USER && message.getRole() != RoleEnum.SAMI))
+                continue;
+            history.add(message);
+            if (message.getRole() == RoleEnum.USER && ++userTurns == AiContract.HISTORY_USER_TURNS)
+                break;
+        }
+        // If the scan limit cuts a turn in half, keep only complete USER-led context.
+        while (!history.isEmpty() && history.getLast().getRole() != RoleEnum.USER)
+            history.removeLast();
+        Collections.reverse(history);
+        return List.copyOf(history);
     }
 
     public HistoryPage history(String chat, String customerId, int limit, String cursor) {

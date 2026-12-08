@@ -15,8 +15,8 @@ import tools.jackson.databind.annotation.JsonNaming;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Builder
 public record AiRequestTaskFields(
-        @Nullable @Valid AiRequestFieldState bank,
-        @Nullable @Valid AiRequestFieldState accountNo,
-        @Nullable @Valid AiRequestFieldState amount,
-        @Nullable @Valid AiRequestFieldState reference,
-        @Nullable @Valid AiRequestFieldState phoneNumber) {}
+        @Nullable @Valid AiRequestFieldState<String> bank,
+        @Nullable @Valid AiRequestFieldState<String> accountNo,
+        @Nullable @Valid AiRequestFieldState<Long> amount,
+        @Nullable @Valid AiRequestFieldState<String> reference,
+        @Nullable @Valid AiRequestFieldState<String> phoneNumber) {}

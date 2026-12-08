@@ -4,6 +4,7 @@ import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 
@@ -12,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 @Slf4j
@@ -32,7 +35,12 @@ public class AiClient {
     }
 
     public Answer understand(String turn, MessageRequest input, TaskDraft draft) {
-        var request = requestMapper.map(turn, input, draft);
+        return understand(turn, input, draft, List.of());
+    }
+
+    public Answer understand(
+            String turn, MessageRequest input, TaskDraft draft, List<ChatMessage> history) {
+        var request = requestMapper.map(turn, input, draft, history);
         try {
             return new Answer(httpClient.understand(request), null);
         } catch (AiHttpClient.Failure e) {

@@ -11,6 +11,7 @@ import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -86,7 +87,11 @@ class ConversationOrchestratorTest {
     final AiClient ai =
             new AiClient(json, "http://127.0.0.1:1", "demo", 50) {
                 @Override
-                public Answer understand(String turn, MessageRequest input, TaskDraft draft) {
+                public Answer understand(
+                        String turn,
+                        MessageRequest input,
+                        TaskDraft draft,
+                        List<ChatMessage> history) {
                     calls.incrementAndGet();
                     received.set(input);
                     receivedDraft.set(draft);

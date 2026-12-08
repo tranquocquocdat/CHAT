@@ -36,6 +36,30 @@ import java.util.concurrent.*;
                 "spring.datasource.url=jdbc:h2:mem:jpa-persistence;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("local")
 class JpaPersistenceTest {
+    @Test
+    void aiHistoryContainsTwoPreviousTurnsInOrderAndExcludesCurrentAndOtherOwners() {
+        String chat = repository.open("history-owner").getChatId();
+        for (int i = 0; i < 3; i++) {
+            var start =
+                    repository.start(
+                            chat, "history-owner", text("history-" + i, "user-" + i), "h" + i);
+            repository.finish(
+                    chat,
+                    "history-owner",
+                    start,
+                    ProcessedTurn.builder().text("sami-" + i).build());
+        }
+        var current =
+                repository.start(
+                        chat, "history-owner", text("current", "current-text"), "current-hash");
+        var history = repository.aiHistory(chat, "history-owner", current.user());
+        assertThat(history)
+                .extracting(ChatMessage::getText)
+                .containsExactly("user-1", "sami-1", "user-2", "sami-2");
+        assertThatThrownBy(() -> repository.aiHistory(chat, "another-owner", current.user()))
+                .isInstanceOf(ApiException.class);
+    }
+
     @MockitoBean TransactionResultClient transactionResultClient;
 
     @Autowired ChatSessionJpaRepository sessions;

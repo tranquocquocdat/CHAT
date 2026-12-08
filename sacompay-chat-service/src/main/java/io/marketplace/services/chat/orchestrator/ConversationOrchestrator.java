@@ -6,6 +6,7 @@ import io.marketplace.services.chat.common.constant.AiImageStatus;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.orchestrator.handler.DraftLifecycleHandler;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
@@ -13,6 +14,8 @@ import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /** One AI call for each accepted text/image message. */
 @Component
@@ -26,9 +29,18 @@ public class ConversationOrchestrator {
 
     public ProcessedTurn process(
             String customerId, String turn, MessageRequest input, TaskDraft previous) {
+        return process(customerId, turn, input, previous, List.of());
+    }
+
+    public ProcessedTurn process(
+            String customerId,
+            String turn,
+            MessageRequest input,
+            TaskDraft previous,
+            List<ChatMessage> history) {
         // 1. Analyze the message once. Keep the current draft if analysis fails.
         var active = ConversationDecisionResolver.isOpen(previous) ? previous : null;
-        var answer = ai.understand(turn, input, active);
+        var answer = ai.understand(turn, input, active, history);
         if (answer.failed())
             return ProcessedTurn.builder()
                     .draft(previous)

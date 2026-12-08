@@ -63,14 +63,14 @@ public class ChatService {
 
     private SendResponse sendText(
             String chat, String customerId, MessageRequest request, Started started) {
-        var result = processMessage(customerId, request, started);
+        var result = processMessage(chat, customerId, request, started);
         return repository.finish(chat, customerId, started, result);
     }
 
     private SendResponse sendImage(
             String chat, String customerId, MessageRequest request, Started started, byte[] image) {
         var upload = uploadImageAsync(chat, request, image);
-        var result = processMessage(customerId, request, started);
+        var result = processMessage(chat, customerId, request, started);
 
         StoredImage storedImage = null;
         try {
@@ -102,9 +102,10 @@ public class ChatService {
     }
 
     private ProcessedTurn processMessage(
-            String customerId, MessageRequest request, Started started) {
+            String chat, String customerId, MessageRequest request, Started started) {
         try {
-            return processor.process(customerId, started.turn(), request, started.draft());
+            var history = repository.aiHistory(chat, customerId, started.user());
+            return processor.process(customerId, started.turn(), request, started.draft(), history);
         } catch (RuntimeException error) {
             log.warn(
                     "Chat turn failed: turn_id={}, error_type={}",

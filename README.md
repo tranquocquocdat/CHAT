@@ -1,5 +1,7 @@
 # SAMI ChatPay
 
+Ngữ cảnh gọi AI: [luôn gửi đầy đủ có giới hạn](docs/ai-context-modes.md).
+
 **Bản BE bàn giao:** xem [hướng dẫn tích hợp SacomPay](docs/sacompay-source-handoff.md).
 Runtime mặc định dùng profile `sacompay`, Oracle và JWT; fixture/H2/token giả chỉ ở `src/test`.
 React và banking-mock bên dưới là công cụ kiểm thử riêng, không thuộc JAR BE.

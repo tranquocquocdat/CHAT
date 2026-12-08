@@ -1,5 +1,11 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
 
+## Ngữ cảnh AI đầy đủ — 08/12/2026
+
+Chủ dự án đã yêu cầu bỏ BASIC và cấu hình chọn mode. Chat luôn gửi giá trị phiếu
+được phép và tối đa hai lượt trước (scan tối đa 20 dòng). Không gửi lại ảnh cũ,
+danh bạ/tài khoản nguồn/kết quả giao dịch. Không thêm schema DB hoặc đổi Mobile.
+Xem docs/ai-context-modes.md; các mô tả hai mode trong plan cũ là lịch sử.
 ## Lưu trữ typed, không hỗ trợ dữ liệu legacy — 07/12/2026
 
 Chủ dự án đã rollback việc nhóm apply/reply theo chức năng. Mỗi nghiệp vụ giữ

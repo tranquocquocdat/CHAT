@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SAMI AI integration subset (locally authored)",
-    "version": "1.1.0",
-    "description": "Projection used by Chat, checked against AI API Confluence page 2524020838 version 9; not the complete upstream schema. Raw images and bank_resolutions are owned by AI; Chat maps NAPAS codes through the authoritative SacomPay directory."
+    "version": "1.2.0",
+    "description": "Projection used by Chat, checked against AI API Confluence page 2524020838 version 10; bounded full context; not the complete upstream schema."
   },
   "paths": {
     "/internal/ai/v1/understand": {
@@ -280,6 +280,15 @@
                               "filled",
                               "error"
                             ]
+                          },
+                          "value": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "context"
+                            ]
                           }
                         },
                         "required": [
@@ -297,6 +306,15 @@
                               "filled",
                               "error"
                             ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "context"
+                            ]
                           }
                         },
                         "required": [
@@ -313,6 +331,15 @@
                               "missing",
                               "filled",
                               "error"
+                            ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "context"
                             ]
                           }
                         },

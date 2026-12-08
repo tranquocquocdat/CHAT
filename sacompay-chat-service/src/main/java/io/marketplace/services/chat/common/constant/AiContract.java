@@ -18,6 +18,10 @@ public final class AiContract {
     public static final String SOURCE_TEXT = "text";
     public static final String SOURCE_IMAGE = "image";
     public static final String ROLE_USER = "user";
+    public static final String ROLE_ASSISTANT = "assistant";
+    public static final String SOURCE_CONTEXT = "context";
+    public static final int HISTORY_USER_TURNS = 2;
+    public static final int HISTORY_SCAN_LIMIT = 20;
     public static final String ROLE_SYSTEM = "system";
     public static final String QR_DECODED = "qr_decoded";
     public static final int SCHEMA_VERSION = 1;

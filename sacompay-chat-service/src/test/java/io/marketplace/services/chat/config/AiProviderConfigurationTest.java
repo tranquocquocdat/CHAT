@@ -23,6 +23,20 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 class AiProviderConfigurationTest {
+    @Test
+    void yamlHasNoContextModeSwitch() {
+        context()
+                .withPropertyValues(
+                        "chat.ai.azure.key=test",
+                        "chat.ai.azure.base-url=https://ai.example.internal")
+                .run(
+                        ctx -> {
+                            assertThat(ctx).hasNotFailed();
+                            assertThat(ctx.getEnvironment().getProperty("chat.ai.context-mode"))
+                                    .isNull();
+                        });
+    }
+
     ApplicationContextRunner context() {
         return new ApplicationContextRunner()
                 .withInitializer(
