@@ -2,7 +2,7 @@ package io.marketplace.services.chat.common.filter;
 
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.RequestHeader;
-import io.marketplace.services.chat.common.context.RequestContext;
+import io.marketplace.services.chat.api.request.RequestContext;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.ErrorResponses;
 import io.marketplace.services.chat.common.i18n.MessageService;

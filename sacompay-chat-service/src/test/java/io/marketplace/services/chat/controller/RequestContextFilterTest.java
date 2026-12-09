@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.common.constant.RequestHeader;
-import io.marketplace.services.chat.common.context.RequestContext;
+import io.marketplace.services.chat.api.request.RequestContext;
 import io.marketplace.services.chat.common.filter.RequestContextFilter;
 import io.marketplace.services.chat.utils.ContextUtils;
 import io.marketplace.services.chat.utils.Json;

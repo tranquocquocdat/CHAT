@@ -2,7 +2,7 @@ package io.marketplace.services.chat.utils;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.common.context.RequestContext;
+import io.marketplace.services.chat.api.request.RequestContext;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,4 @@
-package io.marketplace.services.chat.common.context;
+package io.marketplace.services.chat.api.request;
 
 import lombok.Builder;
 

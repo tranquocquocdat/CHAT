@@ -7,7 +7,7 @@ import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.request.component.AiRequestTaskState;
 import io.marketplace.services.chat.client.banking.response.BankInfo;
 import io.marketplace.services.chat.client.banking.response.FundingAccount;
-import io.marketplace.services.chat.common.context.RequestContext;
+import io.marketplace.services.chat.api.request.RequestContext;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatMapper;
