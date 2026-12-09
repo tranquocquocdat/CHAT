@@ -9,15 +9,15 @@ import java.util.*;
 public final class LifecycleRequests {
     private LifecycleRequests() {}
 
-    public static void validate(String id, Integer version) {
+    public static void validate(String requestId, Integer version) {
+        boolean validRequestId;
         try {
-            if (id == null
-                    || !UUID.fromString(id).toString().equals(id)
-                    || version == null
-                    || version < 1) {
-                throw new IllegalArgumentException();
-            }
+            validRequestId =
+                    requestId != null && UUID.fromString(requestId).toString().equals(requestId);
         } catch (IllegalArgumentException error) {
+            validRequestId = false;
+        }
+        if (!validRequestId || version == null || version < 1) {
             throw LocalizedApiException.badRequest("wire.uuid_version_required");
         }
     }

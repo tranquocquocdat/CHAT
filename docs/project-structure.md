@@ -23,10 +23,10 @@ sacompay-chat-service/
     │   ├── entity/            # Entity, khóa chính, assigned ID
     │   ├── mapper/            # Response và đọc JSON lịch sử
     │   ├── feature/shared/    # TaskDraft, DraftProgress, ProcessedTurn
-    │   ├── config/            # Spring, AI, JWT, JPA/OpenAPI
+    │   ├── config/            # Spring, AI, JPA/OpenAPI
     │   ├── common/            # Constant, exception, context, filter, i18n
     │   │   ├── exception/     # ErrorCode, ApiExceptionHandler, ErrorResponses và exception
-    │   │   └── request/       # ChatRequestBodyAdvice, ChatRequestBodyAdvice và inbound context
+    │   ├── api/request/       # ChatRequestConverter, InboundRequestJson, InboundMessage và context
     │   └── utils/             # JSON, hash, chuẩn hóa dữ liệu
     └── resources/db/liquibase/changelog/
         ├── liquibase-changelog.xml

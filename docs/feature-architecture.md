@@ -27,7 +27,7 @@ client/banking/               Port BankInfoClient, BeneClient và BankingData
 client/transaction/           Port tra cứu; response/ và response/component chứa DTO kết quả
 service/validation/           Validation dùng chung, kể cả sửa form
 common/exception/             ErrorCode, ApiExceptionHandler, ErrorResponses và exception
-api/request, api/advice/               Body advice, decoder, hash và inbound context
+api/request/                 Converter request, strict binding, hash và inbound context
 entity/, repository/          Persistence, retry, fencing và khóa DB
 mapper/                      JSON lưu trữ và response
 feature/shared/              TaskDraft, DraftProgress, ProcessedTurn

@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 @SpringBootTest(
@@ -36,7 +37,7 @@ class SwaggerContractTest {
 
     @Test
     void mobileSchemaUsesCamelCaseAtEveryLevel() throws Exception {
-        var yaml =
+        String yaml =
                 mvc.perform(get("/api.yaml"))
                         .andReturn()
                         .getResponse()
@@ -53,7 +54,7 @@ class SwaggerContractTest {
 
     @Test
     void messageRoutesAreOwnedOnlyByTheGeneratedController() {
-        var handlers =
+        List<String> handlers =
                 mappings.getHandlerMethods().entrySet().stream()
                         .filter(
                                 entry ->
@@ -68,7 +69,7 @@ class SwaggerContractTest {
 
     @Test
     void packagedYamlDefinesAllWireModelsAndRoutes() throws Exception {
-        var yaml =
+        String yaml =
                 mvc.perform(get("/api.yaml"))
                         .andExpect(status().isOk())
                         .andReturn()
@@ -122,13 +123,13 @@ class SwaggerContractTest {
     @Test
     void swaggerUsesTheSourceSpecAndGeneratedModelsAreCompiled() throws Exception {
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
-        var config =
+        String config =
                 mvc.perform(get("/v3/api-docs/swagger-config"))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
-        assertThat(json.readTree(config).path("url").asText()).isEqualTo("/api.yaml");
+        assertThat(json.readTree(config).path("url").asString()).isEqualTo("/api.yaml");
         for (String name :
                 new String[] {
                     "MessageRequest", "SendResponse", "ChatMessage", "TransferDraft", "TopupDraft"
@@ -141,7 +142,7 @@ class SwaggerContractTest {
 
     @Test
     void publicMessageSchemaDoesNotExposeSequence() throws Exception {
-        var yaml =
+        String yaml =
                 mvc.perform(get("/api.yaml"))
                         .andReturn()
                         .getResponse()

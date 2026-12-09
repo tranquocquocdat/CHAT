@@ -50,6 +50,6 @@ test('error handling is centralized and no handwritten controller package remain
  const base=root+'/src/main/java/io/marketplace/services/chat/';
  assert.ok(!fs.existsSync(base+'controller'));
  for(const name of ['ErrorCode','ErrorResponses','ApiExceptionHandler'])assert.ok(fs.existsSync(base+'common/exception/'+name+'.java'),name);
- assert.ok(fs.existsSync(base+'api/advice/ChatRequestBodyAdvice.java'));
+ assert.ok(fs.existsSync(base+'api/request/ChatRequestConverter.java'));
  assert.ok(fs.existsSync(base+'api/request/InboundMessage.java'));
 });

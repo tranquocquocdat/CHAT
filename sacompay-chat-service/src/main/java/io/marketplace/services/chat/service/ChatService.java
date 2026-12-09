@@ -8,6 +8,8 @@ import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
+import io.marketplace.services.chat.model.api.Attachment;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.orchestrator.ConversationOrchestrator;
@@ -24,7 +26,9 @@ import org.springframework.stereotype.Service;
 
 import java.io.UncheckedIOException;
 import java.nio.file.NoSuchFileException;
+import java.util.List;
 import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 @Slf4j
@@ -40,10 +44,11 @@ public class ChatService {
     private final ImageStorageService imageStorageService;
 
     public SendResponse send(String chatId, InboundMessage incoming) {
-        var customerId = ContextUtils.customerId();
-        var request = incoming.message();
+        String customerId = ContextUtils.customerId();
+        MessageRequest request = incoming.message();
+        messageValidator.validateFields(request);
         byte[] image = messageValidator.validateImage(request);
-        var replay =
+        SendResponse replay =
                 chatTurnRepository.replay(
                         chatId, customerId, request.getClientMessageId(), incoming.payloadHash());
         if (replay != null) {
@@ -56,7 +61,8 @@ public class ChatService {
                     messageService.getBilingual("service.unavailable"),
                     true);
         }
-        var started = chatTurnRepository.start(chatId, customerId, request, incoming.payloadHash());
+        StartedTurn started =
+                chatTurnRepository.start(chatId, customerId, request, incoming.payloadHash());
         if (started.replay() != null) {
             return started.replay();
         }
@@ -68,7 +74,7 @@ public class ChatService {
 
     private SendResponse sendText(
             String chatId, String customerId, MessageRequest request, StartedTurn started) {
-        var result = processMessage(chatId, customerId, request, started);
+        ProcessedTurn result = processMessage(chatId, customerId, request, started);
         return chatTurnRepository.finish(chatId, customerId, started, result);
     }
 
@@ -78,13 +84,13 @@ public class ChatService {
             MessageRequest request,
             StartedTurn started,
             byte[] image) {
-        var upload =
+        CompletableFuture<StoredImage> upload =
                 imageStorageService.storeAsync(
                         chatId,
                         request.getClientMessageId(),
                         request.getImage().getMediaType().getValue(),
                         image);
-        var result = processMessage(chatId, customerId, request, started);
+        ProcessedTurn result = processMessage(chatId, customerId, request, started);
 
         StoredImage storedImage = null;
         try {
@@ -103,7 +109,8 @@ public class ChatService {
     private ProcessedTurn processMessage(
             String chatId, String customerId, MessageRequest request, StartedTurn started) {
         try {
-            var history = conversationHistoryService.load(chatId, customerId, started.user());
+            List<ChatMessage> history =
+                    conversationHistoryService.load(chatId, customerId, started.user());
             return conversationOrchestrator.process(
                     customerId, started.turnId(), request, started.draft(), history);
         } catch (RuntimeException error) {
@@ -119,7 +126,7 @@ public class ChatService {
     }
 
     public ImageContent image(String chatId, String messageId) {
-        var attachment =
+        Attachment attachment =
                 chatRepository.imageAttachment(chatId, ContextUtils.customerId(), messageId);
         try {
             return imageStorageService.read(chatId, messageId, attachment.getMediaType());

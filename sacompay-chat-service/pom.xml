@@ -134,6 +134,9 @@
                                 <delegatePattern>true</delegatePattern>
                                 <useTags>true</useTags>
                                 <useSpringBoot4>true</useSpringBoot4>
+                                <useJspecify>true</useJspecify>
+                                <generateJsonIncludeAnnotations>false</generateJsonIncludeAnnotations>
+                                <generateJsonSetterNullsAnnotations>false</generateJsonSetterNullsAnnotations>
                                 <implicitHeaders>true</implicitHeaders>
                                 <useJackson3>true</useJackson3>
                                 <useOneOfInterfaces>true</useOneOfInterfaces>

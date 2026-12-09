@@ -13,19 +13,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 class BankingClientTest {
     @ParameterizedTest
     @ValueSource(strings = {"\"123456\"", "123456.5", "9223372036854775808", "null"})
     void cannotDecodeUnrepresentableBalancesWithoutUsingFixtures(String balance) throws Exception {
-        var mapper = new ObjectMapper();
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper mapper = new ObjectMapper();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/mock/banking/v1/accounts",
                 exchange -> {
@@ -41,7 +43,7 @@ class BankingClientTest {
                 });
         server.start();
         try {
-            var client =
+            BankingClient client =
                     new BankingClient(
                             new Json(new ObjectMapper()),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
@@ -73,10 +75,10 @@ class BankingClientTest {
 
     @Test
     void facadeReadsHttpDataAndNeverFallsBackWhenTheServerFails() throws Exception {
-        var mapper = new ObjectMapper();
-        var fail = new AtomicBoolean();
-        var calls = new ArrayList<String>();
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper mapper = new ObjectMapper();
+        AtomicBoolean fail = new AtomicBoolean();
+        ArrayList<String> calls = new ArrayList<String>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/mock/banking/v1",
                 exchange -> {
@@ -129,8 +131,8 @@ class BankingClientTest {
                                                 "001234"));
                     }
                     if (path.endsWith("/name-inquiry")) {
-                        var body = mapper.readTree(exchange.getRequestBody());
-                        if (!body.path("account_no").asText().equals("001234")) {
+                        JsonNode body = mapper.readTree(exchange.getRequestBody());
+                        if (!body.path("account_no").asString().equals("001234")) {
                             status = 404;
                         }
                         data =
@@ -149,13 +151,13 @@ class BankingClientTest {
                 });
         server.start();
         try {
-            var client =
+            BankingClient client =
                     new BankingClient(
                             new Json(mapper),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             1000);
-            var fixtures =
+            Fixtures fixtures =
                     new Fixtures(
                             "sacompay",
                             client,

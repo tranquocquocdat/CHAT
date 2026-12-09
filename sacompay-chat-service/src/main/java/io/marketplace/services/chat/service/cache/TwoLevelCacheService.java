@@ -101,8 +101,8 @@ public final class TwoLevelCacheService {
                 || l2.toMillis() == 0) {
             throw new IllegalArgumentException("Cache TTL must be at least one millisecond");
         }
-        var policy = new Policy(type.toCanonical(), l1, l2);
-        var existing = policies.putIfAbsent(name, policy);
+        Policy policy = new Policy(type.toCanonical(), l1, l2);
+        Policy existing = policies.putIfAbsent(name, policy);
         if (existing != null && !existing.equals(policy)) {
             throw new IllegalArgumentException(
                     "Use one schema and TTL policy per cache name: " + name);
@@ -118,7 +118,7 @@ public final class TwoLevelCacheService {
                 try {
                     String stored = store.read(key);
                     if (stored != null) {
-                        var entry = objectMapper.readValue(stored, Entry.class);
+                        Entry entry = objectMapper.readValue(stored, Entry.class);
                         if (entry.expiresAt() > clock.millis()) {
                             T value = objectMapper.readValue(entry.payload(), type);
                             local.put(key, localEntry(entry, l1));
@@ -134,7 +134,7 @@ public final class TwoLevelCacheService {
                 return null;
             }
             String payload = objectMapper.writeValueAsString(value);
-            var entry = new Entry(clock.millis() + l2.toMillis(), payload);
+            Entry entry = new Entry(clock.millis() + l2.toMillis(), payload);
             if (store != null) {
                 try {
                     store.write(key, objectMapper.writeValueAsString(entry), l2);

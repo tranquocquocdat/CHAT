@@ -9,6 +9,7 @@ import io.marketplace.services.chat.feature.transfer.TransferProcessor;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.repository.ChatTurnRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository.StartedTurn;
 import io.marketplace.services.chat.utils.Json;
 
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class DraftEditService {
         String hash =
                 LifecycleRequests.hash(
                         json, ChatProtocol.OPERATION_EDIT_DRAFT, chatId, draft, request);
-        var start =
+        StartedTurn start =
                 chatTurnRepository.startEdit(
                         chatId,
                         customerId,

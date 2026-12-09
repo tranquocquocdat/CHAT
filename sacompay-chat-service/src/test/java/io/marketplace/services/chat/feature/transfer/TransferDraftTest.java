@@ -14,8 +14,8 @@ class TransferDraftTest {
     @Test
     void legacyWorkflowIsIgnoredAndCopiesKeepOnlyBusinessDataAndIndependentProgress()
             throws Exception {
-        var mapper = new ObjectMapper();
-        var draft =
+        ObjectMapper mapper = new ObjectMapper();
+        TransferDraftState draft =
                 mapper.readValue(
                         """
                 {"draft_id":"d1","version":3,"target_account":"001234","amount":500000,
@@ -28,7 +28,7 @@ class TransferDraftTest {
                  "bank_options":[],"future_metadata":["ignored"]}
                 """,
                         TransferDraftState.class);
-        var copy = draft.copy();
+        TransferDraftState copy = draft.copy();
         assertThat(copy).isEqualTo(draft).isNotSameAs(draft);
         assertThat(copy.account()).isEqualTo("001234");
         copy.amount(600000L).bank(new BankInfo("970436", "VCB"));
@@ -50,8 +50,8 @@ class TransferDraftTest {
 
     @Test
     void versionAndStatusUpdatesDoNotMutateTheOriginal() {
-        var draft = TransferDraftState.builder().draftId("draft").build();
-        var changed = draft.withVersion(2).withStatus("CLOSED");
+        TransferDraftState draft = TransferDraftState.builder().draftId("draft").build();
+        TransferDraftState changed = draft.withVersion(2).withStatus("CLOSED");
         assertThat(draft.version()).isEqualTo(1);
         assertThat(draft.status()).isEqualTo("PENDING_INPUT");
         assertThat(changed.version()).isEqualTo(2);

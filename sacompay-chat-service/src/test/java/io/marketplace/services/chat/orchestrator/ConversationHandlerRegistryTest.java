@@ -3,6 +3,7 @@ package io.marketplace.services.chat.orchestrator;
 import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
+import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.orchestrator.handler.ConversationHandler;
@@ -32,12 +33,13 @@ class ConversationHandlerRegistryTest {
 
     @Test
     void registrationDeterminesRoutingAndIntentsSentToAi() {
-        var qa = handler("faq.answer");
-        var registry = new ConversationHandlerRegistry(List.of(handler("transfer.domestic"), qa));
+        ConversationHandler qa = handler("faq.answer");
+        ConversationHandlerRegistry registry =
+                new ConversationHandlerRegistry(List.of(handler("transfer.domestic"), qa));
         assertThat(registry.find("faq.answer")).containsSame(qa);
         assertThat(registry.find("unregistered")).isEmpty();
         assertThat(registry.find(null)).isEmpty();
-        var request =
+        UnderstandRequest request =
                 new UnderstandRequestMapper(registry.enabledIntents())
                         .map(
                                 "t",
@@ -51,8 +53,8 @@ class ConversationHandlerRegistryTest {
 
     @Test
     void repeatedLookupsDoNotScanHandlerMetadataAfterStartup() {
-        var metadataReads = new AtomicInteger();
-        var handlers = new ArrayList<ConversationHandler>();
+        AtomicInteger metadataReads = new AtomicInteger();
+        ArrayList<ConversationHandler> handlers = new ArrayList<ConversationHandler>();
         for (int i = 0; i < 500; i++) {
             String intent = "feature." + i;
             handlers.add(
@@ -70,7 +72,7 @@ class ConversationHandlerRegistryTest {
                         }
                     });
         }
-        var registry = new ConversationHandlerRegistry(handlers);
+        ConversationHandlerRegistry registry = new ConversationHandlerRegistry(handlers);
         metadataReads.set(0);
         for (int i = 0; i < 5; i++) {
             assertThat(registry.find("feature.499")).containsSame(handlers.getLast());
@@ -82,8 +84,8 @@ class ConversationHandlerRegistryTest {
 
     @Test
     void registeredUnknownPreservesOrderAndIsAdvertisedOnce() {
-        var unknown = handler("unknown");
-        var registry =
+        ConversationHandler unknown = handler("unknown");
+        ConversationHandlerRegistry registry =
                 new ConversationHandlerRegistry(
                         List.of(handler("mobile.topup"), unknown, handler("transfer.domestic")));
         assertThat(registry.find("unknown")).containsSame(unknown);

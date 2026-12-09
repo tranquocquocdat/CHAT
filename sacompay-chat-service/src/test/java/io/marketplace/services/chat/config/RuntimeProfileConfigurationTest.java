@@ -8,24 +8,24 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class RuntimeProfileConfigurationTest {
     @Test
-    void defaultsToSacompayOracleWithoutJwtConfiguration() {
+    void defaultsToLocalH2WithoutJwtConfiguration() {
         new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .run(
                         ctx -> {
                             assertThat(ctx).hasNotFailed();
                             assertThat(ctx.getEnvironment().getDefaultProfiles())
-                                    .containsExactly("sacompay");
+                                    .containsExactly("local");
                             assertThat(
                                             ctx.getEnvironment()
                                                     .getProperty("spring.liquibase.change-log"))
                                     .isEqualTo(
-                                            "classpath:db/liquibase/changelog/oracle/liquibase-changelog.xml");
+                                            "classpath:db/liquibase/changelog/liquibase-changelog.xml");
                             assertThat(
                                             ctx.getEnvironment()
                                                     .getProperty(
                                                             "spring.datasource.driver-class-name"))
-                                    .isEqualTo("oracle.jdbc.OracleDriver");
+                                    .isEqualTo("org.h2.Driver");
                             assertThat(ctx.getEnvironment().getProperty("chat.security.mode"))
                                     .isNull();
                         });

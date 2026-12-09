@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
@@ -24,9 +25,9 @@ import javax.sql.DataSource;
 class LiquibaseMigrationTest {
     @Test
     void taskTypeDefaultsToTransferAndAllowsTopupWithoutChangingTheDocument() throws Exception {
-        var db = database();
+        DataSource db = database();
         apply(db, false);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('tasks','owner','ACTIVE')");
         String original = "{\"draft_id\":\"legacy-task\",\"version\":1,\"amount\":500000}";
@@ -55,7 +56,7 @@ class LiquibaseMigrationTest {
 
     @Test
     void standardUppercaseH2AlsoSupportsRepeatStartup() throws Exception {
-        var db =
+        DriverManagerDataSource db =
                 new DriverManagerDataSource(
                         "jdbc:h2:mem:lb-upper-" + Json.id() + ";MODE=Oracle;DB_CLOSE_DELAY=-1",
                         "sa",
@@ -79,7 +80,7 @@ class LiquibaseMigrationTest {
     }
 
     void apply(DataSource dataSource, boolean adopt) throws Exception {
-        var migration = new SpringLiquibase();
+        SpringLiquibase migration = new SpringLiquibase();
         migration.setDataSource(dataSource);
         migration.setDefaultSchema("public");
         migration.setLiquibaseSchema("public");
@@ -98,7 +99,7 @@ class LiquibaseMigrationTest {
                             new ClassPathResource("db/migration/h2/V2__image_attempts.sql"))
                     .execute(db);
         }
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.execute("CREATE TABLE flyway_schema_history(installed_rank INTEGER PRIMARY KEY)");
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,owner_id,state,next_seq,draft_version) VALUES('old','owner','ACTIVE',2,0)");
@@ -109,9 +110,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void freshSchemaAndRepeatStartupPreserveDataAndMigrationCount() throws Exception {
-        var db = database();
+        DataSource db = database();
         apply(db, false);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('new','owner','ACTIVE')");
         apply(db, false);
@@ -126,11 +127,11 @@ class LiquibaseMigrationTest {
 
     @Test
     void adoptsRecognizedLegacySchemaOnlyWithOptInAndPreservesMessages() throws Exception {
-        var db = database();
+        DataSource db = database();
         legacy(db, true);
         assertThatThrownBy(() -> apply(db, false)).isInstanceOf(LiquibaseException.class);
         apply(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT body_json FROM chat_message WHERE message_id='old-msg'",
@@ -148,9 +149,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void backfillsCurrentDraftsAndTurnBasesWithoutRewritingHistory() throws Exception {
-        var db = database();
+        DataSource db = database();
         legacy(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         String first = "{\"draft_id\":\"d1\",\"version\":1,\"amount\":null}";
         String latest = "{\"draft_id\":\"d1\",\"version\":2,\"amount\":500000}";
         String nextDraft = "{\"draft_id\":\"d2\",\"version\":3,\"amount\":700000}";
@@ -167,10 +168,10 @@ class LiquibaseMigrationTest {
                 first.substring(0, first.length() - 1)
                         + ",\"_options\":[\"private\"],\"bank_options\":[]}";
         for (String body : new String[] {firstInternal, latest, nextDraft}) {
-            var parsed = new ObjectMapper().readTree(body);
+            JsonNode parsed = new ObjectMapper().readTree(body);
             jdbc.update(
                     "INSERT INTO transfer_draft_version(draft_id,version,chat_id,body_json) VALUES(?,?,'old',?)",
-                    parsed.get("draft_id").asText(),
+                    parsed.get("draft_id").asString(),
                     parsed.get("version").asInt(),
                     body);
         }
@@ -233,9 +234,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void closedDraftKeepsItsLatestBodyAndClearsTheFollowingTurnsBase() throws Exception {
-        var db = database();
+        DataSource db = database();
         legacy(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         String body =
                 "{\"draft_id\":\"closed\",\"version\":2,\"status\":\"CANCELLED\",\"_options\":[1]}";
         jdbc.update("INSERT INTO transfer_draft_version VALUES('closed',2,'old',?)", body);
@@ -267,9 +268,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void refusesToDiscardAnUnrepresentedHistoricalSnapshotBeforeChangingSchema() {
-        var db = database();
+        DataSource db = database();
         legacy(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO transfer_draft_version VALUES('d1',1,'old','{\"draft_id\":\"d1\",\"version\":1}')");
         jdbc.update(
@@ -294,9 +295,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void targetConstraintsRejectInvalidStateAndDraftReferences() throws Exception {
-        var db = database();
+        DataSource db = database();
         apply(db, false);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('c','owner','ACTIVE')");
         jdbc.update("INSERT INTO chat_message VALUES('m','c',1,'{}')");
@@ -317,10 +318,10 @@ class LiquibaseMigrationTest {
 
     @Test
     void legacyV1GetsOnlyTheMissingImageCounter() throws Exception {
-        var db = database();
+        DataSource db = database();
         legacy(db, false);
         apply(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT image_failures FROM chat_session WHERE chat_id='old'",
@@ -335,16 +336,16 @@ class LiquibaseMigrationTest {
 
     @Test
     void refusesPartialOrUnrecognizedSchemasAndMissingUniqueness() {
-        var partial = database();
+        DataSource partial = database();
         new JdbcTemplate(partial).execute("CREATE TABLE chat_session(chat_id VARCHAR(64))");
         assertThatThrownBy(() -> apply(partial, true))
                 .isInstanceOf(LiquibaseException.class)
                 .hasStackTraceContaining("preconditions failed");
-        var broken = database();
+        DataSource broken = database();
         legacy(broken, true);
         new JdbcTemplate(broken).execute("ALTER TABLE chat_turn DROP CONSTRAINT uq_turn_client");
         assertThatThrownBy(() -> apply(broken, true)).isInstanceOf(LiquibaseException.class);
-        var unknown = database();
+        DataSource unknown = database();
         legacy(unknown, true);
         new JdbcTemplate(unknown).execute("DROP TABLE flyway_schema_history");
         assertThatThrownBy(() -> apply(unknown, true)).isInstanceOf(LiquibaseException.class);
@@ -352,9 +353,9 @@ class LiquibaseMigrationTest {
 
     @Test
     void timelineUpgradePreservesOrderAndBodiesThenDropsBothCounters() throws Exception {
-        var db = database();
+        DataSource db = database();
         legacy(db, true);
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update("UPDATE chat_session SET next_seq=4 WHERE chat_id='old'");
         String body = "{\"role\":\"USER\",\"sequence\":2}";
         jdbc.update(

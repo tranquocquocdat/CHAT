@@ -12,13 +12,16 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 
 class ImageStorageServiceTest {
     @Test
     void disabledModeDoesNotSubmitWorkOrCallStorage() {
-        var client = mock(ImageStorageClient.class);
-        var executor = mock(ExecutorService.class);
-        var service =
+        ImageStorageClient client = mock(ImageStorageClient.class);
+        ExecutorService executor = mock(ExecutorService.class);
+        ImageStorageService service =
                 new ImageStorageService(
                         client,
                         executor,
@@ -31,11 +34,11 @@ class ImageStorageServiceTest {
 
     @Test
     void enabledModeStartsStorageWithoutBlockingCaller() throws Exception {
-        var client = mock(ImageStorageClient.class);
-        var entered = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
+        ImageStorageClient client = mock(ImageStorageClient.class);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
         byte[] image = {1, 2};
-        var storedImage = new StoredImage("/image-url");
+        StoredImage storedImage = new StoredImage("/image-url");
         when(client.store("chatId", "messageId", "image/png", image))
                 .thenAnswer(
                         call -> {
@@ -45,14 +48,15 @@ class ImageStorageServiceTest {
                             }
                             return storedImage;
                         });
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var service =
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            ImageStorageService service =
                     new ImageStorageService(
                             client,
                             executor,
                             new ImageStorageProperties(true, Path.of("unused")),
                             ChatConfiguration.builder().build());
-            var upload = service.storeAsync("chatId", "messageId", "image/png", image);
+            CompletableFuture<StoredImage> upload =
+                    service.storeAsync("chatId", "messageId", "image/png", image);
             try {
                 assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
                 assertThat(upload.isDone()).isFalse();

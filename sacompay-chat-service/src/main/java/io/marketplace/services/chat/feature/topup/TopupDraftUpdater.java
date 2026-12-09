@@ -14,7 +14,7 @@ import java.util.List;
 @Component
 public class TopupDraftUpdater {
     public void applyAi(TopupDraftState draft, MessageRequest input, UnderstandResponse ai) {
-        var fields = AiResponseMapper.topup(ai);
+        TopupAiFields fields = AiResponseMapper.topup(ai);
         if (!fields.phoneNumber().isEmpty()) {
             draft.phoneNumber(AiResponseMapper.phone(fields.phoneNumber()));
         }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import io.marketplace.services.chat.client.banking.mock.FixturePhoneProviders;
 import io.marketplace.services.chat.client.banking.mock.TestTopupCatalog;
 import io.marketplace.services.chat.client.banking.response.MobileProvider;
+import io.marketplace.services.chat.client.banking.response.TopupCatalog;
 import io.marketplace.services.chat.common.exception.BankingFailure;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 
@@ -14,6 +15,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -92,7 +94,7 @@ class TopupRulesTest {
 
     @Test
     void configDeduplicatesAndNeverInsertsAnAbsentDefault() throws Exception {
-        var data =
+        JsonNode data =
                 new ObjectMapper()
                         .readTree(
                                 """
@@ -100,7 +102,7 @@ class TopupRulesTest {
               "additionalData":{"TOPUP_PHONE_PACKAGE":"10000|50000|10000|20000",
                                 "TOPUP_PHONE_PACKAGE_DEFAULT":"100000","TOPUP_PHONE_FEE":"0"}}]
             """);
-        var catalog = TestTopupCatalog.parse(data);
+        TopupCatalog catalog = TestTopupCatalog.parse(data);
         assertThat(catalog.amounts()).containsExactly(10000L, 20000L, 50000L);
         assertThat(catalog.defaultAmount()).isNull();
         ((ObjectNode) data.get(0)).put("status", "INACTIVE");
@@ -111,7 +113,7 @@ class TopupRulesTest {
 
     @Test
     void missingOrInvalidSettingsNeverInventAmountsOrFee() throws Exception {
-        var mapper = new ObjectMapper();
+        ObjectMapper mapper = new ObjectMapper();
         assertThatThrownBy(() -> TestTopupCatalog.parse(null)).isInstanceOf(BankingFailure.class);
         assertThatThrownBy(() -> TestTopupCatalog.parse(mapper.createArrayNode()))
                 .isInstanceOf(BankingFailure.class);
@@ -122,7 +124,7 @@ class TopupRulesTest {
                     "\"TOPUP_PHONE_PACKAGE\":\"10000\"",
                     "\"TOPUP_PHONE_PACKAGE\":\"10000\",\"TOPUP_PHONE_FEE\":\"invalid\""
                 }) {
-            var data =
+            JsonNode data =
                     mapper.readTree(
                             "[{\"dataKey\":\"TOPUP_SETTING\",\"status\":\"ACTIVE\","
                                     + "\"isDeleted\":false,\"additionalData\":{"

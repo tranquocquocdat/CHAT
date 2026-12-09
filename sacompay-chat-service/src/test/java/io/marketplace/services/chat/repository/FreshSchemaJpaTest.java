@@ -3,6 +3,7 @@ package io.marketplace.services.chat.repository;
 import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.client.transaction.TransactionResultClient;
+import io.marketplace.services.chat.model.api.OpenChatResponse;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,7 @@ class FreshSchemaJpaTest {
 
     @Test
     void currentJpaAndRepositoryWorkWithoutLegacyColumns() {
-        var chat = repository.open("fresh-owner", "0901234567");
+        OpenChatResponse chat = repository.open("fresh-owner", "0901234567");
         assertThat(repository.history(chat.getChatId(), "fresh-owner", 20, null).getItems())
                 .hasSize(1);
     }

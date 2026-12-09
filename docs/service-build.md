@@ -66,13 +66,15 @@ quyền truy cập phiên và retry không thay đổi.
   `SendResponse`, `HistoryPage`, `ChatMessage` và các model phiếu/kết quả từ OpenAPI.
 - `api/ChatResponses`: gán dữ liệu nghiệp vụ đã kiểm chứng vào model generated
   một lần. Không có DTO response trung gian hoặc `ApiResponseMapper`.
-- `api/advice/ChatRequestBodyAdvice`: đọc JSON gốc, kiểm kiểu/field và giữ payload hash
-  theo request. Sau đó Spring bind vào request model sinh tự động. JSON gốc không
-  bị ghi vào schema/response và không được lưu thêm vào DB.
+- `api/request/ChatRequestConverter`: đọc JSON gốc, bind model sinh tự động một lần
+  qua InboundRequestJson và giữ payload hash theo request. Spring chạy @Valid trên
+  model converter trả về; không đọc lại body. ChatRequestConfiguration chỉ áp dụng
+  converter này cho ba request Chat, không thay converter response hoặc client AI.
+  JSON gốc không bị ghi vào schema/response và không được lưu thêm vào DB.
 
 Phân biệt field bị bỏ qua với field `null` là bắt buộc để phát hiện retry cùng ID
 nhưng khác payload. Không băm lại DTO sau khi generator đã chuẩn hóa giá trị.
-`MessageValidator.validateFields` giữ mã lỗi nghiệp vụ trước bước bind; ảnh vẫn
+`MessageValidator.validateFields` kiểm quy tắc nghiệp vụ ở service sau bind/@Valid; ảnh vẫn
 được kiểm nội dung một lần tại service, không có giải mã QR hoặc fallback.
 
 Request, response và snapshot trả Mobile dùng trực tiếp `generated.model`.

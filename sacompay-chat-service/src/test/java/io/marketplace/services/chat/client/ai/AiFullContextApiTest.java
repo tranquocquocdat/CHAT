@@ -14,6 +14,7 @@ import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.repository.ChatTurnRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository.StartedTurn;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
@@ -56,14 +57,15 @@ class AiFullContextApiTest {
                                     .build();
                         });
         String chat = repository.open("demo-alice", "0901234567").getChatId();
-        var start =
+        StartedTurn start =
                 chatTurnRepository.start(
                         chat,
                         "demo-alice",
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
                                 .text("transfer 100k"),
                         "old-hash");
-        var draft = TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
+        TransferDraftState draft =
+                TransferDraftState.builder().draftId(Json.id()).amount(100000L).build();
         draft.progress().missingFields(List.of("bank", "account_no"));
         chatTurnRepository.finish(
                 chat,
@@ -96,9 +98,9 @@ class AiFullContextApiTest {
                         .getResponse()
                         .getContentAsString();
         assertThat(retry).isEqualTo(first);
-        var captor = ArgumentCaptor.forClass(UnderstandRequest.class);
+        ArgumentCaptor<UnderstandRequest> captor = ArgumentCaptor.forClass(UnderstandRequest.class);
         verify(ai, times(1)).understand(captor.capture());
-        var request = captor.getValue();
+        UnderstandRequest request = captor.getValue();
         assertThat(request.taskState().fields().amount().value()).isEqualTo(100000L);
         assertThat(request.history().turns()).hasSize(2);
         assertThat(request.history().turns().getFirst().text()).isEqualTo("transfer 100k");

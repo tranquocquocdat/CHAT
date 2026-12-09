@@ -1,7 +1,10 @@
 package io.marketplace.services.chat.orchestrator;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
+import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper.Control;
 import io.marketplace.services.chat.common.constant.*;
+import io.marketplace.services.chat.common.constant.AiChangeType;
+import io.marketplace.services.chat.common.constant.AiRelation;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
@@ -10,10 +13,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ConversationDecisionResolver {
     public ConversationDecision resolve(TaskType target, IntentContext context) {
-        var previous = isOpen(context.previousDraft()) ? context.previousDraft() : null;
-        var control = AiResponseMapper.control(context.analysis());
-        var change = control.changeType();
-        var relation = control.relation();
+        TaskDraft previous = isOpen(context.previousDraft()) ? context.previousDraft() : null;
+        Control control = AiResponseMapper.control(context.analysis());
+        AiChangeType change = control.changeType();
+        AiRelation relation = control.relation();
         boolean differentTask = previous != null && previous.taskType() != target;
 
         if (change == AiChangeType.CANCEL) {

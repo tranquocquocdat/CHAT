@@ -20,10 +20,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.*;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class TopupProcessorTest {
@@ -34,8 +37,8 @@ class TopupProcessorTest {
 
     @Test
     void missingOrInvalidPhoneDoesNotTriggerOperatorLookup() throws Exception {
-        var lookups = new AtomicInteger();
-        var banking =
+        AtomicInteger lookups = new AtomicInteger();
+        Fixtures banking =
                 new Fixtures("sacompay") {
                     @Override
                     public MobileProvider mobileProvider(String phone) {
@@ -43,14 +46,15 @@ class TopupProcessorTest {
                         return null;
                     }
                 };
-        var topups = TestServices.topupProcessor(banking);
+        TopupProcessor topups = TestServices.topupProcessor(banking);
         for (String phone : List.of("", "098-not-a-number")) {
-            var fields = new LinkedHashMap<String, Object>();
+            LinkedHashMap<String, Object> fields = new LinkedHashMap<String, Object>();
             fields.put("amount", List.of(candidate(50000, "50k")));
             if (!phone.isEmpty()) {
                 fields.put("phone_number", List.of(candidate(phone, phone)));
             }
-            var result = draft(topups.process("demo-alice", text("Nạp 50k"), null, ai(fields)));
+            TopupDraftState result =
+                    draft(topups.process("demo-alice", text("Nạp 50k"), null, ai(fields)));
             assertThat(result.progress().missingFields()).containsExactly("phone_number");
         }
         assertThat(lookups.get()).as("operator lookups without a valid phone").isZero();
@@ -58,7 +62,7 @@ class TopupProcessorTest {
 
     @Test
     void businessOperatorIsAuthoritativeForAPortedNumber() throws Exception {
-        var banking =
+        Fixtures banking =
                 new Fixtures("sacompay") {
                     @Override
                     public MobileProvider mobileProvider(String phone) {
@@ -67,8 +71,8 @@ class TopupProcessorTest {
                                 : null;
                     }
                 };
-        var topups = TestServices.topupProcessor(banking);
-        var result =
+        TopupProcessor topups = TestServices.topupProcessor(banking);
+        TopupDraftState result =
                 draft(
                         topups.process(
                                 "demo-alice", text("Nạp 50k cho 0981234567"), null, readyAi()));
@@ -80,15 +84,15 @@ class TopupProcessorTest {
 
     @Test
     void unknownBusinessOperatorClearsThePreviousProviderWithoutPrefixFallback() throws Exception {
-        var banking =
+        Fixtures banking =
                 new Fixtures("sacompay") {
                     @Override
                     public MobileProvider mobileProvider(String phone) {
                         return null;
                     }
                 };
-        var topups = TestServices.topupProcessor(banking);
-        var result =
+        TopupProcessor topups = TestServices.topupProcessor(banking);
+        TopupDraftState result =
                 draft(
                         topups.edit(
                                 "demo-alice",
@@ -103,7 +107,7 @@ class TopupProcessorTest {
 
     @Test
     void vietnamobile052ProducesACompleteTopupDraft() throws Exception {
-        var result =
+        TopupDraftState result =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -123,8 +127,8 @@ class TopupProcessorTest {
 
     @Test
     void typedEditResolvesCarrierAndDenominationWithoutAnAiResponse() throws Exception {
-        var previous = ready();
-        var result =
+        TopupDraftState previous = ready();
+        ProcessedTurn result =
                 processor.edit(
                         "demo-alice",
                         previous,
@@ -158,7 +162,7 @@ class TopupProcessorTest {
 
     @Test
     void missingPhoneAndAmountReturnsOneCompleteExplanation() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process("demo-alice", text("Nạp tiền điện thoại"), null, ai(Map.of()));
         assertThat(result.text())
                 .contains(
@@ -173,7 +177,7 @@ class TopupProcessorTest {
 
     @Test
     void knownPhoneAsksForAnExplicitDenominationWithoutApplyingDefault() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "demo-alice",
                         text("Nạp cho 0981234567"),
@@ -187,15 +191,15 @@ class TopupProcessorTest {
 
     @Test
     void staleSourceRefIsClearedWhenExternalServiceNoLongerReturnsIt() throws Exception {
-        var original = ready();
-        var unavailable =
+        TopupDraftState original = ready();
+        Fixtures unavailable =
                 new Fixtures("sacompay") {
                     @Override
                     public List<FundingAccountOption> accounts(String owner) {
                         return List.of();
                     }
                 };
-        var changes =
+        DraftChanges changes =
                 new DraftChanges()
                         .bankCode(null)
                         .accountNo(null)
@@ -203,7 +207,7 @@ class TopupProcessorTest {
                         .reference(null)
                         .sourceAccountRef("source-demo")
                         .phoneNumber(null);
-        var result =
+        TopupDraftState result =
                 draft(
                         TestServices.topupProcessor(unavailable)
                                 .edit("demo-alice", original, changes));
@@ -236,7 +240,7 @@ class TopupProcessorTest {
 
     private UnderstandResponse ai(Map<String, Object> fields, Map<String, Object> image)
             throws Exception {
-        var response = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> response = new LinkedHashMap<String, Object>();
         response.put("schema_version", 1);
         response.put("request_id", "request");
         response.put("intent", "mobile.topup");
@@ -272,7 +276,7 @@ class TopupProcessorTest {
     @Test
     void usesTheSingleAiAmountWithoutParsingTheSentenceAgain() throws Exception {
         String sentence = "Nạp 50k cho số 0981234567";
-        var complete =
+        TopupDraftState complete =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -288,7 +292,7 @@ class TopupProcessorTest {
         assertThat(complete.amount()).isEqualTo(50000);
         assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
         String alternatives = "Nạp 50k hoặc 100k cho số 0981234567";
-        var ambiguous =
+        TopupDraftState ambiguous =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -307,9 +311,9 @@ class TopupProcessorTest {
 
     @Test
     void fullSentenceKeepsLeadingZeroAndUsesTheDerivedProviderFeeAndTotal() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process("demo-alice", text("Nạp 50k cho 0981234567"), null, readyAi());
-        var draft = draft(result);
+        TopupDraftState draft = draft(result);
         assertThat(draft.phoneNumber()).isEqualTo("0981234567");
         assertThat(draft.providerCode()).isEqualTo("VIETTEL");
         assertThat(draft.providerName()).isEqualTo("Viettel");
@@ -324,7 +328,7 @@ class TopupProcessorTest {
 
     @Test
     void supplementsTheSameDraftInEitherOrderWithoutMutatingEarlierSnapshots() throws Exception {
-        var phoneFirst =
+        TopupDraftState phoneFirst =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -335,7 +339,7 @@ class TopupProcessorTest {
                                                 "phone_number",
                                                 List.of(candidate("0981234567", "0981234567"))))));
         assertThat(phoneFirst.progress().missingFields()).containsExactly("amount");
-        var amountLater =
+        TopupDraftState amountLater =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -346,7 +350,7 @@ class TopupProcessorTest {
         assertThat(amountLater.status()).isEqualTo("PENDING_CONFIRM");
         assertThat(phoneFirst.amount()).isNull();
 
-        var amountFirst =
+        TopupDraftState amountFirst =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -354,7 +358,7 @@ class TopupProcessorTest {
                                 null,
                                 ai(Map.of("amount", List.of(candidate(50000, "50k"))))));
         assertThat(amountFirst.progress().missingFields()).containsExactly("phone_number");
-        var phoneLater =
+        TopupDraftState phoneLater =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -371,7 +375,7 @@ class TopupProcessorTest {
 
     @Test
     void imageProcessorUsesExtractedTopupValues() throws Exception {
-        var input =
+        MessageRequest input =
                 new MessageRequest("client", MessageRequest.TypeEnum.IMAGE)
                         .text(null)
                         .language("vi")
@@ -379,13 +383,13 @@ class TopupProcessorTest {
                                 new ImageInput(
                                         ImageInput.MediaTypeEnum.fromValue("image/png"),
                                         "test-image"));
-        var fields =
+        Map<String, Object> fields =
                 Map.<String, Object>of(
                         "phone_number",
                         List.of(candidate("0981234567", "0981234567", "image")),
                         "amount",
                         List.of(candidate(50000, "50k", "image")));
-        var complete =
+        TopupDraftState complete =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -403,7 +407,7 @@ class TopupProcessorTest {
         assertThat(complete.phoneNumber()).isEqualTo("0981234567");
         assertThat(complete.amount()).isEqualTo(50000);
         assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
-        var failed =
+        TopupDraftState failed =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -423,7 +427,7 @@ class TopupProcessorTest {
 
     @Test
     void ambiguousValuesStayMissingAndUnsupportedAmountsAreNotRounded() throws Exception {
-        var ambiguous =
+        TopupDraftState ambiguous =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -440,7 +444,7 @@ class TopupProcessorTest {
         assertThat(ambiguous.phoneNumber()).isNull();
         assertThat(ambiguous.amount()).isEqualTo(50000);
         assertThat(ambiguous.progress().missingFields()).containsExactly("phone_number");
-        var fabricated =
+        TopupDraftState fabricated =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -454,7 +458,7 @@ class TopupProcessorTest {
                                                 List.of(candidate(500000, "500k"))))));
         assertThat(fabricated.phoneNumber()).isEqualTo("0981234567");
         assertThat(fabricated.amount()).isEqualTo(500000L);
-        var unsupported =
+        TopupDraftState unsupported =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -474,8 +478,8 @@ class TopupProcessorTest {
 
     @Test
     void formEditsRecalculateProviderAndTotalAndEnforceTaskAndVersion() throws Exception {
-        var original = ready();
-        var changes =
+        TopupDraftState original = ready();
+        DraftChanges changes =
                 new DraftChanges()
                         .bankCode(null)
                         .accountNo(null)
@@ -483,7 +487,7 @@ class TopupProcessorTest {
                         .reference(null)
                         .sourceAccountRef(null)
                         .phoneNumber("+84 91 234 5678");
-        var changed = draft(processor.edit("demo-alice", original, changes));
+        TopupDraftState changed = draft(processor.edit("demo-alice", original, changes));
         assertThat(changed.draftId()).isEqualTo(original.draftId());
         assertThat(changed.phoneNumber()).isEqualTo("0912345678");
         assertThat(changed.providerCode()).isEqualTo("VINAPHONE");
@@ -491,7 +495,7 @@ class TopupProcessorTest {
         assertThat(changed.totalAmount()).isEqualTo(100000);
         assertThat(original.phoneNumber()).isEqualTo("0981234567");
         assertThat(original.amount()).isEqualTo(50000);
-        var wrongTask =
+        DraftChanges wrongTask =
                 new DraftChanges()
                         .bankCode("VCB")
                         .accountNo(null)
@@ -506,7 +510,7 @@ class TopupProcessorTest {
     @Test
     void verifiedFormsRemainUnreadyWhenBalanceDailyOrTransactionLimitsRejectThem()
             throws Exception {
-        var lowBalance =
+        Fixtures lowBalance =
                 new Fixtures("sacompay") {
                     @Override
                     public List<FundingAccountOption> accounts(String owner) {
@@ -514,7 +518,7 @@ class TopupProcessorTest {
                                 new FundingAccountOption("source-demo", "Low balance", 20000));
                     }
                 };
-        var lowTransactionLimit =
+        Fixtures lowTransactionLimit =
                 new Fixtures("sacompay") {
                     @Override
                     public TopupLimits topupLimits(String owner) {
@@ -527,7 +531,7 @@ class TopupProcessorTest {
                     fixtures == lowBalance || fixtures == lowTransactionLimit
                             ? "demo-alice"
                             : "demo-bob";
-            var result =
+            ProcessedTurn result =
                     TestServices.topupProcessor(fixtures)
                             .process(owner, text("Nạp 50k cho 0981234567"), null, readyAi());
             assertThat(draft(result).amount()).isEqualTo(50000);
@@ -539,14 +543,14 @@ class TopupProcessorTest {
 
     @Test
     void feeComesFromCatalogAndUnsupportedPhoneProviderNeedsMoreInput() throws Exception {
-        var feeFixtures =
+        Fixtures feeFixtures =
                 new Fixtures("sacompay") {
                     @Override
                     public TopupCatalog topupCatalog() {
                         return new TopupCatalog(List.of(50000L, 100000L), null, 1000);
                     }
                 };
-        var withFee =
+        TopupDraftState withFee =
                 draft(
                         TestServices.topupProcessor(feeFixtures)
                                 .process(
@@ -556,7 +560,7 @@ class TopupProcessorTest {
                                         readyAi()));
         assertThat(withFee.fee()).isEqualTo(1000);
         assertThat(withFee.totalAmount()).isEqualTo(51000);
-        var unknownProvider =
+        TopupDraftState unknownProvider =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -576,31 +580,31 @@ class TopupProcessorTest {
 
     @Test
     void defaultAmountIsOnlyAHintAndNeverFillsAMissingAmount() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "demo-alice",
                         text("Nap cho 0981234567"),
                         null,
                         ai(Map.of("phone_number", List.of(candidate("0981234567", "0981234567")))));
-        var wire = json.valueToTree(ChatMapper.draft(result.draft()));
+        JsonNode wire = json.valueToTree(ChatMapper.draft(result.draft()));
         assertThat(wire.path("amount").isNull()).isTrue();
         assertThat(wire.path("amountOptions").size()).isEqualTo(8);
         assertThat(wire.path("defaultAmount").asLong()).isEqualTo(100000);
-        assertThat(wire.path("status").asText()).isEqualTo("PENDING_INPUT");
+        assertThat(wire.path("status").asString()).isEqualTo("PENDING_INPUT");
     }
 
     @Test
     void invalidConfiguredDefaultIsNotShownAndChoiceIsStillValidatedAgainstTheCatalog()
             throws Exception {
-        var data =
+        Fixtures data =
                 new Fixtures("sacompay") {
                     @Override
                     public TopupCatalog topupCatalog() {
                         return new TopupCatalog(List.of(50000L), 100000L, 1000);
                     }
                 };
-        var p = TestServices.topupProcessor(data);
-        var pending =
+        TopupProcessor p = TestServices.topupProcessor(data);
+        TopupDraftState pending =
                 draft(
                         p.process(
                                 "demo-alice",
@@ -612,7 +616,7 @@ class TopupProcessorTest {
                                                 List.of(candidate("0981234567", "0981234567"))))));
         assertThat(pending.defaultAmount()).isNull();
         assertThat(pending.amount()).isNull();
-        var ready =
+        TopupDraftState ready =
                 draft(
                         p.edit(
                                 "demo-alice",
@@ -626,7 +630,7 @@ class TopupProcessorTest {
                                         .phoneNumber(null)));
         assertThat(ready.status()).isEqualTo("PENDING_CONFIRM");
         assertThat(ready.totalAmount()).isEqualTo(51000);
-        var invalid =
+        TopupDraftState invalid =
                 draft(
                         p.edit(
                                 "demo-alice",

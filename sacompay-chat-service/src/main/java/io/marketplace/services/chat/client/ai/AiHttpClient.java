@@ -45,7 +45,7 @@ public final class AiHttpClient {
 
     public AiHttpClient(Json json, String baseUrl, String key, long timeoutMs) {
         this.uri = URI.create(baseUrl.trim().replaceFirst("/+$", "") + AiContract.UNDERSTAND_PATH);
-        var requests = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(Duration.ofSeconds(AiContract.CONNECT_TIMEOUT_SECONDS));
         requests.setReadTimeout(Duration.ofMillis(timeoutMs));
         this.restClient =
@@ -66,7 +66,7 @@ public final class AiHttpClient {
             if (!PAYLOAD_VALIDATOR.validate(payload).isEmpty()) {
                 throw new Failure(ErrorCode.AI_BAD_REQUEST);
             }
-            var output =
+            UnderstandResponse output =
                     restClient
                             .post()
                             .uri(uri)

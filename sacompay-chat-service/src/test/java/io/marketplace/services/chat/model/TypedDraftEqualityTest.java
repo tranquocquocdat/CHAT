@@ -3,15 +3,20 @@ package io.marketplace.services.chat.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.marketplace.services.chat.client.banking.response.FundingAccount;
+import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.entity.TaskDraftEntity;
 import io.marketplace.services.chat.feature.shared.DraftProgress;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatMapper;
+import io.marketplace.services.chat.model.api.ChatMessage;
+import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -22,8 +27,10 @@ class TypedDraftEqualityTest {
 
     @Test
     void typedEqualityPreservesSerializedDraftComparison() {
-        var transfer = TransferDraftState.builder().draftId("transfer").amount(100000L).build();
-        var topup = TopupDraftState.builder().draftId("topup").phoneNumber("0978654321").build();
+        TransferDraftState transfer =
+                TransferDraftState.builder().draftId("transfer").amount(100000L).build();
+        TopupDraftState topup =
+                TopupDraftState.builder().draftId("topup").phoneNumber("0978654321").build();
         List<TaskDraft> drafts =
                 List.of(
                         transfer,
@@ -41,8 +48,8 @@ class TypedDraftEqualityTest {
                         topup.copy().totalAmount(101000L),
                         topup.copy().amountOptions(List.of(10000L, 20000L)),
                         topup.withVersion(2));
-        for (var left : drafts) {
-            for (var right : drafts) {
+        for (TaskDraft left : drafts) {
+            for (TaskDraft right : drafts) {
                 assertThat(Objects.equals(left, right))
                         .isEqualTo(
                                 json.mapper
@@ -54,16 +61,14 @@ class TypedDraftEqualityTest {
 
     @Test
     void canonicalMessagesAndReplayUseTheSamePublicModel() {
-        var stored = new ChatMapper(json);
+        ChatMapper stored = new ChatMapper(json);
         String body =
                 """
             {"messageId":"message","role":"USER","createdAt":"2026-12-07T00:00:00Z",
              "text":"hello","draft":null,"attachment":null,"transaction":null}
             """;
-        var message = stored.message(body);
-        var row =
-                new io.marketplace.services.chat.entity.ChatMessageEntity(
-                        "message", "chat", 123, body);
+        ChatMessage message = stored.message(body);
+        ChatMessageEntity row = new ChatMessageEntity("message", "chat", 123, body);
         assertThat(stored.message(row).getCreatedAt()).isEqualTo("1970-01-01T00:00:00.123Z");
         assertThat(stored.replay("{\"chatId\":\"chat\",\"messages\":[" + body + "]}").getMessages())
                 .containsExactly(message);
@@ -71,8 +76,8 @@ class TypedDraftEqualityTest {
 
     @Test
     void camelCaseSnapshotsStillNormalizeTopupSuggestions() {
-        var stored = new ChatMapper(json);
-        var message =
+        ChatMapper stored = new ChatMapper(json);
+        ChatMessage message =
                 stored.message(
                         """
             {"messageId":"message","role":"SAMI","createdAt":"2026-12-07T00:00:00Z",
@@ -80,7 +85,7 @@ class TypedDraftEqualityTest {
              "taskType":"mobile.topup","status":"PENDING_INPUT",
              "amountOptions":[10000],"defaultAmount":20000}}
             """);
-        var draft = json.mapper.valueToTree(message.getDraft());
+        JsonNode draft = json.mapper.valueToTree(message.getDraft());
         assertThat(draft.path("defaultAmount").isNull()).isTrue();
         assertThat(draft.path("fee").asLong()).isZero();
         assertThat(draft.path("missingFields").isArray()).isTrue();
@@ -88,7 +93,7 @@ class TypedDraftEqualityTest {
 
     @Test
     void entityMappingsRoundTripTypedValues() {
-        var mapper = new ChatMapper(json);
+        ChatMapper mapper = new ChatMapper(json);
         for (TaskDraft draft :
                 List.of(
                         TransferDraftState.builder().draftId("transfer").amount(100000L).build(),
@@ -97,12 +102,12 @@ class TypedDraftEqualityTest {
                                 .phoneNumber("0978654321")
                                 .amount(20000L)
                                 .build())) {
-            var entity = mapper.draftEntity("chat", draft);
+            TaskDraftEntity entity = mapper.draftEntity("chat", draft);
             assertThat(entity.getChatId()).isEqualTo("chat");
             assertThat(entity.getTaskType()).isEqualTo(draft.taskType().code());
             assertThat(mapper.readDraft(entity)).isEqualTo(draft);
         }
-        var message =
+        ChatMessage message =
                 ChatMapper.message(
                         "message",
                         io.marketplace.services.chat.model.api.ChatMessage.RoleEnum.SAMI,
@@ -116,16 +121,16 @@ class TypedDraftEqualityTest {
 
     @Test
     void completeCurrentTopupStillRemovesUnavailableDefault() {
-        var mapper = new ChatMapper(json);
-        var state =
+        ChatMapper mapper = new ChatMapper(json);
+        TopupDraftState state =
                 TopupDraftState.builder()
                         .draftId("topup")
                         .amountOptions(List.of(10000L))
                         .defaultAmount(10000L)
                         .build();
-        var snapshot = ChatMapper.draft(state);
+        DraftView snapshot = ChatMapper.draft(state);
         ((io.marketplace.services.chat.model.api.TopupDraft) snapshot).setDefaultAmount(20000L);
-        var message =
+        ChatMessage message =
                 ChatMapper.message(
                         "message",
                         io.marketplace.services.chat.model.api.ChatMessage.RoleEnum.SAMI,
@@ -134,7 +139,7 @@ class TypedDraftEqualityTest {
                         null,
                         snapshot,
                         null);
-        var result = mapper.message(mapper.messageEntity("chat", message));
+        ChatMessage result = mapper.message(mapper.messageEntity("chat", message));
         assertThat(
                         ((io.marketplace.services.chat.model.api.TopupDraft) result.getDraft())
                                 .getDefaultAmount())

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.ObjectMapper;
 
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -27,8 +28,8 @@ import java.util.Set;
 class GeneratedRequestUsageTest {
     @Test
     void generatedEditKeepsTheExistingReplayHashShape() throws Exception {
-        var json = new Json(new ObjectMapper());
-        var request =
+        Json json = new Json(new ObjectMapper());
+        EditDraftRequest request =
                 new EditDraftRequest(
                         "00000000-0000-0000-0000-000000000001",
                         1,
@@ -51,7 +52,7 @@ class GeneratedRequestUsageTest {
     void servicesConsumeGeneratedRequestsWithoutDuplicateWireDtos() {
         assertThat(InboundMessage.class.getRecordComponents()[0].getType().getPackageName())
                 .isEqualTo("io.marketplace.services.chat.model.api");
-        for (var type :
+        for (Class<? extends Object> type :
                 List.of(
                         ChatRepository.class,
                         ChatTurnRepository.class,
@@ -59,8 +60,8 @@ class GeneratedRequestUsageTest {
                         DraftEditService.class,
                         TransactionResultService.class,
                         MessageValidator.class)) {
-            for (var method : type.getDeclaredMethods()) {
-                for (var parameter : method.getParameterTypes()) {
+            for (Method method : type.getDeclaredMethods()) {
+                for (Class<?> parameter : method.getParameterTypes()) {
                     if (Set.of(
                                     "MessageRequest",
                                     "EditDraftRequest",

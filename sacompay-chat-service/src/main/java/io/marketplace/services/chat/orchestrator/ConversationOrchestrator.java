@@ -1,13 +1,16 @@
 package io.marketplace.services.chat.orchestrator;
 
 import io.marketplace.services.chat.client.ai.AiClient;
+import io.marketplace.services.chat.client.ai.AiClient.Answer;
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
+import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper.Control;
 import io.marketplace.services.chat.common.constant.AiImageStatus;
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.orchestrator.handler.ConversationHandler;
 import io.marketplace.services.chat.orchestrator.handler.DraftLifecycleHandler;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
@@ -38,15 +41,15 @@ public class ConversationOrchestrator {
             TaskDraft previous,
             List<ChatMessage> history) {
 
-        var active = ConversationDecisionResolver.isOpen(previous) ? previous : null;
-        var answer = aiClient.understand(turn, input, active, history);
+        TaskDraft active = ConversationDecisionResolver.isOpen(previous) ? previous : null;
+        Answer answer = aiClient.understand(turn, input, active, history);
         if (answer.failed()) {
             return ProcessedTurn.builder()
                     .draft(previous)
                     .text(messageService.getMessage("ai.analysis_failed"))
                     .build();
         }
-        var output = AiResponseMapper.control(answer.body());
+        Control output = AiResponseMapper.control(answer.body());
         if (output.promptAttack()) {
             return ProcessedTurn.builder()
                     .draft(previous)
@@ -60,14 +63,15 @@ public class ConversationOrchestrator {
                     .build();
         }
 
-        var handler = conversationHandlerRegistry.find(output.intent()).orElse(null);
+        ConversationHandler handler =
+                conversationHandlerRegistry.find(output.intent()).orElse(null);
         if (handler == null) {
             return ProcessedTurn.builder()
                     .draft(previous)
                     .text(messageService.getMessage("greeting.welcome"))
                     .build();
         }
-        var context =
+        IntentContext context =
                 IntentContext.builder()
                         .customerId(customerId)
                         .message(input)
@@ -79,7 +83,8 @@ public class ConversationOrchestrator {
         if (handler.draftType() == null) {
             result = handler.handle(context);
         } else {
-            var decision = conversationDecisionResolver.resolve(handler.draftType(), context);
+            ConversationDecision decision =
+                    conversationDecisionResolver.resolve(handler.draftType(), context);
             context = context.toBuilder().decision(decision).build();
             result =
                     switch (decision.action()) {

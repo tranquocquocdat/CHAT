@@ -42,9 +42,9 @@ public final class BeneficiaryOptions {
                         : matching.stream()
                                 .map(recipient -> new Beneficiary(recipient.name(), recipient))
                                 .toList();
-        var options = new ArrayList<BeneficiaryOption>();
-        for (var candidate : candidates) {
-            var recipient = candidate.recipient();
+        ArrayList<BeneficiaryOption> options = new ArrayList<BeneficiaryOption>();
+        for (Beneficiary candidate : candidates) {
+            Recipient recipient = candidate.recipient();
             String code = banking.bankCode(recipient.bank());
             if (code == null || !AccountIdentifier.valid(recipient.account())) {
                 continue;

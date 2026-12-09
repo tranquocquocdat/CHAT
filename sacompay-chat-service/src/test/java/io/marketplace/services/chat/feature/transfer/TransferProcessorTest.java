@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import io.marketplace.services.chat.TestServices;
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
+import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
@@ -11,6 +12,7 @@ import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.mapper.ChatMapper;
+import io.marketplace.services.chat.model.api.BeneficiaryOption;
 import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -19,10 +21,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class TransferProcessorTest {
@@ -38,7 +44,7 @@ class TransferProcessorTest {
 
     @Test
     void emptyNoMatchStillUsesSavedMotherAndRetainsHerAccountWhenAmountIsAdded() throws Exception {
-        var first =
+        TransferDraftState first =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -49,7 +55,7 @@ class TransferProcessorTest {
         assertThat(first.account()).isEqualTo("0123456789");
         assertThat(first.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
         assertThat(first.progress().missingFields()).containsExactly("amount");
-        var second =
+        TransferDraftState second =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -65,7 +71,7 @@ class TransferProcessorTest {
 
     @Test
     void emptyNoMatchKeepsDuplicateSavedMothersAsOptionsInsteadOfPickingOne() throws Exception {
-        var result =
+        TransferDraftState result =
                 draft(
                         processor.process(
                                 "demo-duplicate",
@@ -79,7 +85,7 @@ class TransferProcessorTest {
 
     @Test
     void emptyNoMatchDoesNotReplaceAnExplicitUnknownBankWithTheSavedMother() throws Exception {
-        var result =
+        TransferDraftState result =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -92,7 +98,7 @@ class TransferProcessorTest {
 
     @Test
     void resolvedNapasCodeIsMappedToProviderCodeAndBoundToItsAccount() throws Exception {
-        var data =
+        Fixtures data =
                 new Fixtures("legacy") {
                     @Override
                     public io.marketplace.services.chat.client.banking.response.BankInfo
@@ -110,7 +116,7 @@ class TransferProcessorTest {
                         return new Recipient(bank, account, "OFFICIAL NAME");
                     }
                 };
-        var response =
+        UnderstandResponse response =
                 json.readValue(
                         """
                 {"intent":"transfer.domestic","relation":"new","fields":{
@@ -121,7 +127,7 @@ class TransferProcessorTest {
                   "evidence":[{"source_type":"chat_text","source_id":"msg_A","value":"VCB"}]}]}
                 """,
                         UnderstandResponse.class);
-        var result =
+        TransferDraftState result =
                 draft(
                         TestServices.transferProcessor(data)
                                 .process("demo-empty", text("transfer"), null, response));
@@ -141,7 +147,7 @@ class TransferProcessorTest {
                         "[{\"bankCode\":\"970436\",\"status\":\"resolved\",\"account_no\":\"9999999999\"}]",
                         "[{\"bankCode\":\"970436\",\"status\":\"resolved\",\"account_no\":\"0123456789\"},"
                                 + "{\"bankCode\":\"970422\",\"status\":\"resolved\",\"account_no\":\"0000123456\"}]")) {
-            var response =
+            UnderstandResponse response =
                     json.readValue(
                             """
                     {"intent":"transfer.domestic","relation":"new","fields":{
@@ -150,7 +156,8 @@ class TransferProcessorTest {
                     """
                                     .formatted(resolutions),
                             UnderstandResponse.class);
-            var result = draft(processor.process("demo-empty", text("VCB"), null, response));
+            TransferDraftState result =
+                    draft(processor.process("demo-empty", text("VCB"), null, response));
             assertThat(result.bank()).as(resolutions).isNull();
             assertThat(result.status()).isEqualTo("PENDING_INPUT");
             if (resolutions.contains("0000123456")) {
@@ -166,7 +173,7 @@ class TransferProcessorTest {
                         "{\"bankCode\":null,\"status\":\"conflicting\",\"account_no\":\"0123456789\"}",
                         "{\"bankCode\":\"970436\",\"status\":\"resolved\",\"account_no\":\"9999999999\"}",
                         "{\"bankCode\":\"970436\",\"status\":\"stale\",\"account_no\":\"0123456789\"}")) {
-            var response =
+            UnderstandResponse response =
                     json.readValue(
                             """
                     {"intent":"transfer.domestic","relation":"new","fields":{},
@@ -176,7 +183,8 @@ class TransferProcessorTest {
                     """
                                     .formatted(resolution),
                             UnderstandResponse.class);
-            var result = draft(processor.process("demo-empty", image(null), null, response));
+            TransferDraftState result =
+                    draft(processor.process("demo-empty", image(null), null, response));
             assertThat(result.bank()).as(resolution).isNull();
             assertThat(result.account()).isEqualTo("0123456789");
             assertThat(result.beneficiaryName()).isNull();
@@ -185,7 +193,7 @@ class TransferProcessorTest {
 
     @Test
     void qrUsesAiResolutionInsteadOfInferringBankFromQrBin() throws Exception {
-        var response =
+        UnderstandResponse response =
                 json.readValue(
                         """
                 {"intent":"transfer.domestic","relation":"new","fields":{},
@@ -196,7 +204,8 @@ class TransferProcessorTest {
                    "evidence":[{"source_type":"qr_bin","source_id":"img_A","value":"970436"}]}]}
                 """,
                         UnderstandResponse.class);
-        var result = draft(processor.process("demo-empty", image(null), null, response));
+        TransferDraftState result =
+                draft(processor.process("demo-empty", image(null), null, response));
         assertThat(result.bankCode()).isEqualTo("970436");
         assertThat(result.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
         assertThat(result.status()).isEqualTo("PENDING_CONFIRM");
@@ -213,8 +222,8 @@ class TransferProcessorTest {
 
     @Test
     void typedEditVerifiesTheDraftWithoutAnAiResponse() throws Exception {
-        var previous = ready();
-        var result =
+        TransferDraftState previous = ready();
+        ProcessedTurn result =
                 processor.edit(
                         "demo-alice",
                         previous,
@@ -247,10 +256,10 @@ class TransferProcessorTest {
 
     @Test
     void amountQuestionIncludesVerifiedAccountAndBank() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "demo-alice", text("Chuyển mẹ tiền chợ"), null, ai("new", Map.of()));
-        var value = draft(result);
+        TransferDraftState value = draft(result);
         assertThat(value.progress().missingFields()).containsExactly("amount");
         assertThat(result.text())
                 .isEqualTo(
@@ -264,10 +273,10 @@ class TransferProcessorTest {
     @Test
     void missingAllTransferDetailsAsksForAllThreeWithoutOfferingTheWholeAddressBook()
             throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "demo-alice", text("Chuyển tiền giúp tôi"), null, ai("new", Map.of()));
-        var value = draft(result);
+        TransferDraftState value = draft(result);
         assertThat(value.progress().missingFields()).contains("bank", "account_no", "amount");
         assertThat(value.beneficiaryOptions()).isEmpty();
         assertThat(result.text())
@@ -277,22 +286,22 @@ class TransferProcessorTest {
                         "Số tài khoản thụ hưởng",
                         "Tên ngân hàng thụ hưởng",
                         "gửi ảnh");
-        var next = new UnderstandRequestMapper().map("next", text("500k"), value);
+        UnderstandRequest next = new UnderstandRequestMapper().map("next", text("500k"), value);
         assertThat(next.taskState().lastQuestion().askedFields())
                 .containsExactlyInAnyOrder("bank", "account_no", "amount");
     }
 
     @Test
     void sourceRemovedAfterValidationCannotLeaveTheDraftReadyOrCrashTheFormEdit() throws Exception {
-        var original = ready();
-        var unavailable =
+        TransferDraftState original = ready();
+        Fixtures unavailable =
                 new Fixtures("legacy") {
                     @Override
                     public List<FundingAccountOption> accounts(String owner) {
                         return List.of();
                     }
                 };
-        var changes =
+        DraftChanges changes =
                 new DraftChanges()
                         .bankCode(null)
                         .accountNo(null)
@@ -300,7 +309,7 @@ class TransferProcessorTest {
                         .reference(null)
                         .sourceAccountRef("source-demo")
                         .phoneNumber(null);
-        var result =
+        TransferDraftState result =
                 draft(
                         TestServices.transferProcessor(unavailable)
                                 .edit("demo-alice", original, changes));
@@ -312,8 +321,8 @@ class TransferProcessorTest {
 
     @Test
     void lookupQuestionAndNextAiContextUseTheSameMissingFieldPriority() throws Exception {
-        var input = text("VCB STK 9999999999");
-        var result =
+        MessageRequest input = text("VCB STK 9999999999");
+        ProcessedTurn result =
                 processor.process(
                         "demo-alice",
                         input,
@@ -327,7 +336,8 @@ class TransferProcessorTest {
         assertThat(result.text()).contains("Chưa tra được tên người nhận");
         assertThat(result.draft().progress().missingFields())
                 .containsExactly("beneficiary_name", "amount");
-        var context = new UnderstandRequestMapper().map("next", text("500k"), result.draft());
+        UnderstandRequest context =
+                new UnderstandRequestMapper().map("next", text("500k"), result.draft());
         assertThat(context.taskState().lastQuestion().askedFields())
                 .containsExactly("beneficiary_name");
         assertThat(context.taskState().lastQuestion().text()).isEqualTo(result.text());
@@ -364,7 +374,7 @@ class TransferProcessorTest {
     private UnderstandResponse ai(
             String relation, Map<String, Object> fields, Map<String, Object> image)
             throws Exception {
-        var response = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> response = new LinkedHashMap<String, Object>();
         response.put("schema_version", 1);
         response.put("request_id", "request");
         response.put("intent", "transfer.domestic");
@@ -373,8 +383,9 @@ class TransferProcessorTest {
         response.put("language", "vi");
         response.put("fields", fields);
         // These fixtures model the upstream directory result as well as extracted fields.
-        var bankCandidates = (List<Map<String, Object>>) fields.get("bank");
-        var accountCandidates = (List<Map<String, Object>>) fields.get("account_no");
+        List<Map<String, Object>> bankCandidates = (List<Map<String, Object>>) fields.get("bank");
+        List<Map<String, Object>> accountCandidates =
+                (List<Map<String, Object>>) fields.get("account_no");
         Map<String, Object> qr =
                 image == null ? null : (Map<String, Object>) image.get("qr_transfer");
         String code =
@@ -425,14 +436,14 @@ class TransferProcessorTest {
 
     @Test
     void usesAiAccountWithoutRecheckingItsEvidence() throws Exception {
-        for (var sample :
+        for (List<String> sample :
                 List.of(
                         List.of("123456789", "123456789", "0123456789"),
                         List.of("123456789", "0123456789", "0123456789"),
                         List.of("0123456789", "0123456789", "01234567890"),
                         List.of("0123456789", "0123456789", "X0123456789"),
                         List.of("0888309634187", "0888309634187", "V0888309634187"))) {
-            var rejected =
+            TransferDraftState rejected =
                     draft(
                             processor.process(
                                     "demo-empty",
@@ -450,7 +461,7 @@ class TransferProcessorTest {
                                                                     sample.get(1)))))));
             assertThat(rejected.account()).as(sample.toString()).isEqualTo(sample.get(0));
         }
-        var grouped =
+        TransferDraftState grouped =
                 draft(
                         processor.process(
                                 "demo-empty",
@@ -473,13 +484,13 @@ class TransferProcessorTest {
     @Test
     void uniqueSavedRecipientThenAmountCompletesTheSameDraftWithoutMutatingThePriorSnapshot()
             throws Exception {
-        var first =
+        ProcessedTurn first =
                 processor.process(
                         "demo-alice",
                         text("Chuyển mẹ tiền chợ"),
                         null,
                         ai("new", Map.of("reference", List.of(candidate("tiền chợ", "tiền chợ")))));
-        var initial = draft(first);
+        TransferDraftState initial = draft(first);
         assertThat(initial.bankCode()).isEqualTo("970436");
         assertThat(initial.account()).isEqualTo("0123456789");
         assertThat(initial.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
@@ -488,13 +499,13 @@ class TransferProcessorTest {
         assertThat(initial.reference()).isEqualTo("tien cho");
         assertThat(first.text()).isNotBlank();
 
-        var second =
+        ProcessedTurn second =
                 processor.process(
                         "demo-alice",
                         text("500k"),
                         initial,
                         ai("continue", Map.of("amount", List.of(candidate(500000, "500k")))));
-        var complete = draft(second);
+        TransferDraftState complete = draft(second);
         assertThat(complete.draftId()).isEqualTo(initial.draftId());
         assertThat(complete.amount()).isEqualTo(500000);
         assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
@@ -508,19 +519,19 @@ class TransferProcessorTest {
     void absentOrDuplicateRecipientsStayMissingUntilAnExplicitDestinationIsVerified()
             throws Exception {
         for (String owner : List.of("demo-empty", "demo-duplicate")) {
-            var result =
+            ProcessedTurn result =
                     processor.process(
                             owner,
                             text("Chuyển mẹ 500k"),
                             null,
                             ai("new", Map.of("amount", List.of(candidate(500000, "500k")))));
-            var initial = draft(result);
+            TransferDraftState initial = draft(result);
             assertThat(initial.bank()).isNull();
             assertThat(initial.account()).isNull();
             assertThat(initial.amount()).isEqualTo(500000);
             assertThat(initial.progress().missingFields()).containsExactly("bank", "account_no");
             assertThat(result.text()).isNotBlank();
-            var complete =
+            TransferDraftState complete =
                     draft(
                             processor.process(
                                     owner,
@@ -543,7 +554,7 @@ class TransferProcessorTest {
 
     @Test
     void usesAiValuesButStillRequiresOfficialNameInquiry() throws Exception {
-        var fabricated =
+        TransferDraftState fabricated =
                 draft(
                         processor.process(
                                 "demo-empty",
@@ -561,7 +572,7 @@ class TransferProcessorTest {
         assertThat(fabricated.bank().code()).isEqualTo("970422");
         assertThat(fabricated.account()).isEqualTo("0000123456");
         assertThat(fabricated.amount()).isEqualTo(999999L);
-        var unknown =
+        TransferDraftState unknown =
                 draft(
                         processor.process(
                                 "demo-empty",
@@ -585,8 +596,8 @@ class TransferProcessorTest {
     @Test
     void distinctVerifiedAmountsClearTheFieldAndAskForInputWhileDuplicateValuesAreAccepted()
             throws Exception {
-        var original = ready();
-        var ambiguous =
+        TransferDraftState original = ready();
+        ProcessedTurn ambiguous =
                 processor.process(
                         "demo-alice",
                         text("500k hoặc 600k"),
@@ -603,7 +614,7 @@ class TransferProcessorTest {
         assertThat(draft(ambiguous).status()).isEqualTo("PENDING_INPUT");
         assertThat(ambiguous.text()).isNotBlank();
         assertThat(original.amount()).isEqualTo(500000);
-        var repeated =
+        TransferDraftState repeated =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -622,7 +633,7 @@ class TransferProcessorTest {
 
     @Test
     void azureQrFieldsCreateTheDraftAndMissingQrAmountCanUseEvidencedCaption() throws Exception {
-        var qr =
+        Map<String, Object> qr =
                 Map.<String, Object>of(
                         "bank_bin",
                         "970436",
@@ -632,7 +643,7 @@ class TransferProcessorTest {
                         500000,
                         "reference",
                         "tiền chợ");
-        var complete =
+        TransferDraftState complete =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -653,8 +664,9 @@ class TransferProcessorTest {
         assertThat(complete.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
         assertThat(complete.reference()).isEqualTo("tien cho");
         assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
-        var noAmount = Map.<String, Object>of("bank_bin", "970436", "account_no", "0123456789");
-        var supplied =
+        Map<String, Object> noAmount =
+                Map.<String, Object>of("bank_bin", "970436", "account_no", "0123456789");
+        TransferDraftState supplied =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -676,7 +688,7 @@ class TransferProcessorTest {
 
     @Test
     void imageProcessorUsesExtractedValuesWithoutRecheckingOcr() throws Exception {
-        var fields =
+        Map<String, Object> fields =
                 Map.<String, Object>of(
                         "bank",
                         List.of(candidate("VCB", "VCB", "image")),
@@ -684,7 +696,7 @@ class TransferProcessorTest {
                         List.of(candidate("0123456789", "0123456789", "image")),
                         "amount",
                         List.of(candidate(500000, "500k", "image")));
-        var complete =
+        TransferDraftState complete =
                 draft(
                         processor.process(
                                 "demo-alice",
@@ -701,7 +713,7 @@ class TransferProcessorTest {
                                                 "qr_status",
                                                 "no_qr"))));
         assertThat(complete.status()).isEqualTo("PENDING_CONFIRM");
-        var unreadable =
+        TransferDraftState unreadable =
                 draft(
                         processor.process(
                                 "demo-empty",
@@ -723,8 +735,8 @@ class TransferProcessorTest {
 
     @Test
     void typedFormEditUsesOfficialLookupAndEnforcesTheCurrentTaskAndVersion() throws Exception {
-        var original = ready();
-        var changes =
+        TransferDraftState original = ready();
+        DraftChanges changes =
                 new DraftChanges()
                         .bankCode("MB")
                         .accountNo("0000123456")
@@ -732,7 +744,7 @@ class TransferProcessorTest {
                         .reference("tiền nhà")
                         .sourceAccountRef("source-reserve")
                         .phoneNumber(null);
-        var changed = draft(processor.edit("demo-alice", original, changes));
+        TransferDraftState changed = draft(processor.edit("demo-alice", original, changes));
         assertThat(changed.draftId()).isEqualTo(original.draftId());
         assertThat(changed.bankCode()).isEqualTo("970422");
         assertThat(changed.account()).isEqualTo("0000123456");
@@ -741,7 +753,7 @@ class TransferProcessorTest {
         assertThat(changed.reference()).isEqualTo("tien nha");
         assertThat(changed.sourceAccount().ref()).isEqualTo("source-reserve");
         assertThat(original.account()).isEqualTo("0123456789");
-        var wrongTask =
+        DraftChanges wrongTask =
                 new DraftChanges()
                         .bankCode(null)
                         .accountNo(null)
@@ -757,7 +769,7 @@ class TransferProcessorTest {
     void completeFormsRemainUnreadyWhenMinimumBalanceOrLimitsRejectTheAmount() throws Exception {
         for (long amount : List.of(1000L, 30000000L, 60000000L)) {
             String money = Long.toString(amount);
-            var result =
+            ProcessedTurn result =
                     processor.process(
                             "demo-alice",
                             text("VCB STK 0123456789 " + money),
@@ -775,7 +787,7 @@ class TransferProcessorTest {
             assertThat(draft(result).status()).as(money).isEqualTo("PENDING_INPUT");
             assertThat(result.text()).isNotBlank();
         }
-        var reserveFirst =
+        Fixtures reserveFirst =
                 new Fixtures("legacy") {
                     @Override
                     public List<FundingAccountOption> accounts(String owner) {
@@ -783,7 +795,7 @@ class TransferProcessorTest {
                                 new FundingAccountOption("source-reserve", "Reserve", 200000000));
                     }
                 };
-        var dailyLimit =
+        ProcessedTurn dailyLimit =
                 TestServices.transferProcessor(reserveFirst)
                         .process(
                                 "demo-bob",
@@ -804,23 +816,23 @@ class TransferProcessorTest {
 
     @Test
     void duplicateSavedRecipientsReturnChoicesWithoutInventingAnOfficialName() throws Exception {
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "demo-duplicate",
                         text("Chuyen me 500k"),
                         null,
                         ai("new", Map.of("amount", List.of(candidate(500000, "500k")))));
-        var wire = json.valueToTree(ChatMapper.draft(result.draft()));
+        JsonNode wire = json.valueToTree(ChatMapper.draft(result.draft()));
         assertThat(wire.path("beneficiaryOptions").size()).isEqualTo(2);
         assertThat(wire.path("beneficiaryName").isNull()).isTrue();
         assertThat(wire.path("amount").asLong()).isEqualTo(500000);
-        assertThat(wire.path("status").asText()).isEqualTo("PENDING_INPUT");
+        assertThat(wire.path("status").asString()).isEqualTo("PENDING_INPUT");
     }
 
     @Test
     void choicesAreOwnerScopedAndOfficialNameIsLookedUpOnlyAfterSelection() throws Exception {
-        var calls = new AtomicInteger();
-        var data =
+        AtomicInteger calls = new AtomicInteger();
+        Fixtures data =
                 new Fixtures("legacy") {
                     @Override
                     public Recipient lookup(String bank, String account) {
@@ -828,8 +840,8 @@ class TransferProcessorTest {
                         return super.lookup(bank, account);
                     }
                 };
-        var p = TestServices.transferProcessor(data);
-        var pending =
+        TransferProcessor p = TestServices.transferProcessor(data);
+        TransferDraftState pending =
                 draft(
                         p.process(
                                 "demo-alice",
@@ -839,8 +851,8 @@ class TransferProcessorTest {
         assertThat(pending.beneficiaryOptions()).hasSize(1);
         assertThat(calls).hasValue(0);
         assertThat(pending.beneficiaryName()).isNull();
-        var selected = pending.beneficiaryOptions().getFirst();
-        var ready =
+        BeneficiaryOption selected = pending.beneficiaryOptions().getFirst();
+        TransferDraftState ready =
                 draft(
                         p.edit(
                                 "demo-alice",
@@ -856,7 +868,7 @@ class TransferProcessorTest {
         assertThat(ready.beneficiaryName()).isEqualTo("NGUYEN THI LAN");
         assertThat(ready.beneficiaryOptions()).isEmpty();
         assertThat(ready.status()).isEqualTo("PENDING_CONFIRM");
-        var empty =
+        TransferDraftState empty =
                 draft(
                         p.process(
                                 "demo-empty",
@@ -864,7 +876,7 @@ class TransferProcessorTest {
                                 null,
                                 ai("new", Map.of("amount", List.of(candidate(500000, "500k"))))));
         assertThat(empty.beneficiaryOptions()).isEmpty();
-        var request =
+        String request =
                 json.writeValueAsString(
                         new UnderstandRequestMapper().map("next", text("hello"), pending));
         assertThat(request).doesNotContain("beneficiaryOptions", "displayName", "0123456789");

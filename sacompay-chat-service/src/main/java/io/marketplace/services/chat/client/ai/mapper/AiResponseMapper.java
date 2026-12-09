@@ -2,6 +2,9 @@ package io.marketplace.services.chat.client.ai.mapper;
 
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.ai.response.component.*;
+import io.marketplace.services.chat.client.ai.response.component.AiResponseBankResolution;
+import io.marketplace.services.chat.client.ai.response.component.AiResponseCandidateFields;
+import io.marketplace.services.chat.client.ai.response.component.AiResponseImage;
 import io.marketplace.services.chat.common.constant.*;
 import io.marketplace.services.chat.feature.topup.TopupAiFields;
 import io.marketplace.services.chat.feature.transfer.TransferAiFields;
@@ -9,6 +12,7 @@ import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import java.util.*;
+import java.util.List;
 
 public final class AiResponseMapper {
     private AiResponseMapper() {}
@@ -30,7 +34,7 @@ public final class AiResponseMapper {
     }
 
     public static TransferAiFields transfer(UnderstandResponse response) {
-        var fields = response.fields();
+        AiResponseCandidateFields fields = response.fields();
         return TransferAiFields.builder()
                 .bank(fields.bank())
                 .accountNo(fields.accountNo())
@@ -40,12 +44,12 @@ public final class AiResponseMapper {
     }
 
     public static TopupAiFields topup(UnderstandResponse response) {
-        var fields = response.fields();
+        AiResponseCandidateFields fields = response.fields();
         return new TopupAiFields(fields.phoneNumber(), fields.amount());
     }
 
     public static AiResponseQrTransfer qr(UnderstandResponse response, MessageRequest input) {
-        var image = response.image();
+        AiResponseImage image = response.image();
         return input != null
                         && input.getImage() != null
                         && image != null
@@ -65,14 +69,14 @@ public final class AiResponseMapper {
                 || (response.image() != null && response.image().qrTransfer() != null)) {
             return false;
         }
-        var banks = bankResolutions(response);
+        List<AiResponseBankResolution> banks = bankResolutions(response);
         if (banks.isEmpty()) {
             return true;
         }
         if (banks.size() != 1) {
             return false;
         }
-        var bank = banks.getFirst();
+        AiResponseBankResolution bank = banks.getFirst();
         return AiContract.BANK_NO_MATCH.equals(bank.status())
                 && bank.bankCode() == null
                 && bank.account_no() == null
@@ -81,7 +85,7 @@ public final class AiResponseMapper {
 
     public static boolean hasNewData(
             TaskType target, UnderstandResponse response, MessageRequest input) {
-        var fields = response.fields();
+        AiResponseCandidateFields fields = response.fields();
         if (!fields.amount().isEmpty()) {
             return true;
         }
@@ -97,7 +101,7 @@ public final class AiResponseMapper {
     }
 
     private static <T> T one(List<AiResponseCandidate<T>> candidates) {
-        var values =
+        List<T> values =
                 candidates.stream()
                         .map(AiResponseCandidate::value)
                         .filter(Objects::nonNull)
@@ -107,7 +111,7 @@ public final class AiResponseMapper {
     }
 
     public static String account(List<AiResponseCandidate<String>> candidates) {
-        var value = one(candidates);
+        String value = one(candidates);
         return value == null ? null : value.replaceAll("[\\s-]", "");
     }
 

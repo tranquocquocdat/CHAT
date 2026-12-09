@@ -27,12 +27,10 @@ public class MessageValidator {
     private final ChatConfiguration chatConfiguration;
 
     public byte[] validateImage(MessageRequest payload) {
-        if (payload.getType() == MessageRequest.TypeEnum.IMAGE) {
-            assert payload.getImage() != null;
-            return inspectImage(payload.getImage());
-        } else {
+        if (payload.getType() != MessageRequest.TypeEnum.IMAGE) {
             return null;
         }
+        return inspectImage(payload.getImage());
     }
 
     public void validateFields(MessageRequest payload) {

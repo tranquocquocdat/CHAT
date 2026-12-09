@@ -9,7 +9,7 @@ public final class LocalChatApplication {
     private LocalChatApplication() {}
 
     public static void main(String[] args) {
-        var application = new SpringApplication(ChatApplication.class);
+        SpringApplication application = new SpringApplication(ChatApplication.class);
         application.setAdditionalProfiles("debug");
         application.setDefaultProperties(Map.of("spring.profiles.active", "local"));
         application.run(args);

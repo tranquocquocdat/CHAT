@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import io.marketplace.services.chat.client.banking.response.BankInfo;
 import io.marketplace.services.chat.client.banking.response.FundingAccount;
 import io.marketplace.services.chat.mapper.ChatMapper;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.Config;
 import io.marketplace.services.chat.model.api.DraftView;
@@ -17,6 +18,7 @@ import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
@@ -27,8 +29,8 @@ class GeneratedResponseContractTest {
 
     @Test
     void generatedResponsesPreserveTheExistingJsonIncludingNullDraftAndMissingFields() {
-        var source = new FundingAccount("source-demo", "Demo source");
-        var bank = new BankInfo("970436", "VCB");
+        FundingAccount source = new FundingAccount("source-demo", "Demo source");
+        BankInfo bank = new BankInfo("970436", "VCB");
         List<DraftView> drafts =
                 Arrays.asList(
                         null,
@@ -88,8 +90,8 @@ class GeneratedResponseContractTest {
                                 .totalAmount(50000L)
                                 .amountOptions(List.of())
                                 .defaultAmount(null));
-        for (var draft : drafts) {
-            var message =
+        for (DraftView draft : drafts) {
+            ChatMessage message =
                     ChatMapper.message(
                             "message",
                             RoleEnum.SAMI,
@@ -98,14 +100,14 @@ class GeneratedResponseContractTest {
                             null,
                             draft,
                             null);
-            var response = new SendResponse("chat", List.of(message));
+            SendResponse response = new SendResponse("chat", List.of(message));
             assertThat(
                             json.node(
                                     json.write(
                                             json.mapper.readValue(
                                                     json.write(response), SendResponse.class))))
                     .isEqualTo(json.node(json.write(response)));
-            var history = new HistoryPage(List.of(message), null, false);
+            HistoryPage history = new HistoryPage(List.of(message), null, false);
             assertThat(
                             json.node(
                                     json.write(
@@ -117,7 +119,7 @@ class GeneratedResponseContractTest {
 
     @Test
     void generatedOpeningPreservesConfigAndGreetingWithoutAddingOptionalNullKeys() {
-        var greeting =
+        ChatMessage greeting =
                 ChatMapper.message(
                         "greeting",
                         RoleEnum.SAMI,
@@ -126,9 +128,9 @@ class GeneratedResponseContractTest {
                         null,
                         null,
                         null);
-        var response =
+        OpenChatResponse response =
                 new OpenChatResponse("chat", List.of(greeting), new Config(true, 2097152, 500));
-        var actual =
+        JsonNode actual =
                 json.node(
                         json.write(
                                 json.mapper.readValue(

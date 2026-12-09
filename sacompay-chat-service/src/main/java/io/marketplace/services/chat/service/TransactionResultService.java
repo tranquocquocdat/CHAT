@@ -7,6 +7,7 @@ import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.exception.LocalizedApiException;
+import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.repository.TransactionResultRepository;
@@ -37,21 +38,21 @@ public class TransactionResultService {
         String hash =
                 LifecycleRequests.hash(
                         json, ChatProtocol.OPERATION_UPDATE_RESULT, chatId, draft, request);
-        var replay =
+        SendResponse replay =
                 transactionResultRepository.resultReplay(
                         chatId, customerId, request.getRequestId(), hash);
         if (replay != null) {
             return replay;
         }
-        var approved =
+        DraftView approved =
                 transactionResultRepository.executedSnapshot(
                         chatId, customerId, draft, request.getExecutedVersion());
-        var type =
+        TaskType type =
                 Arrays.stream(TaskType.values())
                         .filter(t -> t.code().equals(approved.getTaskType()))
                         .findFirst()
                         .orElseThrow();
-        var linked =
+        SendResponse linked =
                 transactionResultRepository.linkedResult(
                         chatId,
                         draft,

@@ -11,7 +11,9 @@ import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.feature.transfer.support.BeneficiaryOptions;
 import io.marketplace.services.chat.model.api.*;
+import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.utils.Json;
+import io.marketplace.services.chat.utils.TimeUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,9 +21,6 @@ import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.DeserializationFeature;
 
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 
 @Component
@@ -33,7 +32,7 @@ public class ChatMapper {
         return ChatMessageEntity.builder()
                 .chatId(chatId)
                 .messageId(message.getMessageId())
-                .createdAt(Instant.parse(message.getCreatedAt()).toEpochMilli())
+                .createdAt(TimeUtils.toEpochMillis(message.getCreatedAt()))
                 .bodyJson(json.write(message))
                 .build();
     }
@@ -62,7 +61,7 @@ public class ChatMapper {
     public ChatMessage message(ChatMessageEntity row) {
         ChatMessage result = message(row.getBodyJson());
         result.setMessageId(row.getMessageId());
-        result.setCreatedAt(Instant.ofEpochMilli(row.getCreatedAt()).toString());
+        result.setCreatedAt(TimeUtils.toIsoUtc(row.getCreatedAt()));
         return result;
     }
 
@@ -145,7 +144,7 @@ public class ChatMapper {
                     .transferContent(d.reference())
                     .beneficiaryOptions(BeneficiaryOptions.copy(d.beneficiaryOptions()));
         }
-        var d = (TopupDraftState) value;
+        TopupDraftState d = (TopupDraftState) value;
         List<Long> options = d.amountOptions() == null ? List.of() : List.copyOf(d.amountOptions());
         Long defaultAmount =
                 d.defaultAmount() != null && options.contains(d.defaultAmount())
@@ -187,7 +186,7 @@ public class ChatMapper {
                     .reference(d.getTransferContent())
                     .build();
         }
-        var d = (TopupDraft) view;
+        TopupDraft d = (TopupDraft) view;
         return TopupDraftState.builder()
                 .draftId(d.getDraftId())
                 .version(d.getVersion())
@@ -217,8 +216,7 @@ public class ChatMapper {
                 amount,
                 result.completedAt() == null
                         ? null
-                        : OffsetDateTime.parse(result.completedAt())
-                                .withOffsetSameInstant(ZoneOffset.UTC));
+                        : TimeUtils.toUtcOffsetDateTime(result.completedAt()));
     }
 
     public static SourceAccount source(FundingAccount source) {

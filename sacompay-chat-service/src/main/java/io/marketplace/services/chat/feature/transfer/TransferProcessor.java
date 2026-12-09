@@ -45,8 +45,8 @@ public class TransferProcessor {
             MessageRequest input,
             TransferDraftState previous,
             UnderstandResponse ai) {
-        var accounts = bankInfoClient.accounts(customerId);
-        var draft =
+        List<FundingAccountOption> accounts = bankInfoClient.accounts(customerId);
+        TransferDraftState draft =
                 previous == null
                         ? TransferDraftState.builder()
                                 .draftId(Json.id())
@@ -70,8 +70,8 @@ public class TransferProcessor {
             throw ApiException.stale(messageService);
         }
         draftActions.validateChanges(changes, TaskType.TRANSFER);
-        var accounts = bankInfoClient.accounts(customerId);
-        var draft = previous.copy();
+        List<FundingAccountOption> accounts = bankInfoClient.accounts(customerId);
+        TransferDraftState draft = previous.copy();
         transferDraftUpdater.applyChanges(draft, changes, accounts);
 
         return resolve(customerId, draft, accounts, null);
@@ -93,18 +93,18 @@ public class TransferProcessor {
                         ? List.of()
                         : BeneficiaryOptions.matchingRecipients(saved, recipientText);
         if (recipients.size() == 1) {
-            var recipient = recipients.getFirst();
+            Recipient recipient = recipients.getFirst();
             draft.bank(bank(recipient.bank())).account(recipient.account());
         }
         draft.beneficiaryOptions(BeneficiaryOptions.forDraft(banking, saved, draft, recipients));
         draft.beneficiaryName(null);
         if (draft.bank() != null && draft.account() != null) {
-            var official = banking.lookup(draft.bankCode(), draft.account());
+            Recipient official = banking.lookup(draft.bankCode(), draft.account());
             if (official != null) {
                 draft.beneficiaryName(official.name());
             }
         }
-        var source =
+        FundingAccountOption source =
                 draft.sourceAccount() == null
                         ? null
                         : accounts.stream()
@@ -112,7 +112,7 @@ public class TransferProcessor {
                                 .findFirst()
                                 .orElse(null);
         draft.sourceAccount(source == null ? null : source.summary());
-        var missing = draft.missingFields();
+        List<String> missing = draft.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
             if (source == null) {

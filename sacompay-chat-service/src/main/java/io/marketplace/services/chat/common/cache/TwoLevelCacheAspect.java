@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.common.cache;
 
 import io.marketplace.services.chat.config.CachePolicyProperties;
+import io.marketplace.services.chat.config.CachePolicyProperties.Ttl;
 import io.marketplace.services.chat.config.CacheProperties;
 import io.marketplace.services.chat.service.cache.TwoLevelCacheService;
 import io.marketplace.services.chat.utils.Json;
@@ -19,7 +20,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.type.TypeFactory;
 
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
@@ -40,21 +43,21 @@ public class TwoLevelCacheAspect {
         if (!cacheProperties.enabled()) {
             return call.proceed();
         }
-        var method =
+        Method method =
                 AopUtils.getMostSpecificMethod(
                         ((MethodSignature) call.getSignature()).getMethod(),
                         call.getTarget().getClass());
         if (method.getReturnType() == void.class || spec.name().isBlank()) {
             throw new IllegalArgumentException("Cache requires a name and a return value");
         }
-        var context =
+        MethodBasedEvaluationContext context =
                 new MethodBasedEvaluationContext(
                         call.getTarget(), method, call.getArgs(), parameters);
         Object value = expressions.parseExpression(spec.key()).getValue(context);
         if (value == null) {
             throw new IllegalArgumentException("Cache key must not be null");
         }
-        var override = cachePolicyProperties.policies().get(spec.name());
+        Ttl override = cachePolicyProperties.policies().get(spec.name());
         Duration l1 =
                 ttl(
                         override == null ? null : override.l1Ttl(),
@@ -65,7 +68,7 @@ public class TwoLevelCacheAspect {
                         override == null ? null : override.l2Ttl(),
                         spec.l2Ttl(),
                         cacheProperties.l2Ttl());
-        var type =
+        JavaType type =
                 javaType(ResolvableType.forMethodReturnType(method, call.getTarget().getClass()));
         boolean optional = method.getReturnType() == Optional.class;
         if (optional) {
@@ -114,7 +117,7 @@ public class TwoLevelCacheAspect {
         if (raw == null) {
             throw new IllegalArgumentException("Cached methods require a resolved DTO return type");
         }
-        var factory = json.mapper.getTypeFactory();
+        TypeFactory factory = json.mapper.getTypeFactory();
         if (type.isArray()) {
             return factory.constructArrayType(javaType(type.getComponentType()));
         }

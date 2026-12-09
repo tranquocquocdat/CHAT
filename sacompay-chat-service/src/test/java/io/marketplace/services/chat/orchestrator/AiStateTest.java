@@ -13,14 +13,14 @@ import java.util.Locale;
 class AiStateTest {
     @Test
     void mapsEveryContractValueToItsEnumWithoutAcceptingUnknownValues() {
-        for (var value : AiRelation.values()) {
+        for (AiRelation value : AiRelation.values()) {
             assertThat(AiRelation.fromValue(value.name().toLowerCase(Locale.ROOT))).isSameAs(value);
         }
-        for (var value : AiChangeType.values()) {
+        for (AiChangeType value : AiChangeType.values()) {
             assertThat(AiChangeType.fromValue(value.name().toLowerCase(Locale.ROOT)))
                     .isSameAs(value);
         }
-        for (var value : AiImageStatus.values()) {
+        for (AiImageStatus value : AiImageStatus.values()) {
             assertThat(AiImageStatus.fromValue(value.name())).isSameAs(value);
         }
         assertThat(AiRelation.fromValue(null)).isNull();

@@ -13,16 +13,19 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 class InboundMessageContextTest {
     @Test
     void scopedProxyKeepsMessagesIsolatedBetweenRequests() {
-        try (var context = new AnnotationConfigWebApplicationContext()) {
+        try (AnnotationConfigWebApplicationContext context =
+                new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
             context.register(InboundMessageContext.class);
             context.refresh();
-            var proxy = context.getBean(InboundMessageContext.class);
-            var first = new ServletRequestAttributes(new MockHttpServletRequest());
-            var second = new ServletRequestAttributes(new MockHttpServletRequest());
+            InboundMessageContext proxy = context.getBean(InboundMessageContext.class);
+            ServletRequestAttributes first =
+                    new ServletRequestAttributes(new MockHttpServletRequest());
+            ServletRequestAttributes second =
+                    new ServletRequestAttributes(new MockHttpServletRequest());
             try {
                 RequestContextHolder.setRequestAttributes(first);
-                var inbound = new InboundMessage(null, "first-hash");
+                InboundMessage inbound = new InboundMessage(null, "first-hash");
                 proxy.set(inbound);
                 assertThat(proxy.get()).isSameAs(inbound);
                 RequestContextHolder.setRequestAttributes(second);

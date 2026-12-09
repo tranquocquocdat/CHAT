@@ -15,8 +15,10 @@ import io.marketplace.services.chat.utils.Json;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.InetSocketAddress;
@@ -26,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 class AiProviderConfigurationTest {
     @Test
     void storageIsDisabledByDefaultAndAcceptsExternalClientBean() {
-        var externalStorage = org.mockito.Mockito.mock(ImageStorageClient.class);
+        ImageStorageClient externalStorage = org.mockito.Mockito.mock(ImageStorageClient.class);
         context()
                 .withPropertyValues(
                         "chat.ai.azure.key=test",
@@ -61,7 +63,7 @@ class AiProviderConfigurationTest {
                 .withInitializer(
                         ctx -> {
                             try {
-                                var source =
+                                PropertySource<?> source =
                                         new YamlPropertySourceLoader()
                                                 .load(
                                                         "application",
@@ -98,13 +100,13 @@ class AiProviderConfigurationTest {
     @Test
     void azureSendsBusinessContractAndInternalKey() throws Exception {
         for (String provider : List.of("azure")) {
-            var path = new AtomicReference<String>();
-            var key = new AtomicReference<String>();
-            var requestId = new AtomicReference<String>();
-            var contentType = new AtomicReference<String>();
-            var text = new AtomicReference<String>();
-            var mapper = new ObjectMapper();
-            var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            AtomicReference<String> path = new AtomicReference<String>();
+            AtomicReference<String> key = new AtomicReference<String>();
+            AtomicReference<String> requestId = new AtomicReference<String>();
+            AtomicReference<String> contentType = new AtomicReference<String>();
+            AtomicReference<String> text = new AtomicReference<String>();
+            ObjectMapper mapper = new ObjectMapper();
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext(
                     "/",
                     exchange -> {
@@ -112,8 +114,8 @@ class AiProviderConfigurationTest {
                         key.set(exchange.getRequestHeaders().getFirst("X-Internal-Key"));
                         requestId.set(exchange.getRequestHeaders().getFirst("X-Request-Id"));
                         contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
-                        var request = mapper.readTree(exchange.getRequestBody());
-                        text.set(request.path("message").path("text").asText());
+                        JsonNode request = mapper.readTree(exchange.getRequestBody());
+                        text.set(request.path("message").path("text").asString());
                         String response =
                                 "{\"schema_version\":1,\"request_id\":\"config-test\",\"intent\":\"unknown\",\"relation\":\"other\",\"change_type\":\"none\",\"language\":\"vi\",\"fields\":{},\"meta\":{\"prompt_version\":\"test\"}}";
                         byte[] bytes = mapper.writeValueAsBytes(mapper.readTree(response));
@@ -135,7 +137,7 @@ class AiProviderConfigurationTest {
                         .run(
                                 ctx -> {
                                     assertThat(ctx).hasNotFailed();
-                                    var payload =
+                                    UnderstandRequest payload =
                                             new UnderstandRequest(
                                                     1,
                                                     "config-test",

@@ -15,17 +15,17 @@ class DraftCompletenessTest {
 
     @Test
     void transferChecksTheMergedDraftAndRequiresLookupNameOnlyAfterBankAndAccount() {
-        var empty = TransferDraftState.builder().build();
+        TransferDraftState empty = TransferDraftState.builder().build();
         assertThat(empty.missingFields())
                 .containsExactly("bank", "account_no", "amount", "source_account");
-        var draft =
+        TransferDraftState draft =
                 TransferDraftState.builder()
                         .bank(bank)
                         .account("0012345678")
                         .sourceAccount(source)
                         .amount(500000L)
                         .build();
-        var unresolved = draft;
+        TransferDraftState unresolved = draft;
         assertThat(unresolved.lookupFailed()).isTrue();
         assertThat(unresolved.missingFields()).containsExactly("beneficiary_name");
         draft.amount(null);
@@ -39,10 +39,10 @@ class DraftCompletenessTest {
 
     @Test
     void topupSeparatesPhoneProviderAmountAndSourceFromComputedFeeAndTotal() {
-        var empty = TopupDraftState.builder().build();
+        TopupDraftState empty = TopupDraftState.builder().build();
         assertThat(empty.missingFields())
                 .containsExactly("phone_number", "amount", "source_account");
-        var unknownProvider =
+        TopupDraftState unknownProvider =
                 TopupDraftState.builder()
                         .sourceAccount(source)
                         .phoneNumber("0951234567")
@@ -50,7 +50,7 @@ class DraftCompletenessTest {
                         .totalAmount(50000L)
                         .build();
         assertThat(unknownProvider.missingFields()).containsExactly("provider_code");
-        var complete =
+        TopupDraftState complete =
                 TopupDraftState.builder()
                         .sourceAccount(source)
                         .phoneNumber("0981234567")

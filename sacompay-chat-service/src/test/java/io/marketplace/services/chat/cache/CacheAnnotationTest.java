@@ -63,7 +63,7 @@ class CacheAnnotationTest {
         context(true)
                 .run(
                         ctx -> {
-                            var reader = ctx.getBean(Reader.class);
+                            Reader reader = ctx.getBean(Reader.class);
                             assertThat(reader.typedKey("1")).isEqualTo("String:1");
                             assertThat(reader.typedKey(1)).isEqualTo("Integer:1");
                             assertThat(reader.typedKey("1")).isEqualTo("String:1");
@@ -99,7 +99,7 @@ class CacheAnnotationTest {
                 .run(
                         ctx -> {
                             assertThat(ctx).hasNotFailed();
-                            var reader = ctx.getBean(Reader.class);
+                            Reader reader = ctx.getBean(Reader.class);
                             assertThat(reader.read("a")).containsExactly(new Item("a"));
                             assertThat(reader.read("a")).containsExactly(new Item("a"));
                             assertThat(reader.read("b")).containsExactly(new Item("b"));

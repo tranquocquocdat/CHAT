@@ -13,7 +13,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 class FreshSchemaTest {
     SpringLiquibase migration(DriverManagerDataSource db) {
-        var lb = new SpringLiquibase();
+        SpringLiquibase lb = new SpringLiquibase();
         lb.setDataSource(db);
         lb.setChangeLog("classpath:db/liquibase/changelog/oracle/liquibase-changelog.xml");
         return lb;
@@ -21,16 +21,16 @@ class FreshSchemaTest {
 
     @Test
     void customerRenamePreservesExistingRowsAndAllowsLoginUserName() throws Exception {
-        var db =
+        DriverManagerDataSource db =
                 new DriverManagerDataSource(
                         "jdbc:h2:mem:rename-" + Json.id() + ";MODE=Oracle;DB_CLOSE_DELAY=-1",
                         "sa",
                         "");
-        var initial = new SpringLiquibase();
+        SpringLiquibase initial = new SpringLiquibase();
         initial.setDataSource(db);
         initial.setChangeLog("classpath:db/liquibase/changelog/oracle/0001-initialize-schema.xml");
         initial.afterPropertiesSet();
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,owner_id,state) VALUES('existing','customer-123','ACTIVE')");
         migration(db).afterPropertiesSet();
@@ -61,13 +61,13 @@ class FreshSchemaTest {
 
     @Test
     void freshBaselineCreatesCurrentSchemaAndIsRepeatable() throws Exception {
-        var db =
+        DriverManagerDataSource db =
                 new DriverManagerDataSource(
                         "jdbc:h2:mem:fresh-" + Json.id() + ";MODE=Oracle;DB_CLOSE_DELAY=-1",
                         "sa",
                         "");
         migration(db).afterPropertiesSet();
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.update(
                 "INSERT INTO chat_session(chat_id,customer_id,state) VALUES('c','owner','ACTIVE')");
         jdbc.update(
@@ -105,12 +105,12 @@ class FreshSchemaTest {
 
     @Test
     void existingTablesAreRejectedWithoutAdoptionOrDataChanges() throws Exception {
-        var db =
+        DriverManagerDataSource db =
                 new DriverManagerDataSource(
                         "jdbc:h2:mem:existing-" + Json.id() + ";MODE=Oracle;DB_CLOSE_DELAY=-1",
                         "sa",
                         "");
-        var jdbc = new JdbcTemplate(db);
+        JdbcTemplate jdbc = new JdbcTemplate(db);
         jdbc.execute("CREATE TABLE chat_session(chat_id VARCHAR(64))");
         jdbc.update("INSERT INTO chat_session VALUES('keep')");
         assertThatThrownBy(() -> migration(db).afterPropertiesSet()).isInstanceOf(Exception.class);

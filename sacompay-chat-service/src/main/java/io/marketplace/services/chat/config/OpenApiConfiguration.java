@@ -29,7 +29,7 @@ public class OpenApiConfiguration {
             @Value("${api.iconName}") String icon,
             @Value("${api.tags}") String tags,
             @Value("${is.api}") boolean api) {
-        var info =
+        Info info =
                 new Info()
                         .title(name)
                         .version(version)
@@ -71,7 +71,7 @@ public class OpenApiConfiguration {
                 Boolean.TRUE.equals(schema.getNullable())
                         || schema.getTypes() != null && schema.getTypes().contains("null");
         if (nullable && (schema.get$ref() != null || schema.getOneOf() != null)) {
-            var value = new Schema<>();
+            Schema<Object> value = new Schema<>();
             value.set$ref(schema.get$ref());
             value.setOneOf(schema.getOneOf());
             schema.set$ref(null);
@@ -79,7 +79,7 @@ public class OpenApiConfiguration {
             schema.setType(null);
             schema.setTypes(null);
             schema.setNullable(null);
-            var nullValue = new Schema<>();
+            Schema<Object> nullValue = new Schema<>();
             nullValue.setTypes(Set.of("null"));
             schema.setAnyOf(List.of(value, nullValue));
         }

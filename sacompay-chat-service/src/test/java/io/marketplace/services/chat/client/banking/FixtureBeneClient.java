@@ -9,7 +9,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import tools.jackson.databind.JsonNode;
+
 import java.util.*;
+import java.util.ArrayList;
 
 /** Bene adapter: saved recipients only, never a substitute for official name inquiry. */
 @Component
@@ -30,8 +33,8 @@ public class FixtureBeneClient {
     }
 
     public List<Beneficiary> beneficiaries(String customerId) {
-        var result = new ArrayList<Beneficiary>();
-        for (var node : http.list(MockBankingContract.BENEFICIARIES_QUERY, customerId)) {
+        ArrayList<Beneficiary> result = new ArrayList<Beneficiary>();
+        for (JsonNode node : http.list(MockBankingContract.BENEFICIARIES_QUERY, customerId)) {
             result.add(BeneficiaryResponse.read(node).toBeneficiary());
         }
         return List.copyOf(result);

@@ -9,7 +9,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import tools.jackson.databind.JsonNode;
+
 import java.util.*;
+import java.util.ArrayList;
 
 /** BankInfo adapter using the existing mock contract until the real contract is supplied. */
 @Component
@@ -30,9 +33,9 @@ public class FixtureBankInfoClient {
     }
 
     public List<FundingAccountOption> accounts(String customerId) {
-        var result = new ArrayList<FundingAccountOption>();
-        for (var node : http.list(MockBankingContract.ACCOUNTS_QUERY, customerId)) {
-            var item = AccountResponse.read(node);
+        ArrayList<FundingAccountOption> result = new ArrayList<FundingAccountOption>();
+        for (JsonNode node : http.list(MockBankingContract.ACCOUNTS_QUERY, customerId)) {
+            AccountResponse item = AccountResponse.read(node);
             result.add(item.toAccount());
         }
         return List.copyOf(result);

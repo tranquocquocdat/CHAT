@@ -2,6 +2,7 @@ package io.marketplace.services.chat.orchestrator.handler;
 
 import io.marketplace.services.chat.common.i18n.MessageService;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
+import io.marketplace.services.chat.orchestrator.ConversationDecision;
 import io.marketplace.services.chat.orchestrator.intent.IntentContext;
 
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,7 @@ public class DraftLifecycleHandler {
     private final MessageService messageService;
 
     public ProcessedTurn handle(IntentContext context) {
-        var decision = context.decision();
+        ConversationDecision decision = context.decision();
         String text = messageService.getMessage(decision.replyKey());
         return switch (decision.action()) {
             case KEEP_DRAFT ->

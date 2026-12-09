@@ -10,6 +10,8 @@ import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.client.banking.response.Beneficiary;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.client.banking.response.Recipient;
+import io.marketplace.services.chat.common.i18n.MessageService;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.topup.TopupDraftUpdater;
 import io.marketplace.services.chat.feature.topup.TopupProcessor;
@@ -25,13 +27,14 @@ import io.marketplace.services.chat.utils.Json;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 class DirectBankingClientsTest {
     @Test
     void matchingAndOptionsShareOneBeneficiarySnapshotPerTurn() {
-        var directory = new Fixtures("legacy");
-        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        Fixtures directory = new Fixtures("legacy");
+        AtomicInteger reads = new AtomicInteger();
         BankInfoClient accounts =
                 customer -> List.of(new FundingAccountOption("source", "Account", 1000000));
         BeneClient bene =
@@ -39,8 +42,8 @@ class DirectBankingClientsTest {
                     reads.incrementAndGet();
                     return List.of();
                 };
-        var messages = TestServices.messages();
-        var processor =
+        MessageService messages = TestServices.messages();
+        TransferProcessor processor =
                 new TransferProcessor(
                         directory,
                         accounts,
@@ -49,7 +52,7 @@ class DirectBankingClientsTest {
                         new DraftActions(messages),
                         new TransferDraftUpdater(directory),
                         new TransferReplyComposer(messages));
-        var response =
+        UnderstandResponse response =
                 UnderstandResponse.builder()
                         .fields(
                                 AiResponseCandidateFields.builder()
@@ -59,7 +62,7 @@ class DirectBankingClientsTest {
                                                                 500000L, "500k", "text")))
                                         .build())
                         .build();
-        var result =
+        ProcessedTurn result =
                 processor.process(
                         "customer",
                         new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT)
@@ -72,9 +75,9 @@ class DirectBankingClientsTest {
 
     @Test
     void transferConsumesAccountAndBeneDtosDirectlyWithTheAuthenticatedCustomer() {
-        var directory = new Fixtures("legacy");
-        var accountOwner = new AtomicReference<String>();
-        var beneOwner = new AtomicReference<String>();
+        Fixtures directory = new Fixtures("legacy");
+        AtomicReference<String> accountOwner = new AtomicReference<String>();
+        AtomicReference<String> beneOwner = new AtomicReference<String>();
         BankInfoClient accounts =
                 customer -> {
                     accountOwner.set(customer);
@@ -89,8 +92,8 @@ class DirectBankingClientsTest {
                             new Beneficiary(
                                     "Chosen", new Recipient("970436", "0123456789", "Saved name")));
                 };
-        var messages = TestServices.messages();
-        var processor =
+        MessageService messages = TestServices.messages();
+        TransferProcessor processor =
                 new TransferProcessor(
                         directory,
                         accounts,
@@ -99,7 +102,7 @@ class DirectBankingClientsTest {
                         new DraftActions(messages),
                         new TransferDraftUpdater(directory),
                         new TransferReplyComposer(messages));
-        var response =
+        UnderstandResponse response =
                 UnderstandResponse.builder()
                         .fields(
                                 AiResponseCandidateFields.builder()
@@ -109,8 +112,9 @@ class DirectBankingClientsTest {
                                                                 500000L, "500k", "text")))
                                         .build())
                         .build();
-        var input = new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT).text("Chosen 500k");
-        var draft =
+        MessageRequest input =
+                new MessageRequest(Json.id(), MessageRequest.TypeEnum.TEXT).text("Chosen 500k");
+        TransferDraftState draft =
                 (TransferDraftState) processor.process("customer", input, null, response).draft();
         assertThat(accountOwner.get()).isEqualTo("customer");
         assertThat(beneOwner.get()).isEqualTo("customer");
@@ -122,11 +126,11 @@ class DirectBankingClientsTest {
 
     @Test
     void topupUsesTheDirectAccountBalanceInsteadOfAnAggregatedFixtureBalance() {
-        var directory = new Fixtures("legacy");
+        Fixtures directory = new Fixtures("legacy");
         BankInfoClient accounts =
                 customer -> List.of(new FundingAccountOption("external-source", "External", 0));
-        var messages = TestServices.messages();
-        var processor =
+        MessageService messages = TestServices.messages();
+        TopupProcessor processor =
                 new TopupProcessor(
                         directory,
                         accounts,
@@ -134,7 +138,7 @@ class DirectBankingClientsTest {
                         new DraftActions(messages),
                         new TopupDraftUpdater(),
                         new TopupReplyComposer(messages));
-        var response =
+        UnderstandResponse response =
                 UnderstandResponse.builder()
                         .fields(
                                 AiResponseCandidateFields.builder()
@@ -150,7 +154,7 @@ class DirectBankingClientsTest {
                                                                 100000L, "100k", "text")))
                                         .build())
                         .build();
-        var draft =
+        TopupDraftState draft =
                 (TopupDraftState)
                         processor
                                 .process(

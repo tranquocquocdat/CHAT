@@ -10,18 +10,24 @@ import io.marketplace.services.chat.client.transaction.response.component.Transa
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.entity.TaskDraftEntity;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.mapper.ChatMapper;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.DraftChanges;
+import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.EditDraftRequest;
 import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.model.api.SendResponse;
+import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.repository.ChatRepository;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
 import io.marketplace.services.chat.repository.ChatTurnRepository;
+import io.marketplace.services.chat.repository.ChatTurnRepository.StartedTurn;
 import io.marketplace.services.chat.repository.TaskDraftJpaRepository;
 import io.marketplace.services.chat.repository.TransactionResultRepository;
 import io.marketplace.services.chat.service.DraftEditService;
@@ -31,6 +37,7 @@ import io.marketplace.services.chat.utils.Json;
 import jakarta.persistence.EntityManagerFactory;
 
 import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,7 +51,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 @SpringBootTest(
         properties = {
@@ -57,8 +66,8 @@ class DraftLifecycleTest {
     @Test
     void resultCommitDoesNotReloadHistoricalMessages() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
-        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         boolean enabled = statistics.isStatisticsEnabled();
         statistics.setStatisticsEnabled(true);
         when(lookup.lookup(TaskType.TRANSFER, "tx-read-once"))
@@ -77,13 +86,13 @@ class DraftLifecycleTest {
                                     "2026-12-02T13:00:00+07:00");
                         });
         try {
-            var response =
+            SendResponse response =
                     results.sync(
                             chat,
                             id,
                             "owner",
                             new UpdateDraftResultRequest(Json.id(), 1, "tx-read-once"));
-            var result = response.getMessages().getFirst();
+            ChatMessage result = response.getMessages().getFirst();
             assertThat(result.getRole()).isEqualTo(RoleEnum.TRANSFER_SYSTEM);
             assertThat(result.getTransaction().getAmount()).isEqualTo(500000L);
             assertThat(result.getTransaction().getCompletedAt().toString())
@@ -102,7 +111,7 @@ class DraftLifecycleTest {
     @Test
     void resultUsesTheExecutedVersionWhenTheDraftIsEditedDuringLookup() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(TaskType.TRANSFER, "tx-edited-during-lookup"))
                 .thenAnswer(
                         invocation -> {
@@ -120,25 +129,25 @@ class DraftLifecycleTest {
                                     null);
                         });
 
-        var response =
+        SendResponse response =
                 results.sync(
                         chat,
                         id,
                         "owner",
                         new UpdateDraftResultRequest(Json.id(), 1, "tx-edited-during-lookup"));
-        var receipt = response.getMessages().getFirst().getTransaction();
+        TransactionReceipt receipt = response.getMessages().getFirst().getTransaction();
         assertThat(receipt.getExecutedVersion()).isEqualTo(1);
         assertThat(receipt.getAmount()).isEqualTo(500000L);
-        var saved = drafts.findById(id).orElseThrow();
+        TaskDraftEntity saved = drafts.findById(id).orElseThrow();
         assertThat(saved.getVersion()).isEqualTo(3);
         assertThat(json.node(saved.getBodyJson()).path("amount").asLong()).isEqualTo(500000L);
-        assertThat(json.node(saved.getBodyJson()).path("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(json.node(saved.getBodyJson()).path("status").asString()).isEqualTo("SUCCEEDED");
     }
 
     @Test
     void generatedResultPreservesExactReplayWithAnUpstreamTimezoneOffset() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -147,8 +156,9 @@ class DraftLifecycleTest {
                                 TransactionDetails.from(approved),
                                 "SUCCEEDED",
                                 "2026-12-02T13:00:00+07:00"));
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "official-offset");
-        var response = results.sync(chat, id, "owner", request);
+        UpdateDraftResultRequest request =
+                new UpdateDraftResultRequest(Json.id(), 1, "official-offset");
+        SendResponse response = results.sync(chat, id, "owner", request);
         assertThat(json.node(json.write(results.sync(chat, id, "owner", request))))
                 .isEqualTo(json.node(json.write(response)));
         assertThat(repository.history(chat, "owner", 100, null).getItems().getLast())
@@ -158,7 +168,7 @@ class DraftLifecycleTest {
     @Test
     void topupResultHasItsOwnSystemRoleAndSurvivesHistoryAndRetry() {
         String id = Json.id(), chat = repository.open("owner", "0901234567").getChatId();
-        var start =
+        StartedTurn start =
                 chatTurnRepository.start(
                         chat,
                         "owner",
@@ -167,7 +177,7 @@ class DraftLifecycleTest {
                                 .language(null)
                                 .image(null),
                         Json.id());
-        var draft =
+        TopupDraftState draft =
                 TopupDraftState.builder()
                         .draftId(id)
                         .phoneNumber("0981234567")
@@ -178,10 +188,11 @@ class DraftLifecycleTest {
                         .build();
         chatTurnRepository.finish(
                 chat, "owner", start, ProcessedTurn.builder().draft(draft).text("Review").build());
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        UpdateDraftResultRequest request =
+                new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
         verifiedResult(chat, id, "owner", request.getTransactionId());
-        var response = results.sync(chat, id, "owner", request);
-        var message = response.getMessages().getFirst();
+        SendResponse response = results.sync(chat, id, "owner", request);
+        ChatMessage message = response.getMessages().getFirst();
         assertThat(message.getRole().name()).isEqualTo("TOPUP_SYSTEM");
         assertThat(message.getTransaction().getTaskType().getValue()).isEqualTo("mobile.topup");
         assertThat(message.getTransaction().getStatus().getValue()).isEqualTo("SUCCEEDED");
@@ -196,7 +207,8 @@ class DraftLifecycleTest {
     @Test
     void resultHttpReturnsAndHistoryRetainsTheSystemRole() throws Exception {
         String id = Json.id(), chat = seed("demo-alice", id);
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        UpdateDraftResultRequest request =
+                new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
         verifiedResult(chat, id, "demo-alice", request.getTransactionId());
         mvc.perform(
                         MockMvcRequestBuilders.post(
@@ -243,9 +255,10 @@ class DraftLifecycleTest {
     @Test
     void trustedResultWithDemoPrefixedIdIsPersistedAsTransferSystem() {
         String id = Json.id(), chat = seed("owner", id);
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
+        UpdateDraftResultRequest request =
+                new UpdateDraftResultRequest(Json.id(), 1, "DEMO-" + Json.id());
         verifiedResult(chat, id, "owner", request.getTransactionId());
-        var response = results.sync(chat, id, "owner", request);
+        SendResponse response = results.sync(chat, id, "owner", request);
         assertThat(response.getMessages().getFirst().getRole().name()).isEqualTo("TRANSFER_SYSTEM");
         assertThat(
                         json.node(json.write(response))
@@ -277,7 +290,7 @@ class DraftLifecycleTest {
     @Test
     void generatedConstraintsRejectInvalidDraftValuesBeforeAnyUpdate() throws Exception {
         String id = Json.id(), chat = seed("demo-alice", id);
-        for (var changes :
+        for (DraftChanges changes :
                 List.of(
                         new DraftChanges().amount(0L),
                         new DraftChanges().amount(1000000000000L),
@@ -305,7 +318,7 @@ class DraftLifecycleTest {
     @Test
     void patchHttpContractIsStrictAndReturnsOnlySami() throws Exception {
         String id = Json.id(), chat = seed("demo-alice", id);
-        var request =
+        EditDraftRequest request =
                 new EditDraftRequest(
                         Json.id(),
                         1,
@@ -349,9 +362,9 @@ class DraftLifecycleTest {
     @Test
     void lateResultUsesApprovedVersionAndPreservesNewerActiveDraft() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         String next = Json.id();
-        var start =
+        StartedTurn start =
                 chatTurnRepository.start(
                         chat,
                         "owner",
@@ -377,7 +390,7 @@ class DraftLifecycleTest {
                                 TransactionDetails.from(approved),
                                 "FAILED",
                                 null));
-        var response =
+        SendResponse response =
                 results.sync(
                         chat, id, "owner", new UpdateDraftResultRequest(Json.id(), 1, "tx-late"));
         assertThat(response.getMessages().getFirst().getTransaction().getDraftId()).isEqualTo(id);
@@ -387,14 +400,14 @@ class DraftLifecycleTest {
         assertThat(
                         json.node(drafts.findById(id).orElseThrow().getBodyJson())
                                 .path("status")
-                                .asText())
+                                .asString())
                 .isEqualTo("FAILED");
     }
 
     @Test
     void verifiedCallbackCanCompleteAClosedSessionWithoutReopeningIt() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         repository.close(chat, "owner");
         when(lookup.lookup(any(), any()))
                 .thenReturn(
@@ -404,7 +417,7 @@ class DraftLifecycleTest {
                                 TransactionDetails.from(approved),
                                 "SUCCEEDED",
                                 null));
-        var response =
+        SendResponse response =
                 results.sync(
                         chat, id, "owner", new UpdateDraftResultRequest(Json.id(), 1, "tx-closed"));
         assertThat(response.getMessages().getFirst().getDraft()).isNull();
@@ -414,8 +427,8 @@ class DraftLifecycleTest {
     @Test
     void nonfinalOrMismatchedResultsWriteNothingAndRemainRetryable() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "tx-pending");
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        UpdateDraftResultRequest request = new UpdateDraftResultRequest(Json.id(), 1, "tx-pending");
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -461,7 +474,7 @@ class DraftLifecycleTest {
     @Test
     void concurrentCallbacksCreateExactlyOneResultMessage() throws Exception {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -470,8 +483,8 @@ class DraftLifecycleTest {
                                 TransactionDetails.from(approved),
                                 "SUCCEEDED",
                                 null));
-        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            var one =
+        try (ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<SendResponse> one =
                     workers.submit(
                             () ->
                                     results.sync(
@@ -480,7 +493,7 @@ class DraftLifecycleTest {
                                             "owner",
                                             new UpdateDraftResultRequest(
                                                     Json.id(), 1, "tx-concurrent")));
-            var two =
+            Future<SendResponse> two =
                     workers.submit(
                             () ->
                                     results.sync(
@@ -527,7 +540,7 @@ class DraftLifecycleTest {
     @Test
     void verifiedResultIsFinalReplayedAndVisibleInHistory() {
         String id = Json.id(), chat = seed("owner", id);
-        var approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, "owner", id, 1);
         when(lookup.lookup(any(), any()))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -536,8 +549,8 @@ class DraftLifecycleTest {
                                 TransactionDetails.from(approved),
                                 "SUCCEEDED",
                                 null));
-        var request = new UpdateDraftResultRequest(Json.id(), 1, "tx-final");
-        var response = results.sync(chat, id, "owner", request);
+        UpdateDraftResultRequest request = new UpdateDraftResultRequest(Json.id(), 1, "tx-final");
+        SendResponse response = results.sync(chat, id, "owner", request);
         assertThat(response.getMessages()).hasSize(1);
         assertThat(response.getMessages().getFirst().getDraft()).isNull();
         assertThat(response.getMessages().getFirst().getTransaction().getStatus().getValue())
@@ -556,7 +569,7 @@ class DraftLifecycleTest {
     }
 
     private void verifiedResult(String chat, String draft, String owner, String transactionId) {
-        var approved = transactionResultRepository.executedSnapshot(chat, owner, draft, 1);
+        DraftView approved = transactionResultRepository.executedSnapshot(chat, owner, draft, 1);
         when(lookup.lookup(any(), eq(transactionId)))
                 .thenReturn(
                         new VerifiedTransactionResult(
@@ -569,7 +582,7 @@ class DraftLifecycleTest {
 
     private String seed(String owner, String id) {
         String chat = repository.open(owner, "0901234567").getChatId();
-        var start =
+        StartedTurn start =
                 chatTurnRepository.start(
                         chat,
                         owner,
@@ -578,7 +591,7 @@ class DraftLifecycleTest {
                                 .language(null)
                                 .image(null),
                         Json.id());
-        var draft =
+        TransferDraftState draft =
                 TransferDraftState.builder()
                         .draftId(id)
                         .amount(500000L)
@@ -592,7 +605,7 @@ class DraftLifecycleTest {
     @Test
     void editCreatesOnlySamiAndReplaysBeforeCheckingVersion() {
         String id = Json.id(), chat = seed("demo-alice", id);
-        var request =
+        EditDraftRequest request =
                 new EditDraftRequest(
                         Json.id(),
                         1,
@@ -603,7 +616,7 @@ class DraftLifecycleTest {
                                 .reference(null)
                                 .sourceAccountRef(null)
                                 .phoneNumber(null));
-        var response = edits.edit(chat, id, "demo-alice", request);
+        SendResponse response = edits.edit(chat, id, "demo-alice", request);
         assertThat(response.getMessages()).hasSize(1);
         assertThat(response.getMessages().getFirst().getRole()).isEqualTo(RoleEnum.SAMI);
         assertThat(ChatMapper.version(response.getMessages().getFirst().getDraft())).isEqualTo(2);

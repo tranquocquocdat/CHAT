@@ -10,6 +10,8 @@ import tools.jackson.databind.JsonNode;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
@@ -41,7 +43,7 @@ final class BankingHttp {
             throw new BankingFailure("Missing banking customerId");
         }
         try {
-            var request =
+            HttpRequest request =
                     HttpRequest.newBuilder(
                                     URI.create(
                                             baseUrl
@@ -54,11 +56,12 @@ final class BankingHttp {
                             .header("Accept", "application/json")
                             .GET()
                             .build();
-            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response =
+                    http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 throw new BankingFailure("Banking HTTP " + response.statusCode());
             }
-            var data = json.node(response.body()).path("data");
+            JsonNode data = json.node(response.body()).path("data");
             if (!data.isArray()) {
                 throw new BankingFailure("Invalid banking list");
             }

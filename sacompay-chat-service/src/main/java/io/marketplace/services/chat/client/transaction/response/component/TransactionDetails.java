@@ -34,7 +34,7 @@ public record TransactionDetails(
                     .reference(d.getTransferContent())
                     .build();
         }
-        var d = (TopupDraft) snapshot;
+        TopupDraft d = (TopupDraft) snapshot;
         return TransactionDetails.builder()
                 .draftId(d.getDraftId())
                 .executedVersion(d.getVersion())

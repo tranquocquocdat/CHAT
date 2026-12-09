@@ -73,13 +73,13 @@ class ConversationDecisionResolverTest {
 
     @Test
     void continuationWithoutDraftOrAnyNewDataAsksForClarification() {
-        var analysis =
+        UnderstandResponse analysis =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
                         .change_type("correction")
                         .build();
-        var decision =
+        ConversationDecision decision =
                 resolver.resolve(
                         TaskType.TRANSFER, IntentContext.builder().analysis(analysis).build());
         assertThat(decision.action()).isEqualTo(ConversationAction.KEEP_DRAFT);
@@ -88,7 +88,7 @@ class ConversationDecisionResolverTest {
 
     @Test
     void continuationCanStartFromPhoneQrOrBankResolutionWithoutAnAmount() {
-        var phone =
+        UnderstandResponse phone =
                 UnderstandResponse.builder()
                         .intent("mobile.topup")
                         .relation("continue")
@@ -110,20 +110,20 @@ class ConversationDecisionResolverTest {
                                 .action())
                 .isEqualTo(ConversationAction.CREATE_DRAFT);
 
-        var image =
+        AiResponseImage image =
                 AiResponseImage.builder()
                         .status("OK")
                         .qrStatus("qr_decoded")
                         .qrTransfer(AiResponseQrTransfer.builder().accountNo("0123456789").build())
                         .build();
-        var qr =
+        UnderstandResponse qr =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
                         .change_type("fill")
                         .image(image)
                         .build();
-        var input =
+        MessageRequest input =
                 new MessageRequest("id", MessageRequest.TypeEnum.IMAGE)
                         .image(new ImageInput(ImageInput.MediaTypeEnum.IMAGE_PNG, "image"));
         assertThat(
@@ -139,13 +139,13 @@ class ConversationDecisionResolverTest {
                                 .action())
                 .isEqualTo(ConversationAction.KEEP_DRAFT);
 
-        var resolved =
+        AiResponseBankResolution resolved =
                 AiResponseBankResolution.builder()
                         .status("resolved")
                         .bankCode("970436")
                         .account_no("0123456789")
                         .build();
-        var bank =
+        UnderstandResponse bank =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
@@ -158,7 +158,7 @@ class ConversationDecisionResolverTest {
                                         IntentContext.builder().analysis(bank).build())
                                 .action())
                 .isEqualTo(ConversationAction.CREATE_DRAFT);
-        var empty =
+        UnderstandResponse empty =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
@@ -179,13 +179,13 @@ class ConversationDecisionResolverTest {
 
     @Test
     void cancellationWithoutDraftDoesNotClaimThatItCancelledOne() {
-        var analysis =
+        UnderstandResponse analysis =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
                         .change_type("cancel")
                         .build();
-        var decision =
+        ConversationDecision decision =
                 resolver.resolve(
                         TaskType.TRANSFER, IntentContext.builder().analysis(analysis).build());
         assertThat(decision.action()).isEqualTo(ConversationAction.KEEP_DRAFT);
@@ -194,7 +194,7 @@ class ConversationDecisionResolverTest {
 
     private void assertDecision(
             TaskDraft draft, String relation, String change, ConversationAction expected) {
-        var analysis =
+        UnderstandResponse analysis =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation(relation)
@@ -207,7 +207,7 @@ class ConversationDecisionResolverTest {
                                                                 500000L, "500k", "text")))
                                         .build())
                         .build();
-        var decision =
+        ConversationDecision decision =
                 resolver.resolve(
                         TaskType.TRANSFER,
                         IntentContext.builder().previousDraft(draft).analysis(analysis).build());

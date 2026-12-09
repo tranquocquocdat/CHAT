@@ -20,7 +20,7 @@ public final class TestServices {
     private TestServices() {}
 
     public static MessageService messages() {
-        var source = new ResourceBundleMessageSource();
+        ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasename("messages");
         source.setDefaultEncoding("UTF-8");
         source.setFallbackToSystemLocale(false);
@@ -33,7 +33,7 @@ public final class TestServices {
     }
 
     public static TransferProcessor transferProcessor(Fixtures banking) {
-        var messages = messages();
+        MessageService messages = messages();
         return new TransferProcessor(
                 banking,
                 banking,
@@ -45,7 +45,7 @@ public final class TestServices {
     }
 
     public static TopupProcessor topupProcessor(Fixtures banking) {
-        var messages = messages();
+        MessageService messages = messages();
         return new TopupProcessor(
                 banking,
                 banking,

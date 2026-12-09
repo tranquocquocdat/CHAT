@@ -11,11 +11,15 @@ import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
 
+import jakarta.validation.ValidatorFactory;
+
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 class SacompayFixturesTest {
     final Fixtures fixtures = new Fixtures();
@@ -23,7 +27,7 @@ class SacompayFixturesTest {
 
     ProcessedTurn text(String owner, String message, Map<String, Object> fields) {
         try {
-            var ai =
+            UnderstandResponse ai =
                     json.mapper.readValue(
                             json.write(
                                     Map.of(
@@ -63,12 +67,12 @@ class SacompayFixturesTest {
     }
 
     private List<Map<String, Object>> resolutions(Map<String, Object> fields) {
-        var banks = (List<Map<String, Object>>) fields.get("bank");
-        var accounts = (List<Map<String, Object>>) fields.get("account_no");
+        List<Map<String, Object>> banks = (List<Map<String, Object>>) fields.get("bank");
+        List<Map<String, Object>> accounts = (List<Map<String, Object>>) fields.get("account_no");
         if (banks == null || accounts == null) {
             return List.of();
         }
-        var code = fixtures.bankCode((String) banks.getFirst().get("value"));
+        String code = fixtures.bankCode((String) banks.getFirst().get("value"));
         return code == null
                 ? List.of()
                 : List.of(
@@ -83,8 +87,8 @@ class SacompayFixturesTest {
 
     @Test
     void motherUsesSavedBankButOfficialNameFromInquiry() {
-        var result = text("demo-alice", "Chuyển mẹ tiền chợ", Map.of());
-        var draft = (TransferDraftState) result.draft();
+        ProcessedTurn result = text("demo-alice", "Chuyển mẹ tiền chợ", Map.of());
+        TransferDraftState draft = (TransferDraftState) result.draft();
         assertThat(draft.bankCode()).isEqualTo("970415");
         assertThat(draft.account()).isEqualTo("107870001234");
         assertThat(draft.beneficiaryName()).isEqualTo("NGUYEN THI MAI");
@@ -111,8 +115,8 @@ class SacompayFixturesTest {
     @Test
     void everySupportedBankCodeCopiedFromTheDirectoryResolvesToItsBin() {
         for (String dataset : List.of("legacy", "sacompay")) {
-            var selected = new Fixtures(dataset);
-            for (var bank : selected.demoCatalog("demo-alice").getBanks()) {
+            Fixtures selected = new Fixtures(dataset);
+            for (DemoBank bank : selected.demoCatalog("demo-alice").getBanks()) {
                 if (bank.getSupported()) {
                     assertThat(selected.bankCode(bank.getProviderCode()))
                             .as(dataset + " / " + bank.getProviderCode())
@@ -137,20 +141,20 @@ class SacompayFixturesTest {
     @Test
     void savedNicknamesResolveLocallyAndDuplicateNamesRequireExplicitDestination() {
         for (String message : List.of("Chuyển anh Cường 500k", "chuyen cuong 500k")) {
-            var result =
+            ProcessedTurn result =
                     text(
                             "demo-alice",
                             message,
                             Map.of("amount", List.of(candidate(500000, "500k"))));
             assertThat(result.draft().status()).isEqualTo("PENDING_INPUT");
-            var draft = (TransferDraftState) result.draft();
+            TransferDraftState draft = (TransferDraftState) result.draft();
             assertThat(draft.beneficiaryName()).isNull();
             assertThat(draft.beneficiaryOptions()).hasSize(2);
             assertThat(draft.beneficiaryOptions())
                     .extracting(option -> option.getAccountNo())
                     .containsExactlyInAnyOrder("0123456789", "19030000998866");
         }
-        var duplicate =
+        ProcessedTurn duplicate =
                 text(
                         "demo-alice",
                         "Chuyển Anh Nam 500k",
@@ -163,12 +167,12 @@ class SacompayFixturesTest {
 
     @Test
     void fullOfficialNameWithVietnameseAccentsResolvesSavedRecipient() {
-        var result =
+        ProcessedTurn result =
                 text(
                         "demo-alice",
                         "Chuyển cho Phạm Văn Tú 500k",
                         Map.of("amount", List.of(candidate(500000, "500k"))));
-        var draft = (TransferDraftState) result.draft();
+        TransferDraftState draft = (TransferDraftState) result.draft();
         assertThat(draft.status()).isEqualTo("PENDING_CONFIRM");
         assertThat(draft.bankCode()).isEqualTo("970422");
         assertThat(draft.account()).isEqualTo("0911223344");
@@ -177,13 +181,13 @@ class SacompayFixturesTest {
 
     @Test
     void unknownEmptyAndSubstringAliasesNeverInventRecipient() {
-        for (var input :
+        for (List<String> input :
                 List.of(
                         List.of("demo-empty", "Chuyển Cường 500k"),
                         List.of("demo-alice", "Chuyển lần này 500k"),
                         List.of("demo-alice", "Chuyển Lananh 500k"),
                         List.of("demo-alice", "Chuyển Huy 500k"))) {
-            var result =
+            ProcessedTurn result =
                     text(
                             input.get(0),
                             input.get(1),
@@ -197,7 +201,7 @@ class SacompayFixturesTest {
 
     @Test
     void virtualAccountTextAndEditPreserveIdentifierWithoutTreatingItAsAmount() {
-        var result =
+        ProcessedTurn result =
                 text(
                         "demo-alice",
                         "Chuyển CAKE STK V0888309634187 500k",
@@ -225,7 +229,8 @@ class SacompayFixturesTest {
                                                         .phoneNumber(null)))
                 .doesNotThrowAnyException();
         // Account format is enforced by the generated OpenAPI model at the HTTP boundary.
-        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+        try (ValidatorFactory factory =
+                jakarta.validation.Validation.buildDefaultValidatorFactory()) {
             assertThat(factory.getValidator().validate(new DraftChanges().accountNo("INVALID!")))
                     .anyMatch(
                             violation ->
@@ -235,7 +240,7 @@ class SacompayFixturesTest {
 
     @Test
     void usesTheAiExtractedAmountWithoutParsingSentenceEvidence() {
-        var result =
+        ProcessedTurn result =
                 text(
                         "demo-alice",
                         "Chuyển Anh Nam 500k",
@@ -253,7 +258,7 @@ class SacompayFixturesTest {
                         "Chuyển STK 500000k",
                         "Chuyển STK 500k000",
                         "Chuyển STK 500000")) {
-            var rejected =
+            ProcessedTurn rejected =
                     text(
                             "demo-alice",
                             evidence,

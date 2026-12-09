@@ -2,6 +2,8 @@ package io.marketplace.services.chat.feature.transfer;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.client.ai.response.component.AiResponseBankResolution;
+import io.marketplace.services.chat.client.ai.response.component.AiResponseQrTransfer;
 import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.client.banking.response.BankInfo;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
@@ -22,8 +24,8 @@ public class TransferDraftUpdater {
     private final BankingData banking;
 
     public void applyAi(TransferDraftState draft, MessageRequest input, UnderstandResponse ai) {
-        var fields = AiResponseMapper.transfer(ai);
-        var qr = AiResponseMapper.qr(ai, input);
+        TransferAiFields fields = AiResponseMapper.transfer(ai);
+        AiResponseQrTransfer qr = AiResponseMapper.qr(ai, input);
         if (qr != null) {
             draft.account(qr.accountNo());
             draft.amount(qr.amount());
@@ -33,12 +35,12 @@ public class TransferDraftUpdater {
                 draft.account(AiResponseMapper.account(fields.accountNo()));
             }
         }
-        var resolutions = AiResponseMapper.bankResolutions(ai);
+        List<AiResponseBankResolution> resolutions = AiResponseMapper.bankResolutions(ai);
         if (resolutions.size() > 1) {
 
             draft.bank(null).account(null);
         } else if (resolutions.size() == 1 && !AiResponseMapper.recipientUnspecified(ai)) {
-            var resolution = resolutions.getFirst();
+            AiResponseBankResolution resolution = resolutions.getFirst();
             draft.bank(
                     AiContract.BANK_RESOLVED.equals(resolution.status())
                                     && resolution.bankCode() != null

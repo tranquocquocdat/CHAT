@@ -6,8 +6,8 @@ import tools.jackson.databind.JsonNode;
 public record AccountResponse(String ref, String display, long availableBalance) {
     public static AccountResponse read(JsonNode node) {
         return new AccountResponse(
-                node.path("ref").textValue(),
-                node.path("display").textValue(),
+                node.path("ref").stringValue(),
+                node.path("display").stringValue(),
                 node.path("available_balance").longValue());
     }
 

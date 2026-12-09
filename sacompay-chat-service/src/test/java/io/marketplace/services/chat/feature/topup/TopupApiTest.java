@@ -20,9 +20,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.*;
+import tools.jackson.databind.JsonNode;
 
 import java.net.InetSocketAddress;
 import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @SpringBootTest(
@@ -47,8 +51,8 @@ class TopupApiTest {
                     "/internal/ai/v1/understand",
                     exchange -> {
                         calls.incrementAndGet();
-                        var request = JSON.readTree(exchange.getRequestBody());
-                        String text = request.path("message").path("text").asText();
+                        JsonNode request = JSON.readTree(exchange.getRequestBody());
+                        String text = request.path("message").path("text").asString();
                         if (text.equals("error")) {
                             exchange.sendResponseHeaders(503, -1);
                             exchange.close();
@@ -56,7 +60,7 @@ class TopupApiTest {
                         }
                         boolean transfer = Fixtures.normalize(text).startsWith("chuyen");
                         String intent = transfer ? "transfer.domestic" : "mobile.topup";
-                        var fields = new LinkedHashMap<String, Object>();
+                        LinkedHashMap<String, Object> fields = new LinkedHashMap<String, Object>();
                         if (!transfer) {
                             for (String phone : List.of("0981234567", "0912345678")) {
                                 if (text.contains(phone)) {
@@ -73,7 +77,7 @@ class TopupApiTest {
                                 }
                             }
                         }
-                        for (var entry :
+                        for (Entry<String, Integer> entry :
                                 Map.of("50k", 50000, "100k", 100000, "70k", 70000).entrySet()) {
                             if (text.contains(entry.getKey())) {
                                 fields.put(
@@ -88,13 +92,17 @@ class TopupApiTest {
                                                         "text")));
                             }
                         }
-                        var response = new LinkedHashMap<String, Object>();
+                        LinkedHashMap<String, Object> response =
+                                new LinkedHashMap<String, Object>();
                         response.put("schema_version", 1);
-                        response.put("request_id", request.path("request_id").asText());
+                        response.put("request_id", request.path("request_id").asString());
                         response.put("intent", intent);
                         response.put(
                                 "relation",
-                                intent.equals(request.path("task_state").path("task_type").asText())
+                                intent.equals(
+                                                request.path("task_state")
+                                                        .path("task_type")
+                                                        .asString())
                                         ? "continue"
                                         : request.has("task_state") ? "other" : "new");
                         response.put(
@@ -139,7 +147,7 @@ class TopupApiTest {
                                 .getResponse()
                                 .getContentAsString())
                 .path("chatId")
-                .asText();
+                .asString();
     }
 
     Map<String, Object> text(String text) {
@@ -180,7 +188,7 @@ class TopupApiTest {
     private String editDraftId;
 
     Map<String, Object> edit(JsonNode draft, Map<String, Object> changes) {
-        editDraftId = draft.path("draftId").asText();
+        editDraftId = draft.path("draftId").asString();
         return Map.of(
                 "requestId",
                 UUID.randomUUID().toString(),
@@ -194,11 +202,11 @@ class TopupApiTest {
     void cancellingTransferThenStartingTopupKeepsBothDraftsAndReplaysWithoutMoreAiCalls()
             throws Exception {
         String chat = open();
-        var transferRequest = text("Chuyển mẹ 50k");
-        var transferResponse = send(chat, transferRequest, 200);
-        var transfer = draft(transferResponse);
-        var cancelRequest = text("Chuyển tiền hủy");
-        var cancelled = send(chat, cancelRequest, 200);
+        Map<String, Object> transferRequest = text("Chuyển mẹ 50k");
+        JsonNode transferResponse = send(chat, transferRequest, 200);
+        JsonNode transfer = draft(transferResponse);
+        Map<String, Object> cancelRequest = text("Chuyển tiền hủy");
+        JsonNode cancelled = send(chat, cancelRequest, 200);
         assertThat(draft(cancelled).isNull()).isTrue();
         assertThat(
                         jdbc.queryForObject(
@@ -207,10 +215,11 @@ class TopupApiTest {
                                 chat))
                 .isNull();
 
-        var topupRequest = text("Nạp cho số 0981234567");
-        var topupResponse = send(chat, topupRequest, 200);
-        var topup = draft(topupResponse);
-        assertThat(topup.path("draftId").asText()).isNotEqualTo(transfer.path("draftId").asText());
+        Map<String, Object> topupRequest = text("Nạp cho số 0981234567");
+        JsonNode topupResponse = send(chat, topupRequest, 200);
+        JsonNode topup = draft(topupResponse);
+        assertThat(topup.path("draftId").asString())
+                .isNotEqualTo(transfer.path("draftId").asString());
         assertThat(topup.path("amount").isNull()).isTrue();
         assertThat(topup.path("missingFields").toString()).contains("amount");
         assertThat(
@@ -218,20 +227,20 @@ class TopupApiTest {
                                 "SELECT current_draft_id FROM chat_session WHERE chat_id=?",
                                 String.class,
                                 chat))
-                .isEqualTo(topup.path("draftId").asText());
+                .isEqualTo(topup.path("draftId").asString());
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM transfer_draft WHERE chat_id=?",
                                 Integer.class,
                                 chat))
                 .isEqualTo(2);
-        var storedOld =
+        JsonNode storedOld =
                 JSON.readTree(
                         jdbc.queryForObject(
                                 "SELECT body_json FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                transfer.path("draftId").asText()));
-        assertThat(storedOld.path("status").asText()).isEqualTo("CLOSED");
+                                transfer.path("draftId").asString()));
+        assertThat(storedOld.path("status").asString()).isEqualTo("CLOSED");
         assertThat(storedOld.path("amount").asLong()).isEqualTo(50000L);
         int aiCalls = calls.get();
         int messageCount =
@@ -241,7 +250,7 @@ class TopupApiTest {
                 jdbc.queryForObject(
                         "SELECT version FROM transfer_draft WHERE draft_id=?",
                         Integer.class,
-                        topup.path("draftId").asText());
+                        topup.path("draftId").asString());
         assertThat(send(chat, cancelRequest, 200)).isEqualTo(cancelled);
         assertThat(send(chat, transferRequest, 200)).isEqualTo(transferResponse);
         assertThat(send(chat, topupRequest, 200)).isEqualTo(topupResponse);
@@ -256,7 +265,7 @@ class TopupApiTest {
                         jdbc.queryForObject(
                                 "SELECT version FROM transfer_draft WHERE draft_id=?",
                                 Integer.class,
-                                topup.path("draftId").asText()))
+                                topup.path("draftId").asString()))
                 .isEqualTo(version);
         String history =
                 mvc.perform(
@@ -267,14 +276,14 @@ class TopupApiTest {
                         .getResponse()
                         .getContentAsString();
         assertThat(history)
-                .contains(transfer.path("draftId").asText(), topup.path("draftId").asText());
+                .contains(transfer.path("draftId").asString(), topup.path("draftId").asString());
     }
 
     @Test
     void failedBankingLookupDuringReplacementDoesNotCloseTheCurrentDraft() throws Exception {
         String chat = open();
-        var transfer = draft(send(chat, text("Chuyển mẹ 50k"), 200));
-        String id = transfer.path("draftId").asText();
+        JsonNode transfer = draft(send(chat, text("Chuyển mẹ 50k"), 200));
+        String id = transfer.path("draftId").asString();
         String stored =
                 jdbc.queryForObject(
                         "SELECT body_json FROM transfer_draft WHERE draft_id=?", String.class, id);
@@ -284,8 +293,8 @@ class TopupApiTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("Banking unavailable"))
                 .when(banking)
                 .accounts("demo-alice");
-        var request = text("Nạp cho số 0981234567");
-        var response = send(chat, request, 200);
+        Map<String, Object> request = text("Nạp cho số 0981234567");
+        JsonNode response = send(chat, request, 200);
         assertThat(draft(response)).isEqualTo(transfer);
         assertThat(
                         jdbc.queryForObject(
@@ -320,28 +329,28 @@ class TopupApiTest {
     void persistsAndReplaysTwoTurnsWithTopupHistory() throws Exception {
         String chat = open();
         int before = calls.get();
-        var first = send(chat, text("Nạp cho số 0981234567"), 200);
-        var initial = draft(first);
+        JsonNode first = send(chat, text("Nạp cho số 0981234567"), 200);
+        JsonNode initial = draft(first);
         assertThat(first.size()).isEqualTo(2);
-        assertThat(initial.path("phoneNumber").asText()).isEqualTo("0981234567");
+        assertThat(initial.path("phoneNumber").asString()).isEqualTo("0981234567");
         assertThat(initial.has("_task_type")).isFalse();
-        assertThat(initial.path("taskType").asText()).isEqualTo("mobile.topup");
-        assertThat(initial.path("status").asText()).isEqualTo("PENDING_INPUT");
-        var payload = text("50k");
-        var complete = send(chat, payload, 200);
-        var ready = draft(complete);
-        assertThat(ready.path("draftId").asText()).isEqualTo(initial.path("draftId").asText());
+        assertThat(initial.path("taskType").asString()).isEqualTo("mobile.topup");
+        assertThat(initial.path("status").asString()).isEqualTo("PENDING_INPUT");
+        Map<String, Object> payload = text("50k");
+        JsonNode complete = send(chat, payload, 200);
+        JsonNode ready = draft(complete);
+        assertThat(ready.path("draftId").asString()).isEqualTo(initial.path("draftId").asString());
         assertThat(ready.path("version").asInt()).isEqualTo(2);
         assertThat(ready.path("amount").asLong()).isEqualTo(50000);
         assertThat(ready.path("totalAmount").asLong()).isEqualTo(50000);
-        assertThat(ready.path("status").asText()).isEqualTo("PENDING_CONFIRM");
+        assertThat(ready.path("status").asString()).isEqualTo("PENDING_CONFIRM");
         assertThat(send(chat, payload, 200)).isEqualTo(complete);
         assertThat(calls.get() - before).isEqualTo(2);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT task_type FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                ready.path("draftId").asText()))
+                                ready.path("draftId").asString()))
                 .isEqualTo("mobile.topup");
         String history =
                 mvc.perform(
@@ -363,9 +372,9 @@ class TopupApiTest {
     @Test
     void actionsAreLocalVersionedAndTaskScoped() throws Exception {
         String chat = open();
-        var ready = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
+        JsonNode ready = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
         int before = calls.get();
-        var updated = draft(send(chat, edit(ready, Map.of("amount", 100000)), 200));
+        JsonNode updated = draft(send(chat, edit(ready, Map.of("amount", 100000)), 200));
         assertThat(updated.path("version").asInt()).isEqualTo(2);
         assertThat(calls).hasValue(before);
         send(chat, edit(ready, Map.of("amount", 100000)), 409);
@@ -376,21 +385,21 @@ class TopupApiTest {
     @Test
     void switchingClosesThePreviousTaskAndOldRetriesRemainStable() throws Exception {
         String chat = open();
-        var payload = text("Chuyển mẹ 50k");
-        var transfer = send(chat, payload, 200);
-        var old = draft(transfer);
-        var topup = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
-        assertThat(topup.path("draftId").asText()).isNotEqualTo(old.path("draftId").asText());
-        var stored =
+        Map<String, Object> payload = text("Chuyển mẹ 50k");
+        JsonNode transfer = send(chat, payload, 200);
+        JsonNode old = draft(transfer);
+        JsonNode topup = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
+        assertThat(topup.path("draftId").asString()).isNotEqualTo(old.path("draftId").asString());
+        JsonNode stored =
                 JSON.readTree(
                         jdbc.queryForObject(
                                 "SELECT body_json FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                old.path("draftId").asText()));
-        assertThat(stored.path("status").asText()).isEqualTo("CLOSED");
+                                old.path("draftId").asString()));
+        assertThat(stored.path("status").asString()).isEqualTo("CLOSED");
         send(chat, edit(old, Map.of("amount", 100000)), 409);
         assertThat(send(chat, payload, 200)).isEqualTo(transfer);
-        var back = draft(send(chat, text("Chuyển mẹ 50k"), 200));
+        JsonNode back = draft(send(chat, text("Chuyển mẹ 50k"), 200));
         assertThat(back.has("targetAccount")).isTrue();
         assertThat(back.has("phoneNumber")).isFalse();
     }
@@ -398,33 +407,34 @@ class TopupApiTest {
     @Test
     void switchingAwayFromTopupMissingPhoneDoesNotKeepItsMissingFieldsOrAmount() throws Exception {
         String chat = open();
-        var originalPayload = text("Nạp 100k");
-        var originalResponse = send(chat, originalPayload, 200);
-        var topup = draft(originalResponse);
+        Map<String, Object> originalPayload = text("Nạp 100k");
+        JsonNode originalResponse = send(chat, originalPayload, 200);
+        JsonNode topup = draft(originalResponse);
         assertThat(topup.path("missingFields").toString()).contains("phone_number");
-        var transfer = draft(send(chat, text("chuyển tiền cho anh NAM"), 200));
-        assertThat(transfer.path("taskType").asText()).isEqualTo("transfer.domestic");
-        assertThat(transfer.path("draftId").asText()).isNotEqualTo(topup.path("draftId").asText());
+        JsonNode transfer = draft(send(chat, text("chuyển tiền cho anh NAM"), 200));
+        assertThat(transfer.path("taskType").asString()).isEqualTo("transfer.domestic");
+        assertThat(transfer.path("draftId").asString())
+                .isNotEqualTo(topup.path("draftId").asString());
         assertThat(transfer.path("missingFields").toString()).doesNotContain("phone_number");
         assertThat(transfer.path("amount").isNull() || transfer.path("amount").isMissingNode())
                 .isTrue();
-        var stored =
+        JsonNode stored =
                 JSON.readTree(
                         jdbc.queryForObject(
                                 "SELECT body_json FROM transfer_draft WHERE draft_id=?",
                                 String.class,
-                                topup.path("draftId").asText()));
-        assertThat(stored.path("status").asText()).isEqualTo("CLOSED");
+                                topup.path("draftId").asString()));
+        assertThat(stored.path("status").asString()).isEqualTo("CLOSED");
         assertThat(send(chat, originalPayload, 200)).isEqualTo(originalResponse);
     }
 
     @Test
     void aiErrorsPreserveAnExistingTopupAndCancellationClosesOnlyItsDraft() throws Exception {
         String chat = open();
-        var ready = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
-        var failure = send(chat, text("error"), 200);
+        JsonNode ready = draft(send(chat, text("Nạp 50k cho 0981234567"), 200));
+        JsonNode failure = send(chat, text("error"), 200);
         assertThat(draft(failure)).isEqualTo(ready);
-        var cancelled = send(chat, text("Thôi hủy nạp tiền đi"), 200);
+        JsonNode cancelled = send(chat, text("Thôi hủy nạp tiền đi"), 200);
         assertThat(cancelled.path("messages").get(1).has("draft")).isTrue();
         assertThat(draft(cancelled).isNull()).isTrue();
     }

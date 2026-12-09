@@ -7,9 +7,11 @@ import io.marketplace.services.chat.client.banking.response.Recipient;
 import io.marketplace.services.chat.model.api.Bank;
 import io.marketplace.services.chat.utils.AccountIdentifier;
 
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 
 /** Offline snapshot of the public SacomPay mock, never a live customer directory. */
@@ -134,13 +136,14 @@ public final class SacompayCatalog {
     }
 
     private static <T> List<T> read(String name, Class<T> itemType) {
-        try (var stream =
+        try (InputStream stream =
                 SacompayCatalog.class.getResourceAsStream("/fixtures/sacompay/" + name + ".json")) {
             if (stream == null) {
                 throw new IllegalStateException("Missing mock fixture " + name);
             }
-            var mapper = new ObjectMapper();
-            var type = mapper.getTypeFactory().constructParametricType(Snapshot.class, itemType);
+            ObjectMapper mapper = new ObjectMapper();
+            JavaType type =
+                    mapper.getTypeFactory().constructParametricType(Snapshot.class, itemType);
             Snapshot<T> snapshot = mapper.readValue(stream, type);
             if (snapshot.data() == null || snapshot.data().isEmpty()) {
                 throw new IllegalStateException("Invalid mock fixture " + name);

@@ -2,10 +2,16 @@ package io.marketplace.services.chat.controller;
 
 import static org.assertj.core.api.Assertions.*;
 
+import io.marketplace.services.chat.api.request.ChatRequestConverter;
 import io.marketplace.services.chat.api.request.InboundMessage;
+import io.marketplace.services.chat.api.request.InboundMessageContext;
+import io.marketplace.services.chat.api.request.InboundRequestJson;
+import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.CanonicalPayload;
+import io.marketplace.services.chat.utils.Json;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.http.MockHttpInputMessage;
 
 import tools.jackson.databind.*;
 
@@ -16,6 +22,19 @@ import java.util.*;
 class InboundMessageTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
+    private InboundMessage decode(String body) throws Exception {
+        InboundMessageContext inboundContext = new InboundMessageContext();
+        ChatRequestConverter converter =
+                new ChatRequestConverter(
+                        new Json(mapper), inboundContext, new InboundRequestJson(new Json(mapper)));
+        Object bound =
+                converter.read(
+                        MessageRequest.class,
+                        new MockHttpInputMessage(body.getBytes(StandardCharsets.UTF_8)));
+        assertThat(inboundContext.get().message()).isSameAs(bound);
+        return inboundContext.get();
+    }
+
     @Test
     void canonicalHashMatchesLegacyRawObjectHashAndPreservesPresence() throws Exception {
         String[] bodies = {
@@ -24,7 +43,7 @@ class InboundMessageTest {
         };
         Set<String> hashes = new HashSet<>();
         for (String body : bodies) {
-            InboundMessage result = mapper.readValue(body, InboundMessage.class);
+            InboundMessage result = decode(body);
             Object raw = mapper.readValue(body, Object.class);
             String old =
                     HexFormat.of()
@@ -42,11 +61,7 @@ class InboundMessageTest {
 
     @Test
     void actionIsRejectedAfterCutover() {
-        assertThatThrownBy(
-                        () ->
-                                mapper.readValue(
-                                        "{\"clientMessageId\":\"a\",\"type\":\"ACTION\"}",
-                                        InboundMessage.class))
+        assertThatThrownBy(() -> decode("{\"clientMessageId\":\"a\",\"type\":\"ACTION\"}"))
                 .isInstanceOf(Exception.class);
     }
 
@@ -88,14 +103,9 @@ class InboundMessageTest {
                 }) {
             String body =
                     "{\"clientMessageId\":\"a\",\"type\":\"ACTION\",\"action\":" + action + "}";
-            assertThatThrownBy(() -> mapper.readValue(body, InboundMessage.class))
-                    .isInstanceOf(Exception.class);
+            assertThatThrownBy(() -> decode(body)).isInstanceOf(Exception.class);
         }
-        assertThatThrownBy(
-                        () ->
-                                mapper.readValue(
-                                        "{\"clientMessageId\":1,\"type\":\"TEXT\",\"text\":\"x\"}",
-                                        InboundMessage.class))
+        assertThatThrownBy(() -> decode("{\"clientMessageId\":1,\"type\":\"TEXT\",\"text\":\"x\"}"))
                 .isInstanceOf(Exception.class);
     }
 

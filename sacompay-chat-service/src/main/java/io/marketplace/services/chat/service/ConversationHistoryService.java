@@ -21,7 +21,7 @@ public class ConversationHistoryService {
     public List<ChatMessage> load(String chatId, String customerId, ChatMessage current) {
         List<ChatMessage> history = new ArrayList<>();
         int turns = 0;
-        for (var message : chatRepository.previousMessages(chatId, customerId, current)) {
+        for (ChatMessage message : chatRepository.previousMessages(chatId, customerId, current)) {
             if (message.getTransaction() != null
                     || (message.getRole() != RoleEnum.USER && message.getRole() != RoleEnum.SAMI)) {
                 continue;

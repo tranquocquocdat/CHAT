@@ -6,6 +6,7 @@ import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.client.banking.BeneClient;
 import io.marketplace.services.chat.client.banking.FixtureBankInfoClient;
 import io.marketplace.services.chat.client.banking.FixtureBeneClient;
+import io.marketplace.services.chat.client.banking.mock.SacompayCatalog.Bank;
 import io.marketplace.services.chat.client.banking.response.Beneficiary;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.client.banking.response.Recipient;
@@ -24,6 +25,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.ArrayList;
 
 @Component
 @Profile({"demo", "local", "debug"})
@@ -131,7 +133,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
         if (!"demo-duplicate".equals(customerId)) {
             return catalog.saved;
         }
-        var result = new ArrayList<>(catalog.saved);
+        ArrayList<Beneficiary> result = new ArrayList<>(catalog.saved);
         result.add(new Beneficiary("Mẹ", second));
         return result;
     }
@@ -158,7 +160,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
                                                         b.supported()))
                                 .toList();
         List<DemoBeneficiary> beneficiaries = new ArrayList<>();
-        for (var saved : beneficiaries(customerId)) {
+        for (Beneficiary saved : beneficiaries(customerId)) {
             Recipient recipient = saved.recipient(),
                     official = lookup(recipient.bank(), recipient.account());
             beneficiaries.add(
@@ -254,7 +256,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
         if (catalog == null) {
             return "970436".equals(code) ? "Vietcombank" : "970422".equals(code) ? "MB" : null;
         }
-        var bank = bankDetails(code);
+        Bank bank = bankDetails(code);
         return bank != null && bank.supported() ? bank.name() : null;
     }
 
@@ -263,7 +265,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
             return null;
         }
         if (catalog != null) {
-            var bank = bankDetails(value);
+            Bank bank = bankDetails(value);
             return bank != null && bank.supported() ? bank.bin() : null;
         }
         return switch (normalize(value)) {
@@ -300,8 +302,8 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
 
     public boolean verifiedUnsupportedBank(String value, String evidence) {
         if (catalog != null) {
-            var a = bankDetails(value);
-            var b = bankDetails(evidence);
+            Bank a = bankDetails(value);
+            Bank b = bankDetails(evidence);
             return a != null && !a.supported() && a.equals(b);
         }
         Set<String> techcombank = Set.of("techcombank", "tcb", "970407", "ngan hang techcombank");

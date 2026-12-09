@@ -7,10 +7,10 @@ public record BeneficiaryResponse(
         String displayName, String bankCode, String accountNo, String name) {
     public static BeneficiaryResponse read(JsonNode node) {
         return new BeneficiaryResponse(
-                node.path("display_name").textValue(),
-                node.path("bank_code").textValue(),
-                node.path("account_no").textValue(),
-                node.path("name").textValue());
+                node.path("display_name").stringValue(),
+                node.path("bank_code").stringValue(),
+                node.path("account_no").stringValue(),
+                node.path("name").stringValue());
     }
 
     public Beneficiary toBeneficiary() {

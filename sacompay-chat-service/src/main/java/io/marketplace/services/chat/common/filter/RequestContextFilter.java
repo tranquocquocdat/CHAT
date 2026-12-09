@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -51,8 +52,8 @@ public class RequestContextFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        var previousLocale = LocaleContextHolder.getLocaleContext();
-        var previousContext = ContextUtils.current();
+        LocaleContext previousLocale = LocaleContextHolder.getLocaleContext();
+        RequestContext previousContext = ContextUtils.current();
         try {
             if (request.getAttribute(RequestContext.ATTRIBUTE)
                     instanceof RequestContext suppliedContext) {

@@ -4,6 +4,9 @@ import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.banking.BankInfoClient;
 import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
+import io.marketplace.services.chat.client.banking.response.MobileProvider;
+import io.marketplace.services.chat.client.banking.response.TopupCatalog;
+import io.marketplace.services.chat.client.banking.response.TopupLimits;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.TaskType;
 import io.marketplace.services.chat.common.exception.ApiException;
@@ -19,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -35,8 +39,8 @@ public class TopupProcessor {
             MessageRequest input,
             TopupDraftState previous,
             UnderstandResponse ai) {
-        var accounts = bankInfoClient.accounts(customerId);
-        var draft =
+        List<FundingAccountOption> accounts = bankInfoClient.accounts(customerId);
+        TopupDraftState draft =
                 previous == null
                         ? TopupDraftState.builder()
                                 .draftId(Json.id())
@@ -53,8 +57,8 @@ public class TopupProcessor {
             throw ApiException.stale(messageService);
         }
         draftActions.validateChanges(changes, TaskType.TOPUP);
-        var accounts = bankInfoClient.accounts(customerId);
-        var draft = previous.copy();
+        List<FundingAccountOption> accounts = bankInfoClient.accounts(customerId);
+        TopupDraftState draft = previous.copy();
         topupDraftUpdater.applyChanges(draft, changes, accounts);
 
         return resolve(customerId, draft, accounts);
@@ -63,8 +67,8 @@ public class TopupProcessor {
     private ProcessedTurn resolve(
             String customerId, TopupDraftState draft, List<FundingAccountOption> accounts) {
 
-        var catalog = banking.topupCatalog();
-        var provider =
+        TopupCatalog catalog = banking.topupCatalog();
+        MobileProvider provider =
                 draft.phoneNumber() == null ? null : banking.mobileProvider(draft.phoneNumber());
         draft.amountOptions(catalog.amounts())
                 .defaultAmount(
@@ -75,7 +79,7 @@ public class TopupProcessor {
         if (draft.amount() != null && !catalog.amounts().contains(draft.amount())) {
             draft.amount(null);
         }
-        var source =
+        FundingAccountOption source =
                 draft.sourceAccount() == null
                         ? null
                         : accounts.stream()
@@ -88,10 +92,10 @@ public class TopupProcessor {
                 .fee(catalog.fee())
                 .totalAmount(total)
                 .sourceAccount(source == null ? null : source.summary());
-        var missing = draft.missingFields();
+        List<String> missing = draft.missingFields();
         String policy = null;
         if (missing.isEmpty()) {
-            var limits = banking.topupLimits(customerId);
+            TopupLimits limits = banking.topupLimits(customerId);
             if (total > source.balance()) {
                 policy = messageService.getMessage("topup.insufficient_balance");
             } else if (draft.amount() > limits.perTransaction()

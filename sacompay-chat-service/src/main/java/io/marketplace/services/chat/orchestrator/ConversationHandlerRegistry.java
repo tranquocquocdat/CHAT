@@ -18,15 +18,16 @@ public final class ConversationHandlerRegistry {
     private final List<String> enabledIntents;
 
     public ConversationHandlerRegistry(List<ConversationHandler> handlers) {
-        var index = new LinkedHashMap<String, ConversationHandler>();
-        for (var handler : handlers) {
+        LinkedHashMap<String, ConversationHandler> index =
+                new LinkedHashMap<String, ConversationHandler>();
+        for (ConversationHandler handler : handlers) {
             String intent = handler.intent();
             if (intent == null || intent.isBlank() || index.putIfAbsent(intent, handler) != null) {
                 throw new IllegalArgumentException("Each intent must have exactly one handler");
             }
         }
         this.handlersByIntent = Collections.unmodifiableMap(index);
-        var intents = new ArrayList<>(index.keySet());
+        ArrayList<String> intents = new ArrayList<>(index.keySet());
         if (!index.containsKey(AiContract.INTENT_UNKNOWN)) {
             intents.add(AiContract.INTENT_UNKNOWN);
         }

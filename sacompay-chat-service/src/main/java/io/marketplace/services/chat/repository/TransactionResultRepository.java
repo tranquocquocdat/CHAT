@@ -11,14 +11,19 @@ import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.common.i18n.MessageService;
+import io.marketplace.services.chat.entity.ChatMessageEntity;
+import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.entity.ChatTurnEntity;
+import io.marketplace.services.chat.entity.TaskDraftEntity;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.mapper.ChatMapper;
+import io.marketplace.services.chat.model.api.ChatMessage;
 import io.marketplace.services.chat.model.api.ChatMessage.RoleEnum;
 import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.utils.Json;
+import io.marketplace.services.chat.utils.TimeUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +32,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -44,7 +50,7 @@ public class TransactionResultRepository {
     public SendResponse resultReplay(
             String chatId, String customerId, String requestId, String payloadHash) {
         chatRepository.findOwnedSession(chatId, customerId);
-        var existingTurn =
+        ChatTurnEntity existingTurn =
                 chatTurnJpaRepository
                         .findByChatIdAndClientMessageId(chatId, requestId)
                         .orElse(null);
@@ -60,7 +66,8 @@ public class TransactionResultRepository {
 
     public SendResponse linkedResult(
             String chatId, String draftId, int executedVersion, String transactionKey) {
-        var linkedTurn = chatTurnJpaRepository.findByTransactionKey(transactionKey).orElse(null);
+        ChatTurnEntity linkedTurn =
+                chatTurnJpaRepository.findByTransactionKey(transactionKey).orElse(null);
         if (linkedTurn == null) {
             return null;
         }
@@ -86,11 +93,11 @@ public class TransactionResultRepository {
         long beforeCreatedAt = Long.MAX_VALUE;
         String beforeMessageId = "";
         while (true) {
-            var page =
+            List<ChatMessageEntity> page =
                     chatMessageJpaRepository.before(
                             chatId, beforeCreatedAt, beforeMessageId, PageRequest.of(0, 100));
-            for (var message : page) {
-                var snapshot = mapper.message(message).getDraft();
+            for (ChatMessageEntity message : page) {
+                DraftView snapshot = mapper.message(message).getDraft();
                 if (snapshot != null
                         && ChatMapper.draftId(snapshot).equals(draftId)
                         && ChatMapper.version(snapshot) == executedVersion) {
@@ -111,7 +118,7 @@ public class TransactionResultRepository {
                         "transaction.mismatch",
                         false);
             }
-            var last = page.getLast();
+            ChatMessageEntity last = page.getLast();
             beforeCreatedAt = last.getCreatedAt();
             beforeMessageId = last.getMessageId();
         }
@@ -126,8 +133,8 @@ public class TransactionResultRepository {
             VerifiedTransactionResult verifiedResult) {
         return transactionTemplate.execute(
                 status -> {
-                    var session = chatRepository.lockOwnedSession(chatId, customerId);
-                    var replay =
+                    ChatSessionEntity session = chatRepository.lockOwnedSession(chatId, customerId);
+                    SendResponse replay =
                             resultReplay(
                                     chatId, customerId, resultRequest.getRequestId(), payloadHash);
                     if (replay != null) {
@@ -168,7 +175,7 @@ public class TransactionResultRepository {
                     }
                     String transactionKey =
                             approvedDraft.getTaskType() + ":" + verifiedResult.transactionId();
-                    var linkedTurn =
+                    ChatTurnEntity linkedTurn =
                             chatTurnJpaRepository.findByTransactionKey(transactionKey).orElse(null);
                     if (linkedTurn != null) {
                         if (!linkedTurn.getChatId().equals(chatId)
@@ -183,7 +190,7 @@ public class TransactionResultRepository {
                         }
                         return mapper.replay(linkedTurn.getReplayJson());
                     }
-                    var draftEntity =
+                    TaskDraftEntity draftEntity =
                             taskDraftJpaRepository
                                     .findByDraftIdAndChatId(draftId, chatId)
                                     .orElseThrow(() -> ApiException.missing(messageService));
@@ -194,7 +201,7 @@ public class TransactionResultRepository {
                                 "transaction.mismatch",
                                 false);
                     }
-                    var current = mapper.readDraft(draftEntity);
+                    TaskDraft current = mapper.readDraft(draftEntity);
                     if (Set.of("SUCCEEDED", "FAILED").contains(current.status())) {
                         throw new LocalizedApiException(
                                 ErrorCode.CONFLICT,
@@ -232,7 +239,7 @@ public class TransactionResultRepository {
                                                                 session.getCurrentDraftId(), chatId)
                                                         .orElseThrow()));
                     }
-                    var resultMessage =
+                    ChatMessage resultMessage =
                             chatRepository.message(
                                     chatId,
                                     TaskType.TOPUP.code().equals(approvedDraft.getTaskType())
@@ -259,15 +266,15 @@ public class TransactionResultRepository {
                                     null,
                                     activeDraft,
                                     ChatMapper.transaction(approvedDraft, verifiedResult));
-                    var response = new SendResponse(chatId, List.of(resultMessage));
-                    var resultTurn =
+                    SendResponse response = new SendResponse(chatId, List.of(resultMessage));
+                    ChatTurnEntity resultTurn =
                             ChatTurnEntity.builder()
                                     .turnId(Json.id())
                                     .chatId(chatId)
                                     .clientMessageId(resultRequest.getRequestId())
                                     .payloadHash(payloadHash)
                                     .attemptToken(Json.id())
-                                    .deadline(System.currentTimeMillis())
+                                    .deadline(TimeUtils.nowMillis())
                                     .baseDraftId(draftId)
                                     .baseVersion(resultRequest.getExecutedVersion())
                                     .build();

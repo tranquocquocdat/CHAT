@@ -19,13 +19,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.*;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import tools.jackson.databind.*;
+import tools.jackson.databind.JsonNode;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -33,10 +36,15 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.*;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.*;
 
 import javax.imageio.ImageIO;
@@ -63,7 +71,7 @@ class ChatApiTest {
         String chat = open();
         for (String header : List.of("en-US", "vi-VN")) {
             boolean english = header.startsWith("en");
-            var cases =
+            List<String[]> cases =
                     List.of(
                             new String[] {
                                 "null",
@@ -89,7 +97,7 @@ class ChatApiTest {
                                         ? "Image must be a valid object."
                                         : "Ảnh phải là một object hợp lệ."
                             });
-            for (var entry : cases) {
+            for (String[] entry : cases) {
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
                                         .header("X-Test-CustomerId", "demo-alice")
@@ -108,7 +116,7 @@ class ChatApiTest {
         String chat = open();
         String draft = "00000000-0000-0000-0000-000000000001";
         for (String body : List.of("null", "[]", "")) {
-            for (var request :
+            for (MockHttpServletRequestBuilder request :
                     List.of(
                             post("/sami/v1/chats/" + chat + "/messages"),
                             patch("/sami/v1/chats/" + chat + "/drafts/" + draft),
@@ -148,7 +156,7 @@ class ChatApiTest {
                             calls.incrementAndGet();
                             JsonNode request = JSON.readTree(exchange.getRequestBody());
                             sent.set(request);
-                            String text = request.path("message").path("text").asText("");
+                            String text = request.path("message").path("text").asString("");
                             if (text.equals("parallel-image")) {
                                 parallelAiEntered.countDown();
                                 if (!parallelStoreEntered.await(5, TimeUnit.SECONDS)) {
@@ -178,7 +186,7 @@ class ChatApiTest {
                             }
                             Map<String, Object> response = new LinkedHashMap<>();
                             response.put("schema_version", 1);
-                            response.put("request_id", request.path("request_id").asText());
+                            response.put("request_id", request.path("request_id").asString());
                             response.put(
                                     "intent",
                                     text.equals("hello") ? "unknown" : "transfer.domestic");
@@ -270,14 +278,14 @@ class ChatApiTest {
     }
 
     String open() throws Exception {
-        return openResponse().path("chatId").asText();
+        return openResponse().path("chatId").asString();
     }
 
     @Test
     void greetingUsesLanguageHeaderInsteadOfAcceptLanguageOrSystemLocale() throws Exception {
         for (String language : List.of("vi", "vi-VN", "en", "en-US")) {
             boolean vietnamese = language.startsWith("vi");
-            var result =
+            MockHttpServletResponse result =
                     mvc.perform(
                                     post("/sami/v1/chats")
                                             .header("X-Test-CustomerId", "demo-alice")
@@ -288,15 +296,15 @@ class ChatApiTest {
                             .andExpect(status().isCreated())
                             .andReturn()
                             .getResponse();
-            var body = json.readTree(result.getContentAsString());
-            String welcome = body.path("messages").get(0).path("text").asText();
+            JsonNode body = json.readTree(result.getContentAsString());
+            String welcome = body.path("messages").get(0).path("text").asString();
             assertThat(welcome)
                     .startsWith(vietnamese ? "Xin chào!" : "Hello!")
                     .doesNotContain(vietnamese ? "Hello!" : "Xin chào!");
-            var history =
+            MockHttpServletResponse history =
                     mvc.perform(
                                     get("/sami/v1/chats/"
-                                                    + body.path("chatId").asText()
+                                                    + body.path("chatId").asString()
                                                     + "/messages")
                                             .header("X-Test-CustomerId", "demo-alice")
                                             .header("X-LanguageCode", vietnamese ? "en" : "vi"))
@@ -308,14 +316,14 @@ class ChatApiTest {
                                     .path("items")
                                     .get(0)
                                     .path("text")
-                                    .asText())
+                                    .asString())
                     .isEqualTo(welcome);
         }
     }
 
     @Test
     void greetingDefaultsToVietnameseWhenLanguageHeaderIsAbsent() throws Exception {
-        var response =
+        MockHttpServletResponse response =
                 mvc.perform(
                                 post("/sami/v1/chats")
                                         .header("X-Test-CustomerId", "demo-alice")
@@ -328,7 +336,7 @@ class ChatApiTest {
                                 .path("messages")
                                 .get(0)
                                 .path("text")
-                                .asText())
+                                .asString())
                 .startsWith("Xin chào!")
                 .doesNotContain("Hello!");
     }
@@ -384,7 +392,7 @@ class ChatApiTest {
     }
 
     JsonNode history(String chat, String cursor) throws Exception {
-        var request =
+        MockHttpServletRequestBuilder request =
                 get("/sami/v1/chats/" + chat + "/messages")
                         .param("limit", "2")
                         .header("X-Test-CustomerId", "demo-alice");
@@ -410,7 +418,7 @@ class ChatApiTest {
     private String editDraftId;
 
     Map<String, Object> edit(String id, JsonNode draft, Map<String, Object> changes) {
-        editDraftId = draft.path("draftId").asText();
+        editDraftId = draft.path("draftId").asString();
         return Map.of(
                 "requestId",
                 clientId(id),
@@ -429,27 +437,27 @@ class ChatApiTest {
         assertThat(greeting.has("sequence")).isFalse();
         assertThat(greeting.has("draft")).isTrue();
         assertThat(greeting.path("draft").isNull()).isTrue();
-        String chat = opening.path("chatId").asText();
+        String chat = opening.path("chatId").asString();
         int before = calls.get();
         JsonNode first = send(chat, text("first", "Chuyen VCB STK 0123456789 tien cho"));
         JsonNode initial = draft(first);
-        assertThat(initial.path("taskType").asText()).isEqualTo("transfer.domestic");
-        assertThat(initial.path("targetAccount").asText()).isEqualTo("0123456789");
+        assertThat(initial.path("taskType").asString()).isEqualTo("transfer.domestic");
+        assertThat(initial.path("targetAccount").asString()).isEqualTo("0123456789");
         assertThat(initial.path("missingFields"))
-                .contains(json.getNodeFactory().textNode("amount"));
+                .contains(json.getNodeFactory().stringNode("amount"));
         Map<String, Object> payload = text("second", "500k");
         JsonNode complete = send(chat, payload);
         JsonNode ready = draft(complete);
         assertThat(complete.size()).isEqualTo(2);
         assertThat(complete.path("messages").size()).isEqualTo(2);
-        assertThat(complete.path("messages").get(0).path("messageId").asText())
+        assertThat(complete.path("messages").get(0).path("messageId").asString())
                 .isEqualTo(clientId("second"));
         assertThat(complete.path("messages").get(0).has("clientMessageId")).isFalse();
         assertThat(ready.path("draftId")).isEqualTo(initial.path("draftId"));
         assertThat(ready.path("version").asInt()).isEqualTo(2);
         assertThat(ready.path("amount").asLong()).isEqualTo(500000);
-        assertThat(ready.path("beneficiaryName").asText()).isEqualTo("NGUYEN THI LAN");
-        assertThat(ready.path("status").asText()).isEqualTo("PENDING_CONFIRM");
+        assertThat(ready.path("beneficiaryName").asString()).isEqualTo("NGUYEN THI LAN");
+        assertThat(ready.path("status").asString()).isEqualTo("PENDING_CONFIRM");
         assertThat(send(chat, payload)).isEqualTo(complete);
         assertThat(calls.get() - before).isEqualTo(2);
         assertThat(imageDirectory.resolve(chat)).doesNotExist();
@@ -481,9 +489,9 @@ class ChatApiTest {
     @Test
     void generatedRequestBindingDoesNotEraseRawPresenceForIdempotency() throws Exception {
         String chat = open();
-        var payload = text("raw-presence", "VCB STK 0123456789 500k");
-        var original = send(chat, payload);
-        var changed = new HashMap<String, Object>(payload);
+        Map<String, Object> payload = text("raw-presence", "VCB STK 0123456789 500k");
+        JsonNode original = send(chat, payload);
+        HashMap<String, Object> changed = new HashMap<String, Object>(payload);
         changed.put("language", null);
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
@@ -517,6 +525,23 @@ class ChatApiTest {
 
     @Test
     void generatedImageBindingPreservesUnsupportedAndEmptyImageErrors() throws Exception {
+        String validationChat = open();
+        for (String image :
+                List.of(
+                        "{}",
+                        "{\"mediaType\":\"image/png\"}",
+                        "{\"mediaType\":\"image/png\",\"dataBase64\":null}")) {
+            mvc.perform(
+                            post("/sami/v1/chats/" + validationChat + "/messages")
+                                    .header("X-Test-CustomerId", "demo-alice")
+                                    .contentType("application/json")
+                                    .content(
+                                            "{\"clientMessageId\":\"c8939110-ee3d-4e03-a970-e40495ec8259\",\"type\":\"IMAGE\",\"image\":"
+                                                    + image
+                                                    + "}"))
+                    .andExpect(status().isUnsupportedMediaType())
+                    .andExpect(jsonPath("$.errors[0].code").value("013.S01.415.02"));
+        }
         String chat = open();
         mvc.perform(
                         post("/sami/v1/chats/" + chat + "/messages")
@@ -532,7 +557,7 @@ class ChatApiTest {
                                 .contentType("application/json")
                                 .content(
                                         "{\"clientMessageId\":\"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf\",\"type\":\"IMAGE\",\"image\":{\"mediaType\":\"image/png\",\"dataBase64\":\"\"}}"))
-                .andExpect(status().isPayloadTooLarge())
+                .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.errors[0].code").value("013.S01.413.01"));
         assertThat(
                         jdbc.queryForObject(
@@ -547,7 +572,7 @@ class ChatApiTest {
         String chat = open();
         JsonNode original = draft(send(chat, text("initial", "VCB STK 0123456789 500k")));
         int before = calls.get();
-        var edit = edit("edit", original, Map.of("amount", 600000));
+        Map<String, Object> edit = edit("edit", original, Map.of("amount", 600000));
         JsonNode updated = send(chat, edit);
         assertThat(draft(updated).path("amount").asLong()).isEqualTo(600000);
         assertThat(draft(updated).path("version").asInt())
@@ -559,7 +584,7 @@ class ChatApiTest {
                                         "/sami/v1/chats/"
                                                 + chat
                                                 + "/drafts/"
-                                                + original.path("draftId").asText())
+                                                + original.path("draftId").asString())
                                 .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
@@ -572,7 +597,7 @@ class ChatApiTest {
                                         "/sami/v1/chats/"
                                                 + chat
                                                 + "/drafts/"
-                                                + original.path("draftId").asText())
+                                                + original.path("draftId").asString())
                                 .header("X-Test-CustomerId", "demo-alice")
                                 .contentType("application/json")
                                 .content(
@@ -590,7 +615,7 @@ class ChatApiTest {
         JsonNode original = draft(send(chat, text("initial", "VCB STK 0123456789 500k")));
         JsonNode failed = send(chat, text("failure", "error"));
         assertThat(draft(failed)).isEqualTo(original);
-        assertThat(sami(failed).path("text").asText()).isNotBlank();
+        assertThat(sami(failed).path("text").asString()).isNotBlank();
         assertThat(send(chat, text("failure", "error"))).isEqualTo(failed);
         JsonNode cancelled = send(chat, text("cancel", "cancel"));
         assertThat(sami(cancelled).has("draft")).isTrue();
@@ -611,7 +636,7 @@ class ChatApiTest {
         send(chat, text("first", "VCB STK 0123456789"));
         send(chat, text("second", "500k"));
         jdbc.update("UPDATE chat_message SET created_at=0 WHERE chat_id=?", chat);
-        var expected =
+        List<String> expected =
                 jdbc.queryForList(
                         "SELECT message_id FROM chat_message WHERE chat_id=? ORDER BY created_at,message_id",
                         String.class,
@@ -620,13 +645,13 @@ class ChatApiTest {
         assertThat(newest.path("hasMore").asBoolean()).isTrue();
         assertThat(newest.path("items").get(0).has("sequence")).isFalse();
         send(chat, text("new", "hello"));
-        JsonNode older = history(chat, newest.path("nextCursor").asText());
-        JsonNode oldest = history(chat, older.path("nextCursor").asText());
+        JsonNode older = history(chat, newest.path("nextCursor").asString());
+        JsonNode oldest = history(chat, older.path("nextCursor").asString());
 
         assertThat(oldest.path("items").size()).isEqualTo(1);
-        var actual = new ArrayList<String>();
-        for (var page : List.of(oldest, older, newest)) {
-            page.path("items").forEach(item -> actual.add(item.path("messageId").asText()));
+        ArrayList<String> actual = new ArrayList<String>();
+        for (JsonNode page : List.of(oldest, older, newest)) {
+            page.path("items").forEach(item -> actual.add(item.path("messageId").asString()));
         }
         assertThat(actual).containsExactlyElementsOf(expected);
         assertThat(oldest.path("hasMore").asBoolean()).isFalse();
@@ -635,7 +660,7 @@ class ChatApiTest {
         mvc.perform(
                         get("/sami/v1/chats/" + other + "/messages")
                                 .header("X-Test-CustomerId", "demo-alice")
-                                .param("before", newest.path("nextCursor").asText()))
+                                .param("before", newest.path("nextCursor").asString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].code").value("013.S01.400.08"));
         mvc.perform(
@@ -678,7 +703,7 @@ class ChatApiTest {
     @Test
     void pendingTurnBlocksOtherTurnsAndClosedSessionFencesTheSlowWorker() throws Exception {
         String chat = open();
-        try (var worker = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService worker = Executors.newSingleThreadExecutor()) {
             Future<Integer> pending =
                     worker.submit(
                             () ->
@@ -731,10 +756,10 @@ class ChatApiTest {
     void disabledStorageStillSendsOriginalImageToAiAndReplaysWithoutUploading() throws Exception {
         Mockito.doReturn(false).when(imageStorageProperties).enabled();
         String chatId = open();
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
         String base64 = Base64.getEncoder().encodeToString(bytes.toByteArray());
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         clientId("no-storage"),
@@ -745,9 +770,9 @@ class ChatApiTest {
                         "image",
                         Map.of("mediaType", "image/png", "dataBase64", base64));
         int before = calls.get();
-        var response = send(chatId, payload);
+        JsonNode response = send(chatId, payload);
         assertThat(response.path("messages").get(0).path("attachment").has("url")).isFalse();
-        assertThat(sent.get().path("message").path("image").path("data_base64").asText())
+        assertThat(sent.get().path("message").path("image").path("data_base64").asString())
                 .isEqualTo(base64);
         assertThat(draft(response).path("amount").asLong()).isEqualTo(500000);
         assertThat(send(chatId, payload)).isEqualTo(response);
@@ -759,11 +784,11 @@ class ChatApiTest {
     @Test
     void acceptedImageCallsAiAndPersistsOnlyAttachmentMetadataAndReturnedDraft() throws Exception {
         String chat = open();
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
         String base64 = Base64.getEncoder().encodeToString(bytes.toByteArray());
         int before = calls.get();
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         clientId("image"),
@@ -774,7 +799,8 @@ class ChatApiTest {
                         "image",
                         Map.of("mediaType", "image/png", "dataBase64", base64));
         JsonNode response = send(chat, payload);
-        String imageUrl = response.path("messages").get(0).path("attachment").path("url").asText();
+        String imageUrl =
+                response.path("messages").get(0).path("attachment").path("url").asString();
         assertThat(imageUrl)
                 .isEqualTo("/sami/v1/chats/" + chat + "/messages/" + clientId("image") + "/image");
         mvc.perform(get(imageUrl).header("X-Test-CustomerId", "demo-alice"))
@@ -784,21 +810,27 @@ class ChatApiTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get(imageUrl)).andExpect(status().isOk());
         assertThat(calls.get() - before).isEqualTo(1);
-        assertThat(sent.get().path("message").path("image").path("data_base64").asText())
+        assertThat(sent.get().path("message").path("image").path("data_base64").asString())
                 .isEqualTo(base64);
-        assertThat(sent.get().path("message").path("text").asText()).isEqualTo("500k");
+        assertThat(sent.get().path("message").path("text").asString()).isEqualTo("500k");
         Path stored = imageDirectory.resolve(chat).resolve(clientId("image") + ".png");
         assertThat(stored).hasBinaryContent(bytes.toByteArray());
-        var modified = Files.getLastModifiedTime(stored);
+        FileTime modified = Files.getLastModifiedTime(stored);
         assertThat(send(chat, payload)).isEqualTo(response);
         assertThat(Files.getLastModifiedTime(stored)).isEqualTo(modified);
         assertThat(calls.get() - before).isEqualTo(1);
-        assertThat(response.path("messages").get(0).path("attachment").path("mediaType").asText())
+        assertThat(response.path("messages").get(0).path("attachment").path("mediaType").asString())
                 .isEqualTo("image/png");
-        assertThat(draft(response).path("targetAccount").asText()).isEqualTo("0123456789");
+        assertThat(draft(response).path("targetAccount").asString()).isEqualTo("0123456789");
         assertThat(draft(response).path("amount").asLong()).isEqualTo(500000);
         assertThat(history(chat, null).toString()).doesNotContain(base64, "dataBase64");
-        assertThat(history(chat, null).path("items").get(0).path("attachment").path("url").asText())
+        assertThat(
+                        history(chat, null)
+                                .path("items")
+                                .get(0)
+                                .path("attachment")
+                                .path("url")
+                                .asString())
                 .isEqualTo(imageUrl);
         assertThat(
                         jdbc.queryForList(
@@ -833,9 +865,9 @@ class ChatApiTest {
                         ArgumentMatchers.eq(id),
                         ArgumentMatchers.anyString(),
                         ArgumentMatchers.any(byte[].class));
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         id,
@@ -849,7 +881,7 @@ class ChatApiTest {
                                 "image/png",
                                 "dataBase64",
                                 Base64.getEncoder().encodeToString(bytes.toByteArray())));
-        var result =
+        MockHttpServletResponse result =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
                                         .header("X-Test-CustomerId", "demo-alice")
@@ -865,9 +897,9 @@ class ChatApiTest {
                                 .get(0)
                                 .path("attachment")
                                 .path("url")
-                                .asText())
+                                .asString())
                 .isNotBlank();
-        assertThat(sent.get().path("language").asText()).isEqualTo("en");
+        assertThat(sent.get().path("language").asString()).isEqualTo("en");
         assertThat(parallelAiEntered.getCount()).isZero();
         assertThat(parallelStoreEntered.getCount()).isZero();
     }
@@ -876,8 +908,8 @@ class ChatApiTest {
     void storageTimeoutFinishesWithinTurnAndLateUploadCannotChangeReplay() throws Exception {
         Mockito.doReturn(50L).when(settings).imageStorageTimeoutMs();
         String chat = open(), id = clientId("upload-timeout");
-        var release = new CountDownLatch(1);
-        var finished = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
         Mockito.doAnswer(
                         call -> {
                             release.await(2, TimeUnit.SECONDS);
@@ -893,9 +925,9 @@ class ChatApiTest {
                         ArgumentMatchers.eq(id),
                         ArgumentMatchers.anyString(),
                         ArgumentMatchers.any(byte[].class));
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         id,
@@ -909,7 +941,7 @@ class ChatApiTest {
                                 Base64.getEncoder().encodeToString(bytes.toByteArray())));
         try {
             int before = calls.get();
-            var result = send(chat, payload);
+            JsonNode result = send(chat, payload);
             assertThat(result.path("messages").get(0).path("attachment").has("url")).isFalse();
             assertThat(send(chat, payload)).isEqualTo(result);
             release.countDown();
@@ -926,9 +958,9 @@ class ChatApiTest {
     @Test
     void rejectedImageRequestsDoNotCreateFilesOrCallAi() throws Exception {
         String chat = open();
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         clientId("foreign-image"),
@@ -973,9 +1005,9 @@ class ChatApiTest {
     void imageIsKeptOnDiskWhenAiFails() throws Exception {
         String chat = open();
         JsonNode initial = draft(send(chat, text("before-image-error", "VCB STK 0123456789 500k")));
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         clientId("ai-image-error"),
@@ -1003,9 +1035,9 @@ class ChatApiTest {
         String chat = open();
         JsonNode initial = draft(send(chat, text("before-disk-error", "VCB STK 0123456789 500k")));
         Files.writeString(imageDirectory.resolve(chat), "directory-blocked");
-        var bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        var payload =
+        Map<String, Object> payload =
                 Map.of(
                         "clientMessageId",
                         clientId("disk-error"),
@@ -1058,7 +1090,7 @@ class ChatApiTest {
     @Test
     void languageHeaderWinsOverLegacyBodyAndNeverLeaksMetadataToAi() throws Exception {
         String chat = open();
-        var first =
+        String first =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
                                         .header("X-Test-CustomerId", "demo-alice")
@@ -1075,10 +1107,10 @@ class ChatApiTest {
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
-        assertThat(sent.get().path("language").asText()).isEqualTo("en");
+        assertThat(sent.get().path("language").asString()).isEqualTo("en");
         assertThat(sent.get().toString())
                 .doesNotContain("private-device", "private-trace", "private-signature");
-        var retry =
+        String retry =
                 mvc.perform(
                                 post("/sami/v1/chats/" + chat + "/messages")
                                         .header("X-Test-CustomerId", "demo-alice")

@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.client.ai;
 
 import io.marketplace.services.chat.client.ai.mapper.UnderstandRequestMapper;
+import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
@@ -39,7 +40,7 @@ public class AiClient {
 
     public Answer understand(
             String turn, MessageRequest input, TaskDraft draft, List<ChatMessage> history) {
-        var request = requestMapper.map(turn, input, draft, history);
+        UnderstandRequest request = requestMapper.map(turn, input, draft, history);
         try {
             return new Answer(aiHttpClient.understand(request), null);
         } catch (AiHttpClient.Failure e) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import liquibase.Contexts;
 import liquibase.LabelExpression;
 import liquibase.Liquibase;
+import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.OfflineConnection;
 import liquibase.resource.ClassLoaderResourceAccessor;
@@ -21,20 +22,21 @@ class OracleBaselineSqlTest {
 
     @Test
     void oracleDialectGeneratesTheFinalTablesAndWholePlsqlTrigger() throws Exception {
-        try (var resources = new ClassLoaderResourceAccessor()) {
-            var connection =
+        try (ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
+            OfflineConnection connection =
                     new OfflineConnection(
                             "offline:oracle?version=19.0&changeLogFile="
                                     + temp.resolve("changes.csv").toString().replace('\\', '/'),
                             resources);
-            var db = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
-            try (var lb =
+            Database db =
+                    DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
+            try (Liquibase lb =
                     new Liquibase(
                             "db/liquibase/changelog/oracle/liquibase-changelog.xml",
                             resources,
                             db)) {
-                var out = new StringWriter();
-                lb.update(new Contexts(), new LabelExpression(), out);
+                StringWriter out = new StringWriter();
+                lb.updateSql(new Contexts(), new LabelExpression(), out);
                 String sql = out.toString();
                 assertThat(sql)
                         .containsIgnoringCase("CREATE TABLE chat_session")

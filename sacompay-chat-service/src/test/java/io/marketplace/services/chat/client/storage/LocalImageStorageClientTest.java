@@ -12,6 +12,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 class LocalImageStorageClientTest {
     @TempDir Path root;
@@ -23,7 +24,7 @@ class LocalImageStorageClientTest {
         String chat = UUID.randomUUID().toString();
         String message = UUID.randomUUID().toString();
         byte[] original = {0, 1, 2, 3, 4, -1};
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
 
         storage.store(chat, message, mediaType, original);
 
@@ -31,7 +32,7 @@ class LocalImageStorageClientTest {
                 .hasBinaryContent(original);
         assertThat(storage.read(chat, message, mediaType).data()).containsExactly(original);
         assertThat(storage.read(chat, message, mediaType).mediaType()).isEqualTo(mediaType);
-        try (var files = Files.list(root.resolve(chat))) {
+        try (Stream<Path> files = Files.list(root.resolve(chat))) {
             assertThat(files.map(path -> path.getFileName().toString()).toList())
                     .containsExactly(message + "." + extension);
         }
@@ -39,7 +40,7 @@ class LocalImageStorageClientTest {
 
     @Test
     void sameClientMessageIdInTwoChatsDoesNotOverwriteOtherImages() {
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
         String firstChat = UUID.randomUUID().toString();
         String secondChat = UUID.randomUUID().toString();
         String message = UUID.randomUUID().toString();
@@ -55,7 +56,7 @@ class LocalImageStorageClientTest {
 
     @Test
     void aDirectoryAliasCannotOverwriteAnotherChatsImage() throws Exception {
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
         String firstChat = UUID.randomUUID().toString();
         String secondChat = UUID.randomUUID().toString();
         String message = UUID.randomUUID().toString();
@@ -63,7 +64,7 @@ class LocalImageStorageClientTest {
         Path alias = root.resolve(secondChat);
         Path target = root.resolve(firstChat);
         if (System.getProperty("os.name").startsWith("Windows")) {
-            var command =
+            Process command =
                     new ProcessBuilder(
                                     "cmd.exe",
                                     "/d",
@@ -91,7 +92,7 @@ class LocalImageStorageClientTest {
 
     @Test
     void repeatedWriteUsesTheSameFile() throws Exception {
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
         String chat = UUID.randomUUID().toString();
         String message = UUID.randomUUID().toString();
 
@@ -100,7 +101,7 @@ class LocalImageStorageClientTest {
 
         assertThat(root.resolve(chat).resolve(message + ".png"))
                 .hasBinaryContent(new byte[] {1, 2});
-        try (var files = Files.list(root.resolve(chat))) {
+        try (Stream<Path> files = Files.list(root.resolve(chat))) {
             assertThat(files.count()).isEqualTo(1);
         }
     }
@@ -108,14 +109,14 @@ class LocalImageStorageClientTest {
     @ParameterizedTest
     @ValueSource(strings = {"../outside", "C:/outside", "1-1-1-1-1"})
     void rejectsPathComponentsThatAreNotCanonicalUuids(String invalid) throws Exception {
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
         String valid = UUID.randomUUID().toString();
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> storage.store(invalid, valid, "image/png", new byte[] {1}));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> storage.store(valid, invalid, "image/png", new byte[] {1}));
-        try (var files = Files.list(root)) {
+        try (Stream<Path> files = Files.list(root)) {
             assertThat(files.count()).isZero();
         }
     }
@@ -124,7 +125,7 @@ class LocalImageStorageClientTest {
     void storageErrorsDoNotReportSuccessOrOverwriteAnUnrelatedFile() throws Exception {
         String chat = UUID.randomUUID().toString();
         Files.writeString(root.resolve(chat), "blocked");
-        var storage = new LocalImageStorageClient(root);
+        LocalImageStorageClient storage = new LocalImageStorageClient(root);
 
         assertThatExceptionOfType(UncheckedIOException.class)
                 .isThrownBy(

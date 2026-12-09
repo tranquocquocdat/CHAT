@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.marketplace.services.chat.client.ai.mapper.AiResponseMapper;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
+import io.marketplace.services.chat.feature.topup.TopupAiFields;
+import io.marketplace.services.chat.feature.transfer.TransferAiFields;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,7 @@ class AiResponseMapperTest {
     @Test
     void transferProjectionKeepsEvidenceAndLeadingZeroesWithoutPromotingImageName()
             throws Exception {
-        var response =
+        UnderstandResponse response =
                 json.readValue(
                         """
             {"schema_version":1,"intent":"transfer.domestic","fields":{
@@ -26,7 +28,7 @@ class AiResponseMapperTest {
               "recipient_name_on_image":[{"value":"TEN TREN ANH","evidence":"TEN TREN ANH","from":"image"}]}}
             """,
                         UnderstandResponse.class);
-        var fields = AiResponseMapper.transfer(response);
+        TransferAiFields fields = AiResponseMapper.transfer(response);
         assertThat(fields.bank()).isSameAs(response.fields().bank());
         assertThat(fields.accountNo().getFirst().value()).isEqualTo("0012345678");
         assertThat(fields.amount().getFirst().value()).isEqualTo(500000L);
@@ -37,7 +39,7 @@ class AiResponseMapperTest {
 
     @Test
     void topupProjectionContainsOnlyItsOwnCandidateFields() throws Exception {
-        var response =
+        UnderstandResponse response =
                 json.readValue(
                         """
             {"schema_version":1,"intent":"mobile.topup","fields":{
@@ -46,7 +48,7 @@ class AiResponseMapperTest {
               "bank":[{"value":"VCB","evidence":"VCB","from":"text"}]}}
             """,
                         UnderstandResponse.class);
-        var fields = AiResponseMapper.topup(response);
+        TopupAiFields fields = AiResponseMapper.topup(response);
         assertThat(fields.phoneNumber()).isSameAs(response.fields().phoneNumber());
         assertThat(fields.amount().getFirst().value()).isEqualTo(50000L);
         assertThat(json.writeValueAsString(fields))

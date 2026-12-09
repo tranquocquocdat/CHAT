@@ -8,6 +8,7 @@ import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 import io.marketplace.services.chat.client.banking.mock.Fixtures;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.exception.ErrorCode;
+import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.shared.TaskDraft;
 import io.marketplace.services.chat.feature.topup.TopupDraftState;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
@@ -33,15 +34,14 @@ import java.util.concurrent.atomic.AtomicReference;
 class ConversationOrchestratorTest {
     @Test
     void nonDraftIntentCanAnswerWithoutBeingBlockedByOtherRelationAndPreservesDraft() {
-        var previous = TransferDraftState.builder().draftId("existing").build();
-        var qa =
+        TransferDraftState previous = TransferDraftState.builder().draftId("existing").build();
+        ConversationHandler qa =
                 new ConversationHandler() {
                     public String intent() {
                         return "faq.answer";
                     }
 
-                    public io.marketplace.services.chat.feature.shared.ProcessedTurn handle(
-                            IntentContext context) {
+                    public ProcessedTurn handle(IntentContext context) {
                         return io.marketplace.services.chat.feature.shared.ProcessedTurn.builder()
                                 .draft(context.previousDraft())
                                 .text("grounded answer")
@@ -63,7 +63,7 @@ class ConversationOrchestratorTest {
                                 .meta(null)
                                 .build(),
                         null));
-        var orchestrator =
+        ConversationOrchestrator orchestrator =
                 new ConversationOrchestrator(
                         ai,
                         new ConversationHandlerRegistry(List.of(qa)),
@@ -71,7 +71,7 @@ class ConversationOrchestratorTest {
                         new ConversationDecisionResolver(),
                         new io.marketplace.services.chat.orchestrator.handler.DraftLifecycleHandler(
                                 TestServices.messages()));
-        var result = orchestrator.process("demo-alice", "qa", text("question"), previous);
+        ProcessedTurn result = orchestrator.process("demo-alice", "qa", text("question"), previous);
         assertThat(result.text()).isEqualTo("grounded answer");
         assertThat(result.draft()).isSameAs(previous);
         assertThat(result.closeDraft()).isFalse();
@@ -127,7 +127,7 @@ class ConversationOrchestratorTest {
     }
 
     void reply(String intent, String relation, String change, Map<String, Object> fields) {
-        var body =
+        UnderstandResponse body =
                 json.mapper.convertValue(
                         Map.of(
                                 "schema_version",
@@ -146,14 +146,14 @@ class ConversationOrchestratorTest {
 
     @Test
     void changingRecipientDuringContinuationStartsCleanWithoutCarryingOldMoneyOrContent() {
-        var previous =
+        TransferDraftState previous =
                 TransferDraftState.builder()
                         .draftId("previous")
                         .amount(500000L)
                         .reference("old content")
                         .build();
         reply("transfer.domestic", "continue", "new_recipient", Map.of());
-        var result =
+        ProcessedTurn result =
                 router.process(
                         "demo-alice", "new-recipient", text("Chuyển cho người khác"), previous);
         assertThat(result.draft().draftId()).isNotEqualTo(previous.draftId());
@@ -166,7 +166,7 @@ class ConversationOrchestratorTest {
 
     @Test
     void terminalDraftIsNotSentAsAiTaskStateOrUpdatedByCorrection() {
-        var previous =
+        TransferDraftState previous =
                 TransferDraftState.builder()
                         .draftId("finished")
                         .status("SUCCEEDED")
@@ -177,7 +177,7 @@ class ConversationOrchestratorTest {
                 "continue",
                 "correction",
                 Map.of("amount", List.of(candidate(600000, "600k"))));
-        var result = router.process("demo-alice", "fresh", text("Sửa 600k"), previous);
+        ProcessedTurn result = router.process("demo-alice", "fresh", text("Sửa 600k"), previous);
         assertThat(receivedDraft.get()).isNull();
         assertThat(result.draft().draftId()).isNotEqualTo(previous.draftId());
         assertThat(result.draft().amount()).isEqualTo(600000L);
@@ -188,16 +188,19 @@ class ConversationOrchestratorTest {
     @Test
     void cancelDoesNotCloseAnotherTaskOrClaimSuccessWithoutAnOpenDraft() {
         reply("transfer.domestic", "continue", "cancel", Map.of());
-        var missing = router.process("demo-alice", "cancel-empty", text("Hủy chuyển tiền"), null);
+        ProcessedTurn missing =
+                router.process("demo-alice", "cancel-empty", text("Hủy chuyển tiền"), null);
         assertThat(missing.draft()).isNull();
         assertThat(missing.closeDraft()).isFalse();
         assertThat(missing.text()).contains("chưa có phiếu");
-        var topup = TopupDraftState.builder().draftId("topup").amount(100000L).build();
-        var mismatch = router.process("demo-alice", "cancel-other", text("Hủy chuyển tiền"), topup);
+        TopupDraftState topup = TopupDraftState.builder().draftId("topup").amount(100000L).build();
+        ProcessedTurn mismatch =
+                router.process("demo-alice", "cancel-other", text("Hủy chuyển tiền"), topup);
         assertThat(mismatch.draft()).isSameAs(topup);
         assertThat(mismatch.closeDraft()).isFalse();
         reply("mobile.topup", "continue", "cancel", Map.of());
-        var cancelled = router.process("demo-alice", "cancel-topup", text("Hủy nạp"), topup);
+        ProcessedTurn cancelled =
+                router.process("demo-alice", "cancel-topup", text("Hủy nạp"), topup);
         assertThat(cancelled.draft()).isNull();
         assertThat(cancelled.closeDraft()).isTrue();
     }
@@ -210,11 +213,12 @@ class ConversationOrchestratorTest {
                 Map.of(
                         "phone_number", List.of(candidate("0981234567", "0981234567")),
                         "amount", List.of(candidate(50000, "50k"))));
-        var result = router.process("demo-alice", "t", text("Nạp 50k cho 0981234567"), null);
+        ProcessedTurn result =
+                router.process("demo-alice", "t", text("Nạp 50k cho 0981234567"), null);
         assertThat(result.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(result.draft().status()).isEqualTo(DraftStatus.PENDING_CONFIRM.name());
         assertThat(calls).hasValue(1);
-        var edited =
+        ProcessedTurn edited =
                 TestServices.topupProcessor(new Fixtures("sacompay"))
                         .edit(
                                 "demo-alice",
@@ -233,16 +237,16 @@ class ConversationOrchestratorTest {
     @Test
     void aiIntentControlsRoutingWithoutTextHeuristics() {
         reply("transfer.domestic", "new", Map.of());
-        var result = router.process("demo-alice", "t", text("Nạp điện thoại"), null);
+        ProcessedTurn result = router.process("demo-alice", "t", text("Nạp điện thoại"), null);
         assertThat(result.draft()).isInstanceOf(TransferDraftState.class);
     }
 
     @Test
     void switchingTasksCreatesNewDraftAndClosesPrevious() {
         reply("transfer.domestic", "new", Map.of());
-        var previous = router.process("demo-alice", "t", text("Chuyển tiền"), null).draft();
+        TaskDraft previous = router.process("demo-alice", "t", text("Chuyển tiền"), null).draft();
         reply("mobile.topup", "new", Map.of());
-        var next = router.process("demo-alice", "t2", text("Nạp điện thoại"), previous);
+        ProcessedTurn next = router.process("demo-alice", "t2", text("Nạp điện thoại"), previous);
         assertThat(next.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(next.draft().draftId()).isNotEqualTo(previous.draftId());
         assertThat(next.closeDraft()).isTrue();
@@ -251,7 +255,8 @@ class ConversationOrchestratorTest {
     @Test
     void unknownOrUnrelatedResponseKeepsCurrentDraft() {
         reply("mobile.topup", "new", Map.of());
-        var previous = router.process("demo-alice", "t", text("Nạp điện thoại"), null).draft();
+        TaskDraft previous =
+                router.process("demo-alice", "t", text("Nạp điện thoại"), null).draft();
         reply("unknown", "other", Map.of());
         assertThat(router.process("demo-alice", "t2", text("Xin chào"), previous).draft())
                 .isSameAs(previous);
@@ -263,10 +268,10 @@ class ConversationOrchestratorTest {
     @Test
     void otherRelationForDifferentSupportedTaskStartsTransferInsteadOfRepeatingPhoneQuestion() {
         reply("mobile.topup", "new", Map.of("amount", List.of(candidate(100000, "100k"))));
-        var previous = router.process("demo-alice", "topup", text("Nạp 100k"), null).draft();
+        TaskDraft previous = router.process("demo-alice", "topup", text("Nạp 100k"), null).draft();
         reply("transfer.domestic", "other", Map.of());
         calls.set(0);
-        var result =
+        ProcessedTurn result =
                 router.process("demo-alice", "transfer", text("chuyển tiền cho anh NAM"), previous);
         assertThat(result.draft()).isInstanceOf(TransferDraftState.class);
         assertThat(result.draft().draftId()).isNotEqualTo(previous.draftId());
@@ -279,10 +284,11 @@ class ConversationOrchestratorTest {
     @Test
     void otherRelationAlsoAllowsSwitchFromTransferToTopup() {
         reply("transfer.domestic", "new", Map.of("amount", List.of(candidate(500000, "500k"))));
-        var previous =
+        TaskDraft previous =
                 router.process("demo-alice", "transfer", text("Chuyển mẹ 500k"), null).draft();
         reply("mobile.topup", "other", Map.of());
-        var result = router.process("demo-alice", "topup", text("Nạp điện thoại"), previous);
+        ProcessedTurn result =
+                router.process("demo-alice", "topup", text("Nạp điện thoại"), previous);
         assertThat(result.draft()).isInstanceOf(TopupDraftState.class);
         assertThat(result.draft().draftId()).isNotEqualTo(previous.draftId());
         assertThat(result.draft().amount()).isNull();
@@ -292,9 +298,10 @@ class ConversationOrchestratorTest {
     @Test
     void differentIntentWithoutBusinessChangeDoesNotCloseCurrentTask() {
         reply("mobile.topup", "new", Map.of());
-        var previous = router.process("demo-alice", "topup", text("Nạp điện thoại"), null).draft();
+        TaskDraft previous =
+                router.process("demo-alice", "topup", text("Nạp điện thoại"), null).draft();
         reply("transfer.domestic", "other", "none", Map.of());
-        var result =
+        ProcessedTurn result =
                 router.process(
                         "demo-alice", "question", text("Chuyển tiền có mất phí không?"), previous);
         assertThat(result.draft()).isSameAs(previous);
@@ -304,8 +311,9 @@ class ConversationOrchestratorTest {
     @Test
     void sendsOriginalImageOnceAndPreservesDraftOnAiFailureWithoutFallback() {
         reply("mobile.topup", "new", Map.of());
-        var previous = router.process("demo-alice", "t", text("Nạp điện thoại"), null).draft();
-        var image =
+        TaskDraft previous =
+                router.process("demo-alice", "t", text("Nạp điện thoại"), null).draft();
+        MessageRequest image =
                 new MessageRequest("image", MessageRequest.TypeEnum.IMAGE)
                         .text(null)
                         .language("vi")
@@ -315,7 +323,7 @@ class ConversationOrchestratorTest {
                                         "original-image"));
         calls.set(0);
         response.set(new AiClient.Answer(null, ErrorCode.AI_TIMEOUT));
-        var result = router.process("demo-alice", "image", image, previous);
+        ProcessedTurn result = router.process("demo-alice", "image", image, previous);
         assertThat(calls).hasValue(1);
         assertThat(received).hasValue(image);
         assertThat(result.draft()).isSameAs(previous);
@@ -325,7 +333,7 @@ class ConversationOrchestratorTest {
 
     @Test
     void unsuccessfulImageAnalysisDoesNotUseExtractedFields() {
-        var body =
+        UnderstandResponse body =
                 json.mapper.convertValue(
                         Map.of(
                                 "schema_version",
@@ -342,14 +350,14 @@ class ConversationOrchestratorTest {
                                 Map.of("status", "UNREADABLE")),
                         UnderstandResponse.class);
         response.set(new AiClient.Answer(body, null));
-        var input =
+        MessageRequest input =
                 new MessageRequest("image", MessageRequest.TypeEnum.IMAGE)
                         .text("50k")
                         .language("vi")
                         .image(
                                 new ImageInput(
                                         ImageInput.MediaTypeEnum.fromValue("image/png"), "image"));
-        var result = router.process("demo-alice", "image", input, null);
+        ProcessedTurn result = router.process("demo-alice", "image", input, null);
         assertThat(result.draft()).isNull();
         assertThat(result.text()).contains("chưa đọc được ảnh");
         assertThat(calls).hasValue(1);

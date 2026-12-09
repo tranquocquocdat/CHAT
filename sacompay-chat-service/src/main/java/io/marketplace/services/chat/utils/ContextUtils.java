@@ -25,14 +25,14 @@ public final class ContextUtils {
     }
 
     public static String customerId() {
-        var context = current();
+        RequestContext context = current();
         return context == null || context.customerId() == null
                 ? ChatProtocol.MOCK_CUSTOMER_ID
                 : context.customerId();
     }
 
     public static String userName() {
-        var context = current();
+        RequestContext context = current();
         return context == null ? ChatProtocol.MOCK_USER_NAME : context.userName();
     }
 
@@ -41,7 +41,7 @@ public final class ContextUtils {
     }
 
     public static Locale locale() {
-        var context = current();
+        RequestContext context = current();
         return context == null || context.languageCode() == null
                 ? LocaleContextHolder.getLocale()
                 : Locale.forLanguageTag(context.languageCode());

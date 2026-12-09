@@ -8,18 +8,21 @@ import io.marketplace.services.chat.client.ai.request.component.AiRequestMessage
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
 
 import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class AiPayloadValidationTest {
     @Test
     void optionalQrFieldsMayBeNullButCandidateValueEvidenceAndSourceAreRequired() {
-        var mapper = new ObjectMapper();
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var validator = factory.getValidator();
-            var node =
+        ObjectMapper mapper = new ObjectMapper();
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            JsonNode node =
                     mapper.readTree(
                             """
                 {"schema_version":1,"request_id":"r","intent":"transfer.domestic","relation":"new",
@@ -30,7 +33,7 @@ class AiPayloadValidationTest {
             assertThat(validator.validate(mapper.treeToValue(node, UnderstandResponse.class)))
                     .isEmpty();
             for (String field : java.util.List.of("value", "evidence", "from")) {
-                var invalid = node.deepCopy();
+                JsonNode invalid = node.deepCopy();
                 ((tools.jackson.databind.node.ObjectNode)
                                 invalid.path("fields").path("amount").get(0))
                         .remove(field);
@@ -49,10 +52,10 @@ class AiPayloadValidationTest {
 
     @Test
     void minimalResponseAllowsAbsentOptionalSectionsButRequiresEnvelopeAndMeta() {
-        var mapper = new ObjectMapper();
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var validator = factory.getValidator();
-            var node =
+        ObjectMapper mapper = new ObjectMapper();
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            JsonNode node =
                     mapper.readTree(
                             """
                 {"schema_version":1,"request_id":"r","intent":"unknown","relation":"other",
@@ -69,7 +72,7 @@ class AiPayloadValidationTest {
                             "change_type",
                             "language",
                             "meta")) {
-                var invalid = node.deepCopy();
+                JsonNode invalid = node.deepCopy();
                 ((tools.jackson.databind.node.ObjectNode) invalid).remove(required);
                 assertThat(
                                 validator.validate(
@@ -85,9 +88,9 @@ class AiPayloadValidationTest {
 
     @Test
     void requestNeedsTextOrImageAndNestedImageData() {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var validator = factory.getValidator();
-            var valid =
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            UnderstandRequest valid =
                     new UnderstandRequest(
                             1,
                             "r",
@@ -98,7 +101,7 @@ class AiPayloadValidationTest {
                             null,
                             null);
             assertThat(validator.validate(valid)).isEmpty();
-            var invalid =
+            UnderstandRequest invalid =
                     new UnderstandRequest(
                             1,
                             "r",
@@ -109,7 +112,7 @@ class AiPayloadValidationTest {
                             null,
                             null);
             assertThat(validator.validate(invalid)).isNotEmpty();
-            var image = new AiRequestImage("i", "image/png", null);
+            AiRequestImage image = new AiRequestImage("i", "image/png", null);
             invalid =
                     new UnderstandRequest(
                             1,

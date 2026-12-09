@@ -15,20 +15,21 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class RequestContextFilterTest {
     @Test
     void requiredMetadataRejectsMissingHeadersWithoutCallingBusinessCode() throws Exception {
-        var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/sami/v1/chats");
         request.setAttribute(
                 RequestContext.ATTRIBUTE,
                 RequestContext.builder()
                         .customerId("customer-test")
                         .userName("0901234567")
                         .build());
-        var response = new MockHttpServletResponse();
-        var calls = new AtomicInteger();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicInteger calls = new AtomicInteger();
         new RequestContextFilter(new Json(new ObjectMapper()), true, TestServices.messages())
                 .doFilter(request, response, (req, res) -> calls.incrementAndGet());
         assertThat(response.getStatus()).isEqualTo(400);
@@ -38,7 +39,7 @@ class RequestContextFilterTest {
 
     @Test
     void acceptsStandardMetadataButDoesNotClaimToVerifySignatureOrIp() throws Exception {
-        var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/sami/v1/chats");
         request.setAttribute(
                 RequestContext.ATTRIBUTE,
                 RequestContext.builder()
@@ -59,13 +60,13 @@ class RequestContextFilterTest {
         }
         request.addHeader(RequestHeader.LANGUAGE, "en-US");
         request.addHeader(RequestHeader.FORWARDED_FOR, "untrusted-client-ip");
-        var response = new MockHttpServletResponse();
+        MockHttpServletResponse response = new MockHttpServletResponse();
         new RequestContextFilter(new Json(new ObjectMapper()), true, TestServices.messages())
                 .doFilter(
                         request,
                         response,
                         (req, res) -> {
-                            var context = ContextUtils.current();
+                            RequestContext context = ContextUtils.current();
                             assertThat(context.languageCode()).isEqualTo("en");
                             assertThat(context.customerId()).isEqualTo("customer-test");
                             assertThat(ContextUtils.customerId()).isEqualTo("customer-test");
@@ -81,7 +82,7 @@ class RequestContextFilterTest {
 
     @Test
     void clearsContextAndRestoresLocaleWhenBusinessCodeThrows() {
-        var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/sami/v1/chats");
         request.setAttribute(
                 RequestContext.ATTRIBUTE,
                 RequestContext.builder()
@@ -89,8 +90,8 @@ class RequestContextFilterTest {
                         .userName("0901234567")
                         .build());
         request.addHeader(RequestHeader.LANGUAGE, "en");
-        var previousLocale = org.springframework.context.i18n.LocaleContextHolder.getLocale();
-        var filter =
+        Locale previousLocale = org.springframework.context.i18n.LocaleContextHolder.getLocale();
+        RequestContextFilter filter =
                 new RequestContextFilter(
                         new Json(new ObjectMapper()), false, TestServices.messages());
         assertThatThrownBy(
@@ -112,7 +113,7 @@ class RequestContextFilterTest {
 
     @Test
     void callerIdentityHeadersDoNotReplaceMockContext() throws Exception {
-        var request = new MockHttpServletRequest("POST", "/sami/v1/chats");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/sami/v1/chats");
         request.addHeader("X-CustomerId", "forged");
         request.addHeader("Authorization", "invalid-token");
         new RequestContextFilter(new Json(new ObjectMapper()), false, TestServices.messages())

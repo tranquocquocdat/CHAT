@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.marketplace.services.chat.client.ai.AiClient.Answer;
 import io.marketplace.services.chat.model.api.ImageInput;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.utils.Json;
@@ -12,37 +13,37 @@ import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 class AiClientTest {
     private static MessageRequest text(String value) {
-        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT)
-                .text(value)
-                .language(null)
-                .image(null);
+        return new MessageRequest("client", MessageRequest.TypeEnum.TEXT).text(value).image(null);
     }
 
     @Test
     void imageWithoutCaptionSendsAnEmptyTextStringRequiredByAzure() throws Exception {
-        var mapper = new ObjectMapper();
-        var received = new AtomicReference<JsonNode>();
+        ObjectMapper mapper = new ObjectMapper();
+        AtomicReference<JsonNode> received = new AtomicReference<JsonNode>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/internal/ai/v1/understand",
                 exchange -> {
-                    var input = mapper.readTree(exchange.getRequestBody());
+                    JsonNode input = mapper.readTree(exchange.getRequestBody());
                     received.set(input);
-                    boolean validText = input.path("message").path("text").isTextual();
-                    var output = mapper.createObjectNode();
+                    boolean validText = input.path("message").path("text").isString();
+                    ObjectNode output = mapper.createObjectNode();
                     output.put("schema_version", 1);
-                    output.put("request_id", input.path("request_id").asText());
+                    output.put("request_id", input.path("request_id").asString());
                     output.put("intent", "transfer.domestic");
                     output.put("relation", "new");
                     output.put("change_type", "fill");
@@ -67,18 +68,17 @@ class AiClientTest {
                 });
         server.start();
         try {
-            var client =
+            AiClient client =
                     new AiClient(
                             new Json(mapper),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             1000);
-            var answer =
+            Answer answer =
                     client.understand(
                             "turn",
                             new MessageRequest("client", MessageRequest.TypeEnum.IMAGE)
                                     .text(null)
-                                    .language(null)
                                     .image(
                                             new ImageInput(
                                                     ImageInput.MediaTypeEnum.fromValue("image/png"),
@@ -88,10 +88,10 @@ class AiClientTest {
             assertThat(answer.body().bank_resolutions().getFirst().bankCode()).isEqualTo("970436");
             assertThat(answer.body().bank_resolutions().getFirst().account_no())
                     .isEqualTo("0012345678");
-            assertThat(received.get().path("message").path("text").asText()).isEmpty();
-            assertThat(received.get().path("message").path("image").path("data_base64").asText())
+            assertThat(received.get().path("message").path("text").asString()).isEmpty();
+            assertThat(received.get().path("message").path("image").path("data_base64").asString())
                     .isEqualTo("fixture");
-            assertThat(received.get().path("message").path("image").path("image_id").asText())
+            assertThat(received.get().path("message").path("image").path("image_id").asString())
                     .isNotBlank();
             assertThat(received.get().path("message").path("image").has("qr")).isFalse();
             assertThat(received.get().path("message").path("image").propertyNames().iterator())
@@ -105,16 +105,16 @@ class AiClientTest {
 
     @Test
     void bindsTypedPayloadAndClassifiesHttpErrors() throws Exception {
-        var mode = new AtomicReference<>("version");
-        var mapper = new ObjectMapper();
+        AtomicReference<String> mode = new AtomicReference<>("version");
+        ObjectMapper mapper = new ObjectMapper();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/internal/ai/v1/understand",
                 exchange -> {
-                    var input = mapper.readTree(exchange.getRequestBody());
-                    var output = mapper.createObjectNode();
+                    JsonNode input = mapper.readTree(exchange.getRequestBody());
+                    ObjectNode output = mapper.createObjectNode();
                     output.put("schema_version", 1);
-                    output.put("request_id", input.path("request_id").asText());
+                    output.put("request_id", input.path("request_id").asString());
                     output.put("intent", "transfer.domestic");
                     output.put("relation", "new");
                     output.put("change_type", "fill");
@@ -131,7 +131,7 @@ class AiClientTest {
                         output.putArray("fields");
                     }
                     if (mode.get().startsWith("amount-")) {
-                        var candidate =
+                        ObjectNode candidate =
                                 output.withObject("fields")
                                         .putArray("amount")
                                         .addObject()
@@ -192,7 +192,7 @@ class AiClientTest {
                 });
         server.start();
         try {
-            var client =
+            AiClient client =
                     new AiClient(
                             new Json(mapper),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
@@ -229,7 +229,7 @@ class AiClientTest {
             mode.set("http-invalid-content-type");
             assertThat(client.understand("t", text("500k"), null).error())
                     .isEqualTo("AI_RATE_LIMITED");
-            for (var error :
+            for (Entry<Integer, String> error :
                     Map.of(
                                     400, "AI_BAD_REQUEST",
                                     401, "AI_UNAUTHORIZED",
@@ -254,7 +254,7 @@ class AiClientTest {
     @Test
     void shortHttpDeadlineReturnsRecoverableFailureWithoutInventingFields() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        var workers = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(workers);
         server.createContext(
                 "/internal/ai/v1/understand",
@@ -286,26 +286,26 @@ class AiClientTest {
 
     @Test
     void slowResponseBodyHonorsConfiguredTimeout() throws Exception {
-        var mapper = new ObjectMapper();
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        var workers = Executors.newVirtualThreadPerTaskExecutor();
+        ObjectMapper mapper = new ObjectMapper();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(workers);
         server.createContext(
                 "/internal/ai/v1/understand",
                 exchange -> {
-                    var input = mapper.readTree(exchange.getRequestBody());
+                    JsonNode input = mapper.readTree(exchange.getRequestBody());
                     byte[] bytes =
                             """
                             {"schema_version":1,"request_id":"%s","intent":"unknown",
                              "relation":"other","change_type":"none","language":"vi",
                              "fields":{},"meta":{"prompt_version":"fixture"}}
                             """
-                                    .formatted(input.path("request_id").asText())
+                                    .formatted(input.path("request_id").asString())
                                     .getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, bytes.length);
                     try {
-                        if (input.path("message").path("text").asText().equals("slow-body")) {
+                        if (input.path("message").path("text").asString().equals("slow-body")) {
                             exchange.getResponseBody().write(bytes, 0, 1);
                             exchange.getResponseBody().flush();
                             Thread.sleep(600);
@@ -323,14 +323,14 @@ class AiClientTest {
                 });
         server.start();
         try {
-            var client =
+            AiClient client =
                     new AiClient(
                             new Json(mapper),
                             "http://127.0.0.1:" + server.getAddress().getPort(),
                             "test-key",
                             200);
             assertThat(client.understand("warmup", text("warmup"), null).failed()).isFalse();
-            var answer = client.understand("slow", text("slow-body"), null);
+            Answer answer = client.understand("slow", text("slow-body"), null);
             assertThat(answer.error()).isEqualTo("AI_TIMEOUT");
             assertThat(answer.body()).isNull();
         } finally {

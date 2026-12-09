@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.*;
 import com.sun.net.httpserver.HttpServer;
 
 import io.marketplace.services.chat.client.banking.mock.Fixtures;
+import io.marketplace.services.chat.client.banking.response.Beneficiary;
+import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
 import io.marketplace.services.chat.common.exception.BankingFailure;
 import io.marketplace.services.chat.utils.Json;
 
@@ -16,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 class ExternalBankingClientsTest {
@@ -23,18 +26,18 @@ class ExternalBankingClientsTest {
 
     @Test
     void separatesEndpointsAndCredentialsAndEncodesAuthenticatedOwner() throws Exception {
-        var accountQuery = new AtomicReference<String>();
-        var beneQuery = new AtomicReference<String>();
-        var accountKey = new AtomicReference<String>();
-        var beneKey = new AtomicReference<String>();
-        var bank =
+        AtomicReference<String> accountQuery = new AtomicReference<String>();
+        AtomicReference<String> beneQuery = new AtomicReference<String>();
+        AtomicReference<String> accountKey = new AtomicReference<String>();
+        AtomicReference<String> beneKey = new AtomicReference<String>();
+        HttpServer bank =
                 server(
                         "/mock/banking/v1/accounts",
                         "{\"data\":[{\"ref\":\"src\",\"display\":\"Source\",\"available_balance\":123}]}",
                         200,
                         accountQuery,
                         accountKey);
-        var bene =
+        HttpServer bene =
                 server(
                         "/mock/banking/v1/beneficiaries",
                         "{\"data\":[{\"display_name\":\"Me\",\"bank_code\":\"970436\",\"account_no\":\"001234\",\"name\":\"Saved name\"}]}",
@@ -42,10 +45,10 @@ class ExternalBankingClientsTest {
                         beneQuery,
                         beneKey);
         try {
-            var accounts =
+            List<FundingAccountOption> accounts =
                     new FixtureBankInfoClient(json, url(bank), "account-key", 1000)
                             .accounts("alice +1");
-            var saved =
+            List<Beneficiary> saved =
                     new FixtureBeneClient(json, url(bene), "bene-key", 1000)
                             .beneficiaries("bob&other=1");
             assertThat(accounts.getFirst().balance()).isEqualTo(123);
@@ -54,7 +57,7 @@ class ExternalBankingClientsTest {
             assertThat(beneKey.get()).isEqualTo("bene-key");
             assertThat(accountQuery.get()).isEqualTo("customer_id=alice+%2B1");
             assertThat(beneQuery.get()).isEqualTo("customer_id=bob%26other%3D1");
-            var data =
+            Fixtures data =
                     new Fixtures(
                             "sacompay",
                             new BankingClient(json, "", "unused", 1000),
@@ -74,7 +77,7 @@ class ExternalBankingClientsTest {
     @ParameterizedTest
     @ValueSource(strings = {"0", "123", "9999999999"})
     void mapsBalanceFromBankInfo(String balance) throws Exception {
-        var server =
+        HttpServer server =
                 server(
                         "/mock/banking/v1/accounts",
                         "{\"data\":[{\"ref\":\"src\",\"display\":\"Source\",\"available_balance\":"
@@ -98,7 +101,7 @@ class ExternalBankingClientsTest {
     @ParameterizedTest
     @ValueSource(strings = {"{\"data\":null}", "{\"data\":{}}"})
     void rejectsMalformedBankingEnvelopes(String body) throws Exception {
-        var server =
+        HttpServer server =
                 server(
                         "/mock/banking/v1/beneficiaries",
                         body,
@@ -118,14 +121,14 @@ class ExternalBankingClientsTest {
 
     @Test
     void allowsEmptyListsButNeverConvertsHttpErrorsToFixtures() throws Exception {
-        var empty =
+        HttpServer empty =
                 server(
                         "/mock/banking/v1",
                         "{\"data\":[]}",
                         200,
                         new AtomicReference<>(),
                         new AtomicReference<>());
-        var failed =
+        HttpServer failed =
                 server(
                         "/mock/banking/v1",
                         "{\"data\":[]}",
@@ -164,7 +167,7 @@ class ExternalBankingClientsTest {
             AtomicReference<String> query,
             AtomicReference<String> key)
             throws Exception {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 path,
                 exchange -> {

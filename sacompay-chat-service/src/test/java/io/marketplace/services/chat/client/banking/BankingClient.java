@@ -22,6 +22,8 @@ import tools.jackson.databind.JsonNode;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
+import java.net.http.HttpRequest.Builder;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -140,7 +142,7 @@ public class BankingClient {
             boolean notFoundAllowed,
             Function<JsonNode, T> decode) {
         try {
-            var builder =
+            Builder builder =
                     HttpRequest.newBuilder(URI.create(baseUrl + path))
                             .timeout(timeout)
                             .header(IntegrationContract.INTERNAL_KEY_HEADER, key)
@@ -151,7 +153,8 @@ public class BankingClient {
                 builder.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                         .POST(HttpRequest.BodyPublishers.ofString(json.write(body)));
             }
-            var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response =
+                    http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 404 && notFoundAllowed) {
                 return null;
             }
@@ -185,14 +188,14 @@ public class BankingClient {
         for (JsonNode item : array(data)) {
             Set<String> aliases = new HashSet<>();
             for (JsonNode alias : array(item.path("aliases"))) {
-                aliases.add(alias.textValue());
+                aliases.add(alias.stringValue());
             }
             banks.add(
                     new SacompayCatalog.Bank(
                             text(item, "code"),
                             text(item, DraftField.PROVIDER_CODE),
                             text(item, "name"),
-                            item.path("description").asText(),
+                            item.path("description").asString(),
                             Set.copyOf(aliases),
                             item.path("supported").booleanValue()));
         }
@@ -200,7 +203,7 @@ public class BankingClient {
     }
 
     private static String text(JsonNode node, String name) {
-        return node.path(name).asText();
+        return node.path(name).asString();
     }
 
     private static String encode(String value) {

@@ -23,9 +23,11 @@ import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.TopupDraft;
 import io.marketplace.services.chat.model.api.TransferDraft;
+import io.marketplace.services.chat.utils.ContextUtils;
 import io.marketplace.services.chat.utils.Json;
 
 import java.util.*;
+import java.util.List;
 
 public final class UnderstandRequestMapper {
     private final List<String> enabledIntents;
@@ -48,7 +50,7 @@ public final class UnderstandRequestMapper {
 
     public UnderstandRequest map(
             String turn, MessageRequest input, TaskDraft draft, List<ChatMessage> history) {
-        var image =
+        AiRequestImage image =
                 input.getImage() == null
                         ? null
                         : new AiRequestImage(
@@ -59,10 +61,7 @@ public final class UnderstandRequestMapper {
                 .schemaVersion(AiContract.SCHEMA_VERSION)
                 .requestId(Json.id())
                 .turnId(turn)
-                .language(
-                        input.getLanguage() == null
-                                ? ChatProtocol.LANGUAGE_VI
-                                : input.getLanguage())
+                .language(ContextUtils.language())
                 .intentsEnabled(enabledIntents)
                 .message(new AiRequestMessage(Objects.toString(input.getText(), ""), image))
                 .taskState(taskState(draft))
@@ -74,12 +73,12 @@ public final class UnderstandRequestMapper {
         if (draft == null) {
             return null;
         }
-        var progress = draft.progress() == null ? new DraftProgress() : draft.progress();
-        var missing =
+        DraftProgress progress = draft.progress() == null ? new DraftProgress() : draft.progress();
+        List<String> missing =
                 progress.missingFields() == null ? List.<String>of() : progress.missingFields();
         TransferDraftState transfer = draft instanceof TransferDraftState d ? d : null;
         TopupDraftState topup = draft instanceof TopupDraftState d ? d : null;
-        var fields =
+        AiRequestTaskFields fields =
                 AiRequestTaskFields.builder()
                         .bank(transfer == null ? null : state(transfer.bank() != null))
                         .accountNo(transfer == null ? null : state(transfer.account() != null))

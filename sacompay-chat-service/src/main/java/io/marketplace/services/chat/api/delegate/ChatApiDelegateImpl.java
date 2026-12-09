@@ -2,6 +2,7 @@ package io.marketplace.services.chat.api.delegate;
 
 import io.marketplace.services.chat.api.ChatApiDelegate;
 import io.marketplace.services.chat.api.request.InboundMessageContext;
+import io.marketplace.services.chat.client.storage.ImageContent;
 import io.marketplace.services.chat.model.api.HistoryPage;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
@@ -29,7 +30,7 @@ public class ChatApiDelegateImpl implements ChatApiDelegate {
 
     @Override
     public ResponseEntity<Resource> chatMessageImage(String chatId, String messageId) {
-        var image = chatService.image(chatId, messageId);
+        ImageContent image = chatService.image(chatId, messageId);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(image.mediaType()))

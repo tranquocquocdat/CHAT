@@ -11,13 +11,14 @@ import io.marketplace.services.chat.service.TransactionResultService;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
 
 class GeneratedResponseUsageTest {
     @Test
     void servicesReturnOpenApiResponsesDirectly() {
-        for (var type :
+        for (Class<? extends Object> type :
                 List.of(
                         ChatRepository.class,
                         ChatTurnRepository.class,
@@ -25,7 +26,7 @@ class GeneratedResponseUsageTest {
                         ChatService.class,
                         DraftEditService.class,
                         TransactionResultService.class)) {
-            for (var method : type.getDeclaredMethods()) {
+            for (Method method : type.getDeclaredMethods()) {
                 if (Set.of("OpenChatResponse", "SendResponse", "HistoryPage")
                         .contains(method.getReturnType().getSimpleName())) {
                     assertThat(method.getReturnType().getPackageName())

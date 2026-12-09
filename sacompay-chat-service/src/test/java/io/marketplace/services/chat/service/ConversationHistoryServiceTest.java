@@ -17,8 +17,8 @@ class ConversationHistoryServiceTest {
 
     @Test
     void selectsTwoCompleteUserTurnsAndExcludesResultRoles() {
-        var repository = mock(ChatRepository.class);
-        var current = message("current", ChatMessage.RoleEnum.USER);
+        ChatRepository repository = mock(ChatRepository.class);
+        ChatMessage current = message("current", ChatMessage.RoleEnum.USER);
         when(repository.previousMessages("chat", "owner", current))
                 .thenReturn(
                         List.of(
@@ -29,7 +29,8 @@ class ConversationHistoryServiceTest {
                                 message("u1", ChatMessage.RoleEnum.USER),
                                 message("s0", ChatMessage.RoleEnum.SAMI),
                                 message("u0", ChatMessage.RoleEnum.USER)));
-        var history = new ConversationHistoryService(repository).load("chat", "owner", current);
+        List<ChatMessage> history =
+                new ConversationHistoryService(repository).load("chat", "owner", current);
         assertThat(history)
                 .extracting(ChatMessage::getMessageId)
                 .containsExactly("u1", "s1", "u2", "s2");
@@ -38,8 +39,8 @@ class ConversationHistoryServiceTest {
 
     @Test
     void dropsIncompleteOldBoundaryAndPreservesRepositoryFailure() {
-        var repository = mock(ChatRepository.class);
-        var current = message("current", ChatMessage.RoleEnum.USER);
+        ChatRepository repository = mock(ChatRepository.class);
+        ChatMessage current = message("current", ChatMessage.RoleEnum.USER);
         when(repository.previousMessages("chat", "owner", current))
                 .thenReturn(
                         List.of(

@@ -22,7 +22,9 @@ import io.marketplace.services.chat.model.api.HistoryPage;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
 import io.marketplace.services.chat.model.api.TransactionReceipt;
 import io.marketplace.services.chat.utils.HistoryCursor;
+import io.marketplace.services.chat.utils.HistoryCursor.Position;
 import io.marketplace.services.chat.utils.Json;
+import io.marketplace.services.chat.utils.TimeUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,8 +32,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Instant;
 import java.util.*;
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -127,12 +129,12 @@ public class ChatRepository {
 
     public Attachment imageAttachment(String chatId, String customerId, String messageId) {
         findActiveSession(chatId, customerId);
-        var message =
+        ChatMessage message =
                 mapper.message(
                         chatMessageJpaRepository
                                 .findByMessageIdAndChatId(messageId, chatId)
                                 .orElseThrow(() -> ApiException.missing(messageService)));
-        var attachment = message.getAttachment();
+        Attachment attachment = message.getAttachment();
         if (attachment == null || attachment.getUrl() == null) {
             throw ApiException.missing(messageService);
         }
@@ -140,7 +142,7 @@ public class ChatRepository {
     }
 
     ChatSessionEntity findOwnedSession(String chatId, String customerId) {
-        var session =
+        ChatSessionEntity session =
                 chatSessionJpaRepository
                         .findById(chatId)
                         .orElseThrow(() -> ApiException.missing(messageService));
@@ -148,7 +150,7 @@ public class ChatRepository {
     }
 
     ChatSessionEntity lockOwnedSession(String chatId, String customerId) {
-        var session =
+        ChatSessionEntity session =
                 chatSessionJpaRepository
                         .findByIdForUpdate(chatId)
                         .orElseThrow(() -> ApiException.missing(messageService));
@@ -181,15 +183,13 @@ public class ChatRepository {
             DraftView draft,
             TransactionReceipt transactionReceipt) {
         Long latestCreatedAt = chatMessageJpaRepository.latestTimestamp(chatId);
-        long now =
-                latestCreatedAt == null
-                        ? System.currentTimeMillis()
-                        : Math.max(System.currentTimeMillis(), Math.addExact(latestCreatedAt, 1));
+        long createdAtMillis =
+                TimeUtils.nextTimestampMillis(TimeUtils.nowMillis(), latestCreatedAt);
         ChatMessage chatMessage =
                 ChatMapper.message(
                         role == RoleEnum.USER ? clientMessageId : Json.id(),
                         role,
-                        Instant.ofEpochMilli(now).toString(),
+                        TimeUtils.toIsoUtc(createdAtMillis),
                         text,
                         attachment,
                         draft,
@@ -201,10 +201,10 @@ public class ChatRepository {
     public List<ChatMessage> previousMessages(
             String chatId, String customerId, ChatMessage current) {
         findActiveSession(chatId, customerId);
-        var messageEntities =
+        List<ChatMessageEntity> messageEntities =
                 chatMessageJpaRepository.before(
                         chatId,
-                        Instant.parse(current.getCreatedAt()).toEpochMilli(),
+                        TimeUtils.toEpochMillis(current.getCreatedAt()),
                         current.getMessageId(),
                         PageRequest.of(0, AiContract.HISTORY_SCAN_LIMIT));
         return messageEntities.stream().map(mapper::message).toList();
@@ -219,7 +219,7 @@ public class ChatRepository {
         String beforeMessageId = "";
         if (cursor != null) {
             try {
-                var position = HistoryCursor.decode(cursor, chatId);
+                Position position = HistoryCursor.decode(cursor, chatId);
                 beforeCreatedAt = position.createdAt();
                 beforeMessageId = position.messageId();
                 if (!chatMessageJpaRepository.existsByMessageIdAndChatIdAndCreatedAt(

@@ -2,7 +2,7 @@ server:
   port: ${CHAT_PORT:8080}
 spring:
   profiles:
-    default: sacompay
+    default: local
   application:
     name: sami-chat-service
   messages:

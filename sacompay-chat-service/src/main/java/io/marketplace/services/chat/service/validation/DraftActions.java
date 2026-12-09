@@ -10,9 +10,6 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
-import java.util.stream.Stream;
-
 @Component
 @RequiredArgsConstructor
 public final class DraftActions {
@@ -20,18 +17,17 @@ public final class DraftActions {
 
     public void validateChanges(DraftChanges changes) {
         if (changes == null
-                || Stream.of(
-                                changes.getBankCode(),
-                                changes.getAccountNo(),
-                                changes.getAmount(),
-                                changes.getReference(),
-                                changes.getSourceAccountRef(),
-                                changes.getPhoneNumber())
-                        .allMatch(Objects::isNull)) {
+                || (changes.getBankCode() == null
+                        && changes.getAccountNo() == null
+                        && changes.getAmount() == null
+                        && changes.getReference() == null
+                        && changes.getSourceAccountRef() == null
+                        && changes.getPhoneNumber() == null)) {
             throw ApiException.bad(messageService.getMessage("draft.invalid_changes"));
         }
-        if (Stream.of(changes.getBankCode(), changes.getSourceAccountRef())
-                .anyMatch(value -> value != null && value.isBlank())) {
+        if ((changes.getBankCode() != null && changes.getBankCode().isBlank())
+                || (changes.getSourceAccountRef() != null
+                        && changes.getSourceAccountRef().isBlank())) {
             throw ApiException.bad(messageService.getMessage("draft.invalid_edit_data"));
         }
         if (changes.getPhoneNumber() != null
@@ -42,11 +38,13 @@ public final class DraftActions {
 
     public void validateChanges(DraftChanges changes, TaskType task) {
         validateChanges(changes);
-        if (task == TaskType.TOPUP
-                ? changes.getBankCode() != null
-                        || changes.getAccountNo() != null
-                        || changes.getReference() != null
-                : changes.getPhoneNumber() != null) {
+        boolean invalidFields =
+                task == TaskType.TOPUP
+                        ? changes.getBankCode() != null
+                                || changes.getAccountNo() != null
+                                || changes.getReference() != null
+                        : changes.getPhoneNumber() != null;
+        if (invalidFields) {
             throw ApiException.bad(messageService.getMessage("draft.field_mismatch"));
         }
     }

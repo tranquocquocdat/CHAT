@@ -14,6 +14,7 @@ import io.marketplace.services.chat.model.api.TransferDraft;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,9 +30,11 @@ class ChatMessageTest {
 
     @Test
     void sendContainsOnlyChatIdAndOrderedMessagesAndAnExplicitEmptyDraft() throws Exception {
-        var user = ChatMapper.message("client", RoleEnum.USER, "now", "hello", null, null, null);
-        var sami = ChatMapper.message("sami", RoleEnum.SAMI, "now", "Hello", null, null, null);
-        var output =
+        ChatMessage user =
+                ChatMapper.message("client", RoleEnum.USER, "now", "hello", null, null, null);
+        ChatMessage sami =
+                ChatMapper.message("sami", RoleEnum.SAMI, "now", "Hello", null, null, null);
+        JsonNode output =
                 json.readTree(
                         json.writeValueAsString(new SendResponse("chat", List.of(user, sami))));
         assertThat(output.properties())
@@ -66,12 +69,12 @@ class ChatMessageTest {
                         .amountOptions(List.of())
                         .defaultAmount(null);
         for (DraftView draft : List.of(transfer, topup)) {
-            var original =
+            ChatMessage original =
                     ChatMapper.message("sami", RoleEnum.SAMI, "now", "Review", null, draft, null);
             String encoded = json.writeValueAsString(original);
-            var decoded = json.readValue(encoded, ChatMessage.class);
+            ChatMessage decoded = json.readValue(encoded, ChatMessage.class);
             assertThat(decoded).isEqualTo(original);
-            assertThat(json.readTree(encoded).path("draft").path("taskType").asText())
+            assertThat(json.readTree(encoded).path("draft").path("taskType").asString())
                     .isEqualTo(draft.getTaskType());
         }
     }

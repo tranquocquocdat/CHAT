@@ -11,21 +11,24 @@ import org.junit.jupiter.api.Test;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.type.CollectionType;
 
 import java.time.*;
+import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class TwoLevelCacheServiceTest {
     @Test
     void separateNamesUseIndependentLocalTtlsAndRejectConflictingPolicies() {
-        var store = mock(CacheStore.class);
-        var clock = mock(Clock.class);
+        CacheStore store = mock(CacheStore.class);
+        Clock clock = mock(Clock.class);
         when(clock.millis()).thenReturn(1000L);
-        var json = new ObjectMapper();
-        var cache = new TwoLevelCacheService(enabled, store, json, clock);
-        var valueType = json.getTypeFactory().constructCollectionType(List.class, Item.class);
-        var loads = new AtomicInteger();
+        ObjectMapper json = new ObjectMapper();
+        TwoLevelCacheService cache = new TwoLevelCacheService(enabled, store, json, clock);
+        CollectionType valueType =
+                json.getTypeFactory().constructCollectionType(List.class, Item.class);
+        AtomicInteger loads = new AtomicInteger();
         java.util.function.Supplier<List<Item>> loader =
                 () -> {
                     loads.incrementAndGet();
@@ -55,12 +58,13 @@ class TwoLevelCacheServiceTest {
 
     @Test
     void backfilledLocalEntryNeverExtendsTheSharedExpiry() {
-        var store = mock(CacheStore.class);
-        var clock = mock(Clock.class);
+        CacheStore store = mock(CacheStore.class);
+        Clock clock = mock(Clock.class);
         when(clock.millis()).thenReturn(1000L);
         when(store.read(anyString()))
                 .thenReturn("{\"expiresAt\":1100,\"payload\":\"[{\\\"name\\\":\\\"old\\\"}]\"}");
-        var cache = new TwoLevelCacheService(enabled, store, new ObjectMapper(), clock);
+        TwoLevelCacheService cache =
+                new TwoLevelCacheService(enabled, store, new ObjectMapper(), clock);
         assertThat(
                         cache.getOrLoad(
                                 "catalog",
@@ -86,15 +90,15 @@ class TwoLevelCacheServiceTest {
 
     @Test
     void disabledBypassesBothLayersAndL1ReturnsDefensiveCopies() {
-        var store = mock(CacheStore.class);
-        var disabled =
+        CacheStore store = mock(CacheStore.class);
+        TwoLevelCacheService disabled =
                 new TwoLevelCacheService(
                         new CacheProperties(
                                 false, "test", Duration.ofSeconds(5), Duration.ofSeconds(30), 100),
                         store,
                         new ObjectMapper(),
                         Clock.systemUTC());
-        var calls = new AtomicInteger();
+        AtomicInteger calls = new AtomicInteger();
         disabled.getOrLoad(
                 "catalog",
                 "one",
@@ -113,9 +117,11 @@ class TwoLevelCacheServiceTest {
                 });
         assertThat(calls).hasValue(2);
         verifyNoInteractions(store);
-        var cache = new TwoLevelCacheService(enabled, store, new ObjectMapper(), Clock.systemUTC());
-        var first = cache.getOrLoad("catalog", "one", type, () -> List.of(new Item("cached")));
-        var second =
+        TwoLevelCacheService cache =
+                new TwoLevelCacheService(enabled, store, new ObjectMapper(), Clock.systemUTC());
+        List<Item> first =
+                cache.getOrLoad("catalog", "one", type, () -> List.of(new Item("cached")));
+        List<Item> second =
                 cache.getOrLoad(
                         "catalog",
                         "one",
@@ -131,14 +137,15 @@ class TwoLevelCacheServiceTest {
 
     @Test
     void l2HitBackfillsAndRedisFailureDoesNotHideLoaderFailureOrLoadTwice() {
-        var store = mock(CacheStore.class);
+        CacheStore store = mock(CacheStore.class);
         long expiry = Instant.now().plusSeconds(30).toEpochMilli();
         when(store.read(anyString()))
                 .thenReturn(
                         "{\"expiresAt\":"
                                 + expiry
                                 + ",\"payload\":\"[{\\\"name\\\":\\\"shared\\\"}]\"}");
-        var cache = new TwoLevelCacheService(enabled, store, new ObjectMapper(), Clock.systemUTC());
+        TwoLevelCacheService cache =
+                new TwoLevelCacheService(enabled, store, new ObjectMapper(), Clock.systemUTC());
         assertThat(
                         cache.getOrLoad(
                                 "catalog",
@@ -160,7 +167,7 @@ class TwoLevelCacheServiceTest {
         doThrow(new IllegalStateException("offline"))
                 .when(store)
                 .write(anyString(), anyString(), any());
-        var calls = new AtomicInteger();
+        AtomicInteger calls = new AtomicInteger();
         cache.getOrLoad(
                 "catalog",
                 "two",

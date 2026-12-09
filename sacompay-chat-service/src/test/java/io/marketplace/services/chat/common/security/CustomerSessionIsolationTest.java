@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import io.marketplace.services.chat.client.transaction.TransactionResultClient;
+import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
 import io.marketplace.services.chat.utils.Json;
 
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,7 +31,7 @@ class CustomerSessionIsolationTest {
 
     @Test
     void persistsCommonContextAndStillChecksSessionOwnership() throws Exception {
-        var response =
+        MockHttpServletResponse response =
                 mvc.perform(
                                 post("/sami/v1/chats")
                                         .header("X-Test-CustomerId", "customer-001")
@@ -40,8 +42,8 @@ class CustomerSessionIsolationTest {
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse();
-        String chatId = json.node(response.getContentAsString()).path("chatId").asText();
-        var session = sessions.findById(chatId).orElseThrow();
+        String chatId = json.node(response.getContentAsString()).path("chatId").asString();
+        ChatSessionEntity session = sessions.findById(chatId).orElseThrow();
         assertThat(session.getCustomerId()).isEqualTo("customer-001");
         assertThat(session.getUserName()).isEqualTo("0901234567");
         mvc.perform(

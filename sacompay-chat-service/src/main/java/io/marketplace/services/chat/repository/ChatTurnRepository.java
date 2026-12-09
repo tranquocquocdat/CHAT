@@ -23,6 +23,7 @@ import io.marketplace.services.chat.model.api.SendResponse;
 import io.marketplace.services.chat.repository.ChatRepository.DraftState;
 import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
+import io.marketplace.services.chat.utils.TimeUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -84,7 +85,7 @@ public class ChatTurnRepository {
                                     chatRepository.lockActiveSession(chatId, customerId));
                     String clientMessageId = messageRequest.getClientMessageId(),
                             attemptToken = Json.id();
-                    long now = System.currentTimeMillis();
+                    long now = TimeUtils.nowMillis();
                     ChatTurnEntity existingTurn =
                             chatTurnJpaRepository
                                     .findByChatIdAndClientMessageId(chatId, clientMessageId)
@@ -215,7 +216,7 @@ public class ChatTurnRepository {
                             chatTurnJpaRepository.countValidCompletion(
                                     startedTurn.turnId,
                                     startedTurn.attemptToken,
-                                    System.currentTimeMillis(),
+                                    TimeUtils.nowMillis(),
                                     draftState.version(),
                                     draftState.draftId());
                     if (match != 1
@@ -319,11 +320,11 @@ public class ChatTurnRepository {
                     DraftState draftState =
                             chatRepository.activeDraft(
                                     chatRepository.lockActiveSession(chatId, customerId));
-                    var existingTurn =
+                    ChatTurnEntity existingTurn =
                             chatTurnJpaRepository
                                     .findByChatIdAndClientMessageId(chatId, requestId)
                                     .orElse(null);
-                    long now = System.currentTimeMillis();
+                    long now = TimeUtils.nowMillis();
                     String attemptToken = Json.id();
                     if (existingTurn != null) {
                         chatRepository.checkHash(payloadHash, existingTurn);
@@ -375,7 +376,7 @@ public class ChatTurnRepository {
                     }
                     String turnId = existingTurn == null ? Json.id() : existingTurn.getTurnId();
                     if (existingTurn == null) {
-                        var turnEntity =
+                        ChatTurnEntity turnEntity =
                                 ChatTurnEntity.builder()
                                         .turnId(turnId)
                                         .chatId(chatId)

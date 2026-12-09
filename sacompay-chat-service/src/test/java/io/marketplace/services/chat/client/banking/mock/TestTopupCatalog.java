@@ -9,14 +9,16 @@ import io.marketplace.services.chat.common.exception.BankingFailure;
 
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.InputStream;
 import java.util.*;
+import java.util.TreeSet;
 
 /** Test-only banking settings fixture. */
 public final class TestTopupCatalog {
     private TestTopupCatalog() {}
 
     public static TopupCatalog create() {
-        try (var stream =
+        try (InputStream stream =
                 TestTopupCatalog.class.getResourceAsStream("/fixtures/topup-settings.json")) {
             return parse(new ObjectMapper().readValue(stream, Settings.class).data());
         } catch (Exception e) {
@@ -61,7 +63,7 @@ public final class TestTopupCatalog {
                     continue;
                 }
                 Additional additional = record.additionalData();
-                var values = new TreeSet<Long>();
+                TreeSet<Long> values = new TreeSet<Long>();
                 for (String token : additional.packages().split("\\|", -1)) {
                     if (!token.strip().matches("[0-9]{1,12}")) {
                         throw unavailable();
