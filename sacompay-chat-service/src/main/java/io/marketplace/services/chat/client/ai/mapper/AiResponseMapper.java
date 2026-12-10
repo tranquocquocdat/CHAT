@@ -9,6 +9,7 @@ import io.marketplace.services.chat.common.constant.*;
 import io.marketplace.services.chat.feature.topup.TopupAiFields;
 import io.marketplace.services.chat.feature.transfer.TransferAiFields;
 import io.marketplace.services.chat.model.api.MessageRequest;
+import io.marketplace.services.chat.utils.AccountIdentifier;
 import io.marketplace.services.chat.utils.PhoneNumbers;
 
 import java.util.*;
@@ -28,7 +29,7 @@ public final class AiResponseMapper {
         return new Control(
                 response.intent(),
                 AiRelation.fromValue(response.relation()),
-                AiChangeType.fromValue(response.change_type()),
+                AiChangeType.fromValue(response.changeType()),
                 response.promptAttack(),
                 AiImageStatus.fromValue(response.imageStatus()));
     }
@@ -60,7 +61,7 @@ public final class AiResponseMapper {
     }
 
     public static List<AiResponseBankResolution> bankResolutions(UnderstandResponse response) {
-        return response.bank_resolutions();
+        return response.bankResolutions();
     }
 
     public static boolean recipientUnspecified(UnderstandResponse response) {
@@ -79,7 +80,7 @@ public final class AiResponseMapper {
         AiResponseBankResolution bank = banks.getFirst();
         return AiContract.BANK_NO_MATCH.equals(bank.status())
                 && bank.bankCode() == null
-                && bank.account_no() == null
+                && bank.accountNo() == null
                 && (bank.evidence() == null || bank.evidence().isEmpty());
     }
 
@@ -97,7 +98,7 @@ public final class AiResponseMapper {
                 || !fields.reference().isEmpty()
                 || qr(response, input) != null
                 || bankResolutions(response).stream()
-                        .anyMatch(bank -> bank.bankCode() != null || bank.account_no() != null);
+                        .anyMatch(bank -> bank.bankCode() != null || bank.accountNo() != null);
     }
 
     private static <T> T one(List<AiResponseCandidate<T>> candidates) {
@@ -112,7 +113,7 @@ public final class AiResponseMapper {
 
     public static String account(List<AiResponseCandidate<String>> candidates) {
         String value = one(candidates);
-        return value == null ? null : value.replaceAll("[\\s-]", "");
+        return AccountIdentifier.normalize(value);
     }
 
     public static Long amount(List<AiResponseCandidate<Long>> candidates) {

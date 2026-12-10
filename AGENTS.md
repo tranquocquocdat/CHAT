@@ -1,4 +1,20 @@
 # SAMI ChatPay UTI01 — Ngữ cảnh và prompt triển khai cho Codex
+## Commit và push — 10/12/2026
+
+Theo yêu cầu chủ dự án, sau khi hoàn tất thay đổi và kiểm tra phù hợp, tự commit
+và push lên remote của nhánh hiện hành. Không đưa credential hoặc file môi trường
+cá nhân vào commit; không force push hoặc ghi đè thay đổi remote.
+
+## Mobile báo kết quả giao dịch — 09/12/2026
+
+Theo yêu cầu mới, POST result nhận requestId/executedVersion/transactionId/status
+(SUCCEEDED hoặc FAILED), completedAt tùy chọn. Chat tin kết quả Mobile báo, không
+tra cứu Transaction Service và không gọi AI. Giữ ownership, snapshot phiên bản đã
+thực thi, unique transaction_key, hash/replay và bảo vệ phiếu mới/phiên đã đóng.
+Tin kết quả lưu role TRANSFER_SYSTEM/TOPUP_SYSTEM; dùng trực tiếp model OpenAPI.
+Đã bỏ TransactionResultClient, DTO xác minh và adapter lookup dự phòng.
+Phần này thay các mô tả tra cứu/xác minh kết quả upstream bên dưới.
+
 
 ## Baseline schema SacomPay mới — 08/12/2026
 

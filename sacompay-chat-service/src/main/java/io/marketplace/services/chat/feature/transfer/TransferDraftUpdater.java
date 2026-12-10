@@ -44,7 +44,7 @@ public class TransferDraftUpdater {
             draft.bank(
                     AiContract.BANK_RESOLVED.equals(resolution.status())
                                     && resolution.bankCode() != null
-                                    && Objects.equals(resolution.account_no(), draft.account())
+                                    && Objects.equals(resolution.accountNo(), draft.account())
                             ? banking.bankByNapasCode(resolution.bankCode())
                             : null);
         } else if (qr != null || !fields.bank().isEmpty()) {

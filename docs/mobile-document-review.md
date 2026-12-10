@@ -1,5 +1,14 @@
 # Rà soát contract theo màn hình — 01/12/2026
 
+## Hiện hành — 09/12/2026
+
+SRS MOBILE phiên bản 52 đồng bộ API result với OpenAPI: Mobile gửi status
+SUCCEEDED/FAILED bắt buộc, completedAt tùy chọn. Chat lưu một tin TRANSFER_SYSTEM
+hoặc TOPUP_SYSTEM, không gọi AI/Transaction Service. Đã sửa các ví dụ request,
+TXN-01/TXN-02, bảng API, retry và hướng dẫn render; giữ hình minh họa.
+Xem [bàn giao Mobile](mobile-integration-handoff.md) và [vòng đời phiếu](draft-lifecycle-design.md).
+Các ghi nhận dưới đây là lịch sử, không phải contract hiện hành.
+
 ## Cập nhật Confluence ngày 02/12/2026
 
 Phiên bản 33 cập nhật ranh giới theo yêu cầu mới: POST messages chỉ TEXT/IMAGE

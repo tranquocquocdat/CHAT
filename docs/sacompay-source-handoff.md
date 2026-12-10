@@ -2,7 +2,7 @@
 
 Module: `sacompay-chat-service`, base package `io.marketplace.services.chat`, Java 21/Spring Boot 4.1.1. OpenAPI là `src/main/resources/static/api.yaml`; generated source không commit. Giữ JPA, Liquibase và schema lỗi chuẩn.
 
-Client AI dùng `client/ai/request`, `response`, `mapper`; component nằm trong request/response tương ứng. DTO kết quả giao dịch ở `client/transaction/response` và `response/component`. Không giữ bản sao DTO ở package cũ. Replay gọi trực tiếp trong ChatService, không dùng annotation/AOP; xem [luồng hash/replay](request-fingerprint.md).
+Client AI dùng `client/ai/request`, `response`, `mapper`; component nằm trong request/response tương ứng. Request/response result dùng model sinh từ OpenAPI. Không giữ bản sao DTO ở package cũ. Replay gọi trực tiếp trong ChatService, không dùng annotation/AOP; xem [luồng hash/replay](request-fingerprint.md).
 
 ## Thành phần production
 
@@ -22,7 +22,6 @@ Client AI dùng `client/ai/request`, `response`, `mapper`; component nằm trong
 | `BankingData.bankByNapasCode` | Tìm chính xác `bankNapasCode` trong danh mục SacomPay. Trả `BankInfo.code` là mã nhà cung cấp dùng cho Name Inquiry/luồng nghiệp vụ, cùng tên ngân hàng. Không suy từ tên/alias. Không thấy/hết hỗ trợ thì null. |
 | `BankingData.lookup` | Tra tên chính thức bằng mã ngân hàng nhà cung cấp + STK, không dùng tên AI làm tên chính thức. |
 | `BankingData.mobileProvider` | Xác định nhà mạng qua dịch vụ nạp, có hỗ trợ chuyển mạng giữ số nếu nền tảng cung cấp. Không suy từ bảng đầu số giả lập. |
-| `TransactionResultClient` | Tra cứu giao dịch bằng taskType và transactionId, trả chủ giao dịch, chi tiết đã thực thi, status và thời gian chính thức để Chat đối chiếu. Bắt buộc đăng ký bean adapter; thiếu adapter thì BE không khởi động. |
 | `JwtDecoder` | Có thể dùng bean từ starter SacomPay; nếu không, cấu hình issuer/JWK tin cậy. Owner là claim customerId mặc định, không nhận từ body/header client. |
 
 Endpoint/header/chữ ký của dịch vụ private chưa được cung cấp, nên source giữ port typed để bạn nối client có sẵn, không dùng đường dẫn `/mock/banking/v1` làm API thật. Không thể khẳng định kết nối production đã chạy trước khi nối các adapter này.
@@ -45,7 +44,7 @@ mvn -f sacompay-chat-service/pom.xml clean verify
 
 Harness kiểm thử chỉ chạy với test classpath:
 
-`scripts/start-local.ps1` build và chạy test classpath cùng React; `compose.yaml` dùng `Dockerfile.test` riêng. Không triển khai image test vào production. Dockerfile mặc định chỉ đóng gói JAR production. Kết quả giao dịch trong harness cũng cần TransactionResultClient phù hợp; Chat không tự tạo kết quả thành công.
+`scripts/start-local.ps1` build và chạy test classpath cùng React; `compose.yaml` dùng `Dockerfile.test` riêng. Không triển khai image test vào production. Dockerfile mặc định chỉ đóng gói JAR production. Mobile/harness gửi status SUCCEEDED hoặc FAILED qua POST result, completedAt tùy chọn. Chat lưu kết quả báo về, không tra cứu Transaction Service và không tự tạo trạng thái thành công.
 
 ```powershell
 mvn -f sacompay-chat-service/pom.xml test-compile spring-boot:run "-Dspring-boot.run.useTestClasspath=true" "-Dspring-boot.run.profiles=local"

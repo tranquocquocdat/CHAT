@@ -21,6 +21,6 @@ public record AiResponseBankResolution(
         @Nullable @Pattern(regexp = AiContract.NAPAS_BANK_CODE_PATTERN) @JsonProperty("bankCode")
                 String bankCode,
         @NotBlank String status,
-        @Nullable String account_no,
-        @Nullable Integer directory_version,
+        @JsonProperty("account_no") @Nullable String accountNo,
+        @JsonProperty("directory_version") @Nullable Integer directoryVersion,
         @Nullable @Valid List<AiResponseBankEvidence> evidence) {}

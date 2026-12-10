@@ -153,11 +153,7 @@ và chọn mệnh giá đều dùng PATCH /chats/{chatId}/drafts/{draftId}, gử
 requestId/version/changes và nhận một tin SAMI. Không sinh tin USER cho thao tác này.
 Các request có script sinh UUID; retry giữ nguyên UUID, version và body.
 
-Folder **16 - Verified transaction result** chuẩn bị phiếu rồi gọi POST
-.../drafts/{draftId}/result. Điền samiTransactionId từ dịch vụ giao dịch thật.
-Khi chưa có adapter tra cứu chính thức, response là 503 RESULT_LOOKUP_UNAVAILABLE;
-không có giao dịch tài chính hoặc biên nhận thành công giả. Có thể retry đồng bộ
-sau khi cấu hình adapter, không thực thi lại chuyển tiền/nạp tiền.
+Folder **16 - Mobile-reported transaction result** chuẩn bị phiếu rồi gọi POST .../drafts/{draftId}/result. Mobile gửi requestId, executedVersion, transactionId, status (SUCCEEDED hoặc FAILED); completedAt là thời gian ISO-8601 tùy chọn. Chat lưu một TRANSFER_SYSTEM hoặc TOPUP_SYSTEM và trả lại message để append/merge. Không gọi Transaction Service hoặc AI. Retry giữ nguyên ID và body; không thực thi lại giao dịch tài chính.
 
 ## Đọc ảnh đã lưu
 

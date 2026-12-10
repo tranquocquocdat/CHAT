@@ -22,7 +22,7 @@ class AiResponseMappingTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("cancel")
+                        .changeType("cancel")
                         .image(AiResponseImage.builder().status("OK").build())
                         .build();
         Control control = AiResponseMapper.control(raw);
@@ -31,7 +31,7 @@ class AiResponseMappingTest {
         assertThat(control.changeType()).isEqualTo(AiChangeType.CANCEL);
         assertThat(control.imageStatus()).isEqualTo(AiImageStatus.OK);
         assertThat(control.promptAttack()).isFalse();
-        assertThat(raw.change_type()).isEqualTo("cancel");
+        assertThat(raw.changeType()).isEqualTo("cancel");
     }
 
     @Test

@@ -2,14 +2,12 @@ package io.marketplace.services.chat.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.model.api.OpenChatResponse;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(
         properties = {
@@ -18,7 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
         })
 @ActiveProfiles({"local", "h2"})
 class FreshSchemaJpaTest {
-    @MockitoBean TransactionResultClient transactions;
+
     @Autowired ChatRepository repository;
 
     @Test

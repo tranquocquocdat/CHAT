@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sun.net.httpserver.HttpServer;
 
 import io.marketplace.services.chat.client.storage.ImageStorageClient;
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.config.ChatConfiguration;
 import io.marketplace.services.chat.config.ImageStorageProperties;
 
@@ -21,7 +20,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.*;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -59,11 +57,15 @@ import javax.imageio.ImageIO;
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "h2"})
 class ChatApiTest {
-    @MockitoBean TransactionResultClient transactionResultClient;
+
     @MockitoSpyBean ImageStorageClient imageStorage;
+
     @MockitoSpyBean ChatConfiguration settings;
+
     @MockitoSpyBean ImageStorageProperties imageStorageProperties;
+
     static final CountDownLatch parallelAiEntered = new CountDownLatch(1);
+
     static final CountDownLatch parallelStoreEntered = new CountDownLatch(1);
 
     @Test
@@ -138,12 +140,19 @@ class ChatApiTest {
     }
 
     static final ObjectMapper JSON = new ObjectMapper();
+
     @TempDir static Path imageDirectory;
+
     static final AtomicInteger calls = new AtomicInteger();
+
     static final AtomicReference<JsonNode> sent = new AtomicReference<>();
+
     static final CountDownLatch slowEntered = new CountDownLatch(1);
+
     static final CountDownLatch slowRelease = new CountDownLatch(1);
+
     static final ExecutorService aiWorkers = Executors.newVirtualThreadPerTaskExecutor();
+
     static final HttpServer ai;
 
     static {
@@ -265,7 +274,9 @@ class ChatApiTest {
     }
 
     @Autowired MockMvc mvc;
+
     @Autowired ObjectMapper json;
+
     @Autowired JdbcTemplate jdbc;
 
     JsonNode openResponse() throws Exception {
@@ -647,7 +658,6 @@ class ChatApiTest {
         send(chat, text("new", "hello"));
         JsonNode older = history(chat, newest.path("nextCursor").asString());
         JsonNode oldest = history(chat, older.path("nextCursor").asString());
-
         assertThat(oldest.path("items").size()).isEqualTo(1);
         ArrayList<String> actual = new ArrayList<String>();
         for (JsonNode page : List.of(oldest, older, newest)) {
@@ -1101,8 +1111,8 @@ class ChatApiTest {
                                         .contentType("application/json")
                                         .content(
                                                 """
-                    {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
-                    """))
+            {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
+            """))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
@@ -1120,8 +1130,8 @@ class ChatApiTest {
                                         .contentType("application/json")
                                         .content(
                                                 """
-                    {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
-                    """))
+            {"clientMessageId":"65edf0d2-00a0-4606-87f9-b2bbe8b8edcf","type":"TEXT","text":"500k","language":"vi"}
+            """))
                         .andExpect(status().isOk())
                         .andExpect(header().string("X-TraceId", "retry-trace"))
                         .andReturn()

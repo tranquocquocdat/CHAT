@@ -1,6 +1,7 @@
 package io.marketplace.services.chat.client.ai.response.component;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -11,4 +12,6 @@ import org.jspecify.annotations.Nullable;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 public record AiResponseBankEvidence(
-        @NotBlank String source_type, @Nullable String source_id, @NotBlank String value) {}
+        @NotBlank @JsonProperty("source_type") String sourceType,
+        @Nullable @JsonProperty("source_id") String sourceId,
+        @NotBlank String value) {}

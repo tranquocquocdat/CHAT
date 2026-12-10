@@ -8,7 +8,6 @@ import io.marketplace.services.chat.model.api.BeneficiaryOption;
 import io.marketplace.services.chat.utils.AccountIdentifier;
 import io.marketplace.services.chat.utils.TextValues;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -106,7 +105,7 @@ public final class BeneficiaryOptions {
 
     public static boolean aliasMatches(String text, String alias) {
 
-        String input = Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+        String input = TextValues.normalizeAliasInput(text);
         for (String spelling :
                 List.of(alias.toLowerCase(Locale.ROOT), TextValues.normalize(alias))) {
             if (Pattern.compile(

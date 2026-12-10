@@ -77,7 +77,7 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("correction")
+                        .changeType("correction")
                         .build();
         ConversationDecision decision =
                 resolver.resolve(
@@ -92,7 +92,7 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("mobile.topup")
                         .relation("continue")
-                        .change_type("fill")
+                        .changeType("fill")
                         .fields(
                                 AiResponseCandidateFields.builder()
                                         .phoneNumber(
@@ -120,7 +120,7 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("fill")
+                        .changeType("fill")
                         .image(image)
                         .build();
         MessageRequest input =
@@ -143,14 +143,14 @@ class ConversationDecisionResolverTest {
                 AiResponseBankResolution.builder()
                         .status("resolved")
                         .bankCode("970436")
-                        .account_no("0123456789")
+                        .accountNo("0123456789")
                         .build();
         UnderstandResponse bank =
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("fill")
-                        .bank_resolutions(List.of(resolved))
+                        .changeType("fill")
+                        .bankResolutions(List.of(resolved))
                         .build();
         assertThat(
                         resolver.resolve(
@@ -162,8 +162,8 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("fill")
-                        .bank_resolutions(
+                        .changeType("fill")
+                        .bankResolutions(
                                 List.of(
                                         AiResponseBankResolution.builder()
                                                 .status("no_match")
@@ -183,7 +183,7 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation("continue")
-                        .change_type("cancel")
+                        .changeType("cancel")
                         .build();
         ConversationDecision decision =
                 resolver.resolve(
@@ -198,7 +198,7 @@ class ConversationDecisionResolverTest {
                 UnderstandResponse.builder()
                         .intent("transfer.domestic")
                         .relation(relation)
-                        .change_type(change)
+                        .changeType(change)
                         .fields(
                                 AiResponseCandidateFields.builder()
                                         .amount(

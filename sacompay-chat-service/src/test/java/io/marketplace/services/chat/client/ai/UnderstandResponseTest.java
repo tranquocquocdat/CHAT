@@ -32,14 +32,14 @@ class UnderstandResponseTest {
                  {"bankCode":null,"status":"ambiguous","account_no":"0000000001"}]}
                 """,
                         UnderstandResponse.class);
-        AiResponseBankResolution resolution = output.bank_resolutions().getFirst();
+        AiResponseBankResolution resolution = output.bankResolutions().getFirst();
         assertEquals("970436", resolution.bankCode());
-        assertEquals("0012345678", resolution.account_no());
-        assertEquals(1, resolution.directory_version());
-        assertEquals("qr_bin", resolution.evidence().getFirst().source_type());
-        assertEquals("img_A", resolution.evidence().getFirst().source_id());
-        assertNull(output.bank_resolutions().get(1).bankCode());
-        assertThrows(UnsupportedOperationException.class, () -> output.bank_resolutions().clear());
+        assertEquals("0012345678", resolution.accountNo());
+        assertEquals(1, resolution.directoryVersion());
+        assertEquals("qr_bin", resolution.evidence().getFirst().sourceType());
+        assertEquals("img_A", resolution.evidence().getFirst().sourceId());
+        assertNull(output.bankResolutions().get(1).bankCode());
+        assertThrows(UnsupportedOperationException.class, () -> output.bankResolutions().clear());
         JsonNode tree = json.readTree(json.writeValueAsString(output));
         assertTrue(tree.path("bank_resolutions").get(0).has("bankCode"));
         assertFalse(tree.path("bank_resolutions").get(0).has("bank_code"));
@@ -60,8 +60,8 @@ class UnderstandResponseTest {
                  "meta":{"prompt_version":"p1"},"future_extension":true}
                 """,
                         UnderstandResponse.class);
-        assertEquals("r1", output.request_id());
-        assertEquals("fill", output.change_type());
+        assertEquals("r1", output.requestId());
+        assertEquals("fill", output.changeType());
         assertEquals("001234", output.fields().accountNo().getFirst().value());
         io.marketplace.services.chat.client.ai.response.component.@NotNull @Valid
                         AiResponseCandidate<
@@ -71,7 +71,7 @@ class UnderstandResponseTest {
         assertEquals("500k", amount.evidence());
         assertEquals("text", amount.from());
         assertFalse(output.promptAttack());
-        assertEquals("p1", output.meta().prompt_version());
+        assertEquals("p1", output.meta().promptVersion());
         assertEquals("OK", output.imageStatus());
         assertSame(output, new AiClient.Answer(output, null).body());
         JsonNode tree = json.readTree(json.writeValueAsString(output));
@@ -92,11 +92,11 @@ class UnderstandResponseTest {
         assertTrue(fields.phoneNumber().isEmpty());
         UnderstandResponse output =
                 UnderstandResponse.builder()
-                        .schema_version(1)
-                        .request_id("r")
+                        .schemaVersion(1)
+                        .requestId("r")
                         .intent("unknown")
                         .relation("other")
-                        .change_type("none")
+                        .changeType("none")
                         .language("vi")
                         .fields(null)
                         .safety(null)

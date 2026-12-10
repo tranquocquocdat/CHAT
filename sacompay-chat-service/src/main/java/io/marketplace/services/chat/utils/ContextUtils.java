@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.utils;
 
-import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.api.request.RequestContext;
+import io.marketplace.services.chat.common.constant.ChatProtocol;
 
 import org.springframework.context.i18n.LocaleContextHolder;
 

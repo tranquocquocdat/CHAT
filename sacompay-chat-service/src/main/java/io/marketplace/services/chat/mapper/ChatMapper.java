@@ -2,7 +2,6 @@ package io.marketplace.services.chat.mapper;
 
 import io.marketplace.services.chat.client.banking.response.BankInfo;
 import io.marketplace.services.chat.client.banking.response.FundingAccount;
-import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
 import io.marketplace.services.chat.common.constant.AiContract;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.TaskDraftEntity;
@@ -202,7 +201,7 @@ public class ChatMapper {
     }
 
     public static TransactionReceipt transaction(
-            DraftView approved, VerifiedTransactionResult result) {
+            DraftView approved, UpdateDraftResultRequest result) {
         Long amount =
                 approved instanceof TransferDraft transfer
                         ? transfer.getAmount()
@@ -211,12 +210,12 @@ public class ChatMapper {
                 draftId(approved),
                 version(approved),
                 TransactionReceipt.TaskTypeEnum.fromValue(approved.getTaskType()),
-                result.transactionId(),
-                TransactionReceipt.StatusEnum.fromValue(result.status()),
+                result.getTransactionId(),
+                TransactionReceipt.StatusEnum.fromValue(result.getStatus().getValue()),
                 amount,
-                result.completedAt() == null
+                result.getCompletedAt() == null
                         ? null
-                        : TimeUtils.toUtcOffsetDateTime(result.completedAt()));
+                        : TimeUtils.toUtcOffsetDateTime(result.getCompletedAt().toString()));
     }
 
     public static SourceAccount source(FundingAccount source) {

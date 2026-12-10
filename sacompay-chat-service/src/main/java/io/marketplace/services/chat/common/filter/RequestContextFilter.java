@@ -1,8 +1,8 @@
 package io.marketplace.services.chat.common.filter;
 
+import io.marketplace.services.chat.api.request.RequestContext;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.RequestHeader;
-import io.marketplace.services.chat.api.request.RequestContext;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.common.exception.ErrorResponses;
 import io.marketplace.services.chat.common.i18n.MessageService;
@@ -14,6 +14,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -28,6 +29,7 @@ import java.util.UUID;
 
 @Component("samiRequestContextFilter")
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
+@NullMarked
 public class RequestContextFilter extends OncePerRequestFilter {
     private final Json json;
     private final boolean requireMetadata;

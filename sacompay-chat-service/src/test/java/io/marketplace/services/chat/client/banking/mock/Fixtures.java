@@ -6,6 +6,7 @@ import io.marketplace.services.chat.client.banking.BankingData;
 import io.marketplace.services.chat.client.banking.BeneClient;
 import io.marketplace.services.chat.client.banking.FixtureBankInfoClient;
 import io.marketplace.services.chat.client.banking.FixtureBeneClient;
+import io.marketplace.services.chat.client.banking.TopupData;
 import io.marketplace.services.chat.client.banking.mock.SacompayCatalog.Bank;
 import io.marketplace.services.chat.client.banking.response.Beneficiary;
 import io.marketplace.services.chat.client.banking.response.FundingAccountOption;
@@ -33,7 +34,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     @Override
     public io.marketplace.services.chat.client.banking.response.MobileProvider mobileProvider(
             String phone) {
-        return FixturePhoneProviders.provider(phone);
+        return TopupData.provider(phone);
     }
 
     @Value("${chat.policy.minimum-amount:2000}")
@@ -243,7 +244,7 @@ public class Fixtures implements BankingData, BankInfoClient, BeneClient {
     }
 
     public TopupCatalog topupCatalog() {
-        return usesHttp() ? banking.topupCatalog() : TestTopupCatalog.create();
+        return usesHttp() ? banking.topupCatalog() : TopupData.catalog();
     }
 
     public TopupLimits topupLimits(String customerId) {

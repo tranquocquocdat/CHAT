@@ -1,7 +1,7 @@
 package io.marketplace.services.chat.common.security;
 
-import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.api.request.RequestContext;
+import io.marketplace.services.chat.common.constant.ChatProtocol;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

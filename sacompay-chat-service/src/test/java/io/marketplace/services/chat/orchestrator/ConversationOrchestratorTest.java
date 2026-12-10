@@ -51,11 +51,11 @@ class ConversationOrchestratorTest {
         response.set(
                 new AiClient.Answer(
                         UnderstandResponse.builder()
-                                .schema_version(1)
-                                .request_id("r")
+                                .schemaVersion(1)
+                                .requestId("r")
                                 .intent("faq.answer")
                                 .relation("other")
-                                .change_type("none")
+                                .changeType("none")
                                 .language("vi")
                                 .fields(null)
                                 .safety(null)

@@ -99,7 +99,7 @@ public final class AiHttpClient {
                     "AI understand response: requestId={}, response={}",
                     payload.requestId(),
                     output);
-            if (output == null || !payload.requestId().equals(output.request_id())) {
+            if (output == null || !payload.requestId().equals(output.requestId())) {
                 throw new Failure(ErrorCode.AI_OUTPUT_INVALID);
             }
             return output;

@@ -8,7 +8,7 @@ it('keeps typed edits and result reconciliation on separate routes', async()=>{
   const api=createApi('alice');
   const edit={requestId:crypto.randomUUID(),version:2,changes:{amount:100000}};
   await api.editDraft('chat','draft',edit);
-  const result={requestId:crypto.randomUUID(),executedVersion:2,transactionId:'official'};
+  const result={requestId:crypto.randomUUID(),executedVersion:2,transactionId:'official',status:'SUCCEEDED' as const};
   await api.syncTransactionResult('chat','draft',result);
   const calls=fetcher.mock.calls as unknown as [string,RequestInit][];
   expect(calls[0][0]).toMatch(/\/chats\/chat\/drafts\/draft$/);

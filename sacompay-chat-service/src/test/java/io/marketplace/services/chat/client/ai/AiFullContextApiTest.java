@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.marketplace.services.chat.client.ai.request.UnderstandRequest;
 import io.marketplace.services.chat.client.ai.response.UnderstandResponse;
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.feature.shared.ProcessedTurn;
 import io.marketplace.services.chat.feature.transfer.TransferDraftState;
 import io.marketplace.services.chat.model.api.MessageRequest;
@@ -35,10 +34,13 @@ import java.util.List;
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "h2"})
 class AiFullContextApiTest {
+
     @MockitoBean AiHttpClient ai;
-    @MockitoBean TransactionResultClient transactions;
+
     @Autowired ChatRepository repository;
+
     @Autowired ChatTurnRepository chatTurnRepository;
+
     @Autowired MockMvc mvc;
 
     @Test
@@ -48,11 +50,11 @@ class AiFullContextApiTest {
                         call -> {
                             UnderstandRequest request = call.getArgument(0);
                             return UnderstandResponse.builder()
-                                    .schema_version(1)
-                                    .request_id(request.requestId())
+                                    .schemaVersion(1)
+                                    .requestId(request.requestId())
                                     .intent("unknown")
                                     .relation("other")
-                                    .change_type("none")
+                                    .changeType("none")
                                     .language("vi")
                                     .build();
                         });

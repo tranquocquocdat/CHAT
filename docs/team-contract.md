@@ -3,8 +3,7 @@
 POST messages chỉ nhận TEXT/IMAGE đi AI. Sửa form, chọn người nhận/mệnh giá dùng
 PATCH; đồng bộ kết quả dùng POST result. Hai API dùng chung cho chuyển tiền và
 nạp điện thoại đã được tích hợp vào OpenAPI runtime. Xem [vòng đời phiếu](draft-lifecycle-design.md).
-Result cần adapter tra cứu kết quả chính thức; cấu hình hiện tại trả 503
-RESULT_LOOKUP_UNAVAILABLE và không ghi thành công khi chưa có adapter.
+Result nhận status SUCCEEDED/FAILED do Mobile gửi, completedAt tùy chọn; Chat lưu tin kết quả, không gọi AI hoặc tra cứu Transaction Service.
 
 Tra cứu triển khai từng màn: [text BE và phần Mobile render](mobile-rendering.md#chi-tiết-từng-màn-text-từ-be-và-phần-mobile-render).
 Bao gồm nguyên văn câu hỏi, nhãn UI bổ trợ, điều kiện lựa chọn, bàn giao, lỗi và retry.
@@ -34,7 +33,7 @@ bộ, JSON camelCase; contract với AI và các dịch vụ nghiệp vụ đư�
 | GET /sami/v1/chats/{chatId}/messages | limit, before | 200 `{items,nextCursor,hasMore}` |
 | DELETE /sami/v1/chats/{chatId} | Không cần body | 204, body rỗng |
 | PATCH /sami/v1/chats/{chatId}/drafts/{draftId} | requestId, version, changes | 200 `{chatId,messages:[SAMI]}` |
-| POST /sami/v1/chats/{chatId}/drafts/{draftId}/result | requestId, executedVersion, transactionId | 200 `{chatId,messages:[SAMI]}` có transaction |
+| POST /sami/v1/chats/{chatId}/drafts/{draftId}/result | requestId, executedVersion, transactionId, status; completedAt tùy chọn | 200 `{chatId,messages:[TRANSFER_SYSTEM/TOPUP_SYSTEM]}` có transaction |
 
 Header theo [chuẩn Mobile–Chat](mobile-headers.md). Authorization dùng AccessToken;
 ngôn ngữ lấy từ X-LanguageCode, không gửi language trong body mới.

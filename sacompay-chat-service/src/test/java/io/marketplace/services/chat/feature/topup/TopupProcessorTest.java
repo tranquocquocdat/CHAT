@@ -645,4 +645,27 @@ class TopupProcessorTest {
         assertThat(invalid.amount()).isNull();
         assertThat(invalid.progress().missingFields()).contains("amount");
     }
+
+    @Test
+    void selectsDenominationsFromTheDetectedNetwork() throws Exception {
+        Fixtures networkCatalog =
+                new Fixtures("sacompay") {
+                    @Override
+                    public TopupCatalog topupCatalog(String providerCode) {
+                        assertThat(providerCode).isEqualTo("VIETTEL");
+                        return new TopupCatalog(List.of(100000L), 100000L, 0);
+                    }
+                };
+        TopupDraftState pending =
+                draft(
+                        TestServices.topupProcessor(networkCatalog)
+                                .process(
+                                        "demo-alice",
+                                        text("Nạp 50k cho 0981234567"),
+                                        null,
+                                        readyAi()));
+        assertThat(pending.amount()).isNull();
+        assertThat(pending.amountOptions()).containsExactly(100000L);
+        assertThat(pending.defaultAmount()).isEqualTo(100000L);
+    }
 }

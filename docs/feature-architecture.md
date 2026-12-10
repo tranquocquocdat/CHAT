@@ -24,7 +24,6 @@ feature/
                              TopupDraftState, TopupAiFields
 client/banking/               Port BankInfoClient, BeneClient và BankingData
   response/                  DTO tài khoản, người nhận, ngân hàng, nhà mạng, catalog/hạn mức
-client/transaction/           Port tra cứu; response/ và response/component chứa DTO kết quả
 service/validation/           Validation dùng chung, kể cả sửa form
 common/exception/             ErrorCode, ApiExceptionHandler, ErrorResponses và exception
 api/request/                 Converter request, strict binding, hash và inbound context

@@ -2,7 +2,6 @@ package io.marketplace.services.chat.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.common.exception.ApiException;
 import io.marketplace.services.chat.entity.ChatMessageEntity;
 import io.marketplace.services.chat.entity.ChatSessionEntity;
@@ -30,7 +29,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,6 +43,7 @@ import java.util.concurrent.ExecutorService;
                 "spring.datasource.url=jdbc:h2:mem:jpa-persistence;MODE=Oracle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles({"local", "h2"})
 class JpaPersistenceTest {
+
     @Test
     void aiHistoryContainsTwoPreviousTurnsInOrderAndExcludesCurrentAndOtherOwners() {
         String chat = repository.open("history-owner", "0901234567").getChatId();
@@ -69,18 +68,26 @@ class JpaPersistenceTest {
                 .isInstanceOf(ApiException.class);
     }
 
-    @MockitoBean TransactionResultClient transactionResultClient;
-
     @Autowired ChatSessionJpaRepository sessions;
+
     @Autowired ChatMessageJpaRepository messages;
+
     @Autowired ChatTurnJpaRepository turns;
+
     @Autowired PlatformTransactionManager manager;
+
     @Autowired TaskDraftJpaRepository drafts;
+
     @Autowired ChatRepository repository;
+
     @Autowired ChatTurnRepository chatTurnRepository;
+
     @Autowired ConversationHistoryService historyService;
+
     @Autowired Json json;
+
     @Autowired JdbcTemplate jdbc;
+
     @Autowired EntityManagerFactory entityManagerFactory;
 
     private MessageRequest text(String client, String value) {
@@ -121,7 +128,6 @@ class JpaPersistenceTest {
                                     .getLoadCount())
                     .as("current draft loads while reading history")
                     .isZero();
-
             statistics.clear();
             assertThat(chatTurnRepository.replay(chat, "owner", "read-only", "read-hash"))
                     .isEqualTo(response);
@@ -153,7 +159,6 @@ class JpaPersistenceTest {
         assertThat(ChatMapper.version(snapshot)).isEqualTo(1);
         assertThat(sessions.findById(chat).orElseThrow().getCurrentDraftId())
                 .isEqualTo(draft.draftId());
-
         StartedTurn failure =
                 chatTurnRepository.start(chat, "owner", text("failure", "error"), "error-hash");
         SendResponse retained =
@@ -164,7 +169,6 @@ class JpaPersistenceTest {
                         ProcessedTurn.builder().draft(null).text("Try again").build());
         assertThat(retained.getMessages().getLast().getDraft()).isEqualTo(snapshot);
         assertThat(drafts.findById(draft.draftId()).orElseThrow().getVersion()).isEqualTo(1);
-
         StartedTurn close =
                 chatTurnRepository.start(chat, "owner", text("close", "cancel"), "close-hash");
         SendResponse closed =

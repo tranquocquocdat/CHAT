@@ -2,7 +2,7 @@ package io.marketplace.services.chat.feature.topup;
 
 import static org.assertj.core.api.Assertions.*;
 
-import io.marketplace.services.chat.client.banking.mock.FixturePhoneProviders;
+import io.marketplace.services.chat.client.banking.TopupData;
 import io.marketplace.services.chat.client.banking.mock.TestTopupCatalog;
 import io.marketplace.services.chat.client.banking.response.MobileProvider;
 import io.marketplace.services.chat.client.banking.response.TopupCatalog;
@@ -72,7 +72,7 @@ class TopupRulesTest {
     void resolvesEveryPrefixInTheFiveNetworkFixture(String code, String name, String prefixes) {
         for (String prefix : prefixes.split(" ")) {
             String phone = prefix + "1234567";
-            assertThat(FixturePhoneProviders.provider(phone))
+            assertThat(TopupData.provider(phone))
                     .as("reference prefix %s", prefix)
                     .isEqualTo(new MobileProvider(code, name));
         }
@@ -83,13 +83,13 @@ class TopupRulesTest {
     @ValueSource(
             strings = {"098", "098not-a-phone", "09812345678", "091234567", "phone 0981234567"})
     void fixtureRequiresAWholeValidPhoneBeforeMatchingPrefix(String input) {
-        assertThat(FixturePhoneProviders.provider(input)).isNull();
+        assertThat(TopupData.provider(input)).isNull();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"0301234567", "0551234567", "0871234567"})
     void fiveNetworkFixtureDoesNotGuessUnsupportedPrefixes(String input) {
-        assertThat(FixturePhoneProviders.provider(input)).isNull();
+        assertThat(TopupData.provider(input)).isNull();
     }
 
     @Test

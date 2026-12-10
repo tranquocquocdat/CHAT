@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sun.net.httpserver.HttpServer;
 
 import io.marketplace.services.chat.client.banking.mock.Fixtures;
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,11 +35,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "h2"})
 class TopupApiTest {
-    @MockitoBean TransactionResultClient transactionResultClient;
+
     @MockitoSpyBean Fixtures banking;
 
     static final ObjectMapper JSON = new ObjectMapper();
+
     static final AtomicInteger calls = new AtomicInteger();
+
     static final HttpServer ai;
 
     static {
@@ -135,6 +135,7 @@ class TopupApiTest {
     }
 
     @Autowired MockMvc mvc;
+
     @Autowired JdbcTemplate jdbc;
 
     String open() throws Exception {
@@ -214,7 +215,6 @@ class TopupApiTest {
                                 String.class,
                                 chat))
                 .isNull();
-
         Map<String, Object> topupRequest = text("Nạp cho số 0981234567");
         JsonNode topupResponse = send(chat, topupRequest, 200);
         JsonNode topup = draft(topupResponse);

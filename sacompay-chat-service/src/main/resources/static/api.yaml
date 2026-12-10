@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: SAMI Chat Service
   version: 1.1.0
@@ -451,15 +451,8 @@ paths:
       tags:
         - DraftLifecycle
       operationId: updateDraftResult
-      summary: Reconcile a final transaction result after Mobile executes a payment
-      description: Mobile supplies a transactionId, not an authoritative success flag.
-        Chat verifies the transaction with the execution service and correlates
-        owner, draftId, executedVersion and payment details. This route may
-        accept a verified late result for a closed session without reopening the
-        session. A result for an old draft must not replace a newer active
-        draft. A non-final result returns TRANSACTION_NOT_FINAL and remains
-        retryable; no completed replay or result message is created until
-        verification ends.
+      summary: Save the final transaction result reported by Mobile
+      description: Mobile supplies transactionId, executedVersion and final status SUCCEEDED or FAILED, with optional completedAt. Chat checks session ownership and the executed draft snapshot, stores a TRANSFER_SYSTEM or TOPUP_SYSTEM message, and replays an already saved result. No AI or Transaction Service lookup is performed. Closed sessions accept callbacks without reopening; an old draft result never replaces a newer active draft.
       requestBody:
         required: true
         content:
@@ -542,21 +535,20 @@ components:
             - TEXT
             - IMAGE
         text:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
           maxLength: 500
         language:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
           description: Deprecated compatibility input, ignored. Send X-LanguageCode header
             instead.
           deprecated: true
         image:
-          anyOf:
+          type: object
+          nullable: true
+          allOf:
             - $ref: "#/components/schemas/ImageInput"
-            - type: "null"
       required:
         - clientMessageId
         - type
@@ -653,30 +645,28 @@ components:
           pattern: ^transfer\.domestic$
           default: transfer.domestic
         sourceAccount:
-          anyOf:
+          type: object
+          nullable: true
+          allOf:
             - $ref: "#/components/schemas/SourceAccount"
-            - type: "null"
         targetBank:
-          anyOf:
+          type: object
+          nullable: true
+          allOf:
             - $ref: "#/components/schemas/Bank"
-            - type: "null"
         targetAccount:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         beneficiaryName:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         amount:
-          type:
-            - integer
-            - "null"
+          type: integer
+          nullable: true
           format: int64
         transferContent:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         missingFields:
           type: array
           items:
@@ -714,33 +704,29 @@ components:
           pattern: ^mobile\.topup$
           default: mobile.topup
         phoneNumber:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         providerCode:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         providerName:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         amount:
-          type:
-            - integer
-            - "null"
+          type: integer
+          nullable: true
           format: int64
         sourceAccount:
-          anyOf:
+          type: object
+          nullable: true
+          allOf:
             - $ref: "#/components/schemas/SourceAccount"
-            - type: "null"
         fee:
           type: integer
           format: int64
         totalAmount:
-          type:
-            - integer
-            - "null"
+          type: integer
+          nullable: true
           format: int64
         missingFields:
           type: array
@@ -755,9 +741,8 @@ components:
           default: []
           description: Supported denominations from the current business catalog.
         defaultAmount:
-          type:
-            - integer
-            - "null"
+          type: integer
+          nullable: true
           format: int64
           description: Hint only, must belong to amountOptions. Never automatically fills
             amount.
@@ -793,10 +778,10 @@ components:
         draft:
           x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fa\
             sterxml.jackson.annotation.JsonInclude.Include.ALWAYS)"
+          type: object
+          nullable: true
           allOf:
-            - anyOf:
-                - $ref: "#/components/schemas/DraftView"
-                - type: "null"
+            - $ref: "#/components/schemas/DraftView"
         transaction:
           $ref: "#/components/schemas/TransactionReceipt"
       required:
@@ -873,9 +858,8 @@ components:
           items:
             $ref: "#/components/schemas/ChatMessage"
         nextCursor:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
         hasMore:
           type: boolean
       required:
@@ -942,6 +926,7 @@ components:
         - requestId
         - executedVersion
         - transactionId
+        - status
       properties:
         requestId:
           type: string
@@ -956,6 +941,16 @@ components:
           minLength: 1
           maxLength: 128
           description: Opaque ID returned by the execution service; no UUID assumption
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED]
+          description: Final transaction outcome reported by Mobile.
+        completedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: Transaction completion time reported by Mobile, if available.
+
     TransactionReceipt:
       type: object
       additionalProperties: false
@@ -992,15 +987,14 @@ components:
           type: integer
           minimum: 1
           maximum: 9007199254740991
-          description: Verified transfer amount or top-up denomination; not a
+          description: Transfer amount or top-up denomination from the executed draft; not a
             fee-inclusive debit amount
           format: int64
         completedAt:
-          type:
-            - string
-            - "null"
+          type: string
+          nullable: true
           format: date-time
-          description: Official transaction timestamp; null if upstream does not provide it
+          description: Transaction completion time reported by Mobile; null if omitted
     ApiErrorItem:
       type: object
       required:

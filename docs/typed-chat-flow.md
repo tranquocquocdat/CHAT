@@ -181,8 +181,8 @@ blocks/phase/active_draft hoặc bộ đếm ảnh lỗi.
 | JwtTokenConfiguration | Decoder JWT và kiểm issuer, hạn token, audience |
 | OpenApiConfiguration | Metadata Swagger và xử lý schema nullable OpenAPI 3.1 |
 
-Giá trị và tên property YAML giữ nguyên. Nền tảng phải đăng ký bean
-`TransactionResultClient`; thiếu adapter này thì BE báo lỗi lúc khởi động.
+POST result nhận status SUCCEEDED/FAILED do Mobile gửi và completedAt tùy chọn.
+Chat không cần TransactionResultClient; quyền chủ phiên, snapshot thực thi và chống trùng vẫn được kiểm tra.
 
 ### JSON boundary — 07/12/2026
 

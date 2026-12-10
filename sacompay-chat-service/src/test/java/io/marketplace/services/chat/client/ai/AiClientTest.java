@@ -85,8 +85,8 @@ class AiClientTest {
                                                     "fixture")),
                             null);
             assertThat(answer.failed()).isFalse();
-            assertThat(answer.body().bank_resolutions().getFirst().bankCode()).isEqualTo("970436");
-            assertThat(answer.body().bank_resolutions().getFirst().account_no())
+            assertThat(answer.body().bankResolutions().getFirst().bankCode()).isEqualTo("970436");
+            assertThat(answer.body().bankResolutions().getFirst().accountNo())
                     .isEqualTo("0012345678");
             assertThat(received.get().path("message").path("text").asString()).isEmpty();
             assertThat(received.get().path("message").path("image").path("data_base64").asString())

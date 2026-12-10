@@ -1,24 +1,32 @@
 # Bàn giao tích hợp Mobile – Chat Service
 
-Hai tài liệu tích hợp đã đối chiếu với OpenAPI/source ngày 03/12/2026:
+- [SRS MOBILE](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2552037508/SRS+MOBILE): request/response theo màn hình, header, điều hướng, sửa phiếu, kết quả và lịch sử/retry.
+- [Mã lỗi Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2484535456): SRS chỉ dẫn link, không lặp bảng mã lỗi.
+- Nguồn contract: `sacompay-chat-service/src/main/resources/static/api.yaml`.
+- Swagger: `{chatBaseUrl}/swagger-ui/index.html`; spec: `{chatBaseUrl}/api.yaml`.
 
-- [SRS MOBILE](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2552037508/SRS+MOBILE), phiên bản 44: request/response cho 14 màn, 6 API, header, định danh, lựa chọn, sửa phiếu, kết quả và lịch sử/retry; ví dụ tích hợp production không có cờ mô phỏng.
-- [Mã lỗi Chat Service](https://pmo-sacombank.atlassian.net/wiki/spaces/spay/pages/2484535456), phiên bản 7: 19 mã đang dùng, cấu trúc lỗi và cách Mobile xử lý. SRS chỉ dẫn link đến bảng này.
+## Đồng bộ kết quả giao dịch
 
-Contract thực thi: `sacompay-chat-service/src/main/resources/static/api.yaml`.
-Swagger: `{chatBaseUrl}/swagger-ui/index.html`; spec: `{chatBaseUrl}/api.yaml`.
+Mobile thực thi chuyển/nạp và MFA tại dịch vụ nghiệp vụ. Khi có kết quả cuối, gọi
+`POST /sami/v1/chats/{chatId}/drafts/{draftId}/result`:
 
-## Điểm cần thống nhất trước tích hợp
+```json
+{
+  "requestId": "12a69ad0-5693-4f4c-b42b-e0302e36e743",
+  "executedVersion": 2,
+  "transactionId": "TXN123",
+  "status": "SUCCEEDED",
+  "completedAt": "2026-12-09T14:00:00+07:00"
+}
+```
 
-- Hai API PATCH sửa phiếu và POST result hiện vẫn nhận `requestId` trong body. Yêu cầu chuyển sang header chưa được thực thi; không bỏ field này chỉ dựa trên `X-TraceId`.
-- AccessToken cung cấp `customerId`; các quy tắc ký Signature, timestamp, nonce và trusted proxy phải thống nhất với nền tảng.
-- Thực thi chuyển/nạp và MFA dùng dịch vụ nghiệp vụ riêng. Chat chỉ xác minh kết quả theo `transactionId`; adapter tra cứu kết quả chính thức cần được cấu hình.
+- Bắt buộc: requestId UUID chuẩn viết thường, executedVersion dương, transactionId, status SUCCEEDED/FAILED. completedAt tùy chọn, ISO 8601 hoặc null.
+- Chat không gọi AI hoặc Transaction Service. Số tiền/người nhận lấy từ snapshot phiếu đã thực thi; không gửi lại trong body result.
+- Response 200 có một tin đã lưu với role TRANSFER_SYSTEM hoặc TOPUP_SYSTEM. Render text và transaction; 200 là đồng bộ thành công, transaction.status là kết quả nghiệp vụ.
+- Merge theo messageId, không cần GET messages lại sau POST result 200. Lịch sử vẫn trả cùng tin kết quả.
+- Retry giữ nguyên URL, requestId và toàn bộ body. Không thực thi lại giao dịch tài chính. Giao dịch đã liên kết không tạo thêm tin hoặc đổi trạng thái cuối.
+- Kết quả phiếu cũ không ghi đè phiếu mới; phiên đã đóng nhận result mà không mở lại.
+- Xem chi tiết: Mobile gọi API của Transaction Service bằng transactionId; contract chi tiết sẽ bổ sung sau.
 
-## Kiểm tra tài liệu
-
-- 33 mẫu JSON hợp lệ theo schema OpenAPI.
-- Giữ nguyên 16 hình minh họa, sửa hai cột tích hợp của 14 màn, bao gồm TXN-01.
-- Bảng lỗi khớp 19 mã được source sử dụng; không liệt kê mã mẫu hóa đơn/OTP/ví hoặc `ADMIN_LOCK` minh họa.
-- SRS không còn mẫu ACTION sửa phiếu, response USER có hai ID, `retryable` hoặc bảng mã lỗi trùng lặp.
-
-`TransactionReceipt.simulated` vẫn là field tùy chọn trong OpenAPI/source runtime phục vụ kiểm thử; bỏ khỏi ví dụ production không đồng nghĩa đã xóa field hoặc nhánh mô phỏng khỏi code. Cần tắt mô phỏng và dùng adapter kết quả chính thức khi triển khai production.
+PATCH sửa phiếu vẫn nhận requestId/version/changes trong body, không gọi AI và không tạo tin USER.
+X-TraceId không thay khóa chống trùng. Danh tính/ngôn ngữ lấy từ common context của SacomPay.

@@ -13,7 +13,7 @@ Contract chuẩn: [OpenAPI](../sacompay-chat-service/src/main/resources/static/a
 | GET /sami/v1/chats/{chatId}/messages?limit=20&before={cursor} | Tải lịch sử | items, nextCursor, hasMore |
 | DELETE /sami/v1/chats/{chatId} | Đóng hội thoại | 204, không có body |
 | PATCH /sami/v1/chats/{chatId}/drafts/{draftId} | Sửa form/chọn người nhận/mệnh giá | 200: chatId, messages gồm một SAMI |
-| POST /sami/v1/chats/{chatId}/drafts/{draftId}/result | Đồng bộ transactionId đã thực thi | 200: một SAMI có transaction |
+| POST /sami/v1/chats/{chatId}/drafts/{draftId}/result | Đồng bộ transactionId đã thực thi | 200: một TRANSFER_SYSTEM/TOPUP_SYSTEM có transaction |
 
 Chỉ POST messages đi qua AI. Không gửi ACTION/action tới endpoint này.
 Chat không thực thi chuyển tiền, nạp tiền hoặc MFA.
@@ -63,12 +63,14 @@ Mobile thực thi ở dịch vụ nghiệp vụ rồi gọi POST .../drafts/{dra
 {
   "requestId": "12a69ad0-5693-4f4c-b42b-e0302e36e743",
   "executedVersion": 2,
-  "transactionId": "ma-tu-dich-vu-giao-dich"
+  "transactionId": "ma-tu-dich-vu-giao-dich",
+  "status": "SUCCEEDED",
+  "completedAt": "2026-12-09T14:00:00+07:00"
 }
 ```
 
-executedVersion là phiên bản đã gửi thực thi. Không gửi status thành công tự khai.
-Tin SAMI trả thêm transaction: draftId, executedVersion, taskType, transactionId,
+executedVersion là phiên bản đã gửi thực thi. Mobile gửi status bắt buộc: SUCCEEDED hoặc FAILED, completedAt tùy chọn. Chat ghi nhận kết quả Mobile báo, không gọi AI hoặc tra cứu Transaction Service. Phiên vẫn phải thuộc customer đang đăng nhập.
+Tin kết quả trả transaction: draftId, executedVersion, taskType, transactionId,
 status (SUCCEEDED/FAILED), amount, completedAt.
 
 Render biên nhận từ transaction. HTTP 200 nghĩa là đồng bộ xong; kết quả xem transaction.status.
@@ -79,12 +81,7 @@ TOPUP_SYSTEM. Mobile render text và transaction,
 merge theo messageId; tải lịch sử vẫn nhận lại tin này. Các câu hội thoại dùng SAMI,
 tin khách dùng USER.
 
-Local hỗ trợ giả lập: bấm xác nhận, chờ 3 giây, UI gửi result với transactionId
-DEMO-{UUID}. Khi chat.transaction.demo-enabled=true, BE lưu kết quả giả lập có
-transaction.simulated=true rồi Mobile quay về chat. Không tạo kết quả trực tiếp ở FE.
-Tắt TRANSACTION_DEMO_ENABLED khi tích hợp thật. Ngoài local, mặc định không bật giả lập;
-chưa có adapter chính thức thì API trả 503 RESULT_LOOKUP_UNAVAILABLE.
-Giữ kết quả từ dịch vụ giao dịch và retry đồng bộ; không thực thi lại tài chính.
+React kiểm thử có thể tạo kết quả giao dịch giả trên UI rồi gửi cùng API result. BE không suy ra thành công từ tiền tố transactionId và không tự tạo trạng thái. Các API thực thi tài chính vẫn do Mobile gọi ngoài Chat.
 
 ## Retry và lịch sử
 
@@ -100,9 +97,7 @@ Giữ kết quả từ dịch vụ giao dịch và retry đồng bộ; không th
 | 409 STALE_DRAFT | Tải trạng thái mới, tạo thao tác sửa mới |
 | 409 IDEMPOTENCY_CONFLICT | ID đã dùng với nội dung khác; kiểm tra request gốc |
 | 409 TURN_IN_PROGRESS | Đợi rồi retry cùng ID/body |
-| 409 TRANSACTION_NOT_FINAL | Chờ kết quả chính thức rồi retry đồng bộ |
 | 409 TRANSACTION_MISMATCH / TRANSACTION_ALREADY_LINKED | Kiểm tra transactionId và phiên bản thực thi |
-| 503 RESULT_LOOKUP_UNAVAILABLE | Retry đồng bộ sau; không chạy lại giao dịch |
 
 Postman: `postman/SAMI-ChatPay.postman_collection.json`, environment `SAMI Local`.
 Chạy theo thứ tự trong từng folder; folder 16 dành cho đồng bộ kết quả.

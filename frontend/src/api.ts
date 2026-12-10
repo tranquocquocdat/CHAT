@@ -23,7 +23,7 @@ export function createApi(identity: string): ChatApi {
         error?.code || 'HTTP_ERROR',
         error?.showMessage && error.message ? error.message : `Không thể xử lý yêu cầu (${result.status}).`,
         result.status >= 500 || result.status === 408 || result.status === 429
-          || error?.code === CHAT_ERROR_CODE.TURN_IN_PROGRESS || error?.code === CHAT_ERROR_CODE.TRANSACTION_NOT_FINAL,
+          || error?.code === CHAT_ERROR_CODE.TURN_IN_PROGRESS,
       );
     }
     return result.status === 204 ? (undefined as T) : (result.json() as Promise<T>);

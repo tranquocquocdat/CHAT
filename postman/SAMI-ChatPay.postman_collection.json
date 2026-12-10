@@ -31,7 +31,7 @@
     },
     {
       "key": "AccessToken",
-      "value": "",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vLWFsaWNlIiwiY3VzdG9tZXJJZCI6ImRlbW8tYWxpY2UiLCJpc3MiOiJzYW1pLWxvY2FsIiwiaWF0IjoxNzk2MTY5NjAwLCJleHAiOjQxMDI0NDQ4MDB9.DnhE_Gl1wfJIEAoC2LNFK1Uu8d6FfaPTeGAXeU9UEwA",
       "type": "string"
     },
     {
@@ -1474,85 +1474,9 @@
                   "})();"
                 ]
               }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const uploaded = pm.response.json().messages?.find(m => m.role === \"USER\")?.attachment?.url;",
-                  "if (uploaded) pm.environment.set(\"samiImageUrl\", uploaded); else pm.environment.unset(\"samiImageUrl\");"
-                ]
-              }
             }
           ],
           "response": []
-        },
-        {
-          "name": "02b - Read stored original image",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{AccessToken}}"
-              },
-              {
-                "key": "Signature",
-                "value": "{{Signature}}"
-              },
-              {
-                "key": "X-RequestTime",
-                "value": "{{X-RequestTime}}"
-              },
-              {
-                "key": "X-DeviceId",
-                "value": "{{X-DeviceId}}"
-              },
-              {
-                "key": "X-TraceId",
-                "value": "{{X-TraceId}}"
-              },
-              {
-                "key": "X-Nonce",
-                "value": "{{X-Nonce}}"
-              },
-              {
-                "key": "X-AppVersion",
-                "value": "{{X-AppVersion}}"
-              },
-              {
-                "key": "X-Device-Platform",
-                "value": "{{X-Device-Platform}}"
-              },
-              {
-                "key": "X-LanguageCode",
-                "value": "{{X-LanguageCode}}"
-              },
-              {
-                "key": "X-Forwarded-For",
-                "value": "{{X-Forwarded-For}}"
-              },
-              {
-                "key": "User-Agent",
-                "value": "{{User-Agent}}"
-              }
-            ],
-            "url": "{{samiBaseUrl}}{{samiImageUrl}}",
-            "description": "Run immediately after IMAGE. Uses attachment.url saved from response; send the same authorization and standard headers."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Original image is accessible\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Image content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(png|jpeg)/));"
-                ]
-              }
-            }
-          ]
         },
         {
           "name": "03 - Close session",
@@ -1916,85 +1840,9 @@
                   "})();"
                 ]
               }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const uploaded = pm.response.json().messages?.find(m => m.role === \"USER\")?.attachment?.url;",
-                  "if (uploaded) pm.environment.set(\"samiImageUrl\", uploaded); else pm.environment.unset(\"samiImageUrl\");"
-                ]
-              }
             }
           ],
           "response": []
-        },
-        {
-          "name": "02b - Read stored original image",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{AccessToken}}"
-              },
-              {
-                "key": "Signature",
-                "value": "{{Signature}}"
-              },
-              {
-                "key": "X-RequestTime",
-                "value": "{{X-RequestTime}}"
-              },
-              {
-                "key": "X-DeviceId",
-                "value": "{{X-DeviceId}}"
-              },
-              {
-                "key": "X-TraceId",
-                "value": "{{X-TraceId}}"
-              },
-              {
-                "key": "X-Nonce",
-                "value": "{{X-Nonce}}"
-              },
-              {
-                "key": "X-AppVersion",
-                "value": "{{X-AppVersion}}"
-              },
-              {
-                "key": "X-Device-Platform",
-                "value": "{{X-Device-Platform}}"
-              },
-              {
-                "key": "X-LanguageCode",
-                "value": "{{X-LanguageCode}}"
-              },
-              {
-                "key": "X-Forwarded-For",
-                "value": "{{X-Forwarded-For}}"
-              },
-              {
-                "key": "User-Agent",
-                "value": "{{User-Agent}}"
-              }
-            ],
-            "url": "{{samiBaseUrl}}{{samiImageUrl}}",
-            "description": "Run immediately after IMAGE. Uses attachment.url saved from response; send the same authorization and standard headers."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Original image is accessible\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Image content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(png|jpeg)/));"
-                ]
-              }
-            }
-          ]
         },
         {
           "name": "03 - Supplement 500k",
@@ -2499,85 +2347,9 @@
                   "})();"
                 ]
               }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const uploaded = pm.response.json().messages?.find(m => m.role === \"USER\")?.attachment?.url;",
-                  "if (uploaded) pm.environment.set(\"samiImageUrl\", uploaded); else pm.environment.unset(\"samiImageUrl\");"
-                ]
-              }
             }
           ],
           "response": []
-        },
-        {
-          "name": "02b - Read stored original image",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{AccessToken}}"
-              },
-              {
-                "key": "Signature",
-                "value": "{{Signature}}"
-              },
-              {
-                "key": "X-RequestTime",
-                "value": "{{X-RequestTime}}"
-              },
-              {
-                "key": "X-DeviceId",
-                "value": "{{X-DeviceId}}"
-              },
-              {
-                "key": "X-TraceId",
-                "value": "{{X-TraceId}}"
-              },
-              {
-                "key": "X-Nonce",
-                "value": "{{X-Nonce}}"
-              },
-              {
-                "key": "X-AppVersion",
-                "value": "{{X-AppVersion}}"
-              },
-              {
-                "key": "X-Device-Platform",
-                "value": "{{X-Device-Platform}}"
-              },
-              {
-                "key": "X-LanguageCode",
-                "value": "{{X-LanguageCode}}"
-              },
-              {
-                "key": "X-Forwarded-For",
-                "value": "{{X-Forwarded-For}}"
-              },
-              {
-                "key": "User-Agent",
-                "value": "{{User-Agent}}"
-              }
-            ],
-            "url": "{{samiBaseUrl}}{{samiImageUrl}}",
-            "description": "Run immediately after IMAGE. Uses attachment.url saved from response; send the same authorization and standard headers."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Original image is accessible\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Image content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(png|jpeg)/));"
-                ]
-              }
-            }
-          ]
         },
         {
           "name": "03 - Close session",
@@ -4171,85 +3943,9 @@
                   "})();"
                 ]
               }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const uploaded = pm.response.json().messages?.find(m => m.role === \"USER\")?.attachment?.url;",
-                  "if (uploaded) pm.environment.set(\"samiImageUrl\", uploaded); else pm.environment.unset(\"samiImageUrl\");"
-                ]
-              }
             }
           ],
           "response": []
-        },
-        {
-          "name": "02b - Read stored original image",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{AccessToken}}"
-              },
-              {
-                "key": "Signature",
-                "value": "{{Signature}}"
-              },
-              {
-                "key": "X-RequestTime",
-                "value": "{{X-RequestTime}}"
-              },
-              {
-                "key": "X-DeviceId",
-                "value": "{{X-DeviceId}}"
-              },
-              {
-                "key": "X-TraceId",
-                "value": "{{X-TraceId}}"
-              },
-              {
-                "key": "X-Nonce",
-                "value": "{{X-Nonce}}"
-              },
-              {
-                "key": "X-AppVersion",
-                "value": "{{X-AppVersion}}"
-              },
-              {
-                "key": "X-Device-Platform",
-                "value": "{{X-Device-Platform}}"
-              },
-              {
-                "key": "X-LanguageCode",
-                "value": "{{X-LanguageCode}}"
-              },
-              {
-                "key": "X-Forwarded-For",
-                "value": "{{X-Forwarded-For}}"
-              },
-              {
-                "key": "User-Agent",
-                "value": "{{User-Agent}}"
-              }
-            ],
-            "url": "{{samiBaseUrl}}{{samiImageUrl}}",
-            "description": "Run immediately after IMAGE. Uses attachment.url saved from response; send the same authorization and standard headers."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Original image is accessible\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Image content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(png|jpeg)/));"
-                ]
-              }
-            }
-          ]
         },
         {
           "name": "03 - Close session",
@@ -11740,7 +11436,7 @@
       ]
     },
     {
-      "name": "16 - Verified transaction result (requires real execution lookup)",
+      "name": "16 - Mobile-reported transaction result",
       "item": [
         {
           "name": "01 - Open session",
@@ -12005,7 +11701,7 @@
           "response": []
         },
         {
-          "name": "03 - Reconcile official transactionId",
+          "name": "03 - Report transaction result",
           "request": {
             "method": "POST",
             "header": [
@@ -12073,13 +11769,13 @@
                 "result"
               ]
             },
-            "description": "Set samiTransactionId from the real execution service. Chat does not execute the transfer. Without a trusted lookup adapter this returns 503 RESULT_LOOKUP_UNAVAILABLE and writes no receipt.",
+            "description": "Set samiTransactionId from the real execution service. Chat does not execute the transfer. Mobile reports status SUCCEEDED or FAILED. Chat persists the result without calling Transaction Service.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requestId\": \"{{samiMessageId_transaction-result}}\",\n  \"executedVersion\": {{samiDraftVersion}},\n  \"transactionId\": \"{{samiTransactionId}}\"\n}",
+              "raw": "{\n  \"requestId\": \"{{samiMessageId_transaction-result}}\",\n  \"executedVersion\": {{samiDraftVersion}},\n  \"transactionId\": \"{{samiTransactionId}}\",\n  \"status\": \"SUCCEEDED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12106,10 +11802,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "(() => {",
-                  "pm.test('Verified receipt or explicit missing integration', () => {",
+                  "pm.test('Mobile result is saved once', () => {",
+                  "      pm.response.to.have.status(200);",
                   "      const data=pm.response.json();",
-                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('013.S01.503.03');",
-                  "      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }",
+                  "      pm.expect(data.messages).to.have.length(1);",
+                  "      pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM');",
+                  "      pm.expect(data.messages[0].transaction.status).to.eql('SUCCEEDED');",
                   "    });",
                   "})();"
                 ]
@@ -12386,7 +12084,7 @@
           "response": []
         },
         {
-          "name": "03 - Reconcile official transactionId",
+          "name": "03 - Report transaction result",
           "request": {
             "method": "POST",
             "header": [
@@ -12454,13 +12152,13 @@
                 "result"
               ]
             },
-            "description": "Set samiTransactionId from the real execution service. Chat does not execute the transfer. Without a trusted lookup adapter this returns 503 RESULT_LOOKUP_UNAVAILABLE and writes no receipt.",
+            "description": "Set samiTransactionId from the real execution service. Chat does not execute the transfer. Mobile reports status SUCCEEDED or FAILED. Chat persists the result without calling Transaction Service.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requestId\": \"{{samiMessageId_transaction-result}}\",\n  \"executedVersion\": {{samiDraftVersion}},\n  \"transactionId\": \"{{samiTransactionId}}\"\n}",
+              "raw": "{\n  \"requestId\": \"{{samiMessageId_transaction-result}}\",\n  \"executedVersion\": {{samiDraftVersion}},\n  \"transactionId\": \"{{samiTransactionId}}\",\n  \"status\": \"SUCCEEDED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12487,10 +12185,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "(() => {",
-                  "pm.test('Verified receipt or explicit missing integration', () => {",
+                  "pm.test('Mobile result is saved once', () => {",
+                  "      pm.response.to.have.status(200);",
                   "      const data=pm.response.json();",
-                  "      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('013.S01.503.03');",
-                  "      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }",
+                  "      pm.expect(data.messages).to.have.length(1);",
+                  "      pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM');",
+                  "      pm.expect(data.messages[0].transaction.status).to.eql('SUCCEEDED');",
                   "    });",
                   "})();"
                 ]

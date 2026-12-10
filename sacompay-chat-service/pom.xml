@@ -120,7 +120,7 @@
                             <apiPackage>io.marketplace.services.chat.api</apiPackage>
                             <modelPackage>io.marketplace.services.chat.model.api</modelPackage>
                             <invokerPackage>io.marketplace.services.chat.api</invokerPackage>
-                            <!-- Keep the nullable draft wrapper polymorphic instead of merging both tasks. -->
+                            <skipValidateSpec>false</skipValidateSpec>
                             <schemaMappings>
                                 <schemaMapping>ChatMessage_draft=io.marketplace.services.chat.model.api.DraftView</schemaMapping>
                             </schemaMappings>

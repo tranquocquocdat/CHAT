@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.marketplace.services.chat.entity.ChatSessionEntity;
 import io.marketplace.services.chat.repository.ChatSessionJpaRepository;
 import io.marketplace.services.chat.utils.Json;
@@ -15,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(
@@ -24,9 +22,11 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "h2"})
 class CustomerSessionIsolationTest {
-    @MockitoBean TransactionResultClient transactionResultClient;
+
     @Autowired MockMvc mvc;
+
     @Autowired Json json;
+
     @Autowired ChatSessionJpaRepository sessions;
 
     @Test

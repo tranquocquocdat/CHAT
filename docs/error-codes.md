@@ -17,7 +17,6 @@ This table lists the 19 errors used by the current Chat Service flow. Legacy inv
 | 409 | `013.S01.409.03` | `STALE_DRAFT` | The draft version or state has changed. | Phiên bản hoặc trạng thái phiếu đã thay đổi. | New |
 | 409 | `013.S01.409.04` | `TURN_FAILED` | The previous request cannot be resumed. | Không thể tiếp tục yêu cầu trước đó. | New |
 | 409 | `013.S01.409.05` | `TURN_OBSOLETE` | The request no longer matches the current draft. | Yêu cầu không còn phù hợp với phiếu hiện tại. | New |
-| 409 | `013.S01.409.06` | `TRANSACTION_NOT_FINAL` | The transaction has no final result yet. | Giao dịch chưa có kết quả cuối cùng. | New |
 | 409 | `013.S01.409.07` | `TRANSACTION_MISMATCH` | The verified result does not match the approved draft. | Kết quả đã xác minh không khớp phiếu được duyệt. | New |
 | 409 | `013.S01.409.08` | `TRANSACTION_ALREADY_LINKED` | The transaction is already linked to another draft. | Giao dịch đã được liên kết với phiếu khác. | New |
 | 413 | `013.S01.413.01` | `IMAGE_TOO_LARGE` | The image exceeds the permitted size. | Ảnh vượt quá dung lượng cho phép. | New |
@@ -25,7 +24,6 @@ This table lists the 19 errors used by the current Chat Service flow. Legacy inv
 | 415 | `013.S01.415.02` | `UNSUPPORTED_IMAGE` | The image format is not supported. | Định dạng ảnh không được hỗ trợ. | New |
 | 503 | `013.S01.503.01` | `SAMI_UNAVAILABLE` | Chat service is temporarily unavailable. | Dịch vụ hội thoại tạm thời không sẵn sàng. | New |
 | 503 | `013.S01.503.02` | `PERSISTENCE_UNAVAILABLE` | Chat data storage is temporarily unavailable. | Hệ thống lưu dữ liệu hội thoại tạm thời không sẵn sàng. | New |
-| 503 | `013.S01.503.03` | `RESULT_LOOKUP_UNAVAILABLE` | Transaction result lookup is unavailable. | Chưa thể tra cứu kết quả giao dịch. | New |
 | 500 | `002.S00.500.00` | `INTERNAL_SERVER_ERROR` | Internal Server Error. | Lỗi hệ thống. | Existing |
 
 Framework errors without a dedicated constant use `013.S01.<HTTP>.00`, for example `013.S01.405.00`. Unexpected HTTP 500 errors use the shared code above. Do not reuse bill, OTP or source-account codes for unrelated chat errors.

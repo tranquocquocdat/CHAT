@@ -1,4 +1,4 @@
-﻿# Build service theo OpenAPI-first
+# Build service theo OpenAPI-first
 
 Nguồn chính là `sacompay-chat-service/src/main/resources/static/api.yaml`. Maven đọc YAML
 để sinh Java, giống luồng Identity đã chốt. Không sinh contract ngược từ code.
@@ -85,7 +85,7 @@ vào service, không dùng `convertValue` qua DTO trung gian.
 và bộ kiểm JSON/hash cho retry. `StoredChatJson` vẫn chuẩn hóa JSON lịch sử
 cũ khi đọc, không ghi lại DB. JPA entity, bốn bảng và logic chuyển/nạp giữ riêng.
 
-YAML dùng OpenAPI 3.1 để biểu diễn chính xác các ô `null` và hai loại phiếu. POM
+YAML dùng OpenAPI 3.0.3, `nullable: true` và hai loại phiếu. POM
 có một schema mapping cho wrapper `ChatMessage_draft` sang interface `DraftView`
 cũng được sinh từ YAML, tránh generator gộp trường chuyển tiền/nạp điện thoại
 thành một model. Annotation trong YAML giữ `draft: null` nhưng vẫn bỏ các key
@@ -111,8 +111,8 @@ node scripts/export-chat-openapi.mjs
 Script đọc trực tiếp YAML bằng thư viện `yaml` trong devDependencies của frontend,
 ghi `contracts/chat-service.openapi.json`; không cần BE đang chạy. Chạy
 `npm ci --prefix frontend` trước nếu chưa cài công cụ frontend. Parser này không
-được đưa vào bundle React hoặc dependency Java. Đọc raw YAML giữ đúng union/null
-của OpenAPI 3.1, không dùng bản đã được Java generator chuẩn hóa.
+được đưa vào bundle React hoặc dependency Java. Đọc raw YAML giữ đúng schema nullable
+của OpenAPI 3.0.3, không dùng bản đã được Java generator chuẩn hóa.
 Không sửa snapshot JSON để thay API: sửa YAML rồi build và export lại.
 Postman hiện có giữ nguyên URL, payload và thứ tự gọi.
 
@@ -160,11 +160,7 @@ hoặc Debug main LocalChatApplication ở src/test; dùng JDK 21 và test class
 Launcher này bật local,debug, dùng H2 memory và cổng 18080 mặc định. AI key đọc từ
 .local/ai-remote.env bị ignore. Reload Maven và chạy test-compile nếu IDE chưa nhận test/generated classes.
 
-DebugTransactionConfiguration chỉ nằm trong src/test và profile debug; nó cho phép
-khởi động khi chưa có TransactionResultClient thật. API đồng bộ kết quả sẽ trả
-RESULT_LOOKUP_UNAVAILABLE, không tạo kết quả thành công giả. JAR tích hợp vẫn yêu cầu
-Oracle và các client nghiệp vụ thật. scripts/start-local.ps1 dùng cùng launcher,
-nhưng đặt cổng 8080 và DB local riêng theo cấu hình script.
+API result nhận trạng thái SUCCEEDED/FAILED do Mobile gửi, completedAt tùy chọn. Không cần TransactionResultClient hoặc adapter lookup dự phòng; Chat không gọi Transaction Service để xác minh lại. Bản tích hợp vẫn cần Oracle và các client ngân hàng nghiệp vụ. scripts/start-local.ps1 dùng launcher local và cổng/DB kiểm thử riêng.
 
 Chọn DB rõ ràng bằng profile h2 hoặc oracle: xem [hai mode DB](database-modes.md).
 SAMI H2/SAMI Oracle dùng cổng 8080; SAMI Local Debug cũ vẫn mặc định cổng 18080.

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-// Parse the raw source so OpenAPI Generator's Java normalization cannot alter 3.1 null unions.
+// Export the source contract without generator normalization.
 // YAML is a development tool only; it is not included in the React application bundle.
 const require = createRequire(new URL('../frontend/package.json', import.meta.url));
 const { parse } = require('yaml');

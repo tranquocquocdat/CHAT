@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
 import io.swagger.v3.core.util.Yaml;
 
 import org.junit.jupiter.api.Test;
@@ -12,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -28,9 +26,9 @@ import java.util.Map;
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "h2"})
 class SwaggerContractTest {
-    @MockitoBean TransactionResultClient transactionResultClient;
 
     @Autowired MockMvc mvc;
+
     @Autowired ObjectMapper json;
 
     @Autowired RequestMappingHandlerMapping mappings;
@@ -76,12 +74,19 @@ class SwaggerContractTest {
                         .getResponse()
                         .getContentAsString(StandardCharsets.UTF_8);
         Map<?, ?> spec = Yaml.mapper().readValue(yaml, Map.class);
+        assertThat(spec.get("openapi")).isEqualTo("3.0.3");
         assertThat(map(spec.get("info")).get("title")).isEqualTo("SAMI Chat Service");
         Map<?, ?> paths = map(spec.get("paths"));
         assertContainsKeys(
                 paths, "/sami/v1/chats", "/sami/v1/chats/{chat}", "/sami/v1/chats/{chat}/messages");
         assertThat(paths.containsKey("/sami/v1/demo/catalog")).isFalse();
         Map<?, ?> components = map(spec.get("components"));
+        Map<?, ?> schemas = map(components.get("schemas"));
+        Map<?, ?> messageProperties = map(map(schemas.get("MessageRequest")).get("properties"));
+        assertThat(map(messageProperties.get("text")).get("nullable")).isEqualTo(true);
+        assertThat(map(messageProperties.get("text")).get("type")).isEqualTo("string");
+        Map<?, ?> chatMessageProperties = map(map(schemas.get("ChatMessage")).get("properties"));
+        assertThat(map(chatMessageProperties.get("draft")).get("nullable")).isEqualTo(true);
         assertContainsKeys(
                 map(components.get("schemas")),
                 "MessageRequest",

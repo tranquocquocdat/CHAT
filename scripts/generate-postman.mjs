@@ -355,15 +355,17 @@ const missingAllTopup = {
     history('06 - Latest history'), close('07 - Close session'),
   ],
 };
-const resultFolder = { name: '16 - Verified transaction result (requires real execution lookup)', item: [
+const resultFolder = { name: '16 - Mobile-reported transaction result', item: [
   open(),
   request('02 - Prepare transfer', 'POST', messages, 'Create a ready review draft before executing in the transaction service.', { body: text('result-prepare', 'VCB STK 0123456789 500k'), tests: success(ready(500000)) }),
-  request('03 - Reconcile official transactionId', 'POST', `${api}/chats/{{samiChatId}}/drafts/{{samiDraftId}}/result`, 'Set samiTransactionId from the real execution service. Chat does not execute the transfer. Without a trusted lookup adapter this returns 503 RESULT_LOOKUP_UNAVAILABLE and writes no receipt.', {
-    body: { requestId: turn('transaction-result'), executedVersion: '{{samiDraftVersion}}', transactionId: '{{samiTransactionId}}' },
-    tests: `pm.test('Verified receipt or explicit missing integration', () => {
+  request('03 - Report transaction result', 'POST', `${api}/chats/{{samiChatId}}/drafts/{{samiDraftId}}/result`, 'Set samiTransactionId from the real execution service. Chat does not execute the transfer. Mobile reports status SUCCEEDED or FAILED. Chat persists the result without calling Transaction Service.', {
+    body: { requestId: turn('transaction-result'), executedVersion: '{{samiDraftVersion}}', transactionId: '{{samiTransactionId}}', status: 'SUCCEEDED' },
+    tests: `pm.test('Mobile result is saved once', () => {
+      pm.response.to.have.status(200);
       const data=pm.response.json();
-      if(pm.response.code===503) pm.expect(data.errors[0].code).to.eql('013.S01.503.03');
-      else { pm.response.to.have.status(200); pm.expect(data.messages).to.have.length(1); pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM'); pm.expect(data.messages[0].transaction.status).to.be.oneOf(['SUCCEEDED','FAILED']); }
+      pm.expect(data.messages).to.have.length(1);
+      pm.expect(data.messages[0].role).to.eql(data.messages[0].transaction.taskType === 'mobile.topup' ? 'TOPUP_SYSTEM' : 'TRANSFER_SYSTEM');
+      pm.expect(data.messages[0].transaction.status).to.eql('SUCCEEDED');
     });`,
   }),
 ] };

@@ -220,9 +220,9 @@ export class ChatController {
     await this.deliver(operation);
   }
 
-  async syncTransactionResult(draftId: string, executedVersion: number, transactionId: string): Promise<void> {
+  async syncTransactionResult(draftId: string, executedVersion: number, transactionId: string, status: 'SUCCEEDED' | 'FAILED' = 'SUCCEEDED'): Promise<void> {
     if (!this.state.chatId || this.state.pending) return;
-    const operation: PendingOperation = { operation: 'result', draftId, payload: { requestId: crypto.randomUUID(), executedVersion, transactionId } };
+    const operation: PendingOperation = { operation: 'result', draftId, payload: { requestId: crypto.randomUUID(), executedVersion, transactionId, status } };
     this.update({ pending: { ...operation, status: 'sending' }, error: null });
     await this.deliver(operation);
   }

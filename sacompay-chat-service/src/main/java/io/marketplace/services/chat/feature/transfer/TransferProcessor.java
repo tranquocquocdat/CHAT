@@ -20,12 +20,12 @@ import io.marketplace.services.chat.model.api.DraftChanges;
 import io.marketplace.services.chat.model.api.MessageRequest;
 import io.marketplace.services.chat.service.validation.DraftActions;
 import io.marketplace.services.chat.utils.Json;
+import io.marketplace.services.chat.utils.TextValues;
 
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
-import java.text.Normalizer;
 import java.util.*;
 import java.util.List;
 
@@ -140,14 +140,7 @@ public class TransferProcessor {
     }
 
     private String content(String value) {
-        String clean =
-                Normalizer.normalize(Objects.toString(value, ""), Normalizer.Form.NFD)
-                        .replaceAll("\\p{M}", "")
-                        .replace('đ', 'd')
-                        .replace('Đ', 'D')
-                        .replaceAll("[^A-Za-z0-9 .,/_-]", " ")
-                        .replaceAll("\\s+", " ")
-                        .strip();
+        String clean = TextValues.normalizeTransferContent(value);
         String defaultContent = messageService.getMessage("transfer.default_content");
         return clean.isBlank()
                 ? defaultContent

@@ -1,7 +1,5 @@
 package io.marketplace.services.chat.repository;
 
-import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
-import io.marketplace.services.chat.client.transaction.response.component.TransactionDetails;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
 import io.marketplace.services.chat.common.constant.DraftStatus;
 import io.marketplace.services.chat.common.constant.SessionState;
@@ -129,8 +127,7 @@ public class TransactionResultRepository {
             String customerId,
             DraftView approvedDraft,
             UpdateDraftResultRequest resultRequest,
-            String payloadHash,
-            VerifiedTransactionResult verifiedResult) {
+            String payloadHash) {
         return transactionTemplate.execute(
                 status -> {
                     ChatSessionEntity session = chatRepository.lockOwnedSession(chatId, customerId);
@@ -151,30 +148,8 @@ public class TransactionResultRepository {
                                 "transaction.mismatch",
                                 false);
                     }
-                    if (verifiedResult == null
-                            || !Objects.equals(customerId, verifiedResult.customerId())
-                            || !Objects.equals(
-                                    resultRequest.getTransactionId(),
-                                    verifiedResult.transactionId())
-                            || !Objects.equals(
-                                    TransactionDetails.from(approvedDraft),
-                                    verifiedResult.executed())) {
-                        throw new LocalizedApiException(
-                                ErrorCode.CONFLICT,
-                                ErrorCode.TRANSACTION_MISMATCH,
-                                "transaction.mismatch",
-                                false);
-                    }
-                    if (!Set.of("SUCCEEDED", "FAILED")
-                            .contains(Objects.toString(verifiedResult.status(), ""))) {
-                        throw new LocalizedApiException(
-                                ErrorCode.CONFLICT,
-                                ErrorCode.TRANSACTION_NOT_FINAL,
-                                "transaction.not_final",
-                                true);
-                    }
                     String transactionKey =
-                            approvedDraft.getTaskType() + ":" + verifiedResult.transactionId();
+                            approvedDraft.getTaskType() + ":" + resultRequest.getTransactionId();
                     ChatTurnEntity linkedTurn =
                             chatTurnJpaRepository.findByTransactionKey(transactionKey).orElse(null);
                     if (linkedTurn != null) {
@@ -215,7 +190,7 @@ public class TransactionResultRepository {
                     }
                     TaskDraft terminalDraft =
                             ChatMapper.fromSnapshot(approvedDraft)
-                                    .withStatus(verifiedResult.status())
+                                    .withStatus(resultRequest.getStatus().getValue())
                                     .withVersion(draftEntity.getVersion() + 1);
                     if (taskDraftJpaRepository.updateDraft(
                                     draftId,
@@ -246,7 +221,7 @@ public class TransactionResultRepository {
                                             ? RoleEnum.TOPUP_SYSTEM
                                             : RoleEnum.TRANSFER_SYSTEM,
                                     null,
-                                    verifiedResult.status().equals("SUCCEEDED")
+                                    resultRequest.getStatus().getValue().equals("SUCCEEDED")
                                             ? messageService.getMessage(
                                                     TaskType.TOPUP
                                                                     .code()
@@ -265,7 +240,7 @@ public class TransactionResultRepository {
                                                             : "transaction.failed"),
                                     null,
                                     activeDraft,
-                                    ChatMapper.transaction(approvedDraft, verifiedResult));
+                                    ChatMapper.transaction(approvedDraft, resultRequest));
                     SendResponse response = new SendResponse(chatId, List.of(resultMessage));
                     ChatTurnEntity resultTurn =
                             ChatTurnEntity.builder()

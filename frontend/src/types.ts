@@ -66,5 +66,5 @@ export type PostResponse = { chatId: string; messages: ChatMessage[] };
 
 export type EditDraftInput = { draftId: string; version: number; changes: DraftChanges };
 export type EditDraftPayload = { requestId: string; version: number; changes: DraftChanges };
-export type ResultPayload = { requestId: string; executedVersion: number; transactionId: string };
+export type ResultPayload = { requestId: string; executedVersion: number; transactionId: string; status: 'SUCCEEDED' | 'FAILED'; completedAt?: string | null };
 export type TransactionReceipt = { draftId: string; executedVersion: number; taskType: TaskDraft['taskType']; transactionId: string; status: 'SUCCEEDED' | 'FAILED'; amount: number; completedAt: string | null; simulated?: boolean };

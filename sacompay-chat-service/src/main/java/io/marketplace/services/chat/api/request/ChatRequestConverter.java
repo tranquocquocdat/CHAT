@@ -7,6 +7,8 @@ import io.marketplace.services.chat.model.api.UpdateDraftResultRequest;
 import io.marketplace.services.chat.utils.CanonicalPayload;
 import io.marketplace.services.chat.utils.Json;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.*;
 import org.springframework.http.converter.AbstractHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.util.Set;
 
 @Component
+@NullMarked
 public class ChatRequestConverter extends AbstractHttpMessageConverter<Object> {
     private static final Set<Class<?>> REQUEST_TYPES =
             Set.of(MessageRequest.class, EditDraftRequest.class, UpdateDraftResultRequest.class);
@@ -42,7 +45,7 @@ public class ChatRequestConverter extends AbstractHttpMessageConverter<Object> {
     }
 
     @Override
-    public boolean canWrite(Class<?> type, MediaType mediaType) {
+    public boolean canWrite(Class<?> type, @Nullable MediaType mediaType) {
         return false;
     }
 

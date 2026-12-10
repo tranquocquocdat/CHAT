@@ -31,7 +31,6 @@ public final class ErrorCode {
     public static final String STALE_DRAFT = "013.S01.409.03";
     public static final String TURN_FAILED = "013.S01.409.04";
     public static final String TURN_OBSOLETE = "013.S01.409.05";
-    public static final String TRANSACTION_NOT_FINAL = "013.S01.409.06";
     public static final String TRANSACTION_MISMATCH = "013.S01.409.07";
     public static final String TRANSACTION_ALREADY_LINKED = "013.S01.409.08";
     public static final String IMAGE_TOO_LARGE = "013.S01.413.01";
@@ -39,7 +38,6 @@ public final class ErrorCode {
     public static final String UNSUPPORTED_IMAGE = "013.S01.415.02";
     public static final String SAMI_UNAVAILABLE = "013.S01.503.01";
     public static final String PERSISTENCE_UNAVAILABLE = "013.S01.503.02";
-    public static final String RESULT_LOOKUP_UNAVAILABLE = "013.S01.503.03";
     public static final String INTERNAL_SERVER_ERROR = "002.S00.500.00";
 
     public static final String AI_BAD_REQUEST = "AI_BAD_REQUEST";

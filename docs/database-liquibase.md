@@ -120,7 +120,7 @@ mặc định MESSAGE; EDIT_DRAFT và UPDATE_RESULT không có user_message_id. 
 `transaction_key` có unique constraint, chứa taskType + transactionId cho kết quả cuối.
 Snapshot phiên bản đã xác nhận được tra trong tin SAMI lịch sử, không thêm bảng version.
 Kết quả lưu nguyên tử: trạng thái cuối của phiếu, một tin SAMI có transaction và replay.
-Không giữ transaction DB khi gọi banking hoặc tra cứu kết quả upstream.
+Không giữ transaction DB khi gọi AI hoặc banking. API result nhận kết quả cuối từ Mobile, không tra cứu Transaction Service; không cần thay đổi schema cho status/completedAt của request.
 
 ## Định danh khách hàng
 

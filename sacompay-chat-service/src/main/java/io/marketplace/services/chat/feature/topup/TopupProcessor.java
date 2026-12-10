@@ -67,9 +67,9 @@ public class TopupProcessor {
     private ProcessedTurn resolve(
             String customerId, TopupDraftState draft, List<FundingAccountOption> accounts) {
 
-        TopupCatalog catalog = banking.topupCatalog();
         MobileProvider provider =
                 draft.phoneNumber() == null ? null : banking.mobileProvider(draft.phoneNumber());
+        TopupCatalog catalog = banking.topupCatalog(provider == null ? null : provider.code());
         draft.amountOptions(catalog.amounts())
                 .defaultAmount(
                         catalog.defaultAmount() != null

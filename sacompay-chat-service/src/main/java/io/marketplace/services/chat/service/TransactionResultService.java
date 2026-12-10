@@ -1,11 +1,6 @@
 package io.marketplace.services.chat.service;
 
-import io.marketplace.services.chat.client.transaction.TransactionResultClient;
-import io.marketplace.services.chat.client.transaction.response.VerifiedTransactionResult;
 import io.marketplace.services.chat.common.constant.ChatProtocol;
-import io.marketplace.services.chat.common.constant.TaskType;
-import io.marketplace.services.chat.common.exception.ApiException;
-import io.marketplace.services.chat.common.exception.ErrorCode;
 import io.marketplace.services.chat.common.exception.LocalizedApiException;
 import io.marketplace.services.chat.model.api.DraftView;
 import io.marketplace.services.chat.model.api.SendResponse;
@@ -18,13 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
-
 @Service
 @RequiredArgsConstructor
 public class TransactionResultService {
     private final TransactionResultRepository transactionResultRepository;
-    private final TransactionResultClient transactionResultClient;
+
     private final Json json;
 
     public SendResponse sync(
@@ -34,6 +27,9 @@ public class TransactionResultService {
                 || request.getTransactionId().isBlank()
                 || request.getTransactionId().length() > ChatProtocol.TRANSACTION_ID_LIMIT) {
             throw LocalizedApiException.badRequest("wire.transaction_id_required");
+        }
+        if (request.getStatus() == null) {
+            throw LocalizedApiException.badRequest("wire.required_field");
         }
         String hash =
                 LifecycleRequests.hash(
@@ -47,42 +43,20 @@ public class TransactionResultService {
         DraftView approved =
                 transactionResultRepository.executedSnapshot(
                         chatId, customerId, draft, request.getExecutedVersion());
-        TaskType type =
-                Arrays.stream(TaskType.values())
-                        .filter(t -> t.code().equals(approved.getTaskType()))
-                        .findFirst()
-                        .orElseThrow();
+        String transactionKey = approved.getTaskType() + ":" + request.getTransactionId();
         SendResponse linked =
                 transactionResultRepository.linkedResult(
-                        chatId,
-                        draft,
-                        request.getExecutedVersion(),
-                        type.code() + ":" + request.getTransactionId());
+                        chatId, draft, request.getExecutedVersion(), transactionKey);
         if (linked != null) {
             return linked;
         }
-        VerifiedTransactionResult verified;
-        try {
-            verified = transactionResultClient.lookup(type, request.getTransactionId());
-        } catch (ApiException error) {
-            throw error;
-        } catch (RuntimeException error) {
-            throw new LocalizedApiException(
-                    ErrorCode.SERVICE_UNAVAILABLE,
-                    ErrorCode.RESULT_LOOKUP_UNAVAILABLE,
-                    "transaction.lookup_unavailable",
-                    true);
-        }
         try {
             return transactionResultRepository.commitResult(
-                    chatId, customerId, approved, request, hash, verified);
+                    chatId, customerId, approved, request, hash);
         } catch (DataIntegrityViolationException conflict) {
             linked =
                     transactionResultRepository.linkedResult(
-                            chatId,
-                            draft,
-                            request.getExecutedVersion(),
-                            type.code() + ":" + request.getTransactionId());
+                            chatId, draft, request.getExecutedVersion(), transactionKey);
             if (linked != null) {
                 return linked;
             }
